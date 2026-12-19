@@ -1,11 +1,11 @@
 using System.Diagnostics;
-using AgentSession.Core;
+using Parley.Core;
 using Xunit;
 
 public sealed class ProcessTests : IDisposable
 {
     private static readonly string Node = Environment.GetEnvironmentVariable("PATH")!.Split(';').Select(p => Path.Combine(p.Trim('"'), "node.exe")).First(File.Exists);
-    private readonly string file = Path.Combine(Path.GetTempPath(), $"agent-session-{Guid.NewGuid():N}.js");
+    private readonly string file = Path.Combine(Path.GetTempPath(), $"parley-{Guid.NewGuid():N}.js");
 
     public void Dispose() => File.Delete(file);
 

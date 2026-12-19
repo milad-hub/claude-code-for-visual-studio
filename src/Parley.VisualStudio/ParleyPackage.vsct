@@ -15,21 +15,32 @@
         <Icon guid="ImageCatalogGuid" id="Comment" />
         <CommandFlag>IconIsMoniker</CommandFlag>
         <Strings>
-          <ButtonText>Agent Session</ButtonText>
-          <CommandName>AgentSession.Open</CommandName>
-          <LocCanonicalName>AgentSession.Open</LocCanonicalName>
+          <ButtonText>Parley</ButtonText>
+          <CommandName>Parley.Open</CommandName>
+          <LocCanonicalName>Parley.Open</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidCommands" id="NewChat" priority="0x0101" type="Button">
+        <Parent guid="guidCommands" id="ViewGroup" />
+        <Icon guid="ImageCatalogGuid" id="AddComment" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>New Parley Chat</ButtonText>
+          <CommandName>Parley.NewChat</CommandName>
+          <LocCanonicalName>Parley.NewChat</LocCanonicalName>
         </Strings>
       </Button>
     </Buttons>
   </Commands>
   <KeyBindings>
-    <KeyBinding guid="guidCommands" id="OpenChat" editor="guidVSStd97" key1="K" mod1="Control Alt" key2="A" mod2="Control Alt" />
+    <KeyBinding guid="guidCommands" id="OpenChat" editor="guidVSStd97" key1="K" mod1="Control Alt" key2="P" mod2="Control Alt" />
   </KeyBindings>
   <Symbols>
     <GuidSymbol name="guidPackage" value="{8E2F3F7A-5C43-4D0B-9C57-0E9A4D5B1C21}" />
     <GuidSymbol name="guidCommands" value="{D1B6A7C2-2F0E-4E55-8E0E-6B5B0B7C3A42}">
       <IDSymbol name="ViewGroup" value="0x1020" />
       <IDSymbol name="OpenChat" value="0x0100" />
+      <IDSymbol name="NewChat" value="0x0101" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

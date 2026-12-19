@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 
-namespace AgentSession.Core
+namespace Parley.Core
 {
     public sealed class ImageAttachment
     {
@@ -75,6 +75,8 @@ namespace AgentSession.Core
 
         public static string Usage(string id) => Control(id, "get_usage");
 
+        public static string Settings(string id) => Control(id, "get_settings");
+
         public static string Context(string id) => Control(id, "get_context_usage");
 
         public static string SetModel(string id, string? model) =>
@@ -96,12 +98,12 @@ namespace AgentSession.Core
             return Response(new JsonObject { ["subtype"] = "success", ["request_id"] = requestId, ["response"] = answer });
         }
 
-        public static string Deny(string requestId, string message) =>
+        public static string Deny(string requestId, string message, bool interrupt = false) =>
             Response(new JsonObject
             {
                 ["subtype"] = "success",
                 ["request_id"] = requestId,
-                ["response"] = new JsonObject { ["behavior"] = "deny", ["message"] = message },
+                ["response"] = new JsonObject { ["behavior"] = "deny", ["message"] = message, ["interrupt"] = interrupt },
             });
 
         public static string Refuse(string requestId, string error) =>

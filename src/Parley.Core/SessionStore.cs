@@ -6,7 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace AgentSession.Core
+namespace Parley.Core
 {
     public sealed class SessionInfo
     {

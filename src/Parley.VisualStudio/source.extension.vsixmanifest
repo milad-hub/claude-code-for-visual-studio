@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Id="AgentSession.VisualStudio.7d0f6b1c" Version="0.1.0" Language="en-US" Publisher="Milad Jokar" />
-    <DisplayName>Agent Session</DisplayName>
-    <Description xml:space="preserve">A chat window in Visual Studio for the Claude Code CLI you already have installed. Independent project, not affiliated with Anthropic.</Description>
+    <Identity Id="Parley.VisualStudio.7d0f6b1c" Version="0.1.0" Language="en-US" Publisher="Milad Jokar" />
+    <DisplayName>Parley – AI coding agent for Visual Studio</DisplayName>
+    <Description xml:space="preserve">Runs Claude Code inside Visual Studio: chat, approve edits, resume sessions. Uses the claude command line tool you already have. Unofficial, not made by Anthropic.</Description>
     <License>LICENSE.txt</License>
+    <Tags>claude, claude code, ai, agent, chat</Tags>
     <Preview>true</Preview>
   </Metadata>
   <Installation>

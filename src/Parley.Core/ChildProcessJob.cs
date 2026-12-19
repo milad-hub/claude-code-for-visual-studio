@@ -2,7 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace AgentSession.Core
+namespace Parley.Core
 {
     internal static class ChildProcessJob
     {

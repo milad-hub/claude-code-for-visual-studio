@@ -1,0 +1,17 @@
+{
+  "name": "parley-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types test/*.test.ts",
+    "demo": "node build.mjs --demo"
+  },
+  "devDependencies": {
+    "dompurify": "3.5.1",
+    "esbuild": "0.28.2",
+    "marked": "18.4.2",
+    "typescript": "7.1.2"
+  }
+}

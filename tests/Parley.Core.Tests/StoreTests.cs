@@ -1,10 +1,10 @@
-using AgentSession.Core;
+using Parley.Core;
 using Xunit;
 
 public sealed class StoreTests : IDisposable
 {
     private const string Id = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";
-    private readonly string root = Directory.CreateTempSubdirectory("agent-session-").FullName;
+    private readonly string root = Directory.CreateTempSubdirectory("parley-").FullName;
 
     public void Dispose() => Directory.Delete(root, true);
 

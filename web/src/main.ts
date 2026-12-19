@@ -1,0 +1,726 @@
+import { bookmarks } from './bookmarks.ts';
+import { requestCard } from './cards.ts';
+import { byId, h } from './dom.ts';
+import { listen, post, type CliEvent, type HostMessage, type Image, type Session } from './host.ts';
+import { icon, type IconName } from './icons.ts';
+import { openTarget } from './markdown.ts';
+import { Menu, type Group, type Item } from './menu.ts';
+import { picture, Transcript } from './transcript.ts';
+
+interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean }
+interface SlashCommand { name: string; description: string; argumentHint?: string }
+interface Preferences { model?: string; effort?: string; mode?: string }
+
+const modes: { value: string; label: string; detail: string; icon: IconName }[] = [
+  { value: 'default', label: 'Manual', detail: 'Ask before each edit', icon: 'hand' },
+  { value: 'acceptEdits', label: 'Edit automatically', detail: 'Accept file edits, ask for the rest', icon: 'edit' },
+  { value: 'plan', label: 'Plan', detail: 'Explore and plan, no edits', icon: 'plan' },
+  { value: 'auto', label: 'Auto', detail: 'Run without asking, with safety checks', icon: 'auto' },
+];
+const effortNames: Record<string, string> = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' };
+const notYet = 'Not in this prototype';
+const imageTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+const maxImage = 5 * 1024 * 1024;
+
+const state = {
+  folder: null as string | null,
+  ready: false,
+  alive: false,
+  busy: false,
+  run: -1,
+  sessionId: '',
+  title: '',
+  models: [] as Model[],
+  commands: [] as SlashCommand[],
+  model: 'default',
+  effort: '',
+  mode: 'default',
+  fast: false,
+  since: 0,
+  cacheEnds: 0,
+  cacheMinutes: 0,
+  restoring: '',
+  reveal: '',
+  stale: false,
+};
+const preferences: Preferences = readPreferences();
+const images: Image[] = [];
+const queue: { text: string; images: Image[] }[] = [];
+const requests = new Map<string, CliEvent>();
+
+const scroller = byId('scroller');
+const title = byId('title');
+const changes = byId('changes');
+const notice = byId('notice');
+const cards = byId('cards');
+const queued = byId('queue');
+const composer = byId('composer');
+const chips = byId('chips');
+const input = byId<HTMLTextAreaElement>('input');
+const pill = byId<HTMLButtonElement>('model');
+const modeButton = byId<HTMLButtonElement>('mode');
+const clock = byId('clock');
+const send = byId<HTMLButtonElement>('send');
+const working = byId('working');
+const menu = new Menu(byId('menu-place'));
+const panel = new Menu(byId('panel-place'));
+const transcript = new Transcript(() => ({ id: state.sessionId, title: state.title }));
+byId('content').prepend(transcript.el);
+
+function readPreferences(): Preferences {
+  try {
+    return JSON.parse(localStorage.getItem('preferences') ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function prefer(change: Preferences): void {
+  Object.assign(preferences, change);
+  localStorage.setItem('preferences', JSON.stringify(preferences));
+}
+
+function start(resume?: string): void {
+  state.alive = true;
+  state.run = -1;
+  post({ kind: 'start', ...preferences, ...(resume ? { resume } : {}) });
+}
+
+function newSession(): void {
+  resetConversation();
+  state.title = '';
+  if (state.stale) state.ready = false;
+  if (state.ready) start();
+  else post({ kind: 'ready' });
+  state.stale = false;
+  render();
+  input.focus();
+}
+
+function resetConversation(): void {
+  transcript.clear();
+  requests.clear();
+  queue.length = 0;
+  state.sessionId = '';
+  state.busy = false;
+  state.cacheEnds = 0;
+  changes.hidden = true;
+  drawCards();
+  drawQueue();
+}
+
+function openSession(session: Session, reveal = ''): void {
+  resetConversation();
+  state.title = session.title;
+  state.sessionId = state.restoring = session.id;
+  state.reveal = reveal;
+  post({ kind: 'history', id: session.id });
+  start(session.id);
+  render();
+}
+
+function submit(): void {
+  const text = input.value.trim();
+  if ((!text && !images.length) || !state.ready) return;
+  if (text === '/clear') {
+    input.value = '';
+    newSession();
+    return;
+  }
+  const message = { text, images: images.splice(0) };
+  input.value = '';
+  drawChips();
+  if (state.busy) {
+    queue.push(message);
+    drawQueue();
+  } else deliver(message);
+}
+
+function deliver(message: { text: string; images: Image[] }): void {
+  if (!state.alive) start(state.sessionId || undefined);
+  transcript.addUser(message.text, message.images);
+  if (!state.title) state.title = message.text.split('\n')[0]!.slice(0, 80) || 'Image';
+  post({ kind: 'send', ...message });
+  state.busy = true;
+  state.since = Date.now();
+  render();
+  scrollDown();
+}
+
+function settle(): void {
+  state.busy = false;
+  transcript.finish();
+  requests.clear();
+  drawCards();
+}
+
+function onCli(event: CliEvent): void {
+  if (event.type === 'control_response') return onReply(event.response);
+  if (event.type === 'control_request') {
+    requests.set(event.request_id, event.request);
+    drawCards();
+    return;
+  }
+  if (event.type === 'control_cancel_request') {
+    requests.delete(event.request_id);
+    drawCards();
+    return;
+  }
+  const follow = nearBottom();
+  if (event.type === 'system') {
+    if (event.session_id) state.sessionId = event.session_id;
+    if (event.permissionMode && event.permissionMode !== state.mode) state.mode = event.permissionMode;
+  }
+  if (event.type === 'assistant' && !event.parent_tool_use_id) trackCache(event.message?.usage);
+  transcript.handle(event);
+  if (event.type === 'result') onResult(event);
+  render();
+  if (follow) scrollDown();
+}
+
+function onResult(event: CliEvent): void {
+  settle();
+  if (event.fast_mode_state) state.fast = event.fast_mode_state === 'on';
+  const stopped = String(event.terminal_reason ?? '').startsWith('aborted');
+  if (event.is_error && !stopped) transcript.note(String(event.result ?? event.errors?.join('\n') ?? 'The request failed.'), true);
+  post({ kind: 'usage' });
+  post({ kind: 'listSessions' });
+  if (stopped && queue.length) {
+    input.value = [...queue.map((m) => m.text), input.value].filter(Boolean).join('\n');
+    images.push(...queue.flatMap((m) => m.images));
+    queue.length = 0;
+    drawQueue();
+    drawChips();
+  }
+  const next = queue.shift();
+  if (next) {
+    drawQueue();
+    deliver(next);
+  }
+}
+
+function onReply(response: CliEvent): void {
+  const kind = String(response.request_id).split('-')[0];
+  const data = response.response ?? {};
+  if (response.subtype === 'error') {
+    if (kind !== 'usage' && kind !== 'settings') showNotice(String(response.error));
+    if (kind === 'setModel' || kind === 'setEffort' || kind === 'setMode') post({ kind: 'usage' });
+    return;
+  }
+  if (kind === 'initialize') {
+    state.models = data.models ?? [];
+    state.commands = (data.commands ?? []).filter((c: SlashCommand) => !c.name.startsWith('__') && c.name !== 'clear');
+    if (data.current_permission_mode) state.mode = data.current_permission_mode === 'manual' ? 'default' : data.current_permission_mode;
+    state.fast = data.fast_mode_state === 'on';
+    state.model = preferences.model ?? 'default';
+  } else if (kind === 'settings') {
+    const applied = data.applied ?? {};
+    if (applied.effort) state.effort = applied.effort;
+    if (applied.model && model()?.resolvedModel !== applied.model) state.model = state.models.find((m) => m.resolvedModel === applied.model)?.value ?? state.model;
+  } else if (kind === 'usage') {
+    const added = data.session?.total_lines_added ?? 0;
+    const removed = data.session?.total_lines_removed ?? 0;
+    changes.hidden = !added && !removed;
+    changes.replaceChildren(h('span', { class: 'added' }, `+${short(added)}`), ' ', h('span', { class: 'removed' }, `−${short(removed)}`));
+  }
+  render();
+}
+
+const short = (count: number): string => (count < 1000 ? String(count) : `${(count / 1000).toFixed(count < 10_000 ? 1 : 0).replace(/\.0$/, '')}k`);
+
+function trackCache(usage: CliEvent | undefined, at = Date.now()): void {
+  if (!usage) return;
+  if (usage.cache_creation?.ephemeral_1h_input_tokens) state.cacheMinutes = 60;
+  else if (usage.cache_creation?.ephemeral_5m_input_tokens) state.cacheMinutes = 5;
+  if (state.cacheMinutes) state.cacheEnds = at + state.cacheMinutes * 60_000;
+}
+
+function onHost(message: HostMessage): void {
+  switch (message.kind) {
+    case 'state':
+      onState(message);
+      break;
+    case 'focus':
+      (cards.querySelector<HTMLElement>('.card') ?? input).focus();
+      break;
+    case 'folderChanged':
+      onFolderChanged(message.folder);
+      break;
+    case 'started':
+      state.run = message.run;
+      break;
+    case 'cli':
+      if (message.run === state.run) onCli(message.event);
+      break;
+    case 'exit':
+      if (message.run === state.run) onExit(message.code, message.error);
+      break;
+    case 'history':
+      if (message.id === state.restoring) onHistory(message.records, !!message.partial);
+      break;
+    case 'sessions':
+      onSessions(message.items);
+      break;
+    case 'files':
+      onFiles(message.query, message.items);
+      break;
+    case 'attached':
+      images.push(...message.images);
+      insert(message.mentions.map((m) => (/\s/.test(m) ? `@"${m}" ` : `@${m} `)).join(''));
+      drawChips();
+      break;
+    case 'theme':
+      for (const name of ['background', 'text', 'link'] as const) document.documentElement.style.setProperty(`--${name}`, message[name]);
+      document.documentElement.dataset.theme = message.dark ? 'dark' : 'light';
+      break;
+    case 'error':
+      showNotice(message.text);
+  }
+}
+
+function onState(message: Extract<HostMessage, { kind: 'state' }>): void {
+  const moved = state.folder !== null && state.folder !== message.folder;
+  state.folder = message.folder;
+  const ready = message.installed && message.trusted && !!message.folder;
+  if (!ready) {
+    state.ready = false;
+    resetConversation();
+    setup(message);
+    return;
+  }
+  notice.hidden = true;
+  if (!state.ready || moved) {
+    state.ready = true;
+    newSession();
+  }
+}
+
+function onFolderChanged(folder: string | null): void {
+  if (folder === state.folder && state.ready) return;
+  if (transcript.empty) {
+    state.ready = false;
+    post({ kind: 'ready' });
+  } else {
+    state.stale = true;
+    showNotice(`This chat stays in ${state.folder}. New sessions use ${folder ?? 'the folder you choose'}.`);
+  }
+}
+
+function onExit(code: number, error: string): void {
+  const wasBusy = state.busy;
+  state.alive = false;
+  settle();
+  if (wasBusy || error) transcript.note(error || `The claude process ended (code ${code}). Your next message continues this session.`, true);
+  render();
+}
+
+function onHistory(records: CliEvent[], partial: boolean): void {
+  state.restoring = '';
+  transcript.load(records);
+  if (partial) showNotice('This is a long session. Only the latest part is shown.');
+  const last = records.findLast((r) => r.type === 'assistant');
+  if (last?.timestamp) trackCache(last.message?.usage, Date.parse(last.timestamp));
+  render();
+  if (!state.reveal || !transcript.reveal(state.reveal)) scrollDown();
+  state.reveal = '';
+}
+
+let sessions: Session[] = [];
+function onSessions(items: Session[]): void {
+  sessions = items;
+  const current = items.find((s) => s.id === state.sessionId);
+  if (current) state.title = current.title;
+  if (panel.kind === 'sessions') panel.update(sessionGroups());
+  render();
+}
+
+function setup(message: Extract<HostMessage, { kind: 'state' }>): void {
+  const choose = h('button', { class: message.trusted ? 'primary' : 'secondary', click: () => post({ kind: 'chooseFolder' }) }, 'Choose folder');
+  if (!message.installed)
+    showNotice(h('div', { class: 'setup' }, h('h2', {}, 'Claude CLI not found'), h('p', {}, 'Install the claude command line tool, sign in once in a terminal, then try again.'), h('button', { class: 'primary', click: () => post({ kind: 'ready' }) }, 'Try again')));
+  else if (!message.folder) showNotice(h('div', { class: 'setup' }, h('h2', {}, 'No folder open'), h('p', {}, 'Open a solution or a folder, or choose one for this chat.'), choose));
+  else
+    showNotice(
+      h(
+        'div',
+        { class: 'setup' },
+        h('h2', {}, 'Do you trust this folder?'),
+        h('p', { class: 'path' }, message.folder),
+        h('p', {}, 'Files in this folder can change how the assistant behaves, and it can read, edit and run code here. Continue only if you trust its contents.'),
+        h('div', { class: 'card-buttons' }, choose, h('button', { class: 'primary', click: () => post({ kind: 'trust' }) }, 'Trust this folder')),
+      ),
+    );
+  render();
+}
+
+function showNotice(content: string | Node): void {
+  const close = typeof content === 'string' && h('button', { class: 'ghost', label: 'Dismiss', click: () => void (notice.hidden = true) }, icon('close', 14));
+  notice.className = typeof content === 'string' ? 'toast' : '';
+  notice.replaceChildren(content, ...(close ? [close] : []));
+  notice.hidden = false;
+}
+
+const model = (): Model | undefined => state.models.find((m) => m.value === state.model);
+
+function modelName(): string {
+  const current = model();
+  if (!current) return state.model === 'default' ? 'Default' : state.model;
+  return (state.models.find((m) => m.value !== 'default' && m.resolvedModel === current.resolvedModel) ?? current).displayName;
+}
+
+function setModel(value: string): void {
+  state.model = value;
+  prefer({ model: value === 'default' ? undefined : value });
+  if (state.alive) post({ kind: 'setModel', value });
+  render();
+}
+
+function setEffort(value: string): void {
+  if (value === state.effort) return;
+  state.effort = value;
+  prefer({ effort: value });
+  if (state.alive) post({ kind: 'setEffort', value });
+  render();
+}
+
+function setMode(value: string): void {
+  state.mode = value;
+  prefer({ mode: value });
+  if (state.alive) post({ kind: 'setMode', value });
+  render();
+}
+
+function slider(levels: string[]): HTMLElement {
+  const current = Math.max(0, levels.indexOf(state.effort));
+  const at = (i: number): string => String(levels.length < 2 ? 0 : i / (levels.length - 1));
+  const fill = h('span', { class: 'slider-fill' });
+  const knob = h('span', { class: 'slider-knob' });
+  fill.style.setProperty('--ratio', at(current));
+  knob.style.setProperty('--ratio', at(current));
+  const stops = levels.map((level, i) => {
+    const stop = h('span', { class: 'slider-stop', title: effortNames[level] ?? level, click: (event) => (event.stopPropagation(), pickEffort(level)) });
+    stop.style.setProperty('--ratio', at(i));
+    return stop;
+  });
+  const el = h('span', { class: 'slider', role: 'slider', label: 'Effort' }, fill, ...stops, knob);
+  el.setAttribute('aria-valuetext', effortNames[state.effort] ?? state.effort);
+  return el;
+}
+
+function pickEffort(level: string): void {
+  setEffort(level);
+  if (menu.kind === 'model') menu.update(modelGroups());
+  if (menu.kind === 'commands') menu.update(commandGroups());
+}
+
+function effortItem(): Item[] {
+  const levels = model()?.supportedEffortLevels ?? [];
+  if (!levels.length) return [];
+  const move = (step: number): void => pickEffort(levels[Math.max(0, Math.min(levels.length - 1, levels.indexOf(state.effort) + step))]!);
+  return [
+    {
+      label: 'Effort',
+      detail: `(${effortNames[state.effort] ?? 'Default'})`,
+      right: slider(levels),
+      keepOpen: true,
+      run: () => pickEffort(levels[(levels.indexOf(state.effort) + 1) % levels.length]!),
+      key: (event) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return false;
+        move(event.key === 'ArrowRight' ? 1 : -1);
+        return true;
+      },
+    },
+  ];
+}
+
+let allModels = false;
+function modelGroups(): Group[] {
+  const items = state.models.map((m): Item => ({ label: m.displayName, detail: m.description, checked: m.value === state.model, run: () => setModel(m.value) }));
+  const more: Item[] = items.length > 5 && !allModels ? [{ label: 'More models', right: icon('down', 12), keepOpen: true, run: () => ((allModels = true), menu.update(modelGroups())) }] : [];
+  return [{ title: 'Model', items: [...(allModels ? items : items.slice(0, 5)), ...more] }, { items: effortItem() }];
+}
+
+function openModels(): void {
+  if (menu.kind === 'model') return menu.close();
+  allModels = model() ? state.models.indexOf(model()!) >= 5 : false;
+  menu.open({ kind: 'model', label: 'Model', groups: modelGroups(), empty: 'Loading models…', closed: () => input.focus() }, pill);
+}
+
+function openModes(): void {
+  if (menu.kind === 'modes') return menu.close();
+  const items = modes.map((m): Item => ({ label: m.label, detail: m.detail, checked: m.value === state.mode, run: () => setMode(m.value) }));
+  menu.open({ kind: 'modes', label: 'Mode', groups: [{ title: 'Mode', items }], closed: () => input.focus() }, modeButton);
+}
+
+const contextItems = (): Item[] => [
+  { label: 'Attach file', run: () => post({ kind: 'attach' }) },
+  { label: 'Mention file from this project', run: () => (insert('@'), typed()) },
+];
+
+function commandGroups(): Group[] {
+  return [
+    { title: 'Context', items: contextItems() },
+    {
+      title: 'Session',
+      items: [
+        { label: 'Rewind', detail: 'Code and conversation', off: notYet },
+        { label: 'Bookmarks', detail: 'Saved responses', run: openBookmarks },
+        { label: 'Export session', detail: 'Copy as text', run: exportSession },
+        { label: 'Clear session', detail: 'Start a new session', run: newSession },
+      ],
+    },
+    {
+      title: 'Model',
+      items: [
+        { label: 'Switch model', right: modelName(), run: openModels },
+        ...effortItem(),
+        { label: 'Toggle fast mode', right: state.fast ? 'On' : '', off: model()?.supportsFastMode ? undefined : 'This model has no fast mode', run: toggleFast },
+        { label: 'Switch models when a message is flagged', right: h('span', { class: 'switch' }), off: notYet },
+      ],
+    },
+    { title: 'Commands', items: state.commands.map((c): Item => ({ label: `/${c.name}`, detail: c.description, run: () => runCommand(c) })) },
+  ];
+}
+
+function openCommands(): void {
+  if (menu.kind === 'commands') return menu.close();
+  menu.open({ kind: 'commands', label: 'Commands', groups: commandGroups(), filter: 'Filter commands...', closed: () => input.focus() }, byId('commands'));
+}
+
+function runCommand(command: SlashCommand): void {
+  input.value = `/${command.name}${command.argumentHint ? ' ' : ''}`;
+  input.focus();
+  if (!command.argumentHint) submit();
+}
+
+function toggleFast(): void {
+  state.fast = !state.fast;
+  post({ kind: 'setFastMode', on: state.fast });
+  render();
+}
+
+function exportSession(): void {
+  void navigator.clipboard.writeText(transcript.asText()).then(() => showNotice('Session copied to the clipboard.'));
+}
+
+function sessionGroups(): Group[] {
+  const today = new Date().setHours(0, 0, 0, 0);
+  const day = 86_400_000;
+  const groups: [string, (time: number) => boolean][] = [
+    ['Today', (t) => t >= today],
+    ['Yesterday', (t) => t >= today - day && t < today],
+    ['Past week', (t) => t >= today - 7 * day && t < today - day],
+    ['Older', (t) => t < today - 7 * day],
+  ];
+  return groups.map(([name, match]) => ({
+    title: name,
+    items: sessions.filter((s) => match(s.modified)).map((s): Item => ({ label: s.title, right: s.id === state.sessionId ? icon('check') : ago(s.modified), run: () => s.id !== state.sessionId && leave(() => openSession(s)) })),
+  }));
+}
+
+function ago(time: number): string {
+  const minutes = Math.max(0, Math.round((Date.now() - time) / 60_000));
+  if (minutes < 60) return `${minutes}m`;
+  return minutes < 1440 ? `${Math.round(minutes / 60)}h` : `${Math.round(minutes / 1440)}d`;
+}
+
+function openSessions(): void {
+  if (panel.kind) return panel.close();
+  post({ kind: 'listSessions' });
+  panel.open({ kind: 'sessions', label: 'Sessions', groups: sessionGroups(), filter: 'Search sessions...', empty: 'No sessions in this folder' }, byId('history'));
+}
+
+function openBookmarks(): void {
+  const items = bookmarks().map((b): Item => ({
+    label: b.text.split('\n')[0]!.replace(/[*_`#]/g, ''),
+    detail: b.title,
+    run: () => {
+      if (b.session === state.sessionId) transcript.reveal(b.id);
+      else leave(() => openSession({ id: b.session, title: b.title, modified: 0 }, b.id));
+    },
+  }));
+  panel.open({ kind: 'sessions', label: 'Bookmarks', groups: [{ title: 'Bookmarks', items }], filter: 'Search bookmarks...', empty: 'No saved responses yet' }, byId('bookmarks'));
+}
+
+function leave(then: () => void): void {
+  if (!state.busy) return then();
+  showNotice(h('div', { class: 'setup' }, h('p', {}, 'A reply is still running. Leaving stops it.'), h('div', { class: 'card-buttons' }, h('button', { class: 'secondary', click: () => void (notice.hidden = true) }, 'Stay'), h('button', { class: 'primary', click: () => ((notice.hidden = true), then()) }, 'Stop and leave'))));
+}
+
+function typed(): void {
+  const before = input.value.slice(0, input.selectionStart);
+  const mention = /(?:^|\s)@([^\s]*)$/.exec(before);
+  const command = /^\/(\S*)$/.exec(input.value);
+  if (mention) {
+    if (menu.kind !== 'files') menu.open({ kind: 'files', label: 'Files', groups: [], typed: true, empty: 'Searching…' });
+    post({ kind: 'files', query: mention[1]! });
+  } else if (command) {
+    if (menu.kind !== 'commands') menu.open({ kind: 'commands', label: 'Commands', groups: commandGroups(), typed: true });
+    menu.search(command[1]!);
+  } else if (menu.kind === 'files' || menu.kind === 'commands') menu.close();
+}
+
+function onFiles(query: string, items: string[]): void {
+  const before = input.value.slice(0, input.selectionStart);
+  if (menu.kind !== 'files' || !before.endsWith(`@${query}`)) return;
+  const pick = (path: string): void => {
+    const start = input.selectionStart - query.length;
+    input.setRangeText(/\s/.test(path) ? `"${path}" ` : `${path} `, start, input.selectionStart, 'end');
+    input.focus();
+  };
+  menu.update([{ items: items.map((path): Item => ({ label: path.split('/').pop()!, detail: path, run: () => pick(path) })) }], ' ');
+}
+
+function insert(text: string): void {
+  if (!text) return;
+  const before = input.value.slice(0, input.selectionStart);
+  input.setRangeText(before && !/\s$/.test(before) ? ` ${text}` : text, input.selectionStart, input.selectionEnd, 'end');
+  input.focus();
+}
+
+async function addImages(files: Iterable<File>): Promise<void> {
+  for (const file of files) {
+    if (!imageTypes.has(file.type)) continue;
+    if (file.size > maxImage) {
+      showNotice('Images can be up to 5 MB.');
+      continue;
+    }
+    const url = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    images.push({ mediaType: file.type, data: url.slice(url.indexOf(',') + 1) });
+  }
+  drawChips();
+}
+
+function drawChips(): void {
+  chips.hidden = !images.length;
+  chips.replaceChildren(
+    ...images.map((image, i) => h('span', { class: 'chip' }, picture(image), 'Image', h('button', { class: 'ghost', label: 'Remove image', click: () => (images.splice(i, 1), drawChips()) }, icon('close', 12)))),
+  );
+  render();
+}
+
+function drawQueue(): void {
+  queued.replaceChildren(
+    ...queue.map((m, i) => h('div', { class: 'queued' }, h('span', {}, m.text || 'Image'), h('button', { class: 'ghost', label: 'Remove queued message', click: () => (queue.splice(i, 1), drawQueue()) }, icon('close', 12)))),
+  );
+}
+
+function drawCards(): void {
+  const first = requests.entries().next().value;
+  composer.hidden = !!first;
+  if (!first) {
+    const had = cards.firstChild;
+    cards.replaceChildren();
+    if (had) input.focus();
+    return;
+  }
+  const [id, request] = first;
+  if (cards.dataset.id === id && cards.firstChild) return;
+  menu.close();
+  cards.dataset.id = id;
+  const card = requestCard(id, request, () => {
+    requests.delete(id);
+    drawCards();
+    render();
+  });
+  cards.replaceChildren(card);
+  card.focus();
+  scrollDown();
+}
+
+const nearBottom = (): boolean => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
+const scrollDown = (): void => void (scroller.scrollTop = scroller.scrollHeight);
+
+function render(): void {
+  title.textContent = state.title || 'New session';
+  byId('welcome').hidden = !transcript.empty || !state.ready;
+  byId('welcome-folder').textContent = state.folder ?? '';
+  const showEffort = !!model()?.supportedEffortLevels && !!state.effort;
+  pill.replaceChildren(h('span', {}, modelName()), ...(showEffort ? [h('span', { class: 'effort' }, effortNames[state.effort] ?? state.effort)] : []));
+  const mode = modes.find((m) => m.value === state.mode) ?? modes[0]!;
+  modeButton.replaceChildren(icon(mode.icon), mode.label);
+  input.placeholder = state.busy ? 'Queue another message...' : 'Type a message, / for commands, @ for files';
+  input.disabled = !state.ready;
+  const stop = state.busy && !input.value.trim() && !images.length;
+  send.replaceChildren(icon(stop ? 'stop' : 'send'));
+  send.setAttribute('aria-label', stop ? 'Stop' : state.busy ? 'Queue message' : 'Send');
+  send.title = send.getAttribute('aria-label')!;
+  send.disabled = !state.ready || (!stop && !input.value.trim() && !images.length);
+  working.hidden = !state.busy || requests.size > 0;
+  drawTime();
+}
+
+function drawTime(): void {
+  if (state.busy) {
+    const seconds = Math.floor((Date.now() - state.since) / 1000);
+    working.querySelector('.seconds')!.textContent = seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  }
+  const left = Math.ceil((state.cacheEnds - Date.now()) / 60_000);
+  clock.hidden = left <= 0;
+  clock.replaceChildren(icon('clock'), `${state.busy ? state.cacheMinutes : left}m`);
+}
+
+byId('new').append(icon('plus'));
+byId('history').append(icon('history'));
+byId('bookmarks').append(icon('bookmark'));
+byId('attach').append(icon('plus'));
+byId('commands').append(icon('slash'));
+byId('dictate').append(icon('mic'));
+
+byId('new').addEventListener('click', () => leave(newSession));
+byId('history').addEventListener('click', openSessions);
+byId('bookmarks').addEventListener('click', () => (panel.kind ? panel.close() : openBookmarks()));
+byId('attach').addEventListener('click', () => (menu.kind === 'attach' ? menu.close() : menu.open({ kind: 'attach', label: 'Add context', groups: [{ items: contextItems() }] }, byId('attach'))));
+byId('commands').addEventListener('click', openCommands);
+byId('dictate').addEventListener('click', () => {
+  input.focus();
+  post({ kind: 'dictate' });
+});
+pill.addEventListener('click', openModels);
+modeButton.addEventListener('click', openModes);
+send.addEventListener('click', () => (state.busy && !input.value.trim() && !images.length ? post({ kind: 'interrupt' }) : submit()));
+input.addEventListener('input', () => {
+  typed();
+  render();
+});
+input.addEventListener('keydown', (event) => {
+  if (event.isComposing) return;
+  if (menu.kind && menu.key(event)) return;
+  if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey) {
+    event.preventDefault();
+    submit();
+  } else if (event.key === 'Tab' && event.shiftKey) {
+    event.preventDefault();
+    setMode(modes[(modes.findIndex((m) => m.value === state.mode) + 1) % modes.length]!.value);
+  } else if (event.key === 'Escape' && state.busy) post({ kind: 'interrupt' });
+});
+input.addEventListener('paste', (event) => {
+  const files = [...(event.clipboardData?.files ?? [])].filter((f) => imageTypes.has(f.type));
+  if (!files.length) return;
+  event.preventDefault();
+  void addImages(files);
+});
+document.addEventListener('dragover', (event) => event.preventDefault());
+document.addEventListener('drop', (event) => {
+  event.preventDefault();
+  if (state.ready) void addImages(event.dataTransfer?.files ?? []);
+});
+document.addEventListener('click', (event) => {
+  const href = (event.target as Element).closest?.('a[href]')?.getAttribute('href');
+  if (!href) return;
+  event.preventDefault();
+  openTarget(href);
+});
+let pinned = true;
+scroller.addEventListener('scroll', () => void (pinned = nearBottom()));
+document.addEventListener('grow', () => pinned && scrollDown());
+new ResizeObserver(() => document.body.style.setProperty('--gutter', `${(scroller.offsetWidth - scroller.clientWidth) / 2}px`)).observe(scroller);
+setInterval(drawTime, 1000);
+listen(onHost);
+render();
+post({ kind: 'ready' });

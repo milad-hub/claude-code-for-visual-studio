@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Parley</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="column">
+        <h1 id="title"></h1>
+        <span id="changes" title="Lines changed in this session" hidden></span>
+        <button id="bookmarks" class="ghost" type="button" title="Bookmarks" aria-label="Bookmarks"></button>
+        <button id="history" class="ghost" type="button" title="Session history" aria-label="Session history"></button>
+        <button id="new" class="ghost" type="button" title="New session" aria-label="New session"></button>
+        <div id="panel-place"></div>
+      </div>
+    </header>
+    <main id="scroller">
+      <div id="content" class="column">
+        <div id="welcome" hidden>
+          <h2>What should we work on?</h2>
+          <p id="welcome-folder"></p>
+        </div>
+        <div id="notice" role="status" hidden></div>
+        <div id="working" hidden><span class="pulse"></span>Working… <span class="seconds"></span></div>
+      </div>
+    </main>
+    <footer>
+      <div class="column">
+        <div id="menu-place"></div>
+        <div id="queue"></div>
+        <div id="cards"></div>
+        <div id="composer">
+          <div id="chips" hidden></div>
+          <textarea id="input" rows="1" aria-label="Message" spellcheck="true"></textarea>
+          <div class="bar">
+            <button id="attach" class="ghost" type="button" title="Add context" aria-label="Add context"></button>
+            <button id="commands" class="ghost" type="button" title="Commands" aria-label="Commands"></button>
+            <button id="model" class="pill" type="button" title="Model and effort"></button>
+            <span class="space"></span>
+            <span id="clock" title="Time left before the prompt cache expires" hidden></span>
+            <button id="dictate" class="ghost" type="button" title="Dictate (Windows voice typing)" aria-label="Dictate"></button>
+            <button id="mode" class="pill" type="button" title="Permission mode (Shift+Tab)"></button>
+            <button id="send" type="button"></button>
+          </div>
+        </div>
+      </div>
+    </footer>
+    <script src="main.js"></script>
+  </body>
+</html>

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace AgentSession.Core
+namespace Parley.Core
 {
     public static class ClaudeLocator
     {

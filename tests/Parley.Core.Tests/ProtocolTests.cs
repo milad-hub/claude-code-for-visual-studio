@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using AgentSession.Core;
+using Parley.Core;
 using Xunit;
 
 public class ProtocolTests

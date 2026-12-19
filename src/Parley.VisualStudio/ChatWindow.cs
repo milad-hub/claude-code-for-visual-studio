@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.VisualStudio.Imaging;
 using Microsoft.VisualStudio.Shell;
 
-namespace AgentSession.VisualStudio
+namespace Parley.VisualStudio
 {
     [Guid("4C1D7C7E-0D56-4E0B-8B57-3E7B5B2F6A11")]
     public sealed class ChatWindow : ToolWindowPane
@@ -11,10 +11,12 @@ namespace AgentSession.VisualStudio
 
         public ChatWindow() : base(null)
         {
-            Caption = "Agent Session";
+            Caption = "Parley";
             BitmapImageMoniker = KnownMonikers.Comment;
             Content = view = new ChatView();
         }
+
+        public void FocusInput() => view.FocusInput();
 
         protected override void Dispose(bool disposing)
         {

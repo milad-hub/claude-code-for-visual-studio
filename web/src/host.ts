@@ -1,0 +1,54 @@
+export interface Image { mediaType: string; data: string }
+export interface Session { id: string; title: string; modified: number }
+export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string }
+
+export type Command =
+  | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'listSessions' | 'usage' | 'attach' | 'dictate' }
+  | ({ kind: 'start' } & StartOptions)
+  | { kind: 'history'; id: string }
+  | { kind: 'send'; text: string; images: Image[] }
+  | { kind: 'answer'; id: string; allow: boolean; always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
+  | { kind: 'setModel' | 'setEffort' | 'setMode'; value: string }
+  | { kind: 'setFastMode'; on: boolean }
+  | { kind: 'files'; query: string }
+  | { kind: 'openFile'; path: string; line?: number }
+  | { kind: 'openLink'; url: string };
+
+export type CliEvent = Record<string, any>;
+
+export type HostMessage =
+  | { kind: 'state'; folder: string | null; trusted: boolean; installed: boolean }
+  | { kind: 'focus' }
+  | { kind: 'folderChanged'; folder: string | null }
+  | { kind: 'cli'; run: number; event: CliEvent }
+  | { kind: 'exit'; run: number; code: number; error: string }
+  | { kind: 'started'; run: number }
+  | { kind: 'history'; id: string; records: CliEvent[]; partial?: boolean }
+  | { kind: 'sessions'; items: Session[] }
+  | { kind: 'files'; query: string; items: string[] }
+  | { kind: 'attached'; mentions: string[]; images: Image[] }
+  | { kind: 'theme'; background: string; text: string; link: string; dark: boolean }
+  | { kind: 'error'; text: string };
+
+export interface Bridge {
+  postMessage(message: Command): void;
+  addEventListener(type: 'message', listener: (event: { data: HostMessage }) => void): void;
+}
+
+declare global {
+  interface Window {
+    chrome?: { webview?: Bridge };
+    parleyDemo?: Bridge;
+  }
+}
+
+function connect(): Bridge {
+  const bridge = window.parleyDemo ?? window.chrome?.webview;
+  if (!bridge) throw new Error('No host');
+  return bridge;
+}
+
+const bridge = connect();
+
+export const post = (command: Command): void => bridge.postMessage(command);
+export const listen = (listener: (message: HostMessage) => void): void => bridge.addEventListener('message', (event) => listener(event.data));

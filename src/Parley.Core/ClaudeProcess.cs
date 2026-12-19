@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace AgentSession.Core
+namespace Parley.Core
 {
     public sealed class ClaudeProcess : IDisposable
     {

@@ -1,0 +1,251 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Parley.Core
+{
+    public sealed class ChatController : IDisposable
+    {
+        private const int MaxHistory = 16 * 1024 * 1024;
+        private const int MaxImages = 20;
+        private static readonly HashSet<string> ImageTypes = new HashSet<string> { "image/png", "image/jpeg", "image/gif", "image/webp" };
+        private readonly Action<string> post;
+        private readonly Func<string?> locate;
+        private readonly SessionStore store;
+        private readonly ProjectFiles files = new ProjectFiles();
+        private readonly ConcurrentDictionary<string, JsonObject> pending = new ConcurrentDictionary<string, JsonObject>();
+        private ClaudeProcess? process;
+        private int run;
+        private int request;
+
+        public ChatController(Action<string> post, Func<string?> locate, SessionStore store)
+        {
+            this.post = post;
+            this.locate = locate;
+            this.store = store;
+        }
+
+        public string? Folder { get; set; }
+
+        public bool Handle(JsonElement command)
+        {
+            try
+            {
+                return Run(command);
+            }
+            catch (ArgumentException error)
+            {
+                Fail(error.Message);
+                return true;
+            }
+        }
+
+        public void Stop()
+        {
+            Interlocked.Increment(ref run);
+            process?.Dispose();
+            process = null;
+            pending.Clear();
+        }
+
+        public void Dispose() => Stop();
+
+        private bool Run(JsonElement command)
+        {
+            switch (Text(command, "kind"))
+            {
+                case "start":
+                    Start(new StartOptions { ResumeId = Text(command, "resume"), Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode") });
+                    return true;
+                case "send":
+                    process?.Send(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command)));
+                    return true;
+                case "answer":
+                    Answer(command);
+                    return true;
+                case "interrupt":
+                    Ask("interrupt", ClaudeProtocol.Interrupt);
+                    return true;
+                case "setModel":
+                    var model = Text(command, "value");
+                    Ask("setModel", id => ClaudeProtocol.SetModel(id, model == "default" ? null : model));
+                    Ask("settings", ClaudeProtocol.Settings);
+                    return true;
+                case "setEffort":
+                    Ask("setEffort", id => ClaudeProtocol.SetEffort(id, Text(command, "value") ?? ""));
+                    Ask("settings", ClaudeProtocol.Settings);
+                    return true;
+                case "setMode":
+                    Ask("setMode", id => ClaudeProtocol.SetMode(id, Text(command, "value") ?? ""));
+                    return true;
+                case "setFastMode":
+                    Ask("setFastMode", id => ClaudeProtocol.SetFastMode(id, command.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True));
+                    return true;
+                case "usage":
+                    Ask("usage", ClaudeProtocol.Usage);
+                    return true;
+                case "listSessions":
+                    Background(folder => new JsonObject { ["kind"] = "sessions", ["items"] = new JsonArray(store.List(folder).Select(Item).ToArray<JsonNode?>()) }.ToJsonString());
+                    return true;
+                case "history":
+                    var session = Text(command, "id") ?? "";
+                    Background(folder => History(session, store.Transcript(folder, session)));
+                    return true;
+                case "files":
+                    var query = Text(command, "query") ?? "";
+                    Background(folder => new JsonObject { ["kind"] = "files", ["query"] = query, ["items"] = new JsonArray(files.Find(folder, query).Select(f => (JsonNode?)f).ToArray()) }.ToJsonString());
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private void Start(StartOptions options)
+        {
+            Stop();
+            var current = run;
+            var executable = locate();
+            if (executable == null || Folder == null || !Directory.Exists(Folder))
+            {
+                Fail(executable == null ? "The claude command was not found." : "The folder for this chat no longer exists.");
+                return;
+            }
+            var arguments = ClaudeProtocol.Arguments(options);
+            post(new JsonObject { ["kind"] = "started", ["run"] = current }.ToJsonString());
+            try
+            {
+                var started = new ClaudeProcess(executable, arguments, Folder, line => Received(current, line), (code, error) => Exited(current, code, error));
+                process = started;
+            }
+            catch (Win32Exception error)
+            {
+                Fail($"The claude command could not start. {error.Message}");
+                return;
+            }
+            Ask("initialize", ClaudeProtocol.Initialize);
+            Ask("settings", ClaudeProtocol.Settings);
+        }
+
+        private void Received(int from, string line)
+        {
+            if (from != Volatile.Read(ref run) || line[0] != '{') return;
+            var shown = line.Contains("\"control_") ? Control(line) : line;
+            if (shown != null) post($"{{\"kind\":\"cli\",\"run\":{from},\"event\":{shown}}}");
+        }
+
+        private string? Control(string line)
+        {
+            JsonObject? message;
+            try
+            {
+                message = JsonNode.Parse(line) as JsonObject;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+            var id = (message?["request_id"] as JsonValue)?.ToString() ?? "";
+            switch (message?["type"]?.ToString())
+            {
+                case "control_request":
+                    if (message["request"] is JsonObject body && body["subtype"]?.ToString() == "can_use_tool" && body["input"] is JsonObject)
+                    {
+                        pending[id] = body;
+                        return line;
+                    }
+                    process?.Send(ClaudeProtocol.Refuse(id, "Not supported by this client."));
+                    return null;
+                case "control_cancel_request":
+                    pending.TryRemove(id, out _);
+                    return line;
+                case "control_response":
+                    if (message["response"] is JsonObject response && response["request_id"]?.ToString().StartsWith("settings-", StringComparison.Ordinal) == true && response["response"] is JsonObject settings)
+                        response["response"] = new JsonObject { ["applied"] = settings["applied"]?.DeepClone() };
+                    return message.ToJsonString();
+                default:
+                    return line;
+            }
+        }
+
+        private void Exited(int from, int code, string error)
+        {
+            if (from != Volatile.Read(ref run)) return;
+            pending.Clear();
+            post(new JsonObject { ["kind"] = "exit", ["run"] = from, ["code"] = code, ["error"] = error }.ToJsonString());
+        }
+
+        private void Answer(JsonElement command)
+        {
+            var id = Text(command, "id") ?? "";
+            if (process == null || !pending.TryRemove(id, out var asked)) return;
+            var message = Text(command, "message");
+            if (!(command.TryGetProperty("allow", out var allow) && allow.ValueKind == JsonValueKind.True))
+            {
+                process.Send(ClaudeProtocol.Deny(id, message ?? "The user said no. Stop and wait for their next message.", message == null));
+                return;
+            }
+            var tool = asked["tool_name"]?.ToString();
+            var input = (JsonObject)asked["input"]!.DeepClone();
+            if (tool == "AskUserQuestion" && command.TryGetProperty("answers", out var answers) && answers.ValueKind == JsonValueKind.Object)
+                input["answers"] = JsonNode.Parse(answers.GetRawText());
+            JsonNode? permissions = null;
+            if (command.TryGetProperty("always", out var always) && always.ValueKind == JsonValueKind.True) permissions = asked["permission_suggestions"];
+            if (tool == "ExitPlanMode" && Text(command, "mode") is { } mode && ClaudeProtocol.Modes.Contains(mode))
+                permissions = new JsonArray(new JsonObject { ["type"] = "setMode", ["mode"] = mode, ["destination"] = "session" });
+            process.Send(ClaudeProtocol.Allow(id, input, permissions));
+        }
+
+        private static IReadOnlyCollection<ImageAttachment> Images(JsonElement command)
+        {
+            if (!command.TryGetProperty("images", out var images) || images.ValueKind != JsonValueKind.Array) return Array.Empty<ImageAttachment>();
+            return images.EnumerateArray()
+                .Where(i => i.ValueKind == JsonValueKind.Object && ImageTypes.Contains(Text(i, "mediaType") ?? "") && Text(i, "data") != null)
+                .Take(MaxImages)
+                .Select(i => new ImageAttachment(Text(i, "mediaType")!, Text(i, "data")!))
+                .ToList();
+        }
+
+        private static string History(string session, IReadOnlyList<string> records)
+        {
+            var first = records.Count;
+            var size = 0;
+            while (first > 0 && size + records[first - 1].Length <= MaxHistory) size += records[--first].Length;
+            return $"{{\"kind\":\"history\",\"id\":{JsonSerializer.Serialize(session)},\"partial\":{(first > 0 ? "true" : "false")},\"records\":[{string.Join(",", records.Skip(first))}]}}";
+        }
+
+        private static JsonNode Item(SessionInfo session) =>
+            new JsonObject { ["id"] = session.Id, ["title"] = session.Title, ["modified"] = new DateTimeOffset(session.Modified).ToUnixTimeMilliseconds() };
+
+        private void Ask(string name, Func<string, string> build) =>
+            process?.Send(build($"{name}-{Interlocked.Increment(ref request)}"));
+
+        private void Background(Func<string, string> work)
+        {
+            var folder = Folder;
+            if (folder == null) return;
+            Task.Run(() =>
+            {
+                try
+                {
+                    post(work(folder));
+                }
+                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+                {
+                    Fail(error.Message);
+                }
+            });
+        }
+
+        private void Fail(string text) => post(new JsonObject { ["kind"] = "error", ["text"] = text }.ToJsonString());
+
+        private static string? Text(JsonElement element, string name) =>
+            element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    }
+}

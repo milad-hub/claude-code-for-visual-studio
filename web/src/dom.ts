@@ -1,0 +1,29 @@
+export type Child = Node | string | null | undefined | false;
+
+interface Props {
+  class?: string;
+  title?: string;
+  label?: string;
+  role?: string;
+  click?: (event: MouseEvent) => void;
+}
+
+export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  if (props.class) el.className = props.class;
+  if (props.title) el.title = props.title;
+  if (props.label) el.setAttribute('aria-label', props.label);
+  if (props.role) el.setAttribute('role', props.role);
+  if (props.click) (el as HTMLElement).addEventListener('click', props.click);
+  if (tag === 'button') (el as HTMLButtonElement).type = 'button';
+  el.append(...children.filter((c): c is Node | string => c !== null && c !== undefined && c !== false));
+  return el;
+}
+
+export function byId<T extends HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing #${id}`);
+  return el as T;
+}
+
+export const timeText = (time: number): string => new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });

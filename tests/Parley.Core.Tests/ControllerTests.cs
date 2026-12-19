@@ -1,0 +1,140 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Parley.Core;
+using Xunit;
+
+public sealed class ControllerTests : IDisposable
+{
+    private const string FakeCli = """
+        @echo off
+        node "%~dp0fake.js" %*
+        """;
+
+    private const string FakeScript = """
+        const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
+        out({ type: 'args', args: process.argv.slice(2) });
+        require('readline').createInterface({ input: process.stdin }).on('line', (line) => {
+          const m = JSON.parse(line);
+          out({ type: 'echo', message: m });
+          if (m.type === 'control_request' && m.request.subtype === 'get_settings') out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { applied: { effort: 'high' }, effective: { env: { TOKEN: 'secret' } } } } });
+          const text = m.type === 'user' ? m.message.content.at(-1).text : '';
+          if (text === 'ask') out({ type: 'control_request', request_id: 'p1', request: { subtype: 'can_use_tool', tool_name: 'Write', input: { file_path: 'a' }, permission_suggestions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] } });
+          if (text === 'hook') out({ type: 'control_request', request_id: 'h1', request: { subtype: 'hook_callback' } });
+          if (text === 'crash') { console.error('boom'); process.exit(2); }
+        });
+        """;
+
+    private readonly string root = Directory.CreateTempSubdirectory("parley-").FullName;
+    private readonly BlockingCollection<JsonNode> messages = [];
+    private readonly ChatController chat;
+
+    public ControllerTests()
+    {
+        File.WriteAllText(Path.Combine(root, "claude.cmd"), FakeCli);
+        File.WriteAllText(Path.Combine(root, "fake.js"), FakeScript);
+        chat = new ChatController(m => messages.Add(JsonNode.Parse(m)!), () => Path.Combine(root, "claude.cmd"), new SessionStore(root)) { Folder = root };
+    }
+
+    public void Dispose()
+    {
+        chat.Dispose();
+        for (var i = 0; i < 40; i++)
+            try
+            {
+                Directory.Delete(root, true);
+                return;
+            }
+            catch (IOException)
+            {
+                Thread.Sleep(100);
+            }
+    }
+
+    private bool Do(string json) => chat.Handle(JsonDocument.Parse(json).RootElement);
+
+    private JsonNode Next(Func<JsonNode, bool> match)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        while (true)
+        {
+            var message = messages.Take(limit.Token);
+            if (match(message)) return message;
+        }
+    }
+
+    private JsonNode Echo(string type) => Next(m => (string?)m["event"]?["type"] == "echo" && (string?)m["event"]!["message"]!["type"] == type)["event"]!["message"]!;
+
+    [Fact]
+    public void StartsWithOptionsAndHidesOtherSettings()
+    {
+        Do("""{"kind":"start","model":"opus","effort":"high","mode":"plan"}""");
+        var args = Next(m => (string?)m["event"]?["type"] == "args")["event"]!["args"]!.ToJsonString();
+        Assert.Contains("\"--model\",\"opus\",\"--effort\",\"high\",\"--permission-mode\",\"plan\"", args);
+        var settings = Next(m => (string?)m["event"]?["type"] == "control_response").ToJsonString();
+        Assert.Contains("\"effort\":\"high\"", settings);
+        Assert.DoesNotContain("secret", settings);
+    }
+
+    [Fact]
+    public void AnswersUseTheRequestTheCliSent()
+    {
+        Do("""{"kind":"start"}""");
+        Do("""{"kind":"send","text":"ask"}""");
+        Next(m => (string?)m["event"]?["type"] == "control_request");
+        Do("""{"kind":"answer","id":"forged","allow":true}""");
+        Do("""{"kind":"answer","id":"p1","allow":true,"always":true,"answers":{"x":"y"},"mode":"auto"}""");
+        var answer = Echo("control_response")["response"]!;
+        Assert.Equal("p1", (string?)answer["request_id"]);
+        Assert.Equal("""{"file_path":"a"}""", answer["response"]!["updatedInput"]!.ToJsonString());
+        Assert.Equal("acceptEdits", (string?)answer["response"]!["updatedPermissions"]![0]!["mode"]);
+    }
+
+    [Fact]
+    public void PlainNoStopsTheTurnAndUnknownRequestsAreRefused()
+    {
+        Do("""{"kind":"start"}""");
+        Do("""{"kind":"send","text":"ask"}""");
+        Next(m => (string?)m["event"]?["type"] == "control_request");
+        Do("""{"kind":"answer","id":"p1","allow":false}""");
+        var answer = Echo("control_response")["response"]!["response"]!;
+        Assert.Equal("deny", (string?)answer["behavior"]);
+        Assert.True((bool?)answer["interrupt"]);
+        Do("""{"kind":"send","text":"hook"}""");
+        Assert.Equal("error", (string?)Echo("control_response")["response"]!["subtype"]);
+    }
+
+    [Fact]
+    public void ReportsACrashOnceAndCanStartAgain()
+    {
+        Do("""{"kind":"start"}""");
+        Do("""{"kind":"send","text":"crash"}""");
+        Assert.Equal("boom", (string?)Next(m => (string?)m["kind"] == "exit")["error"]);
+        Do("""{"kind":"start"}""");
+        Next(m => (string?)m["event"]?["type"] == "args");
+        Assert.DoesNotContain(messages, m => (string?)m["kind"] == "exit");
+    }
+
+    [Fact]
+    public void RejectsBadValuesAndUnknownCommands()
+    {
+        Assert.True(Do("""{"kind":"start","model":"x & calc"}"""));
+        Assert.Equal("error", (string?)Next(_ => true)["kind"]);
+        Assert.False(Do("""{"kind":"deleteEverything"}"""));
+        Assert.False(Do("[]"));
+    }
+
+    [Fact]
+    public void FindsFilesAndResolvesOnlyLocalOnes()
+    {
+        Directory.CreateDirectory(Path.Combine(root, "src"));
+        Directory.CreateDirectory(Path.Combine(root, "bin"));
+        File.WriteAllText(Path.Combine(root, "src", "Order.cs"), "");
+        File.WriteAllText(Path.Combine(root, "bin", "Order.dll"), "");
+        Assert.Equal(["src/Order.cs"], new ProjectFiles().Find(root, "order"));
+        Assert.Equal(Path.Combine(root, "src", "Order.cs"), ProjectFiles.Resolve(root, "src/Order.cs"));
+        Assert.Null(ProjectFiles.Resolve(root, "src/Missing.cs"));
+        Assert.Null(ProjectFiles.Resolve(root, @"\\server\share\file.txt"));
+        Assert.Null(ProjectFiles.Resolve(root, "//server/share/file.txt"));
+    }
+}

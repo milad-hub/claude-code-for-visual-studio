@@ -1,0 +1,334 @@
+import { isBookmarked, toggleBookmark } from './bookmarks.ts';
+import { h, timeText } from './dom.ts';
+import type { CliEvent, Image } from './host.ts';
+import { icon } from './icons.ts';
+import { copyText, openTarget, renderMarkdown } from './markdown.ts';
+import { block, changeCount, diff, hunksOf, resultText, summarize } from './tools.ts';
+
+interface ToolRow { el: HTMLElement; head: HTMLButtonElement; count: HTMLElement; detail: HTMLElement; name: string; input: CliEvent; output?: string; result?: CliEvent }
+interface TextRow { el: HTMLElement; text: string; id: string }
+interface Stream { kind: string; text: string; row?: TextRow; step?: HTMLElement; started: number; tool?: string }
+
+const hiddenTools = new Set(['ToolSearch']);
+const interruptions = /^\[Request interrupted by user/;
+
+export class Transcript {
+  readonly el = h('div', { class: 'transcript' });
+  private turn: HTMLElement | null = null;
+  private body: HTMLElement | null = null;
+  private tools = new Map<string, ToolRow>();
+  private streams = new Map<number, Stream>();
+  private lastText: TextRow | null = null;
+  private streamMessage = '';
+  private redraw = 0;
+  private dirty = new Set<Stream>();
+
+  constructor(private readonly session: () => { id: string; title: string }) {}
+
+  get empty(): boolean {
+    return !this.el.firstChild;
+  }
+
+  clear(): void {
+    cancelAnimationFrame(this.redraw);
+    this.redraw = 0;
+    this.dirty.clear();
+    this.el.replaceChildren();
+    this.turn = this.body = null;
+    this.tools.clear();
+    this.streams.clear();
+    this.lastText = null;
+  }
+
+  addUser(text: string, images: Image[] = [], measure = true): void {
+    this.closeTurn();
+    const content = h('div', { class: 'bubble-text' }, text);
+    const toggle = h('button', { class: 'ghost bubble-toggle', label: 'Show the whole message', click: () => bubble.classList.toggle('open') }, icon('down'));
+    const bubble = h(
+      'div',
+      { class: 'bubble' },
+      images.length > 0 && h('div', { class: 'bubble-images' }, ...images.map((image) => picture(image))),
+      text.length > 0 && content,
+      toggle,
+    );
+    this.body = h('div', { class: 'turn-body' });
+    this.turn = h('section', { class: 'turn' }, h('div', { class: 'bubble-row' }, bubble), this.body);
+    this.el.append(this.turn);
+    if (measure) markLong(bubble);
+  }
+
+  load(records: CliEvent[]): void {
+    this.clear();
+    for (const record of records) {
+      if (record.type === 'assistant') this.assistant(record);
+      else this.historyUser(record);
+    }
+    this.closeTurn();
+    const long = [...this.el.querySelectorAll<HTMLElement>('.bubble')].filter(isLong);
+    long.forEach((bubble) => bubble.classList.add('long'));
+  }
+
+  handle(event: CliEvent): void {
+    if (event.parent_tool_use_id) return;
+    if (event.type === 'stream_event') this.stream(event.event);
+    else if (event.type === 'assistant') this.assistant(event);
+    else if (event.type === 'user') this.results(event);
+    else if (event.type === 'system' && event.subtype === 'compact_boundary') this.note('Conversation compacted');
+  }
+
+  finish(time = Date.now()): void {
+    this.flush();
+    for (const open of this.streams.values()) open.step?.replaceWith(this.thinkingRow('Thought', open.text, false));
+    this.streams.clear();
+    for (const tool of this.tools.values()) if (tool.output === undefined) tool.el.classList.remove('running');
+    this.closeTurn(time);
+  }
+
+  note(text: string, error = false): void {
+    this.place(h('div', { class: error ? 'note error' : 'note' }, text));
+  }
+
+  asText(): string {
+    return [...this.el.querySelectorAll<HTMLElement>('.bubble-text, .answer')]
+      .map((el) => (el.classList.contains('bubble-text') ? `## You\n\n${el.textContent}` : `## Answer\n\n${el.dataset.source ?? ''}`))
+      .join('\n\n');
+  }
+
+  reveal(id: string): boolean {
+    const target = [...this.el.querySelectorAll<HTMLElement>('.answer')].find((el) => el.dataset.id === id);
+    target?.scrollIntoView({ block: 'center' });
+    target?.animate([{ background: 'var(--selected)' }, { background: 'transparent' }], 1400);
+    return !!target;
+  }
+
+  private historyUser(record: CliEvent): void {
+    const content = record.message?.content;
+    if (record.isCompactSummary) {
+      this.note('Conversation compacted');
+      return;
+    }
+    if (Array.isArray(content) && content.some((part) => part.type === 'tool_result')) {
+      this.results(record);
+      return;
+    }
+    const parts: CliEvent[] = typeof content === 'string' ? [{ type: 'text', text: content }] : (content ?? []);
+    const raw = parts.filter((p) => p.type === 'text').map((p) => p.text as string).join('\n');
+    if (interruptions.test(raw)) {
+      this.note('Stopped');
+      return;
+    }
+    const text = cleanPrompt(raw);
+    const images = parts.filter((p) => p.type === 'image' && p.source?.type === 'base64').map((p) => ({ mediaType: p.source.media_type, data: p.source.data }));
+    if (text || images.length) this.addUser(text, images, false);
+  }
+
+  private results(event: CliEvent): void {
+    const content = event.message?.content;
+    if (!Array.isArray(content)) return;
+    for (const part of content) {
+      if (part.type === 'text' && interruptions.test(part.text)) this.note('Stopped');
+      if (part.type !== 'tool_result') continue;
+      const row = this.tools.get(part.tool_use_id);
+      if (!row) continue;
+      row.output = resultText(part.content);
+      row.result = event.tool_use_result ?? event.toolUseResult;
+      row.el.classList.remove('running');
+      row.el.classList.add(part.is_error ? 'failed' : 'done');
+      this.describe(row, !!part.is_error);
+    }
+  }
+
+  private assistant(event: CliEvent): void {
+    const id: string = event.uuid ?? event.message?.id ?? '';
+    const time = event.timestamp ? Date.parse(event.timestamp) : undefined;
+    for (const part of event.message?.content ?? []) {
+      if (part.type === 'text') this.completeText(part.text, id, time);
+      else if (part.type === 'tool_use') this.tool(part.id, part.name, part.input ?? {});
+      else if (part.type === 'thinking') this.completeThinking(part.thinking);
+    }
+  }
+
+  private completeText(text: string, id: string, time?: number): void {
+    const open = [...this.streams.entries()].find(([, s]) => s.kind === 'text');
+    if (open) {
+      this.streams.delete(open[0]);
+      this.dirty.delete(open[1]);
+    }
+    if (!text.trim()) return;
+    const row = open?.[1].row ?? this.textRow();
+    row.text = text;
+    row.id = id;
+    row.el.dataset.id = id;
+    if (time) row.el.dataset.time = String(time);
+    draw(row);
+  }
+
+  private completeThinking(text: string): void {
+    const open = [...this.streams.entries()].find(([, s]) => s.kind === 'thinking');
+    if (!open) {
+      if (text) this.thinkingRow('Thought', text);
+      return;
+    }
+    this.streams.delete(open[0]);
+    const seconds = Math.max(1, Math.round((Date.now() - open[1].started) / 1000));
+    open[1].step?.replaceWith(this.thinkingRow(`Thought for ${seconds}s`, text || open[1].text, false));
+  }
+
+  private stream(event: CliEvent): void {
+    if (event.type === 'message_start') {
+      this.streamMessage = event.message?.id ?? '';
+      this.streams.clear();
+    } else if (event.type === 'content_block_start') {
+      const started: Stream = { kind: event.content_block.type, text: '', started: Date.now() };
+      if (started.kind === 'text') started.row = this.textRow();
+      if (started.kind === 'thinking') started.step = this.thinkingRow('Thinking…', '');
+      if (started.kind === 'tool_use') this.tool(event.content_block.id, event.content_block.name, {});
+      this.streams.set(event.index, started);
+    } else if (event.type === 'content_block_delta') {
+      const open = this.streams.get(event.index);
+      if (!open) return;
+      open.text += event.delta.text ?? event.delta.thinking ?? '';
+      if (open.row) {
+        this.dirty.add(open);
+        this.redraw ||= requestAnimationFrame(() => setTimeout(() => this.flush(), 60));
+      }
+    }
+  }
+
+  private flush(): void {
+    this.redraw = 0;
+    for (const open of this.dirty) {
+      open.row!.text = open.text;
+      draw(open.row!);
+    }
+    this.dirty.clear();
+    this.el.dispatchEvent(new Event('grow', { bubbles: true }));
+  }
+
+  private textRow(): TextRow {
+    const row = { el: h('div', { class: 'answer md' }), text: '', id: this.streamMessage };
+    this.place(row.el);
+    this.lastText = row;
+    return row;
+  }
+
+  private thinkingRow(label: string, text: string, place = true): HTMLElement {
+    const detail = h('div', { class: 'detail thinking-text' });
+    const row = h('div', { class: 'step thinking' });
+    const head = h('button', { class: 'step-head', click: () => row.classList.toggle('open') }, h('span', {}, label));
+    head.disabled = !text;
+    if (text) detail.append(renderMarkdown(text));
+    row.append(head, detail);
+    if (place) this.place(row);
+    return row;
+  }
+
+  private tool(id: string, name: string, input: CliEvent): void {
+    if (hiddenTools.has(name)) return;
+    let row = this.tools.get(id);
+    if (!row) {
+      const el = h('div', { class: 'step tool running' });
+      const count = h('span', { class: 'count' });
+      const head = h('button', { class: 'step-head' });
+      const detail = h('div', { class: 'detail' });
+      row = { el, head, count, detail, name, input };
+      const created = row;
+      head.addEventListener('click', () => {
+        if (el.classList.toggle('open')) this.fill(created);
+      });
+      el.append(head, detail);
+      this.tools.set(id, row);
+      this.place(el);
+    }
+    row.input = input;
+    this.describe(row);
+  }
+
+  private describe(row: ToolRow, failed = false): void {
+    const summary = summarize(row.name, row.input);
+    const label = summary.path
+      ? h('a', { class: 'file', title: summary.path, click: (event) => (event.stopPropagation(), event.preventDefault(), openTarget(summary.path!)) }, summary.text)
+      : h('strong', {}, summary.text);
+    row.head.replaceChildren(h('span', { class: 'step-title' }, h('span', { class: 'tool-name' }, summary.name), ' ', label), row.count);
+    const hunks = hunksOf(row.name, row.input, row.result);
+    const parts: (string | Node)[] = [];
+    if (failed) parts.push(h('span', { class: 'removed' }, 'Failed'));
+    else if (hunks.length) {
+      const { added, removed } = changeCount(hunks);
+      if (added) parts.push(h('span', { class: 'added' }, `+${added}`));
+      if (removed) parts.push(h('span', { class: 'removed' }, `−${removed}`));
+    } else if (row.output !== undefined) {
+      const lines = row.output ? row.output.replace(/\n$/, '').split('\n').length : 0;
+      parts.push(lines === 1 ? '1 line' : `${lines} lines`);
+    }
+    row.count.replaceChildren(...parts, icon('right', 12));
+    if (row.el.classList.contains('open')) this.fill(row);
+  }
+
+  private fill(row: ToolRow): void {
+    const hunks = hunksOf(row.name, row.input, row.result);
+    const command = typeof row.input.command === 'string' ? row.input.command : '';
+    const failed = row.el.classList.contains('failed');
+    row.detail.replaceChildren(
+      ...(hunks.length ? [diff(hunks)] : [block('IN', command || JSON.stringify(row.input, null, 2))]),
+      ...(row.output !== undefined && (!hunks.length || failed) ? [block('OUT', row.output || '(no output)')] : []),
+    );
+  }
+
+  private place(el: HTMLElement): void {
+    if (!this.body) {
+      this.body = h('div', { class: 'turn-body' });
+      this.turn = h('section', { class: 'turn' }, this.body);
+      this.el.append(this.turn);
+    }
+    if (this.lastText) this.lastText.el.classList.add('step');
+    this.lastText = null;
+    this.body.append(el);
+  }
+
+  private closeTurn(time?: number): void {
+    const row = this.lastText;
+    this.lastText = null;
+    if (!row?.text || !this.body) return;
+    const at = Number(row.el.dataset.time) || time;
+    const copy = h('button', { class: 'ghost', label: 'Copy response', title: 'Copy response', click: () => copyText(row.text, copy) }, icon('copy', 14));
+    const save = h('button', { class: 'ghost', label: 'Bookmark response', title: 'Bookmark response', click: () => mark(this.bookmark(row)) }, icon('bookmark', 14));
+    const mark = (on: boolean): void => void save.classList.toggle('on', on);
+    mark(isBookmarked(row.id));
+    this.body.append(h('div', { class: 'footer' }, copy, save, h('span', { class: 'time' }, at ? timeText(at) : '')));
+  }
+
+  private bookmark(row: TextRow): boolean {
+    const { id, title } = this.session();
+    return toggleBookmark({ id: row.id, session: id, title, text: row.text.slice(0, 300), time: Date.now() });
+  }
+}
+
+function isLong(bubble: HTMLElement): boolean {
+  const text = bubble.querySelector('.bubble-text');
+  return !!text && text.scrollHeight > text.clientHeight + 1;
+}
+
+function markLong(bubble: HTMLElement): void {
+  bubble.classList.toggle('long', isLong(bubble));
+}
+
+function draw(row: TextRow): void {
+  row.el.dataset.source = row.text;
+  row.el.replaceChildren(renderMarkdown(row.text));
+}
+
+export function picture(image: Image): HTMLImageElement {
+  const el = h('img');
+  el.src = `data:${image.mediaType};base64,${image.data}`;
+  el.alt = 'Attached image';
+  return el;
+}
+
+export function cleanPrompt(raw: string): string {
+  const command = /<command-name>(.*?)<\/command-name>/s.exec(raw)?.[1]?.trim();
+  if (command) return `${command} ${/<command-args>(.*?)<\/command-args>/s.exec(raw)?.[1] ?? ''}`.trim();
+  return raw
+    .replace(/<(system-reminder|ide_selection|ide_opened_file|ide_diagnostics|local-command-stdout|local-command-stderr|local-command-caveat|task-notification)>.*?<\/\1>/gs, '')
+    .trim();
+}

@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 
-namespace AgentSession.Core
+namespace Parley.Core
 {
     public sealed class FolderTrust
     {
@@ -13,7 +13,7 @@ namespace AgentSession.Core
         public FolderTrust(string? accountFile = null, string? ownFile = null)
         {
             this.accountFile = accountFile ?? DefaultAccountFile();
-            this.ownFile = ownFile ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AgentSession", "trusted-folders.txt");
+            this.ownFile = ownFile ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Parley", "trusted-folders.txt");
         }
 
         public bool IsTrusted(string folder) => TrustedByClaude(folder) || TrustedHere(folder);

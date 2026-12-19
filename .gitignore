@@ -5,4 +5,4 @@ node_modules/
 artifacts/
 tmp/
 *.user
-src/AgentSession.VisualStudio/web/
+src/Parley.VisualStudio/web/

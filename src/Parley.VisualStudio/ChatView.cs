@@ -1,0 +1,294 @@
+using System;
+using System.Collections.Concurrent;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Windows.Controls;
+using Microsoft.VisualStudio;
+using Microsoft.VisualStudio.PlatformUI;
+using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Events;
+using Microsoft.VisualStudio.Shell.Interop;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+using Microsoft.Win32;
+using Parley.Core;
+using Task = System.Threading.Tasks.Task;
+
+namespace Parley.VisualStudio
+{
+    internal sealed class ChatView : Grid, IDisposable
+    {
+        private const string Origin = "https://parley.invalid/";
+        private const int MaxImage = 5 * 1024 * 1024;
+        private readonly WebView2CompositionControl web = new WebView2CompositionControl();
+        private readonly ConcurrentQueue<string> outgoing = new ConcurrentQueue<string>();
+        private readonly FolderTrust trust = new FolderTrust();
+        private readonly ChatController chat;
+        private string? chosen;
+        private int sending;
+        private bool disposed;
+
+        public ChatView()
+        {
+            chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore());
+            web.PreviewKeyDown += ShortcutRouter.Offer;
+            Children.Add(web);
+            ThreadHelper.JoinableTaskFactory.RunAsync(StartAsync).FileAndForget("parley/start");
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            SolutionEvents.OnAfterOpenSolution -= SolutionChanged;
+            SolutionEvents.OnAfterCloseSolution -= SolutionChanged;
+            SolutionEvents.OnAfterOpenFolder -= SolutionChanged;
+            SolutionEvents.OnAfterCloseFolder -= SolutionChanged;
+            VSColorTheme.ThemeChanged -= ThemeChanged;
+            chat.Dispose();
+            web.Dispose();
+        }
+
+        public void FocusInput()
+        {
+            web.Focus();
+            if (web.CoreWebView2 != null) Post("{\"kind\":\"focus\"}");
+        }
+
+        private async Task StartAsync()
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            web.DefaultBackgroundColor = VSColorTheme.GetThemedColor(EnvironmentColors.ToolWindowBackgroundColorKey);
+            var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Parley", "WebView2");
+            await web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, data));
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (disposed) return;
+            var core = web.CoreWebView2;
+            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            core.Settings.AreHostObjectsAllowed = false;
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.IsGeneralAutofillEnabled = false;
+            core.Settings.IsPasswordAutosaveEnabled = false;
+            core.NavigationStarting += (_, e) => e.Cancel = !e.Uri.StartsWith(Origin, StringComparison.Ordinal);
+            core.NewWindowRequested += (_, e) => e.Handled = true;
+            core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+            core.WebMessageReceived += Received;
+            core.SetVirtualHostNameToFolderMapping("parley.invalid", Path.Combine(Path.GetDirectoryName(typeof(ChatView).Assembly.Location)!, "web"), CoreWebView2HostResourceAccessKind.Deny);
+            SolutionEvents.OnAfterOpenSolution += SolutionChanged;
+            SolutionEvents.OnAfterCloseSolution += SolutionChanged;
+            SolutionEvents.OnAfterOpenFolder += SolutionChanged;
+            SolutionEvents.OnAfterCloseFolder += SolutionChanged;
+            VSColorTheme.ThemeChanged += ThemeChanged;
+            core.Navigate(Origin + "index.html");
+        }
+
+        private void Received(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (!e.Source.StartsWith(Origin, StringComparison.Ordinal)) return;
+            using (var document = JsonDocument.Parse(e.WebMessageAsJson))
+            {
+                var command = document.RootElement;
+                if (chat.Handle(command)) return;
+                switch (Text(command, "kind"))
+                {
+                    case "ready":
+                        SendTheme();
+                        SendState();
+                        break;
+                    case "trust":
+                        if (chat.Folder != null) trust.Trust(chat.Folder);
+                        SendState();
+                        break;
+                    case "chooseFolder":
+                        ChooseFolder();
+                        break;
+                    case "attach":
+                        Attach();
+                        break;
+                    case "dictate":
+                        Dictation.Start();
+                        break;
+                    case "openFile":
+                        OpenFile(Text(command, "path") ?? "", command.TryGetProperty("line", out var line) && line.TryGetInt32(out var number) ? number : 0);
+                        break;
+                    case "openLink":
+                        OpenLink(Text(command, "url") ?? "");
+                        break;
+                }
+            }
+        }
+
+        private void Post(string message)
+        {
+            outgoing.Enqueue(message);
+            if (Interlocked.Exchange(ref sending, 1) == 0) ThreadHelper.JoinableTaskFactory.RunAsync(FlushAsync).FileAndForget("parley/post");
+        }
+
+        private async Task FlushAsync()
+        {
+            while (true)
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(alwaysYield: true);
+                var slice = Stopwatch.StartNew();
+                while (slice.ElapsedMilliseconds < 15 && outgoing.TryDequeue(out var message)) Deliver(message);
+                if (outgoing.IsEmpty)
+                {
+                    Interlocked.Exchange(ref sending, 0);
+                    if (outgoing.IsEmpty || Interlocked.Exchange(ref sending, 1) != 0) return;
+                }
+                await Task.Delay(5);
+            }
+        }
+
+        private void Deliver(string message)
+        {
+            if (disposed) return;
+            try
+            {
+                web.CoreWebView2.PostWebMessageAsJson(message);
+            }
+            catch (ArgumentException)
+            {
+            }
+        }
+
+        private void Send(JsonObject message) => Post(message.ToJsonString());
+
+        private void SendState()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            chat.Folder = chosen ?? SolutionFolder();
+            Send(new JsonObject
+            {
+                ["kind"] = "state",
+                ["folder"] = chat.Folder,
+                ["trusted"] = chat.Folder != null && trust.IsTrusted(chat.Folder),
+                ["installed"] = ClaudeLocator.Find() != null,
+            });
+        }
+
+        private void SendTheme()
+        {
+            var background = VSColorTheme.GetThemedColor(EnvironmentColors.ToolWindowBackgroundColorKey);
+            web.DefaultBackgroundColor = background;
+            Send(new JsonObject
+            {
+                ["kind"] = "theme",
+                ["background"] = Hex(background),
+                ["text"] = Hex(VSColorTheme.GetThemedColor(EnvironmentColors.ToolWindowTextColorKey)),
+                ["link"] = Hex(VSColorTheme.GetThemedColor(EnvironmentColors.PanelHyperlinkColorKey)),
+                ["dark"] = background.GetBrightness() < 0.5,
+            });
+        }
+
+        private static string Hex(System.Drawing.Color color) => $"#{color.R:x2}{color.G:x2}{color.B:x2}";
+
+        private void ThemeChanged(ThemeChangedEventArgs e) => SendTheme();
+
+        private void SolutionChanged(object sender, EventArgs e)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            chosen = null;
+            Send(new JsonObject { ["kind"] = "folderChanged", ["folder"] = SolutionFolder() });
+        }
+
+        private static string? SolutionFolder()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (!(Package.GetGlobalService(typeof(SVsSolution)) is IVsSolution solution)) return null;
+            return ErrorHandler.Succeeded(solution.GetSolutionInfo(out var folder, out _, out _)) && Directory.Exists(folder) ? Path.GetFullPath(folder).TrimEnd('\\') : null;
+        }
+
+        private void ChooseFolder()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            using (var dialog = new System.Windows.Forms.FolderBrowserDialog { SelectedPath = chat.Folder ?? "", Description = "Choose the folder for this chat" })
+                if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                {
+                    chosen = dialog.SelectedPath;
+                    SendState();
+                }
+        }
+
+        private void Attach()
+        {
+            var dialog = new OpenFileDialog { Multiselect = true, InitialDirectory = chat.Folder ?? "" };
+            if (dialog.ShowDialog() != true) return;
+            var mentions = new JsonArray();
+            var images = new JsonArray();
+            try
+            {
+                foreach (var file in dialog.FileNames)
+                    if (ImageType(file) is { } type && new FileInfo(file).Length <= MaxImage)
+                        images.Add(new JsonObject { ["mediaType"] = type, ["data"] = Convert.ToBase64String(File.ReadAllBytes(file)) });
+                    else
+                        mentions.Add(chat.Folder != null && file.StartsWith(chat.Folder + "\\", StringComparison.OrdinalIgnoreCase) ? file.Substring(chat.Folder.Length + 1).Replace('\\', '/') : file);
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                SendError(error.Message);
+            }
+            Send(new JsonObject { ["kind"] = "attached", ["mentions"] = mentions, ["images"] = images });
+        }
+
+        private static string? ImageType(string file)
+        {
+            switch (Path.GetExtension(file).ToLowerInvariant())
+            {
+                case ".png": return "image/png";
+                case ".jpg":
+                case ".jpeg": return "image/jpeg";
+                case ".gif": return "image/gif";
+                case ".webp": return "image/webp";
+                default: return null;
+            }
+        }
+
+        private void OpenFile(string path, int line)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var file = ProjectFiles.Resolve(chat.Folder, path);
+            if (file == null)
+            {
+                SendError($"File not found: {path}");
+                return;
+            }
+            try
+            {
+                VsShellUtilities.OpenDocument(ServiceProvider.GlobalProvider, file, VSConstants.LOGVIEWID_TextView, out _, out _, out _, out var view);
+                if (line <= 0 || view == null) return;
+                view.SetCaretPos(line - 1, 0);
+                view.CenterLines(line - 1, 1);
+            }
+            catch (COMException error)
+            {
+                SendError($"Could not open {path}. {error.Message}");
+            }
+        }
+
+        private void OpenLink(string url)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || !new[] { "http", "https", "mailto" }.Contains(uri.Scheme)) return;
+            try
+            {
+                Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+            }
+            catch (Win32Exception error)
+            {
+                SendError(error.Message);
+            }
+        }
+
+        private void SendError(string text) => Send(new JsonObject { ["kind"] = "error", ["text"] = text });
+
+        private static string? Text(JsonElement element, string name) =>
+            element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    }
+}
