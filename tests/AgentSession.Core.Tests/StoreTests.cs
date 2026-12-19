@@ -1,0 +1,79 @@
+using AgentSession.Core;
+using Xunit;
+
+public sealed class StoreTests : IDisposable
+{
+    private const string Id = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";
+    private readonly string root = Directory.CreateTempSubdirectory("agent-session-").FullName;
+
+    public void Dispose() => Directory.Delete(root, true);
+
+    private string Project(string folder)
+    {
+        var path = Path.Combine(root, "projects", SessionStore.EncodeFolder(folder));
+        Directory.CreateDirectory(path);
+        return path;
+    }
+
+    [Fact]
+    public void ListsSessionsNewestFirstAndSkipsOtherFiles()
+    {
+        var project = Project(@"C:\work\app");
+        var older = "11111111-1111-1111-1111-111111111111";
+        File.WriteAllText(Path.Combine(project, Id + ".jsonl"), "{\"type\":\"ai-title\",\"aiTitle\":\"Auto\"}\n{\"type\":\"custom-title\",\"customTitle\":\"Mine\"}\nbroken {\n");
+        File.WriteAllText(Path.Combine(project, older + ".jsonl"), "{\"type\":\"last-prompt\",\"lastPrompt\":\"fix it\"}\n");
+        File.WriteAllText(Path.Combine(project, "notes.jsonl"), "{\"type\":\"ai-title\",\"aiTitle\":\"x\"}");
+        File.SetLastWriteTimeUtc(Path.Combine(project, older + ".jsonl"), DateTime.UtcNow.AddDays(-1));
+        Assert.Equal(new[] { "Mine", "fix it" }, new SessionStore(root).List(@"C:\work\app\").Select(s => s.Title));
+    }
+
+    [Fact]
+    public void FindsTitlesAtTheEndOfLargeFiles()
+    {
+        var file = Path.Combine(Project(@"C:\big"), Id + ".jsonl");
+        File.WriteAllText(file, string.Concat(Enumerable.Repeat("{\"type\":\"user\",\"pad\":\"" + new string('x', 1000) + "\"}\n", 1500)) + "{\"type\":\"custom-title\",\"customTitle\":\"End\"}\n");
+        Assert.Equal("End", Assert.Single(new SessionStore(root).List(@"C:\big")).Title);
+    }
+
+    [Fact]
+    public void TranscriptFollowsTheLastBranchOnly()
+    {
+        var lines = new[]
+        {
+            "{\"type\":\"user\",\"uuid\":\"a\",\"parentUuid\":null}",
+            "{\"type\":\"assistant\",\"uuid\":\"b\",\"parentUuid\":\"a\"}",
+            "{\"type\":\"assistant\",\"uuid\":\"rewound\",\"parentUuid\":\"a\"}",
+            "{\"type\":\"system\",\"uuid\":\"s\",\"parentUuid\":null,\"logicalParentUuid\":\"b\"}",
+            "{\"type\":\"user\",\"uuid\":\"meta\",\"parentUuid\":\"s\",\"isMeta\":true}",
+            "{\"type\":\"user\",\"uuid\":\"c\",\"parentUuid\":\"meta\"}",
+            "{\"type\":\"user\",\"uuid\":\"side\",\"parentUuid\":\"c\",\"isSidechain\":true}",
+        };
+        File.WriteAllLines(Path.Combine(Project(@"C:\t"), Id + ".jsonl"), lines);
+        Assert.Equal(new[] { lines[0], lines[1], lines[5] }, new SessionStore(root).Transcript(@"C:\t", Id));
+        Assert.Empty(new SessionStore(root).Transcript(@"C:\t", "..\\..\\secret"));
+    }
+
+    [Fact]
+    public void TrustComesFromClaudeOrFromTheUser()
+    {
+        var account = Path.Combine(root, ".claude.json");
+        var own = Path.Combine(root, "own", "trusted.txt");
+        File.WriteAllText(account, "{\"projects\":{\"C:/known\":{\"hasTrustDialogAccepted\":true},\"C:/refused\":{\"hasTrustDialogAccepted\":false}}}");
+        var trust = new FolderTrust(account, own);
+        Assert.True(trust.IsTrusted(@"c:\Known\"));
+        Assert.False(trust.IsTrusted(@"C:\refused"));
+        Assert.False(trust.IsTrusted(@"C:\known\child"));
+        trust.Trust(@"C:\refused");
+        Assert.True(new FolderTrust(account, own).IsTrusted(@"C:\refused"));
+        Assert.False(new FolderTrust(Path.Combine(root, "missing"), Path.Combine(root, "none")).IsTrusted(@"C:\known"));
+    }
+
+    [Fact]
+    public void LocatorPrefersTheNativeInstall()
+    {
+        var npm = @"C:\Users\u\AppData\Roaming\npm\claude.cmd";
+        Assert.Equal(npm, ClaudeLocator.Find(@"C:\a;bad|path;relative", @"C:\Users\u", @"C:\Users\u\AppData\Roaming", f => f == npm));
+        Assert.Equal(@"C:\Users\u\.local\bin\claude.exe", ClaudeLocator.Find("", @"C:\Users\u", @"C:\x", _ => true));
+        Assert.Null(ClaudeLocator.Find("", @"C:\Users\u", @"C:\x", _ => false));
+    }
+}

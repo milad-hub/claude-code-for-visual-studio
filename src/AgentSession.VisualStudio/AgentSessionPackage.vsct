@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <Extern href="stdidcmd.h" />
+  <Extern href="vsshlids.h" />
+  <Include href="KnownImageIds.vsct" />
+  <Commands package="guidPackage">
+    <Groups>
+      <Group guid="guidCommands" id="ViewGroup" priority="0x0700">
+        <Parent guid="guidSHLMainMenu" id="IDG_VS_WNDO_OTRWNDWSEXPLORERS" />
+      </Group>
+    </Groups>
+    <Buttons>
+      <Button guid="guidCommands" id="OpenChat" priority="0x0100" type="Button">
+        <Parent guid="guidCommands" id="ViewGroup" />
+        <Icon guid="ImageCatalogGuid" id="Comment" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Agent Session</ButtonText>
+          <CommandName>AgentSession.Open</CommandName>
+          <LocCanonicalName>AgentSession.Open</LocCanonicalName>
+        </Strings>
+      </Button>
+    </Buttons>
+  </Commands>
+  <KeyBindings>
+    <KeyBinding guid="guidCommands" id="OpenChat" editor="guidVSStd97" key1="K" mod1="Control Alt" key2="A" mod2="Control Alt" />
+  </KeyBindings>
+  <Symbols>
+    <GuidSymbol name="guidPackage" value="{8E2F3F7A-5C43-4D0B-9C57-0E9A4D5B1C21}" />
+    <GuidSymbol name="guidCommands" value="{D1B6A7C2-2F0E-4E55-8E0E-6B5B0B7C3A42}">
+      <IDSymbol name="ViewGroup" value="0x1020" />
+      <IDSymbol name="OpenChat" value="0x0100" />
+    </GuidSymbol>
+  </Symbols>
+</CommandTable>

@@ -1,0 +1,123 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+
+namespace AgentSession.Core
+{
+    public sealed class ImageAttachment
+    {
+        public ImageAttachment(string mediaType, string base64)
+        {
+            MediaType = mediaType;
+            Base64 = base64;
+        }
+
+        public string MediaType { get; }
+        public string Base64 { get; }
+    }
+
+    public sealed class StartOptions
+    {
+        public string? ResumeId { get; set; }
+        public string? Model { get; set; }
+        public string? Effort { get; set; }
+        public string? Mode { get; set; }
+    }
+
+    public static class ClaudeProtocol
+    {
+        public static readonly IReadOnlyCollection<string> Modes = new[] { "manual", "default", "acceptEdits", "plan", "auto" };
+        public static readonly IReadOnlyCollection<string> Efforts = new[] { "low", "medium", "high", "xhigh", "max" };
+
+        public static string Arguments(StartOptions options)
+        {
+            var args = new List<string>
+            {
+                "-p",
+                "--input-format", "stream-json",
+                "--output-format", "stream-json",
+                "--verbose",
+                "--include-partial-messages",
+                "--permission-prompt-tool", "stdio",
+            };
+            if (options.ResumeId != null) args.AddRange(new[] { "--resume", Checked(options.ResumeId, SessionStore.IsSessionId) });
+            if (options.Model != null) args.AddRange(new[] { "--model", Checked(options.Model, IsModelName) });
+            if (options.Effort != null) args.AddRange(new[] { "--effort", Checked(options.Effort, Efforts.Contains) });
+            if (options.Mode != null) args.AddRange(new[] { "--permission-mode", Checked(options.Mode, Modes.Contains) });
+            return string.Join(" ", args);
+        }
+
+        public static bool IsModelName(string value) =>
+            value.Length > 0 && value.Length <= 100 && value[0] != '-'
+            && value.All(c => (c < 128 && char.IsLetterOrDigit(c)) || "-._:/[]@".IndexOf(c) >= 0);
+
+        public static string User(string text, IReadOnlyCollection<ImageAttachment>? images = null)
+        {
+            var content = new JsonArray();
+            foreach (var image in images ?? Array.Empty<ImageAttachment>())
+                content.Add(new JsonObject
+                {
+                    ["type"] = "image",
+                    ["source"] = new JsonObject { ["type"] = "base64", ["media_type"] = image.MediaType, ["data"] = image.Base64 },
+                });
+            if (text.Length > 0) content.Add(new JsonObject { ["type"] = "text", ["text"] = text });
+            return new JsonObject
+            {
+                ["type"] = "user",
+                ["message"] = new JsonObject { ["role"] = "user", ["content"] = content },
+            }.ToJsonString();
+        }
+
+        public static string Initialize(string id) => Control(id, "initialize");
+
+        public static string Interrupt(string id) => Control(id, "interrupt");
+
+        public static string Usage(string id) => Control(id, "get_usage");
+
+        public static string Context(string id) => Control(id, "get_context_usage");
+
+        public static string SetModel(string id, string? model) =>
+            Control(id, "set_model", "model", model == null ? null : Checked(model, IsModelName));
+
+        public static string SetMode(string id, string mode) =>
+            Control(id, "set_permission_mode", "mode", Checked(mode, Modes.Contains));
+
+        public static string SetEffort(string id, string effort) =>
+            Control(id, "apply_flag_settings", "settings", new JsonObject { ["effortLevel"] = Checked(effort, Efforts.Contains) });
+
+        public static string SetFastMode(string id, bool on) =>
+            Control(id, "apply_flag_settings", "settings", new JsonObject { ["fastMode"] = on });
+
+        public static string Allow(string requestId, JsonNode input, JsonNode? permissions)
+        {
+            var answer = new JsonObject { ["behavior"] = "allow", ["updatedInput"] = input.DeepClone() };
+            if (permissions != null) answer["updatedPermissions"] = permissions.DeepClone();
+            return Response(new JsonObject { ["subtype"] = "success", ["request_id"] = requestId, ["response"] = answer });
+        }
+
+        public static string Deny(string requestId, string message) =>
+            Response(new JsonObject
+            {
+                ["subtype"] = "success",
+                ["request_id"] = requestId,
+                ["response"] = new JsonObject { ["behavior"] = "deny", ["message"] = message },
+            });
+
+        public static string Refuse(string requestId, string error) =>
+            Response(new JsonObject { ["subtype"] = "error", ["request_id"] = requestId, ["error"] = error });
+
+        private static string Response(JsonObject response) =>
+            new JsonObject { ["type"] = "control_response", ["response"] = response }.ToJsonString();
+
+        private static string Control(string id, string subtype, string? field = null, JsonNode? value = null)
+        {
+            var request = new JsonObject { ["subtype"] = subtype };
+            if (field != null) request[field] = value;
+            return new JsonObject { ["type"] = "control_request", ["request_id"] = id, ["request"] = request }.ToJsonString();
+        }
+
+        private static string Checked(string value, Func<string, bool> valid) =>
+            valid(value) ? value : throw new ArgumentException($"Unexpected value: {value}");
+    }
+}
