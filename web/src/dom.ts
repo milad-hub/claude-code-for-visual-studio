@@ -11,7 +11,7 @@ interface Props {
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   if (props.class) el.className = props.class;
-  if (props.title) el.title = props.title;
+  if (props.title) el.dataset.tip = props.title;
   if (props.label) el.setAttribute('aria-label', props.label);
   if (props.role) el.setAttribute('role', props.role);
   if (props.click) (el as HTMLElement).addEventListener('click', props.click);

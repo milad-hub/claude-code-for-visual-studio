@@ -6,14 +6,17 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 
 ## What works
 
-- Chat with streaming replies, tool steps, diffs, tables and code
+- Chat with streaming replies, tool steps, diffs, tables and coloured code. Finished edits of up to 60 lines show their diff
 - Approve or refuse edits and commands, once or for the session
 - Answer questions and review plans
 - Stop a reply, queue the next message, resume after a crash
 - Session history, shared with the `claude` command line
 - Model, effort, fast mode and permission mode
 - `/` commands, `@` file mentions, pasted and attached images, bookmarks
-- Usage limit warning, context use, running tasks, prompt cache time
+- Browse the web: the first message with `@browser` restarts the CLI with `--chrome` and resumes the session. Needs the Claude in Chrome extension
+- Usage limit warning, running tasks, prompt cache time
+- Context ring: hover for the space left, click for what uses it and Compact now
+- Type the next message while a question or permission card is open. The Up arrow moves to the card
 - Rewind code, conversation or both to before any message. Shell command and subagent changes are not undone
 - Switch models when a message is flagged. When off, the chat pauses and asks. The choice is kept by Parley; your `claude` settings file is not changed
 - Several chats side by side, in the Visual Studio theme colours

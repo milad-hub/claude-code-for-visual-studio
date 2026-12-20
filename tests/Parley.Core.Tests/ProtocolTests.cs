@@ -13,6 +13,13 @@ public class ProtocolTests
         Assert.EndsWith($"--resume {id} --model claude-opus-5-5[1m] --effort high --permission-mode plan", args);
     }
 
+    [Fact]
+    public void ArgumentsAddTheBrowserOnlyWhenAsked()
+    {
+        Assert.DoesNotContain("--chrome", ClaudeProtocol.Arguments(new StartOptions()));
+        Assert.EndsWith(" --chrome", ClaudeProtocol.Arguments(new StartOptions { Browser = true }));
+    }
+
     [Theory]
     [InlineData("opus & calc.exe")]
     [InlineData("--dangerously-skip-permissions")]

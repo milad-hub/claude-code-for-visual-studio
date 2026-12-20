@@ -184,6 +184,8 @@ namespace Parley.VisualStudio
                 ["background"] = Hex(background),
                 ["text"] = Hex(VSColorTheme.GetThemedColor(EnvironmentColors.ToolWindowTextColorKey)),
                 ["link"] = Hex(VSColorTheme.GetThemedColor(EnvironmentColors.PanelHyperlinkColorKey)),
+                ["highlight"] = Hex(VSColorTheme.GetThemedColor(CommonDocumentColors.ListItemBorderFocusedColorKey)),
+                ["button"] = Hex(VSColorTheme.GetThemedColor(CommonControlsColors.ButtonDefaultColorKey)),
                 ["dark"] = background.GetBrightness() < 0.5,
             });
         }

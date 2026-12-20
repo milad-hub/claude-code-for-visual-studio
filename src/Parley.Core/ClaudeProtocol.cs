@@ -24,6 +24,7 @@ namespace Parley.Core
         public string? Model { get; set; }
         public string? Effort { get; set; }
         public string? Mode { get; set; }
+        public bool Browser { get; set; }
     }
 
     public static class ClaudeProtocol
@@ -47,6 +48,7 @@ namespace Parley.Core
             if (options.Model != null) args.AddRange(new[] { "--model", Checked(options.Model, IsModelName) });
             if (options.Effort != null) args.AddRange(new[] { "--effort", Checked(options.Effort, Efforts.Contains) });
             if (options.Mode != null) args.AddRange(new[] { "--permission-mode", Checked(options.Mode, Modes.Contains) });
+            if (options.Browser) args.Add("--chrome");
             return string.Join(" ", args);
         }
 

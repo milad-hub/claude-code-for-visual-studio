@@ -1,4 +1,5 @@
 import { h } from './dom.ts';
+import { languageOf, paint, whenSeen } from './highlight.ts';
 import type { CliEvent } from './host.ts';
 
 const maxLines = 400;
@@ -70,8 +71,11 @@ export function changeCount(hunks: Hunk[]): { added: number; removed: number } {
   return { added: all.filter((l) => l.startsWith('+')).length, removed: all.filter((l) => l.startsWith('-')).length };
 }
 
-export function diff(hunks: Hunk[]): HTMLElement {
-  const box = h('div', { class: 'diff' });
+export function diff(hunks: Hunk[], path?: string, later = false): HTMLElement {
+  const language = languageOf(path);
+  const fresh = hunks.length === 1 && hunks[0]!.oldStart <= 1 && hunks[0]!.newStart === 1 && hunks[0]!.lines.every((line) => line[0] === '+');
+  const box = h('div', { class: fresh ? 'diff fresh' : 'diff' });
+  const lines: HTMLElement[] = [];
   let left = maxLines;
   for (const hunk of hunks) {
     let before = hunk.oldStart;
@@ -81,11 +85,16 @@ export function diff(hunks: Hunk[]): HTMLElement {
       const number = sign === '-' ? before : after;
       if (sign !== '+') before++;
       if (sign !== '-') after++;
-      box.append(h('div', { class: sign === '+' ? 'add' : sign === '-' ? 'del' : 'same' }, h('span', { class: 'line-number' }, hunk.oldStart || hunk.newStart ? String(number) : ''), h('span', { class: 'sign' }, sign ?? ' '), line.slice(1)));
+      const code = h('span', { class: 'code-line' }, line.slice(1));
+      lines.push(code);
+      box.append(h('div', { class: sign === '+' ? 'add' : sign === '-' ? 'del' : 'same' }, h('span', { class: 'line-number' }, hunk.oldStart || hunk.newStart ? String(number) : ''), h('span', { class: 'sign' }, sign ?? ' '), code));
     }
     left -= Math.min(left, hunk.lines.length);
   }
   const total = hunks.reduce((sum, hunk) => sum + hunk.lines.length, 0);
   if (total > maxLines) box.append(h('div', { class: 'muted more-lines' }, `… ${total - maxLines} more lines`));
+  const colour = (): void => lines.forEach((line) => paint(line, line.textContent, language));
+  if (later) whenSeen(box, colour);
+  else colour();
   return box;
 }

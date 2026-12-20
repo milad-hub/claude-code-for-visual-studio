@@ -1,25 +1,36 @@
 import DOMPurify from 'dompurify';
 import { Marked } from 'marked';
 import { h } from './dom.ts';
+import { languageName, paint, whenSeen } from './highlight.ts';
 import { icon } from './icons.ts';
 import { post } from './host.ts';
 
 const marked = new Marked({ gfm: true });
 const allowedLinks = /^(?:https?:|mailto:|file:|[a-z]:[\\/]|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i;
 
-export function renderMarkdown(text: string): DocumentFragment {
+export function renderMarkdown(text: string, later = false): DocumentFragment {
   const fragment = DOMPurify.sanitize(marked.parse(text, { async: false }), {
     RETURN_DOM_FRAGMENT: true,
     USE_PROFILES: { html: true },
     FORBID_TAGS: ['img', 'picture', 'video', 'audio', 'source', 'style', 'form', 'input', 'button', 'textarea', 'select'],
-    FORBID_ATTR: ['style', 'class', 'id', 'name', 'target'],
+    ALLOW_DATA_ATTR: false,
+    FORBID_ATTR: ['style', 'id', 'name', 'target'],
     ALLOWED_URI_REGEXP: allowedLinks,
   });
   if (!fragment) return new DocumentFragment();
+  const languages = new Map([...fragment.querySelectorAll('pre > code')].map((code) => [code, /\blanguage-(\S+)/.exec(code.className)?.[1] ?? '']));
+  for (const el of fragment.querySelectorAll('[class]')) el.removeAttribute('class');
   for (const link of fragment.querySelectorAll('a')) if (isWebLink(link.getAttribute('href') ?? '')) link.append(icon('external', 12));
   for (const pre of fragment.querySelectorAll('pre')) {
-    const copy = h('button', { class: 'ghost copy-code', label: 'Copy code', title: 'Copy code', click: () => copyText(pre.querySelector('code')?.textContent ?? '', copy) }, icon('copy', 14));
-    const frame = h('div', { class: 'code-frame' });
+    const code = pre.querySelector('code');
+    const language = (code && languages.get(code)) ?? '';
+    if (code && language) {
+      const colour = (): void => paint(code, code.textContent, language);
+      if (later) whenSeen(code, colour);
+      else colour();
+    }
+    const copy = h('button', { class: 'ghost copy-code', label: 'Copy code', title: 'Copy code', click: () => copyText(code?.textContent ?? '', copy) }, icon('copy'));
+    const frame = h('div', { class: 'code-frame' }, language && h('div', { class: 'code-language' }, languageName(language)));
     pre.replaceWith(frame);
     frame.append(pre, copy);
   }
@@ -33,10 +44,10 @@ export function renderMarkdown(text: string): DocumentFragment {
 
 export function copyText(text: string, button: HTMLElement): void {
   void navigator.clipboard.writeText(text).then(() => {
-    const done = icon('check', 14);
+    const done = icon('check');
     done.classList.add('swap');
     button.replaceChildren(done);
-    setTimeout(() => button.replaceChildren(icon('copy', 14)), 1200);
+    setTimeout(() => button.replaceChildren(icon('copy')), 1200);
   });
 }
 

@@ -67,10 +67,10 @@ namespace Parley.Core
                     if (resume != null && Folder != null && Text(command, "rewindTo") is { } rewindTo && (resumeAt = store.MessageBefore(Folder, resume, rewindTo)) == null)
                     {
                         Stop();
-                        Fail("That message was not found in the session, so the conversation was not rewound.");
+                        FailStart("That message was not found in the session, so the conversation was not rewound.");
                         return true;
                     }
-                    Start(new StartOptions { ResumeAt = resumeAt, ResumeId = resume, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode") }, Flag(command, "switchOnFlag"));
+                    Start(new StartOptions { ResumeAt = resumeAt, ResumeId = resume, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode"), Browser = Flag(command, "browser") == true }, Flag(command, "switchOnFlag"));
                     return true;
                 case "send":
                     process?.Send(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id")));
@@ -137,7 +137,7 @@ namespace Parley.Core
             var executable = locate();
             if (executable == null || Folder == null || !Directory.Exists(Folder))
             {
-                Fail(executable == null ? "The claude command was not found." : "The folder for this chat no longer exists.");
+                FailStart(executable == null ? "The claude command was not found." : "The folder for this chat no longer exists.");
                 return;
             }
             var arguments = ClaudeProtocol.Arguments(options);
@@ -149,12 +149,18 @@ namespace Parley.Core
             }
             catch (Win32Exception error)
             {
-                Fail($"The claude command could not start. {error.Message}");
+                Exited(current, -1, $"The claude command could not start. {error.Message}");
                 return;
             }
             Ask("initialize", ClaudeProtocol.Initialize);
             if (switchOnFlag is { } on) Ask("setSwitchOnFlag", id => ClaudeProtocol.SetSwitchOnFlag(id, on));
             Ask("settings", ClaudeProtocol.Settings);
+        }
+
+        private void FailStart(string error)
+        {
+            post(new JsonObject { ["kind"] = "started", ["run"] = run }.ToJsonString());
+            Exited(run, -1, error);
         }
 
         private void Received(int from, string line)

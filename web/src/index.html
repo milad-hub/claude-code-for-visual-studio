@@ -11,10 +11,10 @@
     <header>
       <div class="column">
         <h1 id="title"></h1>
-        <span id="changes" title="Lines changed in this session" hidden></span>
-        <button id="bookmarks" class="ghost" type="button" title="Bookmarks" aria-label="Bookmarks"></button>
-        <button id="history" class="ghost" type="button" title="Session history" aria-label="Session history"></button>
-        <button id="new" class="ghost" type="button" title="New session" aria-label="New session"></button>
+        <span id="changes" data-tip="Lines changed in this session" hidden></span>
+        <button id="bookmarks" class="ghost" type="button" data-tip="Bookmarks" aria-label="Bookmarks"></button>
+        <button id="history" class="ghost" type="button" data-tip="Session history" aria-label="Session history"></button>
+        <button id="new" class="ghost" type="button" data-tip="New session" aria-label="New session"></button>
         <div id="panel-place"></div>
       </div>
     </header>
@@ -25,7 +25,7 @@
           <p id="welcome-folder"></p>
         </div>
         <div id="notice" role="status" hidden></div>
-        <div id="working" hidden><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="seconds"></span><span class="word">Working…</span></div>
+        <div id="working" hidden><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="word">Working…</span><span class="seconds"></span></div>
       </div>
     </main>
     <footer>
@@ -38,15 +38,15 @@
           <div id="chips" hidden></div>
           <textarea id="input" rows="1" aria-label="Message" spellcheck="true"></textarea>
           <div class="bar">
-            <button id="attach" class="ghost" type="button" title="Add context" aria-label="Add context"></button>
-            <button id="commands" class="ghost" type="button" title="Commands" aria-label="Commands"></button>
-            <span id="context" role="img" hidden></span>
+            <button id="attach" class="ghost" type="button" data-tip="Add" aria-label="Add"></button>
+            <button id="commands" class="ghost" type="button" data-tip="Show command menu (/)" aria-label="Show command menu"></button>
+            <button id="context" class="ghost" type="button" aria-haspopup="dialog" hidden><span class="ring"></span></button>
             <span id="tasks" hidden></span>
-            <button id="model" class="pill" type="button" title="Model and effort"></button>
+            <button id="model" class="pill" type="button" data-tip="Switch model or effort"></button>
             <span class="space"></span>
-            <span id="clock" title="Time left before the prompt cache expires" hidden></span>
-            <button id="dictate" class="ghost" type="button" title="Dictate (Windows voice typing)" aria-label="Dictate"></button>
-            <button id="mode" class="pill" type="button" title="Permission mode (Shift+Tab)"></button>
+            <span id="clock"  hidden></span>
+            <button id="dictate" class="ghost" type="button" data-tip="Dictate with Windows voice typing" aria-label="Dictate"></button>
+            <button id="mode" class="pill" type="button" ></button>
             <button id="send" type="button"></button>
           </div>
         </div>

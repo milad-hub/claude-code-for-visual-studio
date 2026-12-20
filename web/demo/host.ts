@@ -153,6 +153,9 @@ function handle(command: Command): void {
     case 'usage':
       reply('usage-1', { session: { total_lines_added: 14_000, total_lines_removed: 463 } });
       break;
+    case 'context':
+      reply('context-1', { percentage: 14, totalTokens: 143_000, rawMaxTokens: 1_000_000, categories: [['System prompt', 3094], ['System tools', 28_241], ['Memory files', 3420], ['Skills', 9949], ['Messages', 98_296], ['Autocompact buffer', 33_000, 'buffer'], ['Free space', 824_000, 'free']].map(([name, tokens, kind = 'used']) => ({ name, tokens, kind })) });
+      break;
     case 'listSessions':
       emit({ kind: 'sessions', items: [{ id: session, title: 'Fix the order total', modified: Date.now() - 120_000 }, { id: '4f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f', title: 'Add a checkout page', modified: Date.now() - 90_000_000 }] });
       break;

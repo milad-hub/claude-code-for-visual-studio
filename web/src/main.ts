@@ -6,6 +6,7 @@ import { icon, type IconName } from './icons.ts';
 import { openTarget } from './markdown.ts';
 import { Menu, type Group, type Item } from './menu.ts';
 import { findLimit, type Limit } from './limits.ts';
+import { startTips } from './tips.ts';
 import { picture, Transcript, type Prompt } from './transcript.ts';
 
 interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean }
@@ -13,10 +14,10 @@ interface SlashCommand { name: string; description: string; argumentHint?: strin
 interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean }
 
 const modes: { value: string; label: string; detail: string; icon: IconName }[] = [
-  { value: 'default', label: 'Manual', detail: 'Ask before each edit', icon: 'hand' },
-  { value: 'acceptEdits', label: 'Accept edits', detail: 'Accept file edits, ask for the rest', icon: 'edit' },
-  { value: 'plan', label: 'Plan', detail: 'Explore and plan, no edits', icon: 'plan' },
-  { value: 'auto', label: 'Auto', detail: 'Run without asking, with safety checks', icon: 'auto' },
+  { value: 'default', label: 'Manual', detail: 'Asks before edits and most commands', icon: 'hand' },
+  { value: 'acceptEdits', label: 'Accept edits', detail: 'Edits and deletes project files without asking', icon: 'edit' },
+  { value: 'plan', label: 'Plan', detail: 'Explores and presents a plan before editing', icon: 'plan' },
+  { value: 'auto', label: 'Auto', detail: 'Runs what it judges lower-risk, blocks the rest, rarely asks', icon: 'auto' },
 ];
 const effortNames: Record<string, string> = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' };
 const words = ['Thinking', 'Working', 'Pondering', 'Reading', 'Sketching', 'Connecting', 'Weighing', 'Untangling', 'Assembling', 'Polishing', 'Exploring', 'Piecing'];
@@ -48,8 +49,10 @@ const state = {
   rewindTo: '',
   partial: false,
   word: '',
+  browser: false,
+  context: null as CliEvent | null,
 };
-let rewinding: { prompt: Prompt; conversation: boolean; edit: boolean } | null = null;
+let rewinding: { prompt: Prompt; conversation: boolean; edit: boolean; restoring?: boolean } | null = null;
 const preferences: Preferences = readPreferences();
 const images: Image[] = [];
 const queue: { text: string; images: Image[] }[] = [];
@@ -92,7 +95,7 @@ function prefer(change: Preferences): void {
 function start(resume?: string): void {
   state.alive = true;
   state.run = -1;
-  post({ kind: 'start', ...preferences, ...(resume ? { resume } : {}), ...(resume && state.rewindTo ? { rewindTo: state.rewindTo } : {}) });
+  post({ kind: 'start', ...preferences, ...(state.browser ? { browser: true } : {}), ...(resume ? { resume } : {}), ...(resume && state.rewindTo ? { rewindTo: state.rewindTo } : {}) });
 }
 
 function newSession(): void {
@@ -112,6 +115,8 @@ function resetConversation(): void {
   state.rewindTo = '';
   state.partial = false;
   state.flaggedEnd = '';
+  state.browser = false;
+  state.context = null;
   requests.clear();
   queue.length = 0;
   tasks.clear();
@@ -140,9 +145,10 @@ function submit(): void {
   if ((!text && !images.length) || !state.ready) return;
   if (text === '/clear') {
     input.value = '';
-    newSession();
+    leave(newSession);
     return;
   }
+  if (!leftRewind()) return;
   const message = { text, images: images.splice(0) };
   input.value = '';
   drawChips();
@@ -152,8 +158,23 @@ function submit(): void {
   } else deliver(message);
 }
 
+function leftRewind(): boolean {
+  if (rewinding?.restoring) showNotice('Wait until the files are restored.');
+  else if (rewinding) closeRewind();
+  return !rewinding;
+}
+
 function deliver(message: { text: string; images: Image[] }): void {
-  if (!state.alive) start(state.sessionId || undefined);
+  const browse = !state.browser && /(?:^|\s)@browser(?=\s|$)/.test(message.text);
+  if (browse && tasks.size) {
+    input.value = [message.text, input.value].filter(Boolean).join('\n');
+    images.unshift(...message.images);
+    drawChips();
+    showNotice('Claude in Chrome needs a restart of the CLI. Send this again when the running tasks finish.');
+    return;
+  }
+  state.browser ||= browse;
+  if (!state.alive || browse) start(state.sessionId || undefined);
   const id = crypto.randomUUID();
   transcript.addUser(message.text, message.images, id);
   if (!state.title) state.title = message.text.split('\n')[0]!.slice(0, 80) || 'Image';
@@ -169,6 +190,7 @@ function previewRewind(prompt: Prompt, edit = false): void {
     showNotice('Stop the reply before you rewind.');
     return;
   }
+  if (rewinding && (rewinding.restoring || !cards.firstChild)) return;
   if (!state.alive) start(state.sessionId);
   rewinding = { prompt, conversation: false, edit };
   post({ kind: 'rewindPreview', id: prompt.id });
@@ -186,6 +208,7 @@ function showRewind(data: CliEvent, error = ''): void {
   const code = !!data.canRewind && files.length > 0;
   const restore = (conversation: boolean): void => {
     current.conversation = conversation;
+    current.restoring = true;
     drawCards();
     post({ kind: 'rewindFiles', id: current.prompt.id });
   };
@@ -206,7 +229,6 @@ function showRewind(data: CliEvent, error = ''): void {
     : [h('div', { class: 'muted' }, String(reason))];
   const card = choiceCard('Rewind to before this message?', [h('div', { class: 'rewind-prompt' }, current.prompt.text || 'Image'), ...details], choices);
   menu.close();
-  composer.hidden = true;
   cards.dataset.id = 'rewind';
   cards.replaceChildren(card);
   card.focus();
@@ -241,7 +263,7 @@ function onRewound(data: CliEvent): void {
 
 function openRewind(): void {
   const items = transcript.rewindable.toReversed().map((p): Item => ({ label: p.text.split('\n')[0] || 'Image', run: () => previewRewind(p) }));
-  panel.open({ kind: 'sessions', label: 'Rewind', groups: [{ title: 'Rewind to before', items }], filter: 'Search messages…', empty: 'No messages to rewind to' }, byId('commands'));
+  panel.open({ kind: 'sessions', label: 'Rewind', groups: [{ items }], tab: 'Rewind to before', filter: 'Search messages…', empty: 'No messages to rewind to' }, byId('commands'));
 }
 
 function settle(): void {
@@ -346,6 +368,7 @@ function onReply(response: CliEvent): void {
     if (data.current_permission_mode) state.mode = data.current_permission_mode === 'manual' ? 'default' : data.current_permission_mode;
     state.fast = data.fast_mode_state === 'on';
     state.model = preferences.model ?? 'default';
+    if (state.sessionId) post({ kind: 'context' });
   } else if (kind === 'settings') {
     const applied = data.applied ?? {};
     state.switchOnFlag = data.switchOnFlag ?? true;
@@ -353,12 +376,12 @@ function onReply(response: CliEvent): void {
     if (applied.effort) state.effort = applied.effort;
     if (applied.model && model()?.resolvedModel !== applied.model) state.model = state.models.find((m) => m.resolvedModel === applied.model)?.value ?? state.model;
   } else if (kind === 'context') {
-    if (typeof data.percentage === 'number') drawContext(data.percentage);
+    if (typeof data.percentage === 'number') drawContext(data);
   } else if (kind === 'usage') {
     const added = data.session?.total_lines_added ?? 0;
     const removed = data.session?.total_lines_removed ?? 0;
     changes.hidden = !added && !removed;
-    changes.replaceChildren(h('span', { class: 'added' }, `+${short(added)}`), ' ', h('span', { class: 'removed' }, `−${short(removed)}`));
+    changes.replaceChildren(...(added ? [h('span', { class: 'added' }, `+${short(added)}`)] : []), added && removed ? ' ' : '', ...(removed ? [h('span', { class: 'removed' }, `−${short(removed)}`)] : []));
   }
   render();
 }
@@ -378,13 +401,43 @@ function drawTasks(): void {
   tasksEl.replaceChildren(h('span', { class: 'task-dot' }), tasks.size === 1 ? '1 task' : `${tasks.size} tasks`);
 }
 
-function drawContext(percentage: number): void {
+function drawContext(data: CliEvent): void {
+  state.context = data;
   const ring = byId('context');
-  const used = Math.round(Math.min(100, Math.max(0, percentage)));
+  const buffer = (data.categories as CliEvent[] | undefined)?.find((c) => c.kind === 'buffer')?.tokens ?? 0;
+  const room = (data.rawMaxTokens ?? 0) - buffer;
+  const used = Math.round(Math.min(100, Math.max(0, room > 0 ? (data.totalTokens / room) * 100 : data.percentage)));
   ring.hidden = false;
   ring.style.setProperty('--used', `${used}%`);
-  ring.title = `${used}% of context used`;
-  ring.setAttribute('aria-label', ring.title);
+  ring.dataset.tip = `${100 - used}% of context remaining${buffer ? ' until auto-compact' : ''}.`;
+  ring.dataset.hint = 'Click to see usage or compact.';
+  ring.ariaLabel = `${used}% of context used, see usage or compact`;
+  if (menu.kind === 'context') openContext(true);
+}
+
+const tokens = (count: number): string => (count < 1_000_000 ? short(count) : `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`);
+
+function openContext(refresh = false): void {
+  const data = state.context;
+  if (!data || (menu.kind === 'context' && !refresh)) return menu.close();
+  const max = data.rawMaxTokens || 1;
+  const parts = ((data.categories ?? []) as CliEvent[]).filter((c) => c.kind !== 'deferred' && c.tokens > 0);
+  const share = (count: number): string => `${count / max < 0.01 ? '<1' : Math.round((count / max) * 100)}%`;
+  const used = parts.filter((c) => c.kind === 'used');
+  const bar = h('div', { class: 'usage-bar', role: 'img', label: `${data.percentage}% used` }, ...used.map((c) => {
+    const part = h('i');
+    part.style.width = `${(c.tokens / max) * 100}%`;
+    return part;
+  }));
+  const top = h(
+    'div',
+    { class: 'usage' },
+    h('div', { class: 'menu-title' }, h('span', {}, 'Context'), h('span', {}, `${tokens(data.totalTokens ?? 0)} / ${tokens(max)} (${data.percentage}%)`)),
+    bar,
+    ...parts.map((c) => h('div', { class: `usage-row ${c.kind}` }, h('i'), h('span', { class: 'usage-name' }, c.name), h('span', {}, tokens(c.tokens)), h('span', {}, share(c.tokens)))),
+  );
+  const off = state.busy ? 'Stop the reply first' : transcript.empty ? 'No messages yet' : undefined;
+  menu.open({ kind: 'context', label: 'Context usage', top, groups: [{ items: [{ label: 'Compact now', detail: 'Summarize to free up space', off, run: () => leftRewind() && deliver({ text: '/compact', images: [] }) }] }], closed: () => input.focus() }, byId('context'));
 }
 
 function drawLimit(limit: Limit | null): void {
@@ -442,7 +495,7 @@ function onHost(message: HostMessage): void {
       drawChips();
       break;
     case 'theme':
-      for (const name of ['background', 'text', 'link'] as const) document.documentElement.style.setProperty(`--${name}`, message[name]);
+      for (const name of ['background', 'text', 'link', 'highlight', 'button'] as const) document.documentElement.style.setProperty(`--${name}`, message[name]);
       document.documentElement.dataset.theme = message.dark ? 'dark' : 'light';
       break;
     case 'error':
@@ -479,6 +532,7 @@ function onFolderChanged(folder: string | null): void {
 }
 
 function onExit(code: number, error: string): void {
+  rewinding = null;
   const wasBusy = state.busy;
   tasks.clear();
   drawTasks();
@@ -534,6 +588,7 @@ function showNotice(content: string | Node): void {
   notice.className = typeof content === 'string' ? 'toast' : '';
   notice.replaceChildren(content, ...(close ? [close] : []));
   notice.hidden = false;
+  if (!close) notice.scrollIntoView({ block: 'nearest' });
 }
 
 const model = (): Model | undefined => state.models.find((m) => m.value === state.model);
@@ -582,7 +637,7 @@ function slider(levels: string[]): HTMLElement {
   }
   shownRatio = at(current);
   const stops = levels.map((level, i) => {
-    const stop = h('span', { class: 'slider-stop', title: effortNames[level] ?? level, click: (event) => (event.stopPropagation(), pickEffort(level)) });
+    const stop = h('span', { class: i <= current ? 'slider-stop on' : 'slider-stop', click: (event) => (event.stopPropagation(), pickEffort(level)) });
     stop.style.setProperty('--ratio', at(i));
     return stop;
   });
@@ -620,7 +675,7 @@ function effortItem(): Item[] {
 let allModels = false;
 function modelGroups(): Group[] {
   const items = state.models.map((m): Item => ({ label: m.displayName, detail: m.description, checked: m.value === state.model, run: () => setModel(m.value) }));
-  const more: Item[] = items.length > 5 && !allModels ? [{ label: 'More models', right: icon('down', 12), keepOpen: true, run: () => ((allModels = true), menu.update(modelGroups())) }] : [];
+  const more: Item[] = items.length > 5 && !allModels ? [{ label: 'More models', quiet: true, right: icon('down', 12), keepOpen: true, run: () => ((allModels = true), menu.update(modelGroups())) }] : [];
   return [{ title: 'Model', items: [...(allModels ? items : items.slice(0, 5)), ...more] }, { items: effortItem() }];
 }
 
@@ -633,35 +688,49 @@ function openModels(): void {
 function openModes(): void {
   if (menu.kind === 'modes') return menu.close();
   const items = modes.map((m): Item => ({ label: m.label, detail: m.detail, icon: m.icon, checked: m.value === state.mode, run: () => setMode(m.value) }));
-  menu.open({ kind: 'modes', label: 'Mode', groups: [{ title: 'Mode', items }], closed: () => input.focus() }, modeButton);
+  menu.open({ kind: 'modes', label: 'Mode', groups: [{ title: 'Mode', hint: () => h('span', {}, h('kbd', {}, 'Shift'), ' ', h('kbd', {}, 'Tab'), ' to switch'), items }], closed: () => input.focus() }, modeButton);
 }
 
 const contextItems = (): Item[] => [
-  { label: 'Attach file', icon: 'attach', run: () => post({ kind: 'attach' }) },
-  { label: 'Mention file from this project', icon: 'file', run: () => (insert('@'), typed()) },
+  { label: 'Attach file', detail: 'From your computer', icon: 'upload', run: () => post({ kind: 'attach' }) },
+  { label: 'Mention file', detail: 'From this project', icon: 'file', run: () => (insert('@'), typed()) },
+  { label: 'Browse the web', detail: 'With Claude in Chrome', icon: 'globe', run: () => insert('@browser ') },
 ];
 
+
 function commandGroups(): Group[] {
-  return [
-    { title: 'Context', items: contextItems().map((item) => ({ ...item, icon: undefined })) },
+  const groups: Group[] = [
+    { title: 'Context', items: contextItems().map((item) => ({ ...item, icon: undefined, detail: undefined, label: item.label === 'Mention file' ? 'Mention file from this project' : item.label })) },
     {
       title: 'Session',
       items: [
         { label: 'Rewind', detail: 'Code and conversation', off: state.busy ? 'Stop the reply first' : transcript.rewindable.length ? undefined : 'No messages yet', run: openRewind },
         { label: 'Bookmarks', detail: 'Saved responses', run: openBookmarks },
         { label: 'Export session', detail: 'Copy as text', run: exportSession },
-        { label: 'Clear session', detail: 'Start a new session', run: newSession },
+        { label: 'Clear session', detail: 'Start a new session', run: () => leave(newSession) },
       ],
     },
     {
       title: 'Model',
       items: [
-        { label: 'Switch model', right: modelName(), run: openModels },
+        { label: 'Switch model', right: model()?.displayName ?? modelName(), run: openModels },
         ...effortItem(),
         { label: 'Toggle fast mode', right: state.fast ? 'On' : '', off: model()?.supportsFastMode ? undefined : 'This model has no fast mode', run: toggleFast },
         { label: 'Switch models when a message is flagged', right: h('span', { class: `switch${state.switchOnFlag ? ' on' : ''}${flipped ? ' flipped' : ''}`, role: 'img', label: state.switchOnFlag ? 'On' : 'Off' }), keepOpen: true, run: toggleSwitchOnFlag },
       ],
     },
+  ];
+  for (const item of groups.flatMap((group) => group.items)) {
+    const { run } = item;
+    if (!item.keepOpen)
+      item.run = () => {
+        if (/^\/\S*$/.test(input.value)) input.value = '';
+        run?.();
+        render();
+      };
+  }
+  return [
+    ...groups,
     { title: 'Commands', items: state.commands.map((c): Item => ({ label: `/${c.name}`, detail: c.description, run: () => runCommand(c) })) },
   ];
 }
@@ -712,7 +781,7 @@ function sessionGroups(): Group[] {
   ];
   return groups.map(([name, match]) => ({
     title: name,
-    items: sessions.filter((s) => match(s.modified)).map((s): Item => ({ label: s.title, right: s.id === state.sessionId ? icon('check') : ago(s.modified), run: () => s.id !== state.sessionId && leave(() => openSession(s)) })),
+    items: sessions.filter((s) => match(s.modified)).map((s): Item => ({ label: s.title, current: s.id === state.sessionId, right: ago(s.modified), run: () => s.id !== state.sessionId && leave(() => openSession(s)) })),
   }));
 }
 
@@ -725,7 +794,7 @@ function ago(time: number): string {
 function openSessions(): void {
   if (panel.kind) return panel.close();
   post({ kind: 'listSessions' });
-  panel.open({ kind: 'sessions', label: 'Sessions', groups: sessionGroups(), filter: 'Search sessions…', empty: 'No sessions in this folder' }, byId('history'));
+  panel.open({ kind: 'sessions', label: 'Sessions', groups: sessionGroups(), tab: 'Local', filter: 'Search sessions…', empty: 'No sessions in this folder' }, byId('history'));
 }
 
 function openBookmarks(): void {
@@ -737,10 +806,11 @@ function openBookmarks(): void {
       else leave(() => openSession({ id: b.session, title: b.title, modified: 0 }, b.id));
     },
   }));
-  panel.open({ kind: 'sessions', label: 'Bookmarks', groups: [{ title: 'Bookmarks', items }], filter: 'Search bookmarks…', empty: 'No saved responses yet' }, byId('bookmarks'));
+  panel.open({ kind: 'sessions', label: 'Bookmarks', groups: [{ items }], tab: 'Bookmarks', filter: 'Search bookmarks…', empty: 'No saved responses yet' }, byId('bookmarks'));
 }
 
 function leave(then: () => void): void {
+  if (rewinding?.restoring) return showNotice('Wait until the files are restored.');
   if (!state.busy) return then();
   showNotice(h('div', { class: 'setup' }, h('p', {}, 'A reply is still running. Leaving stops it.'), h('div', { class: 'card-buttons' }, h('button', { class: 'secondary', click: () => void (notice.hidden = true) }, 'Stay'), h('button', { class: 'primary', click: () => ((notice.hidden = true), then()) }, 'Stop and leave'))));
 }
@@ -798,7 +868,7 @@ let shownChips = 0;
 function drawChips(): void {
   chips.hidden = !images.length;
   chips.replaceChildren(
-    ...images.map((image, i) => h('span', { class: i >= shownChips ? 'chip added-now' : 'chip' }, picture(image), 'Image', h('button', { class: 'ghost', label: 'Remove image', click: () => (images.splice(i, 1), drawChips(), input.focus()) }, icon('close', 12)))),
+    ...images.map((image, i) => h('span', { class: i >= shownChips ? 'chip added-now' : 'chip' }, picture(image), images.length > 1 ? `Image ${i + 1}` : 'Image', h('button', { class: 'ghost', label: 'Remove image', click: () => (images.splice(i, 1), drawChips(), input.focus()) }, icon('close', 12)))),
   );
   shownChips = images.length;
   render();
@@ -814,7 +884,6 @@ function drawQueue(): void {
 
 function drawCards(): void {
   const first = requests.entries().next().value;
-  composer.hidden = !!first;
   if (!first) {
     const had = cards.firstChild;
     cards.replaceChildren();
@@ -833,7 +902,7 @@ function drawCards(): void {
         render();
       });
   cards.replaceChildren(card);
-  card.focus();
+  if (!input.value) card.focus();
   scrollDown();
 }
 
@@ -848,13 +917,14 @@ function render(): void {
   pill.replaceChildren(h('span', {}, modelName()), ...(showEffort ? [h('span', { class: 'effort' }, effortNames[state.effort] ?? state.effort)] : []));
   const mode = modes.find((m) => m.value === state.mode) ?? modes[0]!;
   composer.dataset.mode = mode.value;
+  modeButton.dataset.tip = `${mode.detail} (Shift+Tab)`;
   if (modeButton.dataset.shown !== mode.value) {
     const symbol = icon(mode.icon);
     if (modeButton.dataset.shown) symbol.classList.add('swap');
     modeButton.dataset.shown = mode.value;
     modeButton.replaceChildren(symbol, mode.label);
   }
-  input.placeholder = state.busy ? 'Queue another message…' : 'Type a message, / for commands, @ for files';
+  input.placeholder = state.busy ? 'Queue another message…' : 'Ask Claude';
   input.disabled = !state.ready;
   const stop = state.busy && !input.value.trim() && !images.length;
   const symbol = stop ? 'stop' : 'send';
@@ -863,8 +933,8 @@ function render(): void {
     send.replaceChildren(icon(symbol));
     send.firstElementChild!.classList.add('swap');
   }
-  send.setAttribute('aria-label', stop ? 'Stop' : state.busy ? 'Queue message' : 'Send');
-  send.title = send.getAttribute('aria-label')!;
+  send.setAttribute('aria-label', stop ? 'Stop' : state.busy ? 'Queue message' : 'Send message');
+  send.dataset.tip = send.ariaLabel!;
   send.disabled = !state.ready || (!stop && !input.value.trim() && !images.length);
   working.hidden = !state.busy || requests.size > 0;
   if (!state.busy) state.word = '';
@@ -884,6 +954,8 @@ function drawTime(): void {
   }
   const left = Math.ceil((state.cacheEnds - Date.now()) / 60_000);
   clock.hidden = left <= 0;
+  const ends = left > 0 ? `Prompt cache expires in about ${left} min.` : '';
+  pill.dataset.hint = clock.dataset.tip = ends;
   clock.replaceChildren(icon('clock'), `${state.busy ? state.cacheMinutes : left}m`);
 }
 
@@ -899,6 +971,7 @@ byId('history').addEventListener('click', openSessions);
 byId('bookmarks').addEventListener('click', () => (panel.kind ? panel.close() : openBookmarks()));
 byId('attach').addEventListener('click', () => (menu.kind === 'attach' ? menu.close() : menu.open({ kind: 'attach', label: 'Add context', groups: [{ items: contextItems() }] }, byId('attach'))));
 byId('commands').addEventListener('click', openCommands);
+byId('context').addEventListener('click', () => openContext());
 byId('dictate').addEventListener('click', () => {
   input.focus();
   post({ kind: 'dictate' });
@@ -912,15 +985,19 @@ input.addEventListener('input', () => {
 });
 input.addEventListener('keydown', (event) => {
   if (event.isComposing) return;
-  if (menu.kind && menu.key(event)) return;
+  if (menu.typed && menu.key(event)) return;
   if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey) {
     event.preventDefault();
     submit();
-  } else if (event.key === 'Tab' && event.shiftKey) {
+  } else if (event.key === 'Tab' && event.shiftKey && !cards.firstChild) {
     event.preventDefault();
     setMode(modes[(modes.findIndex((m) => m.value === state.mode) + 1) % modes.length]!.value);
+  } else if (event.key === 'ArrowUp' && !input.value && cards.firstChild) {
+    event.preventDefault();
+    cards.querySelector<HTMLElement>('.card')!.focus();
   } else if (event.key === 'Escape' && state.busy) post({ kind: 'interrupt' });
 });
+input.addEventListener('focus', () => menu.kind && !menu.typed && menu.close());
 input.addEventListener('paste', (event) => {
   const files = [...(event.clipboardData?.files ?? [])].filter((f) => imageTypes.has(f.type));
   if (!files.length) return;
@@ -943,6 +1020,7 @@ scroller.addEventListener('scroll', () => void (pinned = nearBottom()));
 document.addEventListener('grow', () => pinned && scrollDown());
 new ResizeObserver(() => document.body.style.setProperty('--gutter', `${(scroller.offsetWidth - scroller.clientWidth) / 2}px`)).observe(scroller);
 setInterval(drawTime, 1000);
+startTips();
 listen(onHost);
 render();
 post({ kind: 'ready' });

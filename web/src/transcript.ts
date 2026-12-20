@@ -10,6 +10,7 @@ export interface Prompt { id: string; text: string; images: Image[]; el: HTMLEle
 interface TextRow { el: HTMLElement; text: string; id: string }
 interface Stream { kind: string; text: string; row?: TextRow; step?: HTMLElement; started: number; tool?: string }
 
+const longestOpenDiff = 60;
 const hiddenTools = new Set(['ToolSearch']);
 const refusals = /^The user (?:said no|doesn't want to)/;
 const interruptions = /^\[Request interrupted by user/;
@@ -63,7 +64,7 @@ export class Transcript {
       text.length > 0 && content,
       toggle,
     );
-    const back = h('button', { class: 'ghost bubble-rewind', label: 'Rewind to before this message', title: 'Rewind to before this message', click: () => this.rewind(prompt) }, icon('rewind', 14));
+    const back = h('button', { class: 'ghost bubble-rewind', label: 'Rewind to before this message', title: 'Rewind to before this message', click: () => this.rewind(prompt) }, icon('rewind'));
     back.hidden = !id;
     this.body = h('div', { class: 'turn-body' });
     this.turn = h('section', { class: 'turn' }, h('div', { class: 'bubble-row' }, back, bubble), this.body);
@@ -188,6 +189,8 @@ export class Transcript {
       const stopped = part.is_error && refusals.test(row.output);
       row.el.classList.add(stopped ? 'stopped' : part.is_error ? 'failed' : 'done');
       if (!this.loading) row.el.classList.add('landed');
+      const changed = part.is_error ? 0 : hunksOf(row.name, row.input, row.result).reduce((sum, hunk) => sum + hunk.lines.length, 0);
+      if (changed && changed <= longestOpenDiff) row.el.classList.add('open');
       this.describe(row);
     }
   }
@@ -221,7 +224,7 @@ export class Transcript {
     row.id = id;
     row.el.dataset.id = id;
     if (time) row.el.dataset.time = String(time);
-    draw(row);
+    draw(row, this.loading);
   }
 
   private completeThinking(text: string): HTMLElement | undefined {
@@ -336,7 +339,7 @@ export class Transcript {
     const command = typeof row.input.command === 'string' ? row.input.command : '';
     const failed = row.el.classList.contains('failed');
     row.detail.replaceChildren(
-      ...(hunks.length ? [diff(hunks)] : [block('IN', command || JSON.stringify(row.input, null, 2))]),
+      ...(hunks.length ? [diff(hunks, summarize(row.name, row.input).path, this.loading)] : [block('IN', command || JSON.stringify(row.input, null, 2))]),
       ...(row.output !== undefined && (!hunks.length || failed) ? [block('OUT', row.output || '(no output)')] : []),
     );
   }
@@ -358,8 +361,8 @@ export class Transcript {
     this.lastText = null;
     if (!row?.text || !this.body) return;
     const at = Number(row.el.dataset.time) || time;
-    const copy = h('button', { class: 'ghost', label: 'Copy response', title: 'Copy response', click: () => copyText(row.text, copy) }, icon('copy', 14));
-    const save = h('button', { class: 'ghost', label: 'Bookmark response', title: 'Bookmark response', click: () => (save.classList.add('pressed'), mark(this.bookmark(row))) }, icon('bookmark', 14));
+    const copy = h('button', { class: 'ghost', label: 'Copy response', title: 'Copy response', click: () => copyText(row.text, copy) }, icon('copy'));
+    const save = h('button', { class: 'ghost', label: 'Bookmark response', title: 'Bookmark response', click: () => (save.classList.add('pressed'), mark(this.bookmark(row))) }, icon('bookmark'));
     const mark = (on: boolean): void => void save.classList.toggle('on', on);
     mark(isBookmarked(row.id));
     this.body.append(h('div', { class: 'footer' }, copy, save, h('span', { class: 'time' }, at ? timeText(at) : '')));
@@ -380,9 +383,9 @@ function markLong(bubble: HTMLElement): void {
   bubble.classList.toggle('long', isLong(bubble));
 }
 
-function draw(row: TextRow): void {
+function draw(row: TextRow, later = false): void {
   row.el.dataset.source = row.text;
-  row.el.replaceChildren(renderMarkdown(row.text));
+  row.el.replaceChildren(renderMarkdown(row.text, later));
 }
 
 export function picture(image: Image): HTMLImageElement {

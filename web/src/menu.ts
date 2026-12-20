@@ -7,23 +7,31 @@ export interface Item {
   icon?: IconName;
   right?: Node | string;
   checked?: boolean;
+  current?: boolean;
+  quiet?: boolean;
   off?: string;
   keepOpen?: boolean;
   run?: () => void;
   key?: (event: KeyboardEvent) => boolean;
 }
 
-export interface Group { title?: string; items: Item[] }
+export interface Group { title?: string; hint?: () => Node; items: Item[] }
 
 interface Options {
-  kind: 'model' | 'commands' | 'files' | 'modes' | 'sessions' | 'attach';
+  kind: 'model' | 'commands' | 'files' | 'modes' | 'sessions' | 'attach' | 'context';
   label: string;
   groups: Group[];
   filter?: string;
   empty?: string;
   typed?: boolean;
+  tab?: string;
+  top?: Node;
   closed?: () => void;
 }
+
+let keyboard = false;
+document.addEventListener('keydown', () => (keyboard = true), true);
+document.addEventListener('mousedown', () => (keyboard = false), true);
 
 export class Menu {
   private el: HTMLElement | null = null;
@@ -31,6 +39,7 @@ export class Menu {
   private options: Options | null = null;
   private rows: { item: Item; el: HTMLElement }[] = [];
   private current = -1;
+  private keys = false;
   private opener: HTMLElement | null = null;
 
   constructor(private readonly place: HTMLElement) {
@@ -42,6 +51,10 @@ export class Menu {
 
   get kind(): Options['kind'] | null {
     return this.options?.kind ?? null;
+  }
+
+  get typed(): boolean {
+    return !!this.options?.typed;
   }
 
   open(options: Options, opener: HTMLElement | null = null): void {
@@ -56,12 +69,20 @@ export class Menu {
       const input = h('input', { class: 'menu-filter', label: options.filter });
       input.placeholder = options.filter;
       input.addEventListener('input', () => this.search(input.value));
-      this.el.append(input);
+      this.el.append(options.tab ? h('div', { class: 'menu-head' }, h('span', { class: 'menu-tab' }, options.tab), h('label', { class: 'menu-search' }, icon('search'), input)) : input);
     }
+    if (options.top) this.el.append(options.top);
     this.el.append(this.list);
+    this.list.addEventListener('mouseleave', () => {
+      if (!this.keys) this.select(options.typed && this.rows.length ? 0 : -1, !!options.typed);
+    });
     this.el.addEventListener('keydown', (event) => this.key(event));
     this.place.append(this.el);
     this.draw('');
+    if (!options.typed) {
+      const checked = this.rows.findIndex((row) => row.item.checked);
+      this.select(keyboard && this.rows.length ? Math.max(0, checked) : options.kind === 'model' ? checked : -1, keyboard);
+    }
     if (!options.typed) (this.el.querySelector('input') ?? this.el).focus();
     if (!options.typed && !options.filter) {
       this.el.tabIndex = -1;
@@ -72,9 +93,9 @@ export class Menu {
   update(groups: Group[], query = ''): void {
     if (!this.options) return;
     this.options.groups = groups;
-    const index = this.current;
+    const { current: index, keys } = this;
     this.draw(query || (this.el?.querySelector('input')?.value ?? ''));
-    if (!query) this.select(Math.min(index, this.rows.length - 1));
+    if (!query) this.select(Math.min(index, this.rows.length - 1), keys);
   }
 
   search(query: string): void {
@@ -102,7 +123,8 @@ export class Menu {
     }
     const moves: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
     const move = moves[event.key];
-    if (move && this.rows.length) this.select((this.current + move + this.rows.length) % this.rows.length);
+    const count = this.rows.length;
+    if (move && count) this.select(this.current < 0 ? (move > 0 ? 0 : count - 1) : (this.current + move + count) % count, true);
     else if (event.key === 'Enter' || (event.key === 'Tab' && this.options?.typed)) this.run(this.current);
     else if (event.key === 'Escape') this.close();
     else return false;
@@ -119,36 +141,43 @@ export class Menu {
       const items = group.items.filter((item) => words.every((word) => `${item.label} ${item.detail ?? ''}`.toLowerCase().includes(word)));
       if (!items.length) continue;
       const box = h('div', { class: 'menu-group', role: 'group' });
-      if (group.title) box.append(h('div', { class: 'menu-title' }, group.title));
+      if (group.title) box.append(h('div', { class: 'menu-title' }, h('span', {}, group.title), group.hint?.()));
       for (const item of items) {
         const index = this.rows.length;
         const el = h(
           'div',
-          { class: item.off ? 'menu-row off' : 'menu-row', role: 'option', title: item.off, click: () => this.run(index) },
+          { class: ['menu-row', item.off && 'off', item.current && 'current', item.quiet && 'quiet'].filter(Boolean).join(' '), role: 'option', title: item.off, click: () => this.run(index) },
           item.icon && h('span', { class: 'menu-icon' }, icon(item.icon)),
           h('span', { class: 'menu-label' }, item.label),
-          item.detail && h('span', { class: 'menu-detail' }, item.detail),
+          item.detail && h('span', { class: 'menu-detail' }, ...this.detail(item.detail)),
           (item.right || item.checked) && h('span', { class: 'menu-right' }, item.checked ? icon('check') : item.right),
         );
         if (item.off) el.setAttribute('aria-disabled', 'true');
-        el.addEventListener('mousemove', () => this.current !== index && this.select(index, false));
+        el.addEventListener('mousemove', (event) => (event.movementX || event.movementY) && (this.current !== index || this.keys) && this.select(index, false));
         this.rows.push({ item, el });
         box.append(el);
       }
       this.list.append(box);
     }
     if (!this.rows.length) this.list.append(h('div', { class: 'menu-empty' }, this.options?.empty ?? 'Nothing found'));
-    this.select(this.rows.length ? 0 : -1);
+    this.select(this.rows.length ? 0 : -1, true);
   }
 
-  private select(index: number, scroll = true): void {
+  private detail(text: string): (Node | string)[] {
+    const at = this.options?.kind === 'model' ? text.indexOf(' · ') : -1;
+    return at < 0 ? [text] : [h('span', { class: 'lead' }, text.slice(0, at)), text.slice(at)];
+  }
+
+  private select(index: number, keys: boolean): void {
+    this.keys = keys;
+    this.list.classList.toggle('keys', keys);
     this.rows[this.current]?.el.classList.remove('selected');
     this.rows[this.current]?.el.removeAttribute('aria-selected');
     this.current = index;
     const row = this.rows[index]?.el;
     row?.classList.add('selected');
     row?.setAttribute('aria-selected', 'true');
-    if (scroll) row?.scrollIntoView({ block: 'nearest' });
+    if (keys) row?.scrollIntoView({ block: 'nearest' });
   }
 
   private run(index: number): void {

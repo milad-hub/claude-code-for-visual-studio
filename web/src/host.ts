@@ -1,6 +1,6 @@
 export interface Image { mediaType: string; data: string }
 export interface Session { id: string; title: string; modified: number }
-export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; rewindTo?: string }
+export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; rewindTo?: string; browser?: boolean }
 
 export type Command =
   | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'listSessions' | 'usage' | 'context' | 'settings' | 'attach' | 'dictate' }
@@ -28,7 +28,7 @@ export type HostMessage =
   | { kind: 'sessions'; items: Session[] }
   | { kind: 'files'; query: string; items: string[] }
   | { kind: 'attached'; mentions: string[]; images: Image[] }
-  | { kind: 'theme'; background: string; text: string; link: string; dark: boolean }
+  | { kind: 'theme'; background: string; text: string; link: string; highlight: string; button: string; dark: boolean }
   | { kind: 'error'; text: string };
 
 export interface Bridge {

@@ -1,4 +1,4 @@
-import { h } from './dom.ts';
+import { h, type Child } from './dom.ts';
 import { post, type CliEvent } from './host.ts';
 import { icon } from './icons.ts';
 import { renderMarkdown } from './markdown.ts';
@@ -6,8 +6,9 @@ import { block, diff, hunksOf, summarize } from './tools.ts';
 
 export interface Choice { label: string; run: () => void }
 
+const settle = 400;
 const places: Record<string, string> = {
-  session: 'for this session',
+  session: 'this session',
   localSettings: 'in this project',
   projectSettings: 'in this project, for the whole team',
   userSettings: 'in every project',
@@ -23,7 +24,7 @@ export function alwaysLabel(suggestions: CliEvent[] | undefined): string | null 
     if (s.type === 'addDirectories') return `allow access to ${s.directories.join(', ')} ${place}`;
     return null;
   });
-  return labels.includes(null) ? null : `Yes, and ${labels.join(', and ')}`.trim();
+  return labels.includes(null) ? null : `Yes, ${labels.join(', and ')}`;
 }
 
 export const isFlagged = (request: CliEvent): boolean => request.subtype === 'request_user_dialog';
@@ -57,14 +58,16 @@ function permissionCard(request: CliEvent, answer: Answer): HTMLElement {
   const summary = summarize(request.tool_name, input);
   const hunks = hunksOf(request.tool_name, input);
   const shell = request.tool_name === 'Bash' || request.tool_name === 'PowerShell';
-  const title = shell ? `Allow this ${summary.name} command?` : hunks.length ? `Make this edit to ${summary.text}?` : `Allow ${summary.name}${summary.text ? ` ${summary.text}` : ''}?`;
+  const what = summary.text && h('code', {}, summary.text);
+  const title: Child[] = shell ? [`Allow this ${summary.name} command?`] : hunks.length ? [`Allow ${summary.name === 'Write' ? 'write' : 'edit'} to `, what, '?'] : [`Allow ${summary.name} `, what, '?'];
+  const folder = summary.path?.replace(/[\\/]?[^\\/]*$/, '');
   const always = alwaysLabel(request.permission_suggestions);
   return choiceCard(
     title,
     [
       shell && input.description && h('div', { class: 'muted' }, input.description),
-      hunks.length > 0 && h('div', { class: 'muted path' }, summary.path),
-      hunks.length ? diff(hunks) : h('div', { class: 'detail-box' }, block(shell ? 'RUN' : 'IN', shell ? String(input.command) : JSON.stringify(input, null, 2))),
+      hunks.length > 0 && folder && h('div', { class: 'muted folder' }, folder),
+      hunks.length ? diff(hunks, summary.path) : h('div', { class: 'detail-box' }, block(shell ? 'RUN' : 'IN', shell ? String(input.command) : JSON.stringify(input, null, 2))),
       request.decision_reason && h('div', { class: 'muted' }, String(request.decision_reason)),
     ],
     [{ label: 'Yes', run: () => answer(true) }, ...(always ? [{ label: always, run: () => answer(true, { always: true }) }] : []), { label: 'No', run: () => answer(false) }],
@@ -85,24 +88,32 @@ function planCard(input: CliEvent, answer: Answer): HTMLElement {
   );
 }
 
-export function choiceCard(title: string, details: (Node | string | false | undefined)[], choices: Choice[], reply?: (message: string) => void): HTMLElement {
+export function choiceCard(title: string | Child[], details: Child[], choices: Choice[], reply?: (message: string) => void): HTMLElement {
   const input = h('input', { class: 'card-reply', label: 'Tell Claude what to do instead' });
   input.placeholder = 'Tell Claude what to do instead';
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.isComposing && input.value.trim()) reply?.(input.value.trim());
   });
+  const heading = h('div', { class: 'card-title' }, ...(typeof title === 'string' ? [title] : title));
+  const fold = h('button', { class: 'ghost fold', label: 'Fold', title: 'Fold', click: () => fold.setAttribute('aria-expanded', String(!card.classList.toggle('folded'))) }, icon('down'));
+  fold.ariaExpanded = 'true';
+  const last = choices.length - 1;
   const card = h(
     'div',
-    { class: 'card', role: 'alertdialog', label: title },
-    h('div', { class: 'card-title' }, title),
+    { class: 'card', role: 'alertdialog' },
+    heading,
+    fold,
     h('div', { class: 'card-body' }, ...details),
-    h('div', { class: 'card-choices' }, ...choices.map((choice, i) => h('button', { class: i ? 'choice' : 'choice first', click: choice.run }, h('kbd', {}, String(i + 1)), choice.label)), reply && h('label', { class: 'reply' }, h('kbd', {}, String(choices.length + 1)), input)),
-    h('div', { class: 'card-hint' }, 'Esc to cancel'),
+    h('div', { class: 'card-choices' }, ...choices.map((choice, i) => h('button', { class: i ? 'choice' : 'choice first', click: choice.run }, h('kbd', {}, String(i + 1)), h('span', {}, choice.label), i === last && h('span', { class: 'esc' }, 'Esc'))), reply && h('label', { class: 'reply' }, h('kbd', {}, String(choices.length + 1)), input)),
   );
+  card.ariaLabel = heading.textContent;
   card.tabIndex = -1;
+  const shown = performance.now();
   card.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') choices.at(-1)!.run();
     const typing = event.target === input;
+    if (!typing && (event.repeat || performance.now() - shown < settle)) return event.preventDefault();
+    if (card.classList.contains('folded')) return;
+    if (event.key === 'Escape') choices.at(-1)!.run();
     if (event.isComposing || (typing && event.key === 'ArrowDown')) return;
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (step) {

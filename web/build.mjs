@@ -5,7 +5,9 @@ const demo = process.argv.includes('--demo');
 const out = demo ? 'tmp/demo' : '../src/Parley.VisualStudio/web';
 if (!demo) await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
-await build({ entryPoints: ['src/main.ts'], outfile: `${out}/main.js`, bundle: true, minify: !demo, target: 'chrome120', format: 'iife', charset: 'utf8', legalComments: 'external', sourcemap: demo });
+await build({ entryPoints: ['src/main.ts'], outfile: `${out}/main.js`, bundle: true, minify: !demo, target: 'chrome120', format: 'iife', charset: 'utf8', legalComments: 'none', sourcemap: demo });
+const licenses = await Promise.all(['dompurify', 'marked', 'highlight.js'].map(async (name) => `${name}\n\n${await readFile(`node_modules/${name}/LICENSE`, 'utf8')}`));
+await writeFile(`${out}/licenses.txt`, licenses.join('\n\n----\n\n'));
 await cp('src/style.css', `${out}/style.css`);
 await cp('src/index.html', `${out}/index.html`);
 if (demo) {
