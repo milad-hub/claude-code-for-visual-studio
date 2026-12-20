@@ -636,8 +636,10 @@ function drawCards(): void {
 const nearBottom = (): boolean => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
 const scrollDown = (): void => void (scroller.scrollTop = scroller.scrollHeight);
 
+let shownTitle = '';
 function render(): void {
   title.textContent = state.title || 'New session';
+  if (shownTitle !== state.title) post({ kind: 'title', text: (shownTitle = state.title) });
   byId('welcome').hidden = !transcript.empty || !state.ready;
   byId('welcome-folder').textContent = state.folder ?? '';
   const showEffort = !!model()?.supportedEffortLevels && !!state.effort;

@@ -10,6 +10,7 @@ interface TextRow { el: HTMLElement; text: string; id: string }
 interface Stream { kind: string; text: string; row?: TextRow; step?: HTMLElement; started: number; tool?: string }
 
 const hiddenTools = new Set(['ToolSearch']);
+const refusals = /^The user (?:said no|doesn't want to)/;
 const interruptions = /^\[Request interrupted by user/;
 
 export class Transcript {
@@ -133,8 +134,9 @@ export class Transcript {
       row.output = resultText(part.content);
       row.result = event.tool_use_result ?? event.toolUseResult;
       row.el.classList.remove('running');
-      row.el.classList.add(part.is_error ? 'failed' : 'done');
-      this.describe(row, !!part.is_error);
+      const stopped = part.is_error && refusals.test(row.output);
+      row.el.classList.add(stopped ? 'stopped' : part.is_error ? 'failed' : 'done');
+      this.describe(row);
     }
   }
 
@@ -244,7 +246,7 @@ export class Transcript {
     this.describe(row);
   }
 
-  private describe(row: ToolRow, failed = false): void {
+  private describe(row: ToolRow): void {
     const summary = summarize(row.name, row.input);
     const label = summary.path
       ? h('a', { class: 'file', title: summary.path, click: (event) => (event.stopPropagation(), event.preventDefault(), openTarget(summary.path!)) }, summary.text)
@@ -252,7 +254,8 @@ export class Transcript {
     row.head.replaceChildren(h('span', { class: 'step-title' }, h('span', { class: 'tool-name' }, summary.name), ' ', label), row.count);
     const hunks = hunksOf(row.name, row.input, row.result);
     const parts: (string | Node)[] = [];
-    if (failed) parts.push(h('span', { class: 'removed' }, 'Failed'));
+    if (row.el.classList.contains('failed')) parts.push(h('span', { class: 'removed' }, 'Failed'));
+    else if (row.el.classList.contains('stopped')) parts.push('Stopped');
     else if (hunks.length) {
       const { added, removed } = changeCount(hunks);
       if (added) parts.push(h('span', { class: 'added' }, `+${added}`));

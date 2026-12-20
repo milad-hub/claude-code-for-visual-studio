@@ -12,7 +12,8 @@ export type Command =
   | { kind: 'setFastMode'; on: boolean }
   | { kind: 'files'; query: string }
   | { kind: 'openFile'; path: string; line?: number }
-  | { kind: 'openLink'; url: string };
+  | { kind: 'openLink'; url: string }
+  | { kind: 'title'; text: string };
 
 export type CliEvent = Record<string, any>;
 
