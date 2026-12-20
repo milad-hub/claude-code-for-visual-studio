@@ -1,0 +1,52 @@
+# Parley
+
+AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual Studio, using the `claude` command line tool you already have installed and signed in to. Unofficial, not made by Anthropic.
+
+**Status: prototype.** Not published.
+
+## What works
+
+- Chat with streaming replies, tool steps, diffs, tables and code
+- Approve or refuse edits and commands, once or for the session
+- Answer questions and review plans
+- Stop a reply, queue the next message, resume after a crash
+- Session history, shared with the `claude` command line
+- Model, effort, fast mode and permission mode
+- `/` commands, `@` file mentions, pasted and attached images, bookmarks
+- Usage limit warning, context use, running tasks, prompt cache time
+- Several chats side by side, in the Visual Studio theme colours
+
+Not built yet: rewind, and switching models when a message is flagged.
+
+## Use
+
+1. Install `claude` and sign in once in a terminal.
+2. Open a solution or folder in Visual Studio 2022 17.14 or later. Only Visual Studio 2026 Community has been tested.
+3. Press Ctrl+Alt+K, Ctrl+Alt+P, or find Parley under View > Other Windows.
+
+## Code map
+
+| Folder | Content |
+|---|---|
+| `src/Parley.Core` | CLI process, protocol, sessions, folder trust. No Visual Studio dependency |
+| `src/Parley.VisualStudio` | Tool window, web view, shortcuts, theme, file opening |
+| `web` | Chat page in TypeScript, plus a demo host in `web/demo` |
+| `tests/Parley.Core.Tests` | xunit tests, some with a fake CLI. They need Node.js |
+
+Each chat keeps one `claude -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio` process. The host passes its JSON lines to the page. The page sends back a fixed set of commands, which the host validates. Permission answers always use the request the CLI sent, never input from the page.
+
+Parley reads sessions from `~/.claude/projects` and never changes them. It keeps trusted folders and web view data in `%LOCALAPPDATA%\Parley`.
+
+## Build
+
+```powershell
+cd web; npm ci; npm run typecheck; npm run build; cd ..
+dotnet test tests\Parley.Core.Tests
+MSBuild.exe src\Parley.VisualStudio\Parley.VisualStudio.csproj -restore -p:Configuration=Release
+```
+
+Run `MSBuild.exe` from a Developer PowerShell. The package is `src\Parley.VisualStudio\bin\Release\Parley.VisualStudio.vsix`.
+
+`npm run demo` writes a browser version with sample data to `web/tmp/demo`.
+
+To test apart from your normal profile, install with `VSIXInstaller.exe /rootSuffix:Parley <vsix>`, then run `devenv /rootsuffix Parley /updateconfiguration` before starting `devenv /rootsuffix Parley`. Without the update step, reinstalling the same version leaves the window blank.
