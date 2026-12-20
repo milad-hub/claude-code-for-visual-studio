@@ -3,7 +3,14 @@ export interface Session { id: string; title: string; modified: number }
 export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; rewindTo?: string; browser?: boolean }
 
 export type Command =
-  | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'listSessions' | 'usage' | 'context' | 'settings' | 'attach' | 'dictate' }
+  | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'listSessions' | 'usage' | 'context' | 'settings' | 'attach' | 'dictate' | 'plugins' }
+  | { kind: 'panel' | 'mcpReconnect'; name: string }
+  | { kind: 'mcpToggle'; name: string; on: boolean }
+  | { kind: 'setOutputStyle'; value: string }
+  | { kind: 'setPlugin'; id: string; scope: string; on: boolean }
+  | { kind: 'openTerminal'; account?: 'login' | 'logout' }
+  | { kind: 'openClaudeFile'; which: 'user' | 'project' | 'settings' }
+  | { kind: 'openFolder'; path: string }
   | ({ kind: 'start' } & StartOptions)
   | { kind: 'history'; id: string }
   | { kind: 'send'; id: string; text: string; images: Image[] }
@@ -27,6 +34,7 @@ export type HostMessage =
   | { kind: 'history'; id: string; records: CliEvent[]; partial?: boolean }
   | { kind: 'sessions'; items: Session[] }
   | { kind: 'files'; query: string; items: string[] }
+  | { kind: 'plugins'; items: CliEvent[] }
   | { kind: 'attached'; mentions: string[]; images: Image[] }
   | { kind: 'theme'; background: string; text: string; link: string; highlight: string; button: string; dark: boolean }
   | { kind: 'error'; text: string };

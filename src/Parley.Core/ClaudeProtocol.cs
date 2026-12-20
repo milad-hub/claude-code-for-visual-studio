@@ -89,6 +89,24 @@ namespace Parley.Core
 
         public static string Context(string id) => Control(id, "get_context_usage");
 
+        public static readonly IReadOnlyCollection<string> Panels = new[] { "mcp_status", "get_hooks_listing", "get_memory_dialog", "get_sandbox_dialog", "get_skills_dialog", "get_status", "list_permission_rules", "get_chrome_dialog", "reload_plugins" };
+
+        public static string Panel(string id, string subtype) => Control(id, Checked(subtype, Panels.Contains));
+
+        public static string McpReconnect(string id, string server) =>
+            Control(id, "mcp_reconnect", "serverName", Checked(server, IsServerName));
+
+        public static string McpToggle(string id, string server, bool on)
+        {
+            var request = new JsonObject { ["subtype"] = "mcp_toggle", ["serverName"] = Checked(server, IsServerName), ["enabled"] = on };
+            return new JsonObject { ["type"] = "control_request", ["request_id"] = id, ["request"] = request }.ToJsonString();
+        }
+
+        public static string SetOutputStyle(string id, string style) =>
+            Control(id, "apply_flag_settings", "settings", new JsonObject { ["outputStyle"] = Checked(style, IsServerName) });
+
+        public static bool IsServerName(string value) => value.Length > 0 && value.Length <= 200 && !value.Any(char.IsControl);
+
         public static string SetModel(string id, string? model) =>
             Control(id, "set_model", "model", model == null ? null : Checked(model, IsModelName));
 

@@ -95,6 +95,11 @@ namespace Parley.VisualStudio
             using (var document = JsonDocument.Parse(e.WebMessageAsJson))
             {
                 var command = document.RootElement;
+                if (NeedsTrust(Text(command, "kind")) && (chat.Folder == null || !trust.IsTrusted(chat.Folder)))
+                {
+                    SendError("Trust this folder first.");
+                    return;
+                }
                 if (chat.Handle(command)) return;
                 switch (Text(command, "kind"))
                 {
@@ -120,6 +125,15 @@ namespace Parley.VisualStudio
                         break;
                     case "openLink":
                         OpenLink(Text(command, "url") ?? "");
+                        break;
+                    case "openTerminal":
+                        OpenTerminal(Text(command, "account"));
+                        break;
+                    case "openClaudeFile":
+                        OpenClaudeFile(Text(command, "which"));
+                        break;
+                    case "openFolder":
+                        OpenFolder(Text(command, "path") ?? "");
                         break;
                 }
             }
@@ -283,6 +297,81 @@ namespace Parley.VisualStudio
                 Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
             }
             catch (Win32Exception error)
+            {
+                SendError(error.Message);
+            }
+        }
+
+        private static bool NeedsTrust(string? kind) => kind == "plugins" || kind == "setPlugin" || kind == "openTerminal";
+
+        private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+        private void OpenTerminal(string? account)
+        {
+            var executable = ClaudeLocator.Find();
+            var folder = chat.Folder;
+            if (executable == null || folder == null || !Directory.Exists(folder))
+            {
+                SendError(executable == null ? "The claude command was not found." : "Open a folder first.");
+                return;
+            }
+            var extra = account == "login" ? " auth login" : account == "logout" ? " auth logout" : "";
+            var terminal = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "wt.exe");
+            if (executable.IndexOfAny(new[] { '"', '%' }) >= 0 || executable.Any(char.IsControl))
+            {
+                SendError("The path of the claude command has characters a terminal cannot run.");
+                return;
+            }
+            var start = File.Exists(terminal) && executable.IndexOf(';') < 0
+                ? new ProcessStartInfo(terminal, $"new-tab -d . \"{executable}\"{extra}")
+                : new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /v:off /s /k \"\"{executable}\"{extra}\"");
+            start.WorkingDirectory = folder;
+            start.UseShellExecute = false;
+            try
+            {
+                Process.Start(start)?.Dispose();
+            }
+            catch (Win32Exception error)
+            {
+                SendError(error.Message);
+            }
+        }
+
+        private void OpenClaudeFile(string? which)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var file = which == "user" ? Path.Combine(Home, ".claude", "CLAUDE.md")
+                : which == "settings" ? Path.Combine(Home, ".claude", "settings.json")
+                : which == "project" && chat.Folder != null ? Path.Combine(chat.Folder, "CLAUDE.md")
+                : null;
+            if (file == null) return;
+            try
+            {
+                if (!File.Exists(file))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                    using (new FileStream(file, FileMode.CreateNew)) { }
+                    if (which == "settings") File.WriteAllText(file, "{}\n");
+                }
+                VsShellUtilities.OpenDocument(ServiceProvider.GlobalProvider, file);
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is COMException)
+            {
+                SendError($"Could not open {file}. {error.Message}");
+            }
+        }
+
+        private void OpenFolder(string path)
+        {
+            try
+            {
+                var full = Path.GetFullPath(path).TrimEnd('\\');
+                var claude = Path.Combine(Home, ".claude");
+                if (!full.StartsWith(claude + "\\", StringComparison.OrdinalIgnoreCase) && !full.Equals(claude, StringComparison.OrdinalIgnoreCase)) return;
+                Directory.CreateDirectory(full);
+                Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"\"{full}\"") { UseShellExecute = false })?.Dispose();
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is NotSupportedException || error is Win32Exception)
             {
                 SendError(error.Message);
             }

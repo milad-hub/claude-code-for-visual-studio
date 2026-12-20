@@ -114,6 +114,29 @@ namespace Parley.Core
                 case "context":
                     Ask("context", ClaudeProtocol.Context);
                     return true;
+                case "panel":
+                    var panel = Text(command, "name") ?? "";
+                    Ask(panel, id => ClaudeProtocol.Panel(id, panel));
+                    return true;
+                case "mcpReconnect":
+                    var reconnect = Text(command, "name") ?? "";
+                    Ask("mcpReconnect", id => ClaudeProtocol.McpReconnect(id, reconnect));
+                    return true;
+                case "mcpToggle":
+                    var toggle = Text(command, "name") ?? "";
+                    Ask("mcpToggle", id => ClaudeProtocol.McpToggle(id, toggle, Flag(command, "on") == true));
+                    return true;
+                case "setOutputStyle":
+                    var style = Text(command, "value") ?? "";
+                    Ask("setOutputStyle", id => ClaudeProtocol.SetOutputStyle(id, style));
+                    Ask("settings", ClaudeProtocol.Settings);
+                    return true;
+                case "plugins":
+                    Plugins(null);
+                    return true;
+                case "setPlugin":
+                    Plugins(ClaudeCommand.SetPlugin(Text(command, "id") ?? "", Text(command, "scope") ?? "", Flag(command, "on") == true));
+                    return true;
                 case "listSessions":
                     Background(folder => new JsonObject { ["kind"] = "sessions", ["items"] = new JsonArray(store.List(folder).Select(Item).ToArray<JsonNode?>()) }.ToJsonString());
                     return true;
@@ -157,6 +180,33 @@ namespace Parley.Core
             Ask("settings", ClaudeProtocol.Settings);
         }
 
+        private void Plugins(string? change)
+        {
+            var executable = locate();
+            if (executable == null)
+            {
+                Fail("The claude command was not found.");
+                return;
+            }
+            var current = Volatile.Read(ref run);
+            Background(folder =>
+            {
+                if (change != null) ClaudeCommand.Run(executable, change, folder);
+                var list = JsonNode.Parse(ClaudeCommand.Run(executable, ClaudeCommand.ListPlugins, folder)) as JsonArray ?? new JsonArray();
+                if (current != Volatile.Read(ref run)) return null;
+                if (change != null) Ask("reload_plugins", id => ClaudeProtocol.Panel(id, "reload_plugins"));
+                var items = list.OfType<JsonObject>().Select(p => (JsonNode?)new JsonObject
+                {
+                    ["id"] = p["id"]?.DeepClone(),
+                    ["version"] = p["version"]?.DeepClone(),
+                    ["scope"] = p["scope"]?.DeepClone(),
+                    ["enabled"] = p["enabled"]?.DeepClone(),
+                    ["notes"] = p["notes"]?.DeepClone(),
+                });
+                return new JsonObject { ["kind"] = "plugins", ["items"] = new JsonArray(items.ToArray()) }.ToJsonString();
+            });
+        }
+
         private void FailStart(string error)
         {
             post(new JsonObject { ["kind"] = "started", ["run"] = run }.ToJsonString());
@@ -196,8 +246,10 @@ namespace Parley.Core
                     pending.TryRemove(id, out _);
                     return line;
                 case "control_response":
+                    if (message["response"] is JsonObject servers && servers["request_id"]?.ToString().StartsWith("mcp_status-", StringComparison.Ordinal) == true && (servers["response"] as JsonObject)?["mcpServers"] is JsonArray list)
+                        foreach (var server in list.OfType<JsonObject>()) server.Remove("config");
                     if (message["response"] is JsonObject response && response["request_id"]?.ToString().StartsWith("settings-", StringComparison.Ordinal) == true && response["response"] is JsonObject settings)
-                        response["response"] = new JsonObject { ["applied"] = settings["applied"]?.DeepClone(), ["switchOnFlag"] = (settings["effective"] as JsonObject)?["switchModelsOnFlag"]?.DeepClone() };
+                        response["response"] = new JsonObject { ["applied"] = settings["applied"]?.DeepClone(), ["switchOnFlag"] = (settings["effective"] as JsonObject)?["switchModelsOnFlag"]?.DeepClone(), ["outputStyle"] = (settings["effective"] as JsonObject)?["outputStyle"]?.DeepClone() };
                     return message.ToJsonString();
                 default:
                     return line;
@@ -262,7 +314,7 @@ namespace Parley.Core
         private void Ask(string name, Func<string, string> build) =>
             process?.Send(build($"{name}-{Interlocked.Increment(ref request)}"));
 
-        private void Background(Func<string, string> work)
+        private void Background(Func<string, string?> work)
         {
             var folder = Folder;
             if (folder == null) return;
@@ -270,9 +322,9 @@ namespace Parley.Core
             {
                 try
                 {
-                    post(work(folder));
+                    if (work(folder) is { } message) post(message);
                 }
-                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is JsonException || error is InvalidOperationException || error is Win32Exception)
                 {
                     Fail(error.Message);
                 }

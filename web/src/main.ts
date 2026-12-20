@@ -4,14 +4,16 @@ import { byId, calm, h } from './dom.ts';
 import { listen, post, type CliEvent, type HostMessage, type Image, type Session } from './host.ts';
 import { icon, type IconName } from './icons.ts';
 import { openTarget } from './markdown.ts';
+import { dialogName } from './dialog.ts';
 import { Menu, type Group, type Item } from './menu.ts';
+import { info, onHostError, onPanelReply, onPlugins, openPanel, redrawPanels } from './panels.ts';
 import { findLimit, type Limit } from './limits.ts';
 import { startTips } from './tips.ts';
 import { picture, Transcript, type Prompt } from './transcript.ts';
 
 interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean }
 interface SlashCommand { name: string; description: string; argumentHint?: string }
-interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean }
+interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; focusView?: boolean }
 
 const modes: { value: string; label: string; detail: string; icon: IconName }[] = [
   { value: 'default', label: 'Manual', detail: 'Asks before edits and most commands', icon: 'hand' },
@@ -51,6 +53,10 @@ const state = {
   word: '',
   browser: false,
   context: null as CliEvent | null,
+  version: '',
+  styles: [] as string[],
+  style: 'default',
+  stylesDir: '',
 };
 let rewinding: { prompt: Prompt; conversation: boolean; edit: boolean; restoring?: boolean } | null = null;
 const preferences: Preferences = readPreferences();
@@ -347,8 +353,9 @@ function onResult(event: CliEvent): void {
 }
 
 function onReply(response: CliEvent): void {
-  const kind = String(response.request_id).split('-')[0];
+  const kind = String(response.request_id).split('-')[0]!;
   const data = response.response ?? {};
+  if (onPanelReply(kind, response)) return;
   if (kind === 'rewindPreview') {
     showRewind(data, response.subtype === 'error' ? String(response.error) : '');
     return;
@@ -359,6 +366,11 @@ function onReply(response: CliEvent): void {
   }
   if (response.subtype === 'error') {
     if (kind !== 'usage' && kind !== 'settings' && kind !== 'context') showNotice(String(response.error));
+    if (kind === 'setOutputStyle') post({ kind: 'settings' });
+    if (kind === 'usage') {
+      info.usage = { error: String(response.error) };
+      redrawPanels();
+    }
     if (kind === 'setModel' || kind === 'setEffort' || kind === 'setMode') post({ kind: 'usage' });
     return;
   }
@@ -367,17 +379,25 @@ function onReply(response: CliEvent): void {
     state.commands = (data.commands ?? []).filter((c: SlashCommand) => !c.name.startsWith('__') && c.name !== 'clear');
     if (data.current_permission_mode) state.mode = data.current_permission_mode === 'manual' ? 'default' : data.current_permission_mode;
     state.fast = data.fast_mode_state === 'on';
+    info.account = data.account ?? null;
+    state.version = data.claude_code_version ?? '';
+    state.styles = data.available_output_styles ?? [];
+    state.style = data.output_style ?? 'default';
+    state.stylesDir = data.user_output_styles_dir ?? '';
     state.model = preferences.model ?? 'default';
     if (state.sessionId) post({ kind: 'context' });
   } else if (kind === 'settings') {
     const applied = data.applied ?? {};
     state.switchOnFlag = data.switchOnFlag ?? true;
+    if (typeof data.outputStyle === 'string') state.style = data.outputStyle;
     if (menu.kind === 'commands') updateCommands();
     if (applied.effort) state.effort = applied.effort;
     if (applied.model && model()?.resolvedModel !== applied.model) state.model = state.models.find((m) => m.resolvedModel === applied.model)?.value ?? state.model;
   } else if (kind === 'context') {
     if (typeof data.percentage === 'number') drawContext(data);
   } else if (kind === 'usage') {
+    info.usage = data;
+    redrawPanels();
     const added = data.session?.total_lines_added ?? 0;
     const removed = data.session?.total_lines_removed ?? 0;
     changes.hidden = !added && !removed;
@@ -466,7 +486,7 @@ function onHost(message: HostMessage): void {
       onState(message);
       break;
     case 'focus':
-      (cards.querySelector<HTMLElement>('.card') ?? input).focus();
+      if (!dialogName()) (cards.querySelector<HTMLElement>('.card') ?? input).focus();
       break;
     case 'folderChanged':
       onFolderChanged(message.folder);
@@ -489,6 +509,9 @@ function onHost(message: HostMessage): void {
     case 'files':
       onFiles(message.query, message.items);
       break;
+    case 'plugins':
+      onPlugins(message.items);
+      break;
     case 'attached':
       images.push(...message.images);
       insert(message.mentions.map((m) => (/\s/.test(m) ? `@"${m}" ` : `@${m} `)).join(''));
@@ -499,6 +522,7 @@ function onHost(message: HostMessage): void {
       document.documentElement.dataset.theme = message.dark ? 'dark' : 'light';
       break;
     case 'error':
+      onHostError(message.text);
       showNotice(message.text);
   }
 }
@@ -716,7 +740,46 @@ function commandGroups(): Group[] {
         { label: 'Switch model', right: model()?.displayName ?? modelName(), run: openModels },
         ...effortItem(),
         { label: 'Toggle fast mode', right: state.fast ? 'On' : '', off: model()?.supportsFastMode ? undefined : 'This model has no fast mode', run: toggleFast },
-        { label: 'Switch models when a message is flagged', right: h('span', { class: `switch${state.switchOnFlag ? ' on' : ''}${flipped ? ' flipped' : ''}`, role: 'img', label: state.switchOnFlag ? 'On' : 'Off' }), keepOpen: true, run: toggleSwitchOnFlag },
+        { label: 'Switch models when a message is flagged', right: knob(state.switchOnFlag), keepOpen: true, run: toggleSwitchOnFlag },
+      ],
+    },
+    {
+      title: 'Customize',
+      items: [
+        { label: 'MCP servers', detail: 'Connected tools', run: () => openPanel('mcp') },
+        { label: 'Plugins', run: () => openPanel('plugins') },
+        { label: 'Slash commands', run: () => openPanel('skills') },
+        { label: 'Hooks', run: () => openPanel('hooks') },
+        { label: 'Instructions', detail: 'CLAUDE.md files', run: () => openPanel('instructions') },
+        { label: 'Memory', detail: 'What Claude remembers', run: () => openPanel('memory') },
+        { label: 'Output styles', detail: 'Response format', run: openStyles },
+        { label: 'Permissions', run: () => openPanel('permissions') },
+        { label: 'Sandbox', detail: 'Limits for commands', run: () => openPanel('sandbox') },
+        { label: 'Open Claude in Terminal', right: icon('terminal', 14), run: () => post({ kind: 'openTerminal' }) },
+      ],
+    },
+    {
+      title: 'Settings',
+      items: [
+        { label: 'Claude settings', detail: 'settings.json', run: () => post({ kind: 'openClaudeFile', which: 'settings' }) },
+        { label: 'Focus view', detail: 'Hide tool calls', right: knob(!!preferences.focusView), keepOpen: true, run: toggleFocusView },
+        { label: 'Claude in Chrome', run: () => openPanel('chrome') },
+      ],
+    },
+    {
+      title: 'Account',
+      items: [
+        { label: 'Account and usage', run: () => openPanel('account') },
+        { label: 'Switch account', run: () => post({ kind: 'openTerminal', account: 'login' }) },
+        { label: 'Sign out', run: () => openPanel('signout') },
+      ],
+    },
+    {
+      title: 'Support',
+      hint: () => h('span', { class: 'menu-version' }, state.version ? `v${state.version}` : ''),
+      items: [
+        { label: 'Status', detail: 'Version, model, servers', run: () => openPanel('status') },
+        { label: 'View help docs', run: () => post({ kind: 'openLink', url: 'https://code.claude.com/docs' }) },
       ],
     },
   ];
@@ -755,15 +818,44 @@ function toggleFast(): void {
 }
 
 let flipped = false;
-function toggleSwitchOnFlag(): void {
-  state.switchOnFlag = !state.switchOnFlag;
-  prefer({ switchOnFlag: state.switchOnFlag });
-  if (state.alive) post({ kind: 'setSwitchOnFlag', on: state.switchOnFlag });
+const knob = (on: boolean): HTMLElement => h('span', { class: `switch${on ? ' on' : ''}${flipped ? ' flipped' : ''}`, role: 'img', label: on ? 'On' : 'Off' });
+
+function flip(change: () => void): void {
+  change();
   flipped = true;
   updateCommands();
   flipped = false;
-  const knob = document.querySelector('.switch.flipped');
-  knob?.addEventListener('animationend', () => knob.classList.remove('flipped'), { once: true });
+  const moved = document.querySelector('.switch.flipped');
+  moved?.addEventListener('animationend', () => moved.classList.remove('flipped'), { once: true });
+}
+
+const applyFocusView = (): boolean => document.body.classList.toggle('focus-view', !!preferences.focusView);
+
+function toggleFocusView(): void {
+  flip(() => {
+    prefer({ focusView: !preferences.focusView });
+    applyFocusView();
+  });
+}
+
+function openStyles(): void {
+  const styles = state.styles.length ? state.styles : ['default'];
+  const items = styles.map((name): Item => ({ label: name === 'default' ? 'Default' : name, checked: name === state.style, run: () => setStyle(name) }));
+  const custom: Item[] = state.stylesDir ? [{ label: 'Build a custom style', right: icon('right', 14), run: () => post({ kind: 'openFolder', path: state.stylesDir }) }] : [];
+  menu.open({ kind: 'styles', label: 'Output style', groups: [{ title: 'Output style', items }, ...(custom.length ? [{ items: custom }] : [])], closed: () => input.focus() }, byId('commands'));
+}
+
+function setStyle(name: string): void {
+  if (!state.alive) return showNotice('Start a session first.');
+  state.style = name;
+  post({ kind: 'setOutputStyle', value: name });
+}
+function toggleSwitchOnFlag(): void {
+  flip(() => {
+    state.switchOnFlag = !state.switchOnFlag;
+    prefer({ switchOnFlag: state.switchOnFlag });
+    if (state.alive) post({ kind: 'setSwitchOnFlag', on: state.switchOnFlag });
+  });
 }
 
 function exportSession(): void {
@@ -887,7 +979,7 @@ function drawCards(): void {
   if (!first) {
     const had = cards.firstChild;
     cards.replaceChildren();
-    if (had) input.focus();
+    if (had && !dialogName()) input.focus();
     return;
   }
   const [id, request] = first;
@@ -902,7 +994,7 @@ function drawCards(): void {
         render();
       });
   cards.replaceChildren(card);
-  if (!input.value) card.focus();
+  if (!input.value && !dialogName()) card.focus();
   scrollDown();
 }
 
@@ -1021,6 +1113,9 @@ document.addEventListener('grow', () => pinned && scrollDown());
 new ResizeObserver(() => document.body.style.setProperty('--gutter', `${(scroller.offsetWidth - scroller.clientWidth) / 2}px`)).observe(scroller);
 setInterval(drawTime, 1000);
 startTips();
+applyFocusView();
+info.alive = () => state.alive;
+info.browser = () => state.browser;
 listen(onHost);
 render();
 post({ kind: 'ready' });

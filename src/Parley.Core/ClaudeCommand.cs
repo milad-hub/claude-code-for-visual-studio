@@ -1,0 +1,69 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace Parley.Core
+{
+    public static class ClaudeCommand
+    {
+        public const string ListPlugins = "plugin list --json";
+
+        public static bool IsPluginId(string value) =>
+            value.Length > 0 && value.Length <= 200 && value[0] != '-'
+            && value.All(c => (c < 128 && char.IsLetterOrDigit(c)) || "-._@:/".IndexOf(c) >= 0);
+
+        public static readonly IReadOnlyCollection<string> Scopes = new[] { "user", "project", "local" };
+
+        public static string SetPlugin(string id, string scope, bool on) =>
+            IsPluginId(id) && Scopes.Contains(scope) ? $"plugin {(on ? "enable" : "disable")} --scope {scope} {id}" : throw new ArgumentException($"Unexpected value: {id}");
+
+        private static void KillTree(int id)
+        {
+            try
+            {
+                using (var kill = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "taskkill.exe"), $"/T /F /PID {id}") { UseShellExecute = false, CreateNoWindow = true }))
+                    kill?.WaitForExit(5000);
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+            }
+        }
+
+        public static string Run(string executable, string arguments, string folder, int timeout = 30000)
+        {
+            var script = executable.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
+            var start = new ProcessStartInfo
+            {
+                FileName = script ? Path.Combine(Environment.SystemDirectory, "cmd.exe") : executable,
+                Arguments = script ? $"/d /s /c \"\"{executable}\" {arguments}\"" : arguments,
+                WorkingDirectory = folder,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8,
+            };
+            foreach (var name in new[] { "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT" })
+                start.Environment.Remove(name);
+            using (var process = Process.Start(start) ?? throw new IOException("The claude command did not start."))
+            {
+                ChildProcessJob.Add(process);
+                var output = process.StandardOutput.ReadToEndAsync();
+                var errors = process.StandardError.ReadToEndAsync();
+                if (!process.WaitForExit(timeout))
+                {
+                    KillTree(process.Id);
+                    throw new IOException("The claude command took too long.");
+                }
+                process.WaitForExit();
+                if (!output.Wait(5000) || !errors.Wait(1000)) throw new IOException("The claude command did not finish its output.");
+                if (process.ExitCode != 0) throw new IOException(errors.Result.Trim().Length > 0 ? errors.Result.Trim() : $"The claude command failed with exit code {process.ExitCode}.");
+                return output.Result;
+            }
+        }
+    }
+}

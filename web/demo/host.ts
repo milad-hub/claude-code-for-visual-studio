@@ -21,7 +21,30 @@ const initialize = {
   ],
   current_permission_mode: 'auto',
   fast_mode_state: 'off',
+  output_style: 'default',
+  available_output_styles: ['default', 'Proactive', 'Concise', 'Explanatory', 'Learning'],
+  user_output_styles_dir: 'C:\\Users\\you\\.claude\\output-styles',
+  account: { email: 'you@example.com', subscriptionType: 'Claude Pro', organization: 'Example' },
+  claude_code_version: '2.1.353',
 };
+const hour = 3_600_000;
+const at = (ms: number): string => new Date(Date.now() + ms).toISOString();
+const server = (name: string, scope: string, status: string, transport = 'stdio'): CliEvent => ({ name, scope, status, transport, source: scope });
+const panels: Record<string, unknown> = {
+  mcp_status: { mcpServers: [server('github', 'user', 'connected', 'http'), server('playwright', 'user', 'connected'), server('Claude Docs', 'claudeai', 'connected', 'http'), server('Calendar', 'claudeai', 'needs-auth', 'http'), { ...server('plugin:context7:context7', 'dynamic', 'failed'), source: 'plugin' }, server('old-tools', 'project', 'disabled')] },
+  get_skills_dialog: { skills: [{ name: 'review', display_name: 'review', description: 'Review the current diff for correctness bugs and broken project rules', source: 'user', tokens: 260, state: 'on' }, { name: 'deploy', display_name: 'deploy', description: 'Build, test and publish the app', source: 'plugin', tokens: 110, state: 'user-invocable-only' }, { name: 'old', display_name: 'old', description: 'A command that is turned off', source: 'user', tokens: 40, state: 'off' }] },
+  get_hooks_listing: { events: [{ name: 'PreToolUse', summary: 'Before tool execution', hookCount: 1 }, { name: 'PostToolUse', summary: 'After tool execution', hookCount: 1 }, { name: 'Stop', summary: 'When Claude finishes', hookCount: 0 }], hooks: [{ event: 'PreToolUse', matcher: 'Bash', sourceLabel: 'User settings (~/.claude/settings.json)', displayText: 'node ~/.claude/hooks/check-command.js --strict --log ~/.claude/logs/commands.log' }, { event: 'PostToolUse', matcher: 'Edit|Write', sourceLabel: 'Plugin', displayText: 'dotnet format --verify-no-changes' }], policy: {} },
+  get_memory_dialog: { files: [{ kind: 'user', label: 'User instructions', exists: true }, { kind: 'project', label: 'Project instructions', exists: false }], folders: [{ kind: 'auto', path: 'C:\\Users\\you\\.claude\\projects\\C--Work-Shop\\memory\\', label: 'Open auto-memory folder', description: '' }], memories: [], auto_memory: { enabled: true } },
+  list_permission_rules: { state: { rules: [{ behavior: 'allow', source: 'userSettings', rule: 'Bash(dotnet test *)', description: { prefix: 'Any Bash command starting with ', emphasis: 'dotnet test' } }, { behavior: 'allow', source: 'projectSettings', rule: 'Read', description: { prefix: 'Any file read' } }, { behavior: 'ask', source: 'userSettings', rule: 'Bash(git push *)', description: { prefix: 'Any Bash command starting with ', emphasis: 'git push' } }] } },
+  get_sandbox_dialog: { supported: false, unsupported_reason: 'platform' },
+  get_chrome_dialog: { allowed: true, subscriber: true, installed: true, connected: false, enabled_by_default: false, urls: { install: 'https://example.com/install', reconnect: 'https://example.com/reconnect', permissions: 'https://example.com/permissions' } },
+  get_status: { sections: [{ title: 'Session', rows: [{ label: 'Version', value: '2.1.353' }, { label: 'Session ID', value: '3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f' }, { label: 'Working folder', value: 'C:\\Work\\Shop' }, { label: 'Email', value: 'you@example.com' }] }, { title: 'Environment', rows: [{ label: 'Model', value: 'claude-opus-5-5' }, { label: 'MCP servers', value: '5 connected, 1 need auth' }] }] },
+};
+let plugins = [
+  { id: 'review-kit@official', version: '1.4.0', scope: 'user', enabled: true },
+  { id: 'browser-tools@official', version: '0.9.2', scope: 'user', enabled: true, notes: ['Some packages it lists could not be installed.'] },
+  { id: 'notes@community', version: '63a91ecadbf4', scope: 'project', enabled: false },
+];
 const answer = `The total was off because tax was added **twice**. I fixed it and the tests pass.
 
 **What changed**
@@ -148,10 +171,29 @@ function handle(command: Command): void {
       reply('rewindFiles-1', { canRewind: true, skippedLinks: 0 });
       break;
     case 'settings':
-      reply('settings-2', { applied: { model: 'claude-opus-5' }, switchOnFlag });
+      reply('settings-2', { applied: { model: 'claude-opus-5' }, switchOnFlag, outputStyle: initialize.output_style });
       break;
     case 'usage':
-      reply('usage-1', { session: { total_lines_added: 14_000, total_lines_removed: 463 } });
+      reply('usage-1', { session: { total_lines_added: 14_000, total_lines_removed: 463 }, rate_limits_available: true, rate_limits: { limits: [{ kind: 'session', percent: 10, resets_at: at(2.4 * hour), severity: 'normal' }, { kind: 'weekly_all', percent: 79, resets_at: at(26 * hour), severity: 'warning' }], extra_usage: { shows_credits: true, disabled_reason: 'out_of_credits', decimal_places: 2, currency: 'USD' } } });
+      break;
+    case 'panel':
+      if (command.name in panels) reply(`${command.name}-1`, panels[command.name]);
+      break;
+    case 'mcpReconnect':
+    case 'mcpToggle':
+      if (command.kind === 'mcpToggle') ((panels.mcp_status as CliEvent).mcpServers as CliEvent[]).forEach((s) => s.name === command.name && (s.status = command.on ? 'connected' : 'disabled'));
+      later(300, () => reply(`${command.kind}-1`, {}));
+      break;
+    case 'plugins':
+      later(200, () => emit({ kind: 'plugins', items: plugins }));
+      break;
+    case 'setPlugin':
+      plugins = plugins.map((p) => (p.id === command.id ? { ...p, enabled: command.on } : p));
+      later(500, () => emit({ kind: 'plugins', items: plugins }));
+      break;
+    case 'setOutputStyle':
+      initialize.output_style = command.value;
+      reply('setOutputStyle-1', {});
       break;
     case 'context':
       reply('context-1', { percentage: 14, totalTokens: 143_000, rawMaxTokens: 1_000_000, categories: [['System prompt', 3094], ['System tools', 28_241], ['Memory files', 3420], ['Skills', 9949], ['Messages', 98_296], ['Autocompact buffer', 33_000, 'buffer'], ['Free space', 824_000, 'free']].map(([name, tokens, kind = 'used']) => ({ name, tokens, kind })) });

@@ -14,6 +14,36 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void PanelsAskOnlyForKnownDialogs()
+    {
+        Assert.Contains("\"subtype\":\"mcp_status\"", ClaudeProtocol.Panel("mcp_status-1", "mcp_status"));
+        Assert.Throws<ArgumentException>(() => ClaudeProtocol.Panel("x-1", "claude_authenticate"));
+    }
+
+    [Fact]
+    public void McpToggleSendsServerAndState()
+    {
+        var message = ClaudeProtocol.McpToggle("mcpToggle-1", "Claude Docs", false);
+        Assert.Contains("\"serverName\":\"Claude Docs\"", message);
+        Assert.Contains("\"enabled\":false", message);
+        Assert.Throws<ArgumentException>(() => ClaudeProtocol.McpReconnect("x-1", ""));
+    }
+
+    [Theory]
+    [InlineData("caveman@caveman", "user", true, "plugin enable --scope user caveman@caveman")]
+    [InlineData("a.b@c-d", "project", false, "plugin disable --scope project a.b@c-d")]
+    public void PluginChangesAreBuiltFromSafeParts(string id, string scope, bool on, string expected) =>
+        Assert.Equal(expected, ClaudeCommand.SetPlugin(id, scope, on));
+
+    [Theory]
+    [InlineData("x & calc", "user")]
+    [InlineData("--all", "user")]
+    [InlineData("x@y", "global")]
+    [InlineData("x\"y", "user")]
+    public void PluginChangesRejectUnsafeParts(string id, string scope) =>
+        Assert.Throws<ArgumentException>(() => ClaudeCommand.SetPlugin(id, scope, true));
+
+    [Fact]
     public void ArgumentsAddTheBrowserOnlyWhenAsked()
     {
         Assert.DoesNotContain("--chrome", ClaudeProtocol.Arguments(new StartOptions()));
