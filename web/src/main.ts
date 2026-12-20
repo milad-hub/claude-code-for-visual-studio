@@ -154,6 +154,12 @@ function submit(): void {
     leave(newSession);
     return;
   }
+  const shown = commandPanels[/^\/([\w-]+)$/.exec(text)?.[1] ?? ''];
+  if (shown && !images.length) {
+    input.value = '';
+    shown();
+    return;
+  }
   if (!leftRewind()) return;
   const message = { text, images: images.splice(0) };
   input.value = '';
@@ -163,6 +169,24 @@ function submit(): void {
     drawQueue();
   } else deliver(message);
 }
+
+const commandPanels: Record<string, () => void> = {
+  usage: () => openPanel('account'),
+  mcp: () => openPanel('mcp'),
+  plugin: () => openPanel('plugins'),
+  plugins: () => openPanel('plugins'),
+  skills: () => openPanel('skills'),
+  hooks: () => openPanel('hooks'),
+  memory: () => openPanel('memory'),
+  permissions: () => openPanel('permissions'),
+  sandbox: () => openPanel('sandbox'),
+  chrome: () => openPanel('chrome'),
+  status: () => openPanel('status'),
+  'output-style': () => openStyles(),
+  context: () => openContext(),
+  login: () => post({ kind: 'openTerminal', account: 'login' }),
+  logout: () => openPanel('signout'),
+};
 
 function leftRewind(): boolean {
   if (rewinding?.restoring) showNotice('Wait until the files are restored.');
@@ -1115,6 +1139,11 @@ setInterval(drawTime, 1000);
 startTips();
 applyFocusView();
 info.alive = () => state.alive;
+info.draft = (text) => {
+  input.value = text;
+  input.dispatchEvent(new Event('input'));
+  input.focus();
+};
 info.browser = () => state.browser;
 listen(onHost);
 render();

@@ -8,7 +8,9 @@ export const info = {
   browser: (): boolean => false,
   account: null as CliEvent | null,
   usage: null as CliEvent | null,
+  draft: (_text: string): void => {},
 };
+let period: 'day' | 'week' = 'day';
 
 const panelNames = ['mcp_status', 'get_hooks_listing', 'get_memory_dialog', 'get_sandbox_dialog', 'get_skills_dialog', 'get_status', 'list_permission_rules', 'get_chrome_dialog', 'reload_plugins'];
 const replies = new Map<string, CliEvent>();
@@ -325,7 +327,7 @@ function drawAccount(): Child[] {
   const extra = usage?.rate_limits?.extra_usage;
   const money = (value: number): string => `${(value / 10 ** (extra?.decimal_places ?? 2)).toFixed(extra?.decimal_places ?? 2)} ${extra?.currency ?? ''}`.trim();
   return [
-    h('div', { class: 'dialog-account' }, h('strong', {}, String(account.email ?? 'Not signed in')), account.subscriptionType ? h('span', {}, String(account.subscriptionType)) : null, account.organization ? h('span', { class: 'quiet' }, String(account.organization)) : null),
+    h('div', { class: 'dialog-account' }, h('strong', {}, String(account.email ?? 'Not signed in')), account.subscriptionType ? h('span', {}, String(account.subscriptionType)) : null),
     h(
       'div',
       { class: 'dialog-section' },
@@ -347,12 +349,51 @@ function drawAccount(): Child[] {
             'div',
             { class: 'limit-usage' },
             h('div', { class: 'limit-head' }, h('span', {}, 'Usage credits')),
-            extra.disabled_reason === 'out_of_credits' ? h('div', { class: 'dialog-warn' }, icon('warning', 16), 'You’re out of usage credits') : h('div', { class: 'dialog-detail' }, extra.is_enabled ? `${money(extra.used_credits ?? 0)} of ${money(extra.monthly_limit ?? 0)} used` : 'Off'),
+            extra.disabled_reason === 'out_of_credits' ? h('div', { class: 'dialog-warn credits' }, icon('warning', 16), 'You’re out of usage credits') : h('div', { class: 'dialog-detail' }, extra.is_enabled ? `${money(extra.used_credits ?? 0)} of ${money(extra.monthly_limit ?? 0)} used` : 'Off'),
           )
         : null,
       link('Manage usage on claude.ai', () => https('https://claude.ai/settings/usage')),
     ),
+    usage?.behaviors ? contributing(usage.behaviors) : null,
   ];
+}
+
+function contributing(behaviors: CliEvent): HTMLElement {
+  const data = behaviors[period] as CliEvent | undefined;
+  const choose = (value: 'day' | 'week', text: string): HTMLElement => {
+    const el = button(text, () => {
+      period = value;
+      redraw();
+    }, `segment${period === value ? ' on' : ''}`);
+    el.setAttribute('aria-pressed', String(period === value));
+    el.dataset.key = `period:${value}`;
+    return el;
+  };
+  const recommendations = (data?.recommendations ?? []) as CliEvent[];
+  const fix = data?.fix;
+  const kinds: [string, string, string][] = [['skills', 'Skill', '/'], ['mcp_servers', 'MCP', ''], ['plugins', 'Plugin', ''], ['agents', 'Agent', '']];
+  const shares = kinds
+    .flatMap(([field, kind, prefix]) => ((data?.[field] ?? []) as CliEvent[]).map((item) => ({ name: `${prefix}${item.name}`, kind, pct: Number(item.pct) || 0 })))
+    .sort((a, b) => b.pct - a.pct)
+    .slice(0, 8);
+  const line = (pct: number, ...text: Child[]): HTMLElement => h('div', { class: 'usage-line' }, h('span', { class: 'usage-pct' }, `${pct}%`), h('span', { class: 'dialog-text' }, ...text));
+  return h(
+    'div',
+    { class: 'dialog-section' },
+    h('h3', {}, 'What’s contributing to your limits usage?'),
+    h('div', { class: 'dialog-sub' }, 'Approximate · sessions on this machine only'),
+    h('div', { class: 'usage-period' }, h('div', { class: 'segments', role: 'group', label: 'Period' }, choose('day', 'Day'), choose('week', 'Week')), h('span', { class: 'dialog-detail' }, `${period === 'day' ? 'Last 24h' : 'Last 7d'} · shares overlap`)),
+    ...recommendations.map((r) => line(Number(r.pct) || 0, h('span', {}, String(r.title)), r.detail ? h('span', { class: 'dialog-detail' }, String(r.detail)) : null)),
+    recommendations.length ? null : note('Nothing to suggest yet.', 'quiet'),
+    fix?.messages?.length
+      ? h('div', { class: 'dialog-buttons usage-fix' }, button(`Fix ${fix.keys?.length ?? fix.messages.length} of ${recommendations.length}`, () => {
+          info.draft((fix.messages as string[]).join('\n\n'));
+          closeDialog(false);
+        }))
+      : null,
+    shares.length ? h('div', { class: 'dialog-sub usage-shares' }, '% of usage') : null,
+    ...shares.map((s) => line(s.pct, h('span', {}, s.name, ' ', h('span', { class: 'dialog-detail' }, s.kind)))),
+  );
 }
 
 function drawStatus(): Child[] {

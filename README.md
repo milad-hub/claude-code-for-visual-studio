@@ -22,8 +22,9 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - Command menu groups like the VS Code panel:
   - Customize: MCP servers (status, reconnect, turn off for this project), plugins (turn on or off with `claude plugin enable|disable`), slash commands, hooks, instructions (opens or creates `CLAUDE.md`), memory, output style for this session, permission rules, sandbox, and Open Claude in Terminal (Windows Terminal, else `cmd`)
   - Settings: `~/.claude/settings.json`, Focus view (hides tool steps), Claude in Chrome
-  - Account: account and usage limits, Switch account and Sign out (both run `claude auth` in a terminal; Sign out asks first)
+  - Account: account, usage limits and what is using them (day or week, with a Fix button that drafts the suggested message), Switch account and Sign out (both run `claude auth` in a terminal; Sign out asks first)
   - Support: status, help docs and the CLI version
+  - Typing `/usage`, `/mcp`, `/plugins`, `/skills`, `/hooks`, `/memory`, `/permissions`, `/sandbox`, `/chrome`, `/status`, `/output-style`, `/context`, `/login` or `/logout` opens the same card instead of sending the command
   - Not included: Remote Control, Report a problem, the new-look switch and VS Code extension settings
 - Several chats side by side, in the Visual Studio theme colours
 - Short animations for messages, steps, menus, cards and switches. They turn off when Windows animation effects are off
