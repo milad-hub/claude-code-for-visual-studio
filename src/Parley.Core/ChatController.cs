@@ -70,7 +70,7 @@ namespace Parley.Core
                         Fail("That message was not found in the session, so the conversation was not rewound.");
                         return true;
                     }
-                    Start(new StartOptions { ResumeAt = resumeAt, ResumeId = resume, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode") });
+                    Start(new StartOptions { ResumeAt = resumeAt, ResumeId = resume, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode") }, Flag(command, "switchOnFlag"));
                     return true;
                 case "send":
                     process?.Send(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id")));
@@ -99,7 +99,14 @@ namespace Parley.Core
                     Ask("setMode", id => ClaudeProtocol.SetMode(id, Text(command, "value") ?? ""));
                     return true;
                 case "setFastMode":
-                    Ask("setFastMode", id => ClaudeProtocol.SetFastMode(id, command.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True));
+                    Ask("setFastMode", id => ClaudeProtocol.SetFastMode(id, Flag(command, "on") == true));
+                    return true;
+                case "setSwitchOnFlag":
+                    Ask("setSwitchOnFlag", id => ClaudeProtocol.SetSwitchOnFlag(id, Flag(command, "on") == true));
+                    Ask("settings", ClaudeProtocol.Settings);
+                    return true;
+                case "settings":
+                    Ask("settings", ClaudeProtocol.Settings);
                     return true;
                 case "usage":
                     Ask("usage", ClaudeProtocol.Usage);
@@ -123,7 +130,7 @@ namespace Parley.Core
             }
         }
 
-        private void Start(StartOptions options)
+        private void Start(StartOptions options, bool? switchOnFlag)
         {
             Stop();
             var current = run;
@@ -146,6 +153,7 @@ namespace Parley.Core
                 return;
             }
             Ask("initialize", ClaudeProtocol.Initialize);
+            if (switchOnFlag is { } on) Ask("setSwitchOnFlag", id => ClaudeProtocol.SetSwitchOnFlag(id, on));
             Ask("settings", ClaudeProtocol.Settings);
         }
 
@@ -171,7 +179,7 @@ namespace Parley.Core
             switch (message?["type"]?.ToString())
             {
                 case "control_request":
-                    if (message["request"] is JsonObject body && body["subtype"]?.ToString() == "can_use_tool" && body["input"] is JsonObject)
+                    if (message["request"] is JsonObject body && (IsPermission(body) || IsFlagged(body)))
                     {
                         pending[id] = body;
                         return line;
@@ -183,7 +191,7 @@ namespace Parley.Core
                     return line;
                 case "control_response":
                     if (message["response"] is JsonObject response && response["request_id"]?.ToString().StartsWith("settings-", StringComparison.Ordinal) == true && response["response"] is JsonObject settings)
-                        response["response"] = new JsonObject { ["applied"] = settings["applied"]?.DeepClone() };
+                        response["response"] = new JsonObject { ["applied"] = settings["applied"]?.DeepClone(), ["switchOnFlag"] = (settings["effective"] as JsonObject)?["switchModelsOnFlag"]?.DeepClone() };
                     return message.ToJsonString();
                 default:
                     return line;
@@ -201,8 +209,14 @@ namespace Parley.Core
         {
             var id = Text(command, "id") ?? "";
             if (process == null || !pending.TryRemove(id, out var asked)) return;
+            if (IsFlagged(asked))
+            {
+                var choice = Text(command, "choice");
+                process.Send(ClaudeProtocol.DialogChoice(id, ClaudeProtocol.FlaggedChoices.Contains(choice) ? choice : null));
+                return;
+            }
             var message = Text(command, "message");
-            if (!(command.TryGetProperty("allow", out var allow) && allow.ValueKind == JsonValueKind.True))
+            if (Flag(command, "allow") != true)
             {
                 process.Send(ClaudeProtocol.Deny(id, message ?? "The user said no. Stop and wait for their next message.", message == null));
                 return;
@@ -212,7 +226,7 @@ namespace Parley.Core
             if (tool == "AskUserQuestion" && command.TryGetProperty("answers", out var answers) && answers.ValueKind == JsonValueKind.Object)
                 input["answers"] = JsonNode.Parse(answers.GetRawText());
             JsonNode? permissions = null;
-            if (command.TryGetProperty("always", out var always) && always.ValueKind == JsonValueKind.True) permissions = asked["permission_suggestions"];
+            if (Flag(command, "always") == true) permissions = asked["permission_suggestions"];
             if (tool == "ExitPlanMode" && Text(command, "mode") is { } mode && ClaudeProtocol.Modes.Contains(mode))
                 permissions = new JsonArray(new JsonObject { ["type"] = "setMode", ["mode"] = mode, ["destination"] = "session" });
             process.Send(ClaudeProtocol.Allow(id, input, permissions));
@@ -260,6 +274,15 @@ namespace Parley.Core
         }
 
         private void Fail(string text) => post(new JsonObject { ["kind"] = "error", ["text"] = text }.ToJsonString());
+
+        private static bool IsPermission(JsonObject request) =>
+            request["subtype"]?.ToString() == "can_use_tool" && request["input"] is JsonObject;
+
+        private static bool IsFlagged(JsonObject request) =>
+            request["subtype"]?.ToString() == "request_user_dialog" && request["dialog_kind"]?.ToString() == ClaudeProtocol.FlaggedDialog;
+
+        private static bool? Flag(JsonElement element, string name) =>
+            element.TryGetProperty(name, out var value) && (value.ValueKind == JsonValueKind.True || value.ValueKind == JsonValueKind.False) ? value.GetBoolean() : (bool?)null;
 
         private static string? Text(JsonElement element, string name) =>
             element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;

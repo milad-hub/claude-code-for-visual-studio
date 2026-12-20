@@ -17,10 +17,11 @@ public sealed class ControllerTests : IDisposable
         require('readline').createInterface({ input: process.stdin }).on('line', (line) => {
           const m = JSON.parse(line);
           out({ type: 'echo', message: m });
-          if (m.type === 'control_request' && m.request.subtype === 'get_settings') out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { applied: { effort: 'high' }, effective: { env: { TOKEN: 'secret' } } } } });
+          if (m.type === 'control_request' && m.request.subtype === 'get_settings') out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { applied: { effort: 'high' }, effective: { switchModelsOnFlag: false, env: { TOKEN: 'secret' } } } } });
           const text = m.type === 'user' ? m.message.content.at(-1).text : '';
           if (text === 'ask') out({ type: 'control_request', request_id: 'p1', request: { subtype: 'can_use_tool', tool_name: 'Write', input: { file_path: 'a' }, permission_suggestions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] } });
           if (text === 'hook') out({ type: 'control_request', request_id: 'h1', request: { subtype: 'hook_callback' } });
+          if (text === 'flag') out({ type: 'control_request', request_id: 'd1', request: { subtype: 'request_user_dialog', dialog_kind: 'refusal_fallback_prompt', payload: {} } });
           if (text === 'crash') { console.error('boom'); process.exit(2); }
         });
         """;
@@ -73,6 +74,7 @@ public sealed class ControllerTests : IDisposable
         Assert.Contains("\"--model\",\"opus\",\"--effort\",\"high\",\"--permission-mode\",\"plan\"", args);
         var settings = Next(m => (string?)m["event"]?["type"] == "control_response").ToJsonString();
         Assert.Contains("\"effort\":\"high\"", settings);
+        Assert.Contains("\"switchOnFlag\":false", settings);
         Assert.DoesNotContain("secret", settings);
     }
 
@@ -102,6 +104,31 @@ public sealed class ControllerTests : IDisposable
         Assert.True((bool?)answer["interrupt"]);
         Do("""{"kind":"send","text":"hook"}""");
         Assert.Equal("error", (string?)Echo("control_response")["response"]!["subtype"]);
+    }
+
+    [Theory]
+    [InlineData("retry_fallback", "completed")]
+    [InlineData("edit_prompt", "completed")]
+    [InlineData("something_else", "cancelled")]
+    public void FlaggedMessagesAcceptOnlyKnownChoices(string choice, string behavior)
+    {
+        Do("""{"kind":"start"}""");
+        Do("""{"kind":"send","text":"flag"}""");
+        Next(m => (string?)m["event"]?["type"] == "control_request");
+        Do($$"""{"kind":"answer","id":"d1","allow":true,"choice":"{{choice}}"}""");
+        var answer = Echo("control_response")["response"]!["response"]!;
+        Assert.Equal(behavior, (string?)answer["behavior"]);
+        Assert.Equal(behavior == "completed" ? choice : null, (string?)answer["result"]);
+    }
+
+    [Theory]
+    [InlineData("""{"kind":"start","switchOnFlag":true}""", true)]
+    [InlineData("""{"kind":"start","switchOnFlag":false}""", false)]
+    public void StartAppliesTheFlaggedMessageSetting(string start, bool expected)
+    {
+        Do(start);
+        var applied = Next(m => (string?)m["event"]?["message"]?["request"]?["subtype"] == "apply_flag_settings");
+        Assert.Equal(expected, (bool?)applied["event"]!["message"]!["request"]!["settings"]!["switchModelsOnFlag"]);
     }
 
     [Fact]

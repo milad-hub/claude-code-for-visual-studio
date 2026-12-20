@@ -73,7 +73,11 @@ namespace Parley.Core
             return message.ToJsonString();
         }
 
-        public static string Initialize(string id) => Control(id, "initialize");
+        public const string FlaggedDialog = "refusal_fallback_prompt";
+        public static readonly IReadOnlyCollection<string> FlaggedChoices = new[] { "retry_fallback", "edit_prompt" };
+
+        public static string Initialize(string id) =>
+            Control(id, "initialize", "supportedDialogKinds", new JsonArray(FlaggedDialog));
 
         public static string Interrupt(string id) => Control(id, "interrupt");
 
@@ -95,6 +99,9 @@ namespace Parley.Core
         public static string SetFastMode(string id, bool on) =>
             Control(id, "apply_flag_settings", "settings", new JsonObject { ["fastMode"] = on });
 
+        public static string SetSwitchOnFlag(string id, bool on) =>
+            Control(id, "apply_flag_settings", "settings", new JsonObject { ["switchModelsOnFlag"] = on });
+
         public static string RewindFiles(string id, string prompt, bool preview)
         {
             var request = new JsonObject { ["subtype"] = "rewind_files", ["user_message_id"] = Checked(prompt, SessionStore.IsSessionId), ["dry_run"] = preview };
@@ -114,6 +121,16 @@ namespace Parley.Core
                 ["subtype"] = "success",
                 ["request_id"] = requestId,
                 ["response"] = new JsonObject { ["behavior"] = "deny", ["message"] = message, ["interrupt"] = interrupt },
+            });
+
+        public static string DialogChoice(string requestId, string? choice) =>
+            Response(new JsonObject
+            {
+                ["subtype"] = "success",
+                ["request_id"] = requestId,
+                ["response"] = choice == null
+                    ? new JsonObject { ["behavior"] = "cancelled" }
+                    : new JsonObject { ["behavior"] = "completed", ["result"] = Checked(choice, FlaggedChoices.Contains) },
             });
 
         public static string Refuse(string requestId, string error) =>

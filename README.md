@@ -15,9 +15,8 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - `/` commands, `@` file mentions, pasted and attached images, bookmarks
 - Usage limit warning, context use, running tasks, prompt cache time
 - Rewind code, conversation or both to before any message. Shell command and subagent changes are not undone
+- Switch models when a message is flagged. When off, the chat pauses and asks. The choice is kept by Parley; your `claude` settings file is not changed
 - Several chats side by side, in the Visual Studio theme colours
-
-Not built yet: switching models when a message is flagged.
 
 ## Use
 

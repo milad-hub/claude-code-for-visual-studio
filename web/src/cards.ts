@@ -25,6 +25,20 @@ export function alwaysLabel(suggestions: CliEvent[] | undefined): string | null 
   return labels.includes(null) ? null : `Yes, and ${labels.join(', and ')}`.trim();
 }
 
+export const isFlagged = (request: CliEvent): boolean => request.subtype === 'request_user_dialog';
+
+export function flaggedCard(from: string, to: string, choose: (choice?: 'retry_fallback' | 'edit_prompt') => void): HTMLElement {
+  return choiceCard(
+    'Session paused',
+    [h('div', {}, `The safeguards of ${from} flagged this message. This can also happen with normal, safe messages.`)],
+    [
+      { label: `Switch to ${to} and continue`, run: () => choose('retry_fallback') },
+      { label: `Edit the message and try again with ${from}`, run: () => choose('edit_prompt') },
+      { label: 'Stop here', run: () => choose() },
+    ],
+  );
+}
+
 export function requestCard(id: string, request: CliEvent, done: () => void): HTMLElement {
   const answer = (allow: boolean, extra: { always?: boolean; mode?: string; message?: string; answers?: Record<string, string> } = {}): void => {
     post({ kind: 'answer', id, allow, ...extra });

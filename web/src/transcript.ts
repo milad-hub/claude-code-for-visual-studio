@@ -81,6 +81,22 @@ export class Transcript {
     this.turn = this.body = this.lastText = null;
   }
 
+  retract(ids: unknown, restarted = false): void {
+    if (restarted) {
+      for (const open of this.streams.values()) this.drop(open.row?.el ?? open.step ?? this.tools.get(open.tool ?? '')?.el);
+      this.streams.clear();
+      this.dirty.clear();
+    }
+    if (!Array.isArray(ids)) return;
+    for (const el of this.el.querySelectorAll<HTMLElement>('[data-id]')) if (ids.includes(el.dataset.id)) this.drop(el);
+  }
+
+  private drop(el: HTMLElement | undefined): void {
+    if (this.lastText?.el === el) this.lastText = null;
+    for (const [id, tool] of this.tools) if (tool.el === el) this.tools.delete(id);
+    el?.remove();
+  }
+
   private compacted(): void {
     for (const prompt of this.prompts) {
       prompt.id = '';
@@ -172,12 +188,19 @@ export class Transcript {
   }
 
   private assistant(event: CliEvent): void {
+    this.retract(event.supersedes);
     const id: string = event.uuid ?? event.message?.id ?? '';
     const time = event.timestamp ? Date.parse(event.timestamp) : undefined;
     for (const part of event.message?.content ?? []) {
       if (part.type === 'text') this.completeText(part.text, id, time);
-      else if (part.type === 'tool_use') this.tool(part.id, part.name, part.input ?? {});
-      else if (part.type === 'thinking') this.completeThinking(part.thinking);
+      else if (part.type === 'tool_use') {
+        this.tool(part.id, part.name, part.input ?? {});
+        const row = this.tools.get(part.id);
+        if (row) row.el.dataset.id = id;
+      } else if (part.type === 'thinking') {
+        const row = this.completeThinking(part.thinking);
+        if (row) row.dataset.id = id;
+      }
     }
   }
 
@@ -196,15 +219,16 @@ export class Transcript {
     draw(row);
   }
 
-  private completeThinking(text: string): void {
+  private completeThinking(text: string): HTMLElement | undefined {
     const open = [...this.streams.entries()].find(([, s]) => s.kind === 'thinking');
     if (!open) {
-      if (text) this.thinkingRow('Thought', text);
-      return;
+      return text ? this.thinkingRow('Thought', text) : undefined;
     }
     this.streams.delete(open[0]);
     const seconds = Math.max(1, Math.round((Date.now() - open[1].started) / 1000));
-    open[1].step?.replaceWith(this.thinkingRow(`Thought for ${seconds}s`, text || open[1].text, false));
+    const row = this.thinkingRow(`Thought for ${seconds}s`, text || open[1].text, false);
+    open[1].step?.replaceWith(row);
+    return row;
   }
 
   private stream(event: CliEvent): void {
@@ -215,7 +239,10 @@ export class Transcript {
       const started: Stream = { kind: event.content_block.type, text: '', started: Date.now() };
       if (started.kind === 'text') started.row = this.textRow();
       if (started.kind === 'thinking') started.step = this.thinkingRow('Thinking…', '');
-      if (started.kind === 'tool_use') this.tool(event.content_block.id, event.content_block.name, {});
+      if (started.kind === 'tool_use') {
+        started.tool = event.content_block.id;
+        this.tool(event.content_block.id, event.content_block.name, {});
+      }
       this.streams.set(event.index, started);
     } else if (event.type === 'content_block_delta') {
       const open = this.streams.get(event.index);

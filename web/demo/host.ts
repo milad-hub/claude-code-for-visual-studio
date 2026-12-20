@@ -40,6 +40,8 @@ var total = (price - discount) * (1 + taxRate);
 
 let run = 0;
 let busy = 0;
+let switchOnFlag = false;
+let flagged = false;
 let timers: number[] = [];
 const session = '3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f';
 const cli = (event: CliEvent): void => emit({ kind: 'cli', run, event });
@@ -80,6 +82,18 @@ function work(): void {
   );
 }
 
+function pause(): void {
+  busy = 1;
+  cli({ type: 'system', subtype: 'init', session_id: session });
+  cli({ type: 'assistant', uuid: 'flagged-part', message: { content: [{ type: 'text', text: 'Partial reply' }] } });
+  cli({ type: 'control_request', request_id: 'd1', request: { subtype: 'request_user_dialog', dialog_kind: 'refusal_fallback_prompt', payload: { originalModel: 'claude-opus-5-5', fallbackModel: 'claude-opus-5', retractedMessageUuids: ['flagged-part'] } } });
+}
+
+function switched(): void {
+  cli({ type: 'system', subtype: 'model_refusal_fallback', direction: 'retry', original_model: 'claude-opus-5-5', fallback_model: 'claude-opus-5', content: 'Switched to Opus 5 for this message.', retracted_message_uuids: ['flagged-part'] });
+  finish();
+}
+
 function handle(command: Command): void {
   switch (command.kind) {
     case 'ready':
@@ -95,12 +109,24 @@ function handle(command: Command): void {
       busy = 0;
       emit({ kind: 'started', run });
       reply('initialize-1', initialize);
-      reply('settings-1', { applied: { model: 'claude-opus-5-5', effort: command.effort ?? 'high' } });
+      reply('settings-1', { applied: { model: 'claude-opus-5-5', effort: command.effort ?? 'high' }, switchOnFlag: command.switchOnFlag ?? switchOnFlag });
+      break;
+    case 'setSwitchOnFlag':
+      switchOnFlag = command.on;
+      reply('setSwitchOnFlag-1', {});
       break;
     case 'send':
-      work();
+      flagged = command.text.startsWith('flag');
+      if (flagged) pause();
+      else work();
       break;
     case 'answer':
+      if (flagged) {
+        flagged = false;
+        if (command.choice === 'retry_fallback') switched();
+        else cli({ type: 'result', subtype: 'success', terminal_reason: 'completed' });
+        break;
+      }
       if (command.allow) output('t2', 'Updated', { structuredPatch: [{ oldStart: 11, newStart: 11, lines: [' {', '-    var total = price * (1 + taxRate) - discount;', '-    return total * (1 + taxRate);', '+    return (price - discount) * (1 + taxRate);', ' }'] }] });
       finish();
       break;
@@ -116,6 +142,9 @@ function handle(command: Command): void {
       break;
     case 'rewindFiles':
       reply('rewindFiles-1', { canRewind: true, skippedLinks: 0 });
+      break;
+    case 'settings':
+      reply('settings-2', { applied: { model: 'claude-opus-5' }, switchOnFlag });
       break;
     case 'usage':
       reply('usage-1', { session: { total_lines_added: 14_000, total_lines_removed: 463 } });

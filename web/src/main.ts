@@ -1,5 +1,5 @@
 import { bookmarks } from './bookmarks.ts';
-import { choiceCard, requestCard, type Choice } from './cards.ts';
+import { choiceCard, flaggedCard, isFlagged, requestCard, type Choice } from './cards.ts';
 import { byId, h } from './dom.ts';
 import { listen, post, type CliEvent, type HostMessage, type Image, type Session } from './host.ts';
 import { icon, type IconName } from './icons.ts';
@@ -10,7 +10,7 @@ import { picture, Transcript, type Prompt } from './transcript.ts';
 
 interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean }
 interface SlashCommand { name: string; description: string; argumentHint?: string }
-interface Preferences { model?: string; effort?: string; mode?: string }
+interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean }
 
 const modes: { value: string; label: string; detail: string; icon: IconName }[] = [
   { value: 'default', label: 'Manual', detail: 'Ask before each edit', icon: 'hand' },
@@ -19,7 +19,6 @@ const modes: { value: string; label: string; detail: string; icon: IconName }[] 
   { value: 'auto', label: 'Auto', detail: 'Run without asking, with safety checks', icon: 'auto' },
 ];
 const effortNames: Record<string, string> = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' };
-const notYet = 'Not in this prototype';
 const imageTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 const maxImage = 5 * 1024 * 1024;
 
@@ -37,6 +36,8 @@ const state = {
   effort: '',
   mode: 'default',
   fast: false,
+  switchOnFlag: true,
+  flaggedEnd: '' as '' | 'edit' | 'stop',
   since: 0,
   cacheEnds: 0,
   cacheMinutes: 0,
@@ -46,7 +47,7 @@ const state = {
   rewindTo: '',
   partial: false,
 };
-let rewinding: { prompt: Prompt; conversation: boolean } | null = null;
+let rewinding: { prompt: Prompt; conversation: boolean; edit: boolean } | null = null;
 const preferences: Preferences = readPreferences();
 const images: Image[] = [];
 const queue: { text: string; images: Image[] }[] = [];
@@ -108,6 +109,7 @@ function resetConversation(): void {
   rewinding = null;
   state.rewindTo = '';
   state.partial = false;
+  state.flaggedEnd = '';
   requests.clear();
   queue.length = 0;
   tasks.clear();
@@ -160,13 +162,13 @@ function deliver(message: { text: string; images: Image[] }): void {
   scrollDown();
 }
 
-function previewRewind(prompt: Prompt): void {
+function previewRewind(prompt: Prompt, edit = false): void {
   if (state.busy || !state.sessionId) {
     showNotice('Stop the reply before you rewind.');
     return;
   }
   if (!state.alive) start(state.sessionId);
-  rewinding = { prompt, conversation: false };
+  rewinding = { prompt, conversation: false, edit };
   post({ kind: 'rewindPreview', id: prompt.id });
 }
 
@@ -189,6 +191,7 @@ function showRewind(data: CliEvent, error = ''): void {
     closeRewind();
     rewindConversation(current.prompt);
   };
+  if (current.edit && data.canRewind && !code) return talk();
   const choices: Choice[] = [
     ...(code ? [{ label: 'Rewind code and conversation', run: () => restore(true) }] : []),
     { label: code ? 'Rewind conversation only' : 'Rewind conversation', run: talk },
@@ -208,7 +211,7 @@ function showRewind(data: CliEvent, error = ''): void {
 }
 
 function rewindConversation(prompt: Prompt): void {
-  const draft = { text: prompt.text, images: [...prompt.images] };
+  const draft = { text: [prompt.text, input.value].filter(Boolean).join('\n'), images: [...prompt.images, ...images] };
   if (prompt.first && !state.partial) newSession();
   else {
     transcript.cut(prompt);
@@ -268,12 +271,33 @@ function onCli(event: CliEvent): void {
   if (event.type === 'assistant') state.rewindTo = '';
   if (event.type === 'assistant' && !event.parent_tool_use_id) trackCache(event.message?.usage);
   transcript.handle(event);
+  if (event.subtype === 'model_refusal_fallback' || event.subtype === 'model_refusal_no_fallback') onFlagged(event);
   if (event.type === 'result') onResult(event);
   render();
   if (follow) scrollDown();
 }
 
+function onFlagged(event: CliEvent): void {
+  transcript.retract(event.retracted_message_uuids, event.direction === 'retry');
+  if (typeof event.content === 'string') transcript.note(event.content);
+  post({ kind: 'settings' });
+}
+
+function answerFlagged(id: string, request: CliEvent, choice?: 'retry_fallback' | 'edit_prompt'): void {
+  post({ kind: 'answer', id, allow: false, choice });
+  requests.delete(id);
+  if (choice === 'retry_fallback') transcript.retract(request.payload?.retractedMessageUuids);
+  state.flaggedEnd = choice === 'retry_fallback' ? '' : choice === 'edit_prompt' ? 'edit' : 'stop';
+  drawCards();
+  render();
+}
+
+const nameOf = (id: unknown): string => state.models.find((m) => m.value !== 'default' && (m.resolvedModel === id || m.value === id))?.displayName ?? (typeof id === 'string' ? id : 'another model');
+
 function onResult(event: CliEvent): void {
+  const ended = state.flaggedEnd;
+  const flagged = ended === 'edit' ? transcript.rewindable.at(-1) : undefined;
+  state.flaggedEnd = '';
   settle();
   if (event.fast_mode_state) state.fast = event.fast_mode_state === 'on';
   const stopped = String(event.terminal_reason ?? '').startsWith('aborted');
@@ -281,13 +305,14 @@ function onResult(event: CliEvent): void {
   post({ kind: 'usage' });
   post({ kind: 'context' });
   post({ kind: 'listSessions' });
-  if (stopped && queue.length) {
+  if ((stopped || ended) && queue.length) {
     input.value = [...queue.map((m) => m.text), input.value].filter(Boolean).join('\n');
     images.push(...queue.flatMap((m) => m.images));
     queue.length = 0;
     drawQueue();
     drawChips();
   }
+  if (flagged) return previewRewind(flagged, true);
   const next = queue.shift();
   if (next) {
     drawQueue();
@@ -319,6 +344,8 @@ function onReply(response: CliEvent): void {
     state.model = preferences.model ?? 'default';
   } else if (kind === 'settings') {
     const applied = data.applied ?? {};
+    state.switchOnFlag = data.switchOnFlag ?? true;
+    if (menu.kind === 'commands') updateCommands();
     if (applied.effort) state.effort = applied.effort;
     if (applied.model && model()?.resolvedModel !== applied.model) state.model = state.models.find((m) => m.resolvedModel === applied.model)?.value ?? state.model;
   } else if (kind === 'context') {
@@ -452,6 +479,7 @@ function onExit(code: number, error: string): void {
   tasks.clear();
   drawTasks();
   state.alive = false;
+  state.flaggedEnd = '';
   settle();
   if (wasBusy || error) transcript.note(error || `The claude process ended (code ${code}). Your next message continues this session.`, true);
   render();
@@ -554,7 +582,7 @@ function slider(levels: string[]): HTMLElement {
 function pickEffort(level: string): void {
   setEffort(level);
   if (menu.kind === 'model') menu.update(modelGroups());
-  if (menu.kind === 'commands') menu.update(commandGroups());
+  if (menu.kind === 'commands') updateCommands();
 }
 
 function effortItem(): Item[] {
@@ -619,12 +647,14 @@ function commandGroups(): Group[] {
         { label: 'Switch model', right: modelName(), run: openModels },
         ...effortItem(),
         { label: 'Toggle fast mode', right: state.fast ? 'On' : '', off: model()?.supportsFastMode ? undefined : 'This model has no fast mode', run: toggleFast },
-        { label: 'Switch models when a message is flagged', right: h('span', { class: 'switch' }), off: notYet },
+        { label: 'Switch models when a message is flagged', right: h('span', { class: state.switchOnFlag ? 'switch on' : 'switch', role: 'img', label: state.switchOnFlag ? 'On' : 'Off' }), keepOpen: true, run: toggleSwitchOnFlag },
       ],
     },
     { title: 'Commands', items: state.commands.map((c): Item => ({ label: `/${c.name}`, detail: c.description, run: () => runCommand(c) })) },
   ];
 }
+
+const updateCommands = (): void => menu.update(commandGroups(), /^\/(\S*)$/.exec(input.value)?.[1]);
 
 function openCommands(): void {
   if (menu.kind === 'commands') return menu.close();
@@ -641,6 +671,13 @@ function toggleFast(): void {
   state.fast = !state.fast;
   post({ kind: 'setFastMode', on: state.fast });
   render();
+}
+
+function toggleSwitchOnFlag(): void {
+  state.switchOnFlag = !state.switchOnFlag;
+  prefer({ switchOnFlag: state.switchOnFlag });
+  if (state.alive) post({ kind: 'setSwitchOnFlag', on: state.switchOnFlag });
+  updateCommands();
 }
 
 function exportSession(): void {
@@ -767,11 +804,13 @@ function drawCards(): void {
   if (cards.dataset.id === id && cards.firstChild) return;
   menu.close();
   cards.dataset.id = id;
-  const card = requestCard(id, request, () => {
-    requests.delete(id);
-    drawCards();
-    render();
-  });
+  const card = isFlagged(request)
+    ? flaggedCard(nameOf(request.payload?.originalModel), nameOf(request.payload?.fallbackModel), (choice) => answerFlagged(id, request, choice))
+    : requestCard(id, request, () => {
+        requests.delete(id);
+        drawCards();
+        render();
+      });
   cards.replaceChildren(card);
   card.focus();
   scrollDown();
