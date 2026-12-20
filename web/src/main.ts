@@ -1,6 +1,6 @@
 import { bookmarks } from './bookmarks.ts';
 import { choiceCard, flaggedCard, isFlagged, requestCard, type Choice } from './cards.ts';
-import { byId, h } from './dom.ts';
+import { byId, calm, h } from './dom.ts';
 import { listen, post, type CliEvent, type HostMessage, type Image, type Session } from './host.ts';
 import { icon, type IconName } from './icons.ts';
 import { openTarget } from './markdown.ts';
@@ -14,11 +14,12 @@ interface Preferences { model?: string; effort?: string; mode?: string; switchOn
 
 const modes: { value: string; label: string; detail: string; icon: IconName }[] = [
   { value: 'default', label: 'Manual', detail: 'Ask before each edit', icon: 'hand' },
-  { value: 'acceptEdits', label: 'Edit automatically', detail: 'Accept file edits, ask for the rest', icon: 'edit' },
+  { value: 'acceptEdits', label: 'Accept edits', detail: 'Accept file edits, ask for the rest', icon: 'edit' },
   { value: 'plan', label: 'Plan', detail: 'Explore and plan, no edits', icon: 'plan' },
   { value: 'auto', label: 'Auto', detail: 'Run without asking, with safety checks', icon: 'auto' },
 ];
 const effortNames: Record<string, string> = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' };
+const words = ['Thinking', 'Working', 'Pondering', 'Reading', 'Sketching', 'Connecting', 'Weighing', 'Untangling', 'Assembling', 'Polishing', 'Exploring', 'Piecing'];
 const imageTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 const maxImage = 5 * 1024 * 1024;
 
@@ -46,6 +47,7 @@ const state = {
   stale: false,
   rewindTo: '',
   partial: false,
+  word: '',
 };
 let rewinding: { prompt: Prompt; conversation: boolean; edit: boolean } | null = null;
 const preferences: Preferences = readPreferences();
@@ -239,7 +241,7 @@ function onRewound(data: CliEvent): void {
 
 function openRewind(): void {
   const items = transcript.rewindable.toReversed().map((p): Item => ({ label: p.text.split('\n')[0] || 'Image', run: () => previewRewind(p) }));
-  panel.open({ kind: 'sessions', label: 'Rewind', groups: [{ title: 'Rewind to before', items }], filter: 'Search messages...', empty: 'No messages to rewind to' }, byId('commands'));
+  panel.open({ kind: 'sessions', label: 'Rewind', groups: [{ title: 'Rewind to before', items }], filter: 'Search messages…', empty: 'No messages to rewind to' }, byId('commands'));
 }
 
 function settle(): void {
@@ -254,11 +256,13 @@ function onCli(event: CliEvent): void {
   if (event.type === 'control_request') {
     requests.set(event.request_id, event.request);
     drawCards();
+    render();
     return;
   }
   if (event.type === 'control_cancel_request') {
     requests.delete(event.request_id);
     drawCards();
+    render();
     return;
   }
   const follow = nearBottom();
@@ -562,6 +566,7 @@ function setMode(value: string): void {
   render();
 }
 
+let shownRatio = '';
 function slider(levels: string[]): HTMLElement {
   const current = Math.max(0, levels.indexOf(state.effort));
   const at = (i: number): string => String(levels.length < 2 ? 0 : i / (levels.length - 1));
@@ -569,6 +574,13 @@ function slider(levels: string[]): HTMLElement {
   const knob = h('span', { class: 'slider-knob' });
   fill.style.setProperty('--ratio', at(current));
   knob.style.setProperty('--ratio', at(current));
+  if (shownRatio && shownRatio !== at(current) && !calm()) {
+    const timing = { duration: 180, easing: 'cubic-bezier(.165, .84, .44, 1)' };
+    const place = (ratio: string, inset: number): string => `calc(${inset}px + (100% - 18px) * ${ratio})`;
+    fill.animate([{ width: place(shownRatio, 18) }, { width: place(at(current), 18) }], timing);
+    knob.animate([{ left: place(shownRatio, 2) }, { left: place(at(current), 2) }], timing);
+  }
+  shownRatio = at(current);
   const stops = levels.map((level, i) => {
     const stop = h('span', { class: 'slider-stop', title: effortNames[level] ?? level, click: (event) => (event.stopPropagation(), pickEffort(level)) });
     stop.style.setProperty('--ratio', at(i));
@@ -620,18 +632,18 @@ function openModels(): void {
 
 function openModes(): void {
   if (menu.kind === 'modes') return menu.close();
-  const items = modes.map((m): Item => ({ label: m.label, detail: m.detail, checked: m.value === state.mode, run: () => setMode(m.value) }));
+  const items = modes.map((m): Item => ({ label: m.label, detail: m.detail, icon: m.icon, checked: m.value === state.mode, run: () => setMode(m.value) }));
   menu.open({ kind: 'modes', label: 'Mode', groups: [{ title: 'Mode', items }], closed: () => input.focus() }, modeButton);
 }
 
 const contextItems = (): Item[] => [
-  { label: 'Attach file', run: () => post({ kind: 'attach' }) },
-  { label: 'Mention file from this project', run: () => (insert('@'), typed()) },
+  { label: 'Attach file', icon: 'attach', run: () => post({ kind: 'attach' }) },
+  { label: 'Mention file from this project', icon: 'file', run: () => (insert('@'), typed()) },
 ];
 
 function commandGroups(): Group[] {
   return [
-    { title: 'Context', items: contextItems() },
+    { title: 'Context', items: contextItems().map((item) => ({ ...item, icon: undefined })) },
     {
       title: 'Session',
       items: [
@@ -647,7 +659,7 @@ function commandGroups(): Group[] {
         { label: 'Switch model', right: modelName(), run: openModels },
         ...effortItem(),
         { label: 'Toggle fast mode', right: state.fast ? 'On' : '', off: model()?.supportsFastMode ? undefined : 'This model has no fast mode', run: toggleFast },
-        { label: 'Switch models when a message is flagged', right: h('span', { class: state.switchOnFlag ? 'switch on' : 'switch', role: 'img', label: state.switchOnFlag ? 'On' : 'Off' }), keepOpen: true, run: toggleSwitchOnFlag },
+        { label: 'Switch models when a message is flagged', right: h('span', { class: `switch${state.switchOnFlag ? ' on' : ''}${flipped ? ' flipped' : ''}`, role: 'img', label: state.switchOnFlag ? 'On' : 'Off' }), keepOpen: true, run: toggleSwitchOnFlag },
       ],
     },
     { title: 'Commands', items: state.commands.map((c): Item => ({ label: `/${c.name}`, detail: c.description, run: () => runCommand(c) })) },
@@ -658,7 +670,7 @@ const updateCommands = (): void => menu.update(commandGroups(), /^\/(\S*)$/.exec
 
 function openCommands(): void {
   if (menu.kind === 'commands') return menu.close();
-  menu.open({ kind: 'commands', label: 'Commands', groups: commandGroups(), filter: 'Filter commands...', closed: () => input.focus() }, byId('commands'));
+  menu.open({ kind: 'commands', label: 'Commands', groups: commandGroups(), filter: 'Filter commands…', closed: () => input.focus() }, byId('commands'));
 }
 
 function runCommand(command: SlashCommand): void {
@@ -673,11 +685,16 @@ function toggleFast(): void {
   render();
 }
 
+let flipped = false;
 function toggleSwitchOnFlag(): void {
   state.switchOnFlag = !state.switchOnFlag;
   prefer({ switchOnFlag: state.switchOnFlag });
   if (state.alive) post({ kind: 'setSwitchOnFlag', on: state.switchOnFlag });
+  flipped = true;
   updateCommands();
+  flipped = false;
+  const knob = document.querySelector('.switch.flipped');
+  knob?.addEventListener('animationend', () => knob.classList.remove('flipped'), { once: true });
 }
 
 function exportSession(): void {
@@ -708,7 +725,7 @@ function ago(time: number): string {
 function openSessions(): void {
   if (panel.kind) return panel.close();
   post({ kind: 'listSessions' });
-  panel.open({ kind: 'sessions', label: 'Sessions', groups: sessionGroups(), filter: 'Search sessions...', empty: 'No sessions in this folder' }, byId('history'));
+  panel.open({ kind: 'sessions', label: 'Sessions', groups: sessionGroups(), filter: 'Search sessions…', empty: 'No sessions in this folder' }, byId('history'));
 }
 
 function openBookmarks(): void {
@@ -720,7 +737,7 @@ function openBookmarks(): void {
       else leave(() => openSession({ id: b.session, title: b.title, modified: 0 }, b.id));
     },
   }));
-  panel.open({ kind: 'sessions', label: 'Bookmarks', groups: [{ title: 'Bookmarks', items }], filter: 'Search bookmarks...', empty: 'No saved responses yet' }, byId('bookmarks'));
+  panel.open({ kind: 'sessions', label: 'Bookmarks', groups: [{ title: 'Bookmarks', items }], filter: 'Search bookmarks…', empty: 'No saved responses yet' }, byId('bookmarks'));
 }
 
 function leave(then: () => void): void {
@@ -777,18 +794,22 @@ async function addImages(files: Iterable<File>): Promise<void> {
   drawChips();
 }
 
+let shownChips = 0;
 function drawChips(): void {
   chips.hidden = !images.length;
   chips.replaceChildren(
-    ...images.map((image, i) => h('span', { class: 'chip' }, picture(image), 'Image', h('button', { class: 'ghost', label: 'Remove image', click: () => (images.splice(i, 1), drawChips()) }, icon('close', 12)))),
+    ...images.map((image, i) => h('span', { class: i >= shownChips ? 'chip added-now' : 'chip' }, picture(image), 'Image', h('button', { class: 'ghost', label: 'Remove image', click: () => (images.splice(i, 1), drawChips(), input.focus()) }, icon('close', 12)))),
   );
+  shownChips = images.length;
   render();
 }
 
+let shownQueue = 0;
 function drawQueue(): void {
   queued.replaceChildren(
-    ...queue.map((m, i) => h('div', { class: 'queued' }, h('span', {}, m.text || 'Image'), h('button', { class: 'ghost', label: 'Remove queued message', click: () => (queue.splice(i, 1), drawQueue()) }, icon('close', 12)))),
+    ...queue.map((m, i) => h('div', { class: i >= shownQueue ? 'queued added-now' : 'queued' }, h('span', {}, m.text || 'Image'), h('button', { class: 'ghost', label: 'Remove queued message', click: () => (queue.splice(i, 1), drawQueue(), input.focus()) }, icon('close', 12)))),
   );
+  shownQueue = queue.length;
 }
 
 function drawCards(): void {
@@ -826,15 +847,27 @@ function render(): void {
   const showEffort = !!model()?.supportedEffortLevels && !!state.effort;
   pill.replaceChildren(h('span', {}, modelName()), ...(showEffort ? [h('span', { class: 'effort' }, effortNames[state.effort] ?? state.effort)] : []));
   const mode = modes.find((m) => m.value === state.mode) ?? modes[0]!;
-  modeButton.replaceChildren(icon(mode.icon), mode.label);
-  input.placeholder = state.busy ? 'Queue another message...' : 'Type a message, / for commands, @ for files';
+  composer.dataset.mode = mode.value;
+  if (modeButton.dataset.shown !== mode.value) {
+    const symbol = icon(mode.icon);
+    if (modeButton.dataset.shown) symbol.classList.add('swap');
+    modeButton.dataset.shown = mode.value;
+    modeButton.replaceChildren(symbol, mode.label);
+  }
+  input.placeholder = state.busy ? 'Queue another message…' : 'Type a message, / for commands, @ for files';
   input.disabled = !state.ready;
   const stop = state.busy && !input.value.trim() && !images.length;
-  send.replaceChildren(icon(stop ? 'stop' : 'send'));
+  const symbol = stop ? 'stop' : 'send';
+  if (send.dataset.shown !== symbol) {
+    send.dataset.shown = symbol;
+    send.replaceChildren(icon(symbol));
+    send.firstElementChild!.classList.add('swap');
+  }
   send.setAttribute('aria-label', stop ? 'Stop' : state.busy ? 'Queue message' : 'Send');
   send.title = send.getAttribute('aria-label')!;
   send.disabled = !state.ready || (!stop && !input.value.trim() && !images.length);
   working.hidden = !state.busy || requests.size > 0;
+  if (!state.busy) state.word = '';
   drawTime();
 }
 
@@ -842,6 +875,12 @@ function drawTime(): void {
   if (state.busy) {
     const seconds = Math.floor((Date.now() - state.since) / 1000);
     working.querySelector('.seconds')!.textContent = seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+    const next = words[Math.floor(state.since / 1000 + seconds / 5) % words.length]!;
+    if (next !== state.word) {
+      state.word = next;
+      const word = h('span', { class: 'word new' }, `${next}…`);
+      working.querySelector('.word')!.replaceWith(word);
+    }
   }
   const left = Math.ceil((state.cacheEnds - Date.now()) / 60_000);
   clock.hidden = left <= 0;

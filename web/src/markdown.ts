@@ -33,7 +33,9 @@ export function renderMarkdown(text: string): DocumentFragment {
 
 export function copyText(text: string, button: HTMLElement): void {
   void navigator.clipboard.writeText(text).then(() => {
-    button.replaceChildren(icon('check', 14));
+    const done = icon('check', 14);
+    done.classList.add('swap');
+    button.replaceChildren(done);
     setTimeout(() => button.replaceChildren(icon('copy', 14)), 1200);
   });
 }

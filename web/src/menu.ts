@@ -1,9 +1,10 @@
-import { h } from './dom.ts';
-import { icon } from './icons.ts';
+import { calm, h } from './dom.ts';
+import { icon, type IconName } from './icons.ts';
 
 export interface Item {
   label: string;
   detail?: string;
+  icon?: IconName;
   right?: Node | string;
   checked?: boolean;
   off?: string;
@@ -87,7 +88,9 @@ export class Menu {
     this.rows = [];
     opener?.classList.remove('active');
     opener?.setAttribute('aria-expanded', 'false');
-    el.remove();
+    el.inert = true;
+    el.classList.add('leaving');
+    setTimeout(() => el.remove(), calm() ? 0 : 110);
     options?.closed?.();
   }
 
@@ -122,6 +125,7 @@ export class Menu {
         const el = h(
           'div',
           { class: item.off ? 'menu-row off' : 'menu-row', role: 'option', title: item.off, click: () => this.run(index) },
+          item.icon && h('span', { class: 'menu-icon' }, icon(item.icon)),
           h('span', { class: 'menu-label' }, item.label),
           item.detail && h('span', { class: 'menu-detail' }, item.detail),
           (item.right || item.checked) && h('span', { class: 'menu-right' }, item.checked ? icon('check') : item.right),

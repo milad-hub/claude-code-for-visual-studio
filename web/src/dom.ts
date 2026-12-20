@@ -26,4 +26,6 @@ export function byId<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
+export const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 export const timeText = (time: number): string => new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });

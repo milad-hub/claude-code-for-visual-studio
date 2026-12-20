@@ -17,6 +17,7 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - Rewind code, conversation or both to before any message. Shell command and subagent changes are not undone
 - Switch models when a message is flagged. When off, the chat pauses and asks. The choice is kept by Parley; your `claude` settings file is not changed
 - Several chats side by side, in the Visual Studio theme colours
+- Short animations for messages, steps, menus, cards and switches. They turn off when Windows animation effects are off
 
 ## Use
 
@@ -54,4 +55,5 @@ To test apart from your normal profile, install with `VSIXInstaller.exe /rootSuf
 ## Before publishing
 
 - Change `TabTitle` in `src/Parley.VisualStudio/ChatWindow.cs`. It says "Claude Code", which Anthropic does not allow as a product or feature name.
+- The layout, sizes and mode colours follow the Claude Code panel in VS Code closely. Anthropic does not want other products to look like Claude Code, so restyle it or get permission first.
 - Ask Anthropic whether its Commercial Terms cover an extension that runs each person's own installed CLI.

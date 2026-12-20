@@ -118,7 +118,11 @@ function handle(command: Command): void {
     case 'send':
       flagged = command.text.startsWith('flag');
       if (flagged) pause();
-      else work();
+      else if (command.text.startsWith('ask')) {
+        busy = 1;
+        const options = (...labels: string[]) => labels.map((label) => ({ label, description: `Use ${label.toLowerCase()}` }));
+        cli({ type: 'control_request', request_id: 'q1', request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions: [{ header: 'Storage', question: 'Where should orders be saved?', options: options('Database', 'File') }, { header: 'Tests', question: 'Which tests should I add?', multiSelect: true, options: options('Unit', 'Integration') }] } } });
+      } else work();
       break;
     case 'answer':
       if (flagged) {

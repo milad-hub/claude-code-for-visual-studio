@@ -1,5 +1,6 @@
 import { h } from './dom.ts';
 import { post, type CliEvent } from './host.ts';
+import { icon } from './icons.ts';
 import { renderMarkdown } from './markdown.ts';
 import { block, diff, hunksOf, summarize } from './tools.ts';
 
@@ -44,7 +45,7 @@ export function requestCard(id: string, request: CliEvent, done: () => void): HT
     post({ kind: 'answer', id, allow, ...extra });
     done();
   };
-  if (request.tool_name === 'AskUserQuestion' && Array.isArray(request.input?.questions)) return questionCard(request.input.questions, answer);
+  if (request.tool_name === 'AskUserQuestion' && request.input?.questions?.length && Array.isArray(request.input.questions)) return questionCard(request.input.questions, answer);
   if (request.tool_name === 'ExitPlanMode') return planCard(request.input ?? {}, answer);
   return permissionCard(request, answer);
 }
@@ -85,8 +86,8 @@ function planCard(input: CliEvent, answer: Answer): HTMLElement {
 }
 
 export function choiceCard(title: string, details: (Node | string | false | undefined)[], choices: Choice[], reply?: (message: string) => void): HTMLElement {
-  const input = h('input', { class: 'card-reply', label: 'Say what to do instead' });
-  input.placeholder = 'Say what to do instead';
+  const input = h('input', { class: 'card-reply', label: 'Tell Claude what to do instead' });
+  input.placeholder = 'Tell Claude what to do instead';
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.isComposing && input.value.trim()) reply?.(input.value.trim());
   });
@@ -95,12 +96,27 @@ export function choiceCard(title: string, details: (Node | string | false | unde
     { class: 'card', role: 'alertdialog', label: title },
     h('div', { class: 'card-title' }, title),
     h('div', { class: 'card-body' }, ...details),
-    h('div', { class: 'card-choices' }, ...choices.map((choice, i) => h('button', { class: i ? 'choice' : 'choice first', click: choice.run }, h('kbd', {}, String(i + 1)), choice.label)), reply && input),
+    h('div', { class: 'card-choices' }, ...choices.map((choice, i) => h('button', { class: i ? 'choice' : 'choice first', click: choice.run }, h('kbd', {}, String(i + 1)), choice.label)), reply && h('label', { class: 'reply' }, h('kbd', {}, String(choices.length + 1)), input)),
+    h('div', { class: 'card-hint' }, 'Esc to cancel'),
   );
   card.tabIndex = -1;
   card.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') choices.at(-1)!.run();
+    const typing = event.target === input;
+    if (event.isComposing || (typing && event.key === 'ArrowDown')) return;
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (step) {
+      const stops = [...card.querySelectorAll<HTMLElement>('.choice, .card-reply')];
+      const at = Math.max(0, stops.indexOf(document.activeElement as HTMLElement));
+      event.preventDefault();
+      stops[(at + step + stops.length) % stops.length]!.focus();
+      return;
+    }
     const choice = event.target === input || event.ctrlKey || event.altKey ? undefined : choices[Number(event.key) - 1];
+    if (reply && !typing && !event.ctrlKey && !event.altKey && Number(event.key) === choices.length + 1) {
+      event.preventDefault();
+      input.focus();
+    }
     if (choice) {
       event.preventDefault();
       choice.run();
@@ -111,8 +127,28 @@ export function choiceCard(title: string, details: (Node | string | false | unde
 
 function questionCard(questions: CliEvent[], answer: Answer): HTMLElement {
   const answers: Record<string, string> = {};
-  const submit = h('button', { class: 'primary', click: () => answer(true, { answers }) }, 'Submit');
-  const refresh = (): void => void (submit.disabled = questions.some((q) => !answers[q.question]));
+  const missing = (): number => questions.findIndex((q) => !answers[q.question]);
+  let current = 0;
+  const submit = h('button', { class: 'primary', click: () => (missing() < 0 ? answer(true, { answers }) : show((current + 1) % questions.length)) });
+  const tabs = questions.map((_, index) => h('button', { class: 'tab', role: 'tab', click: () => show(index) }));
+  const refresh = (): void => {
+    submit.textContent = missing() < 0 || questions.length === 1 ? 'Submit' : 'Next';
+    submit.disabled = !answers[questions[current]!.question] && missing() >= 0;
+    tabs.forEach((tab, index) => {
+      const question = questions[index]!;
+      tab.classList.toggle('current', index === current);
+      tab.setAttribute('aria-selected', String(index === current));
+      tab.replaceChildren(question.header || `Question ${index + 1}`, ...(answers[question.question] ? [icon('check', 12)] : []));
+    });
+  };
+  const show = (index: number): void => {
+    current = index;
+    sections.forEach((section, i) => (section.hidden = i !== index));
+    refresh();
+    const section = sections[index]!;
+    const other = section.querySelector<HTMLInputElement>('.card-reply');
+    (section.querySelector<HTMLInputElement>('input:checked') ?? (other?.value ? other : section.querySelector('input')))?.focus();
+  };
   const sections = questions.map((question, index) => {
     const group = h('div', { class: 'question', role: 'group', label: question.question }, h('div', { class: 'card-title' }, question.question));
     const other = h('input', { class: 'card-reply', label: 'Other answer' });
@@ -136,8 +172,9 @@ function questionCard(questions: CliEvent[], answer: Answer): HTMLElement {
     group.append(other);
     return group;
   });
+  sections.forEach((section, i) => (section.hidden = i > 0));
   refresh();
-  const card = h('div', { class: 'card', role: 'alertdialog', label: 'Question' }, h('div', { class: 'card-body' }, ...sections), h('div', { class: 'card-buttons' }, h('button', { class: 'secondary', click: () => answer(false, { message: 'The user skipped the question.' }) }, 'Skip'), submit));
+  const card = h('div', { class: 'card', role: 'alertdialog', label: 'Question' }, questions.length > 1 && h('div', { class: 'tabs', role: 'tablist' }, ...tabs), h('div', { class: 'card-body' }, ...sections), h('div', { class: 'card-buttons' }, h('button', { class: 'secondary', click: () => answer(false, { message: 'The user skipped the question.' }) }, 'Skip'), submit));
   card.tabIndex = -1;
   card.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') answer(false, { message: 'The user skipped the question.' });

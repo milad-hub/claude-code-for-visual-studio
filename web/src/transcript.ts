@@ -1,5 +1,5 @@
 import { isBookmarked, toggleBookmark } from './bookmarks.ts';
-import { h, timeText } from './dom.ts';
+import { calm, h, timeText } from './dom.ts';
 import type { CliEvent, Image } from './host.ts';
 import { icon } from './icons.ts';
 import { copyText, openTarget, renderMarkdown } from './markdown.ts';
@@ -25,6 +25,7 @@ export class Transcript {
   private streamMessage = '';
   private redraw = 0;
   private dirty = new Set<Stream>();
+  private loading = false;
 
   constructor(
     private readonly session: () => { id: string; title: string },
@@ -66,6 +67,7 @@ export class Transcript {
     back.hidden = !id;
     this.body = h('div', { class: 'turn-body' });
     this.turn = h('section', { class: 'turn' }, h('div', { class: 'bubble-row' }, back, bubble), this.body);
+    if (!this.loading) this.turn.classList.add('enter');
     const prompt: Prompt = { id, text, images, el: this.turn, first: this.empty };
     this.prompts.push(prompt);
     this.el.append(this.turn);
@@ -107,11 +109,13 @@ export class Transcript {
 
   load(records: CliEvent[]): void {
     this.clear();
+    this.loading = true;
     for (const record of records) {
       if (record.type === 'assistant') this.assistant(record);
       else this.historyUser(record);
     }
     this.closeTurn();
+    this.loading = false;
     const long = [...this.el.querySelectorAll<HTMLElement>('.bubble')].filter(isLong);
     long.forEach((bubble) => bubble.classList.add('long'));
   }
@@ -145,7 +149,7 @@ export class Transcript {
   reveal(id: string): boolean {
     const target = [...this.el.querySelectorAll<HTMLElement>('.answer')].find((el) => el.dataset.id === id);
     target?.scrollIntoView({ block: 'center' });
-    target?.animate([{ background: 'var(--selected)' }, { background: 'transparent' }], 1400);
+    if (!calm()) target?.animate([{ background: 'var(--selected)' }, { background: 'transparent' }], 1400);
     return !!target;
   }
 
@@ -183,6 +187,7 @@ export class Transcript {
       row.el.classList.remove('running');
       const stopped = part.is_error && refusals.test(row.output);
       row.el.classList.add(stopped ? 'stopped' : part.is_error ? 'failed' : 'done');
+      if (!this.loading) row.el.classList.add('landed');
       this.describe(row);
     }
   }
@@ -344,6 +349,7 @@ export class Transcript {
     }
     if (this.lastText) this.lastText.el.classList.add('step');
     this.lastText = null;
+    if (!this.loading) el.classList.add('enter');
     this.body.append(el);
   }
 
@@ -353,7 +359,7 @@ export class Transcript {
     if (!row?.text || !this.body) return;
     const at = Number(row.el.dataset.time) || time;
     const copy = h('button', { class: 'ghost', label: 'Copy response', title: 'Copy response', click: () => copyText(row.text, copy) }, icon('copy', 14));
-    const save = h('button', { class: 'ghost', label: 'Bookmark response', title: 'Bookmark response', click: () => mark(this.bookmark(row)) }, icon('bookmark', 14));
+    const save = h('button', { class: 'ghost', label: 'Bookmark response', title: 'Bookmark response', click: () => (save.classList.add('pressed'), mark(this.bookmark(row))) }, icon('bookmark', 14));
     const mark = (on: boolean): void => void save.classList.toggle('on', on);
     mark(isBookmarked(row.id));
     this.body.append(h('div', { class: 'footer' }, copy, save, h('span', { class: 'time' }, at ? timeText(at) : '')));
