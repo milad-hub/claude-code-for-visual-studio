@@ -34,11 +34,14 @@
         <div id="queue"></div>
         <div id="cards"></div>
         <div id="composer">
+          <div id="limit" role="status" hidden></div>
           <div id="chips" hidden></div>
           <textarea id="input" rows="1" aria-label="Message" spellcheck="true"></textarea>
           <div class="bar">
             <button id="attach" class="ghost" type="button" title="Add context" aria-label="Add context"></button>
             <button id="commands" class="ghost" type="button" title="Commands" aria-label="Commands"></button>
+            <span id="context" role="img" hidden></span>
+            <span id="tasks" hidden></span>
             <button id="model" class="pill" type="button" title="Model and effort"></button>
             <span class="space"></span>
             <span id="clock" title="Time left before the prompt cache expires" hidden></span>

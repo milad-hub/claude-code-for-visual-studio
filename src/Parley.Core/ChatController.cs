@@ -91,6 +91,9 @@ namespace Parley.Core
                 case "usage":
                     Ask("usage", ClaudeProtocol.Usage);
                     return true;
+                case "context":
+                    Ask("context", ClaudeProtocol.Context);
+                    return true;
                 case "listSessions":
                     Background(folder => new JsonObject { ["kind"] = "sessions", ["items"] = new JsonArray(store.List(folder).Select(Item).ToArray<JsonNode?>()) }.ToJsonString());
                     return true;

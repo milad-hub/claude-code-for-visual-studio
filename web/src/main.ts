@@ -5,6 +5,7 @@ import { listen, post, type CliEvent, type HostMessage, type Image, type Session
 import { icon, type IconName } from './icons.ts';
 import { openTarget } from './markdown.ts';
 import { Menu, type Group, type Item } from './menu.ts';
+import { findLimit, type Limit } from './limits.ts';
 import { picture, Transcript } from './transcript.ts';
 
 interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean }
@@ -46,6 +47,8 @@ const state = {
 const preferences: Preferences = readPreferences();
 const images: Image[] = [];
 const queue: { text: string; images: Image[] }[] = [];
+const tasks = new Set<string>();
+let dismissedLimit = 0;
 const requests = new Map<string, CliEvent>();
 
 const scroller = byId('scroller');
@@ -101,6 +104,9 @@ function resetConversation(): void {
   transcript.clear();
   requests.clear();
   queue.length = 0;
+  tasks.clear();
+  drawTasks();
+  byId('context').hidden = true;
   state.sessionId = '';
   state.busy = false;
   state.cacheEnds = 0;
@@ -167,7 +173,9 @@ function onCli(event: CliEvent): void {
     return;
   }
   const follow = nearBottom();
+  if (event.type === 'rate_limit_event') drawLimit(findLimit(event.rate_limit_info));
   if (event.type === 'system') {
+    trackTask(event);
     if (event.session_id) state.sessionId = event.session_id;
     if (event.permissionMode && event.permissionMode !== state.mode) state.mode = event.permissionMode;
   }
@@ -184,6 +192,7 @@ function onResult(event: CliEvent): void {
   const stopped = String(event.terminal_reason ?? '').startsWith('aborted');
   if (event.is_error && !stopped) transcript.note(String(event.result ?? event.errors?.join('\n') ?? 'The request failed.'), true);
   post({ kind: 'usage' });
+  post({ kind: 'context' });
   post({ kind: 'listSessions' });
   if (stopped && queue.length) {
     input.value = [...queue.map((m) => m.text), input.value].filter(Boolean).join('\n');
@@ -203,7 +212,7 @@ function onReply(response: CliEvent): void {
   const kind = String(response.request_id).split('-')[0];
   const data = response.response ?? {};
   if (response.subtype === 'error') {
-    if (kind !== 'usage' && kind !== 'settings') showNotice(String(response.error));
+    if (kind !== 'usage' && kind !== 'settings' && kind !== 'context') showNotice(String(response.error));
     if (kind === 'setModel' || kind === 'setEffort' || kind === 'setMode') post({ kind: 'usage' });
     return;
   }
@@ -217,6 +226,8 @@ function onReply(response: CliEvent): void {
     const applied = data.applied ?? {};
     if (applied.effort) state.effort = applied.effort;
     if (applied.model && model()?.resolvedModel !== applied.model) state.model = state.models.find((m) => m.resolvedModel === applied.model)?.value ?? state.model;
+  } else if (kind === 'context') {
+    if (typeof data.percentage === 'number') drawContext(data.percentage);
   } else if (kind === 'usage') {
     const added = data.session?.total_lines_added ?? 0;
     const removed = data.session?.total_lines_removed ?? 0;
@@ -227,6 +238,41 @@ function onReply(response: CliEvent): void {
 }
 
 const short = (count: number): string => (count < 1000 ? String(count) : `${(count / 1000).toFixed(count < 10_000 ? 1 : 0).replace(/\.0$/, '')}k`);
+
+function trackTask(event: CliEvent): void {
+  if (event.subtype === 'task_started' && event.is_backgrounded) tasks.add(event.task_id);
+  if (event.subtype === 'task_updated' && event.patch?.is_backgrounded) tasks.add(event.task_id);
+  if (event.subtype === 'task_notification') tasks.delete(event.task_id);
+  drawTasks();
+}
+
+function drawTasks(): void {
+  const tasksEl = byId('tasks');
+  tasksEl.hidden = !tasks.size;
+  tasksEl.replaceChildren(h('span', { class: 'task-dot' }), tasks.size === 1 ? '1 task' : `${tasks.size} tasks`);
+}
+
+function drawContext(percentage: number): void {
+  const ring = byId('context');
+  const used = Math.round(Math.min(100, Math.max(0, percentage)));
+  ring.hidden = false;
+  ring.style.setProperty('--used', `${used}%`);
+  ring.title = `${used}% of context used`;
+  ring.setAttribute('aria-label', ring.title);
+}
+
+function drawLimit(limit: Limit | null): void {
+  const box = byId('limit');
+  box.hidden = !limit || limit.resets === dismissedLimit;
+  if (!limit) return;
+  const usage = (label: string, style: string): HTMLElement => h('button', { class: style, click: () => post({ kind: 'openLink', url: 'https://claude.ai/settings/usage' }) }, label);
+  const close = h('button', { class: 'ghost', label: 'Dismiss', click: () => ((dismissedLimit = limit.resets), (box.hidden = true)) }, icon('close', 14));
+  box.replaceChildren(
+    icon('warning'),
+    h('div', { class: 'limit-text' }, h('div', {}, h('strong', {}, limit.text), ` · resets at ${limit.resetsText}`), usage('View usage', 'limit-link')),
+    h('div', { class: 'limit-side' }, close, usage('Get more usage', 'limit-more')),
+  );
+}
 
 function trackCache(usage: CliEvent | undefined, at = Date.now()): void {
   if (!usage) return;
@@ -308,6 +354,8 @@ function onFolderChanged(folder: string | null): void {
 
 function onExit(code: number, error: string): void {
   const wasBusy = state.busy;
+  tasks.clear();
+  drawTasks();
   state.alive = false;
   settle();
   if (wasBusy || error) transcript.note(error || `The claude process ended (code ${code}). Your next message continues this session.`, true);

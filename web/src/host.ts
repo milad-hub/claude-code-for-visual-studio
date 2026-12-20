@@ -3,7 +3,7 @@ export interface Session { id: string; title: string; modified: number }
 export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string }
 
 export type Command =
-  | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'listSessions' | 'usage' | 'attach' | 'dictate' }
+  | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'listSessions' | 'usage' | 'context' | 'attach' | 'dictate' }
   | ({ kind: 'start' } & StartOptions)
   | { kind: 'history'; id: string }
   | { kind: 'send'; text: string; images: Image[] }
