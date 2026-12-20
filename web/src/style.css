@@ -70,6 +70,9 @@ main { flex: 1; min-height: 0; overflow-y: auto; scrollbar-color: var(--thumb) t
 .bubble-toggle { display: none; position: absolute; right: 5px; bottom: 5px; }
 .bubble.long .bubble-toggle { display: inline-flex; }
 .bubble.open .bubble-toggle .icon { transform: rotate(180deg); }
+.bubble-rewind { align-self: center; margin-right: 4px; opacity: 0; color: var(--muted); }
+.bubble-row:hover .bubble-rewind, .bubble-rewind:focus-visible { opacity: 1; }
+.rewind-prompt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding: 6px 10px; border-radius: 8px; background: var(--bubble); white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble-images { display: flex; gap: 6px; margin: 2px 0 5px; }
 .bubble-images img { max-width: 160px; max-height: 90px; border-radius: 6px; }
 .turn-body { padding: 16px 0 12px; }

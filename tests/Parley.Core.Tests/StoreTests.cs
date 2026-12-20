@@ -51,6 +51,10 @@ public sealed class StoreTests : IDisposable
         File.WriteAllLines(Path.Combine(Project(@"C:\t"), Id + ".jsonl"), lines);
         Assert.Equal(new[] { lines[0], lines[1], lines[5] }, new SessionStore(root).Transcript(@"C:\t", Id));
         Assert.Empty(new SessionStore(root).Transcript(@"C:\t", "..\\..\\secret"));
+        Assert.Equal("b", new SessionStore(root).MessageBefore(@"C:\t", Id, "c"));
+        Assert.Equal("a", new SessionStore(root).MessageBefore(@"C:\t", Id, "rewound"));
+        Assert.Null(new SessionStore(root).MessageBefore(@"C:\t", Id, "a"));
+        Assert.Null(new SessionStore(root).MessageBefore(@"C:\t", Id, "unknown"));
     }
 
     [Fact]

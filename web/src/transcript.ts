@@ -6,6 +6,7 @@ import { copyText, openTarget, renderMarkdown } from './markdown.ts';
 import { block, changeCount, diff, hunksOf, resultText, summarize } from './tools.ts';
 
 interface ToolRow { el: HTMLElement; head: HTMLButtonElement; count: HTMLElement; detail: HTMLElement; name: string; input: CliEvent; output?: string; result?: CliEvent }
+export interface Prompt { id: string; text: string; images: Image[]; el: HTMLElement; first: boolean }
 interface TextRow { el: HTMLElement; text: string; id: string }
 interface Stream { kind: string; text: string; row?: TextRow; step?: HTMLElement; started: number; tool?: string }
 
@@ -17,6 +18,7 @@ export class Transcript {
   readonly el = h('div', { class: 'transcript' });
   private turn: HTMLElement | null = null;
   private body: HTMLElement | null = null;
+  private prompts: Prompt[] = [];
   private tools = new Map<string, ToolRow>();
   private streams = new Map<number, Stream>();
   private lastText: TextRow | null = null;
@@ -24,7 +26,14 @@ export class Transcript {
   private redraw = 0;
   private dirty = new Set<Stream>();
 
-  constructor(private readonly session: () => { id: string; title: string }) {}
+  constructor(
+    private readonly session: () => { id: string; title: string },
+    private readonly rewind: (prompt: Prompt) => void,
+  ) {}
+
+  get rewindable(): Prompt[] {
+    return this.prompts.filter((p) => p.id);
+  }
 
   get empty(): boolean {
     return !this.el.firstChild;
@@ -35,13 +44,14 @@ export class Transcript {
     this.redraw = 0;
     this.dirty.clear();
     this.el.replaceChildren();
+    this.prompts = [];
     this.turn = this.body = null;
     this.tools.clear();
     this.streams.clear();
     this.lastText = null;
   }
 
-  addUser(text: string, images: Image[] = [], measure = true): void {
+  addUser(text: string, images: Image[] = [], id = '', measure = true): void {
     this.closeTurn();
     const content = h('div', { class: 'bubble-text' }, text);
     const toggle = h('button', { class: 'ghost bubble-toggle', label: 'Show the whole message', click: () => bubble.classList.toggle('open') }, icon('down'));
@@ -52,10 +62,31 @@ export class Transcript {
       text.length > 0 && content,
       toggle,
     );
+    const back = h('button', { class: 'ghost bubble-rewind', label: 'Rewind to before this message', title: 'Rewind to before this message', click: () => this.rewind(prompt) }, icon('rewind', 14));
+    back.hidden = !id;
     this.body = h('div', { class: 'turn-body' });
-    this.turn = h('section', { class: 'turn' }, h('div', { class: 'bubble-row' }, bubble), this.body);
+    this.turn = h('section', { class: 'turn' }, h('div', { class: 'bubble-row' }, back, bubble), this.body);
+    const prompt: Prompt = { id, text, images, el: this.turn, first: this.empty };
+    this.prompts.push(prompt);
     this.el.append(this.turn);
     if (measure) markLong(bubble);
+  }
+
+  cut(prompt: Prompt): void {
+    const from = this.prompts.indexOf(prompt);
+    if (from < 0) return;
+    while (prompt.el.nextSibling) prompt.el.nextSibling.remove();
+    prompt.el.remove();
+    this.prompts.length = from;
+    this.turn = this.body = this.lastText = null;
+  }
+
+  private compacted(): void {
+    for (const prompt of this.prompts) {
+      prompt.id = '';
+      prompt.el.querySelector<HTMLElement>('.bubble-rewind')!.hidden = true;
+    }
+    this.note('Conversation compacted');
   }
 
   load(records: CliEvent[]): void {
@@ -74,7 +105,7 @@ export class Transcript {
     if (event.type === 'stream_event') this.stream(event.event);
     else if (event.type === 'assistant') this.assistant(event);
     else if (event.type === 'user') this.results(event);
-    else if (event.type === 'system' && event.subtype === 'compact_boundary') this.note('Conversation compacted');
+    else if (event.type === 'system' && event.subtype === 'compact_boundary') this.compacted();
   }
 
   finish(time = Date.now()): void {
@@ -105,7 +136,7 @@ export class Transcript {
   private historyUser(record: CliEvent): void {
     const content = record.message?.content;
     if (record.isCompactSummary) {
-      this.note('Conversation compacted');
+      this.compacted();
       return;
     }
     if (Array.isArray(content) && content.some((part) => part.type === 'tool_result')) {
@@ -120,7 +151,7 @@ export class Transcript {
     }
     const text = cleanPrompt(raw);
     const images = parts.filter((p) => p.type === 'image' && p.source?.type === 'base64').map((p) => ({ mediaType: p.source.media_type, data: p.source.data }));
-    if (text || images.length) this.addUser(text, images, false);
+    if (text || images.length) this.addUser(text, images, record.uuid ?? '', false);
   }
 
   private results(event: CliEvent): void {

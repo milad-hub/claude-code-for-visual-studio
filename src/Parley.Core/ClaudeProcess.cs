@@ -35,6 +35,7 @@ namespace Parley.Core
             };
             foreach (var name in new[] { "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT" })
                 start.Environment.Remove(name);
+            start.Environment["CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING"] = "true";
             process = Process.Start(start) ?? throw new InvalidOperationException("The claude process did not start.");
             ChildProcessJob.Add(process);
             var reading = Run(() => Read(process.StandardOutput, received));

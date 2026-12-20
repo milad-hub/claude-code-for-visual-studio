@@ -62,13 +62,26 @@ namespace Parley.Core
             switch (Text(command, "kind"))
             {
                 case "start":
-                    Start(new StartOptions { ResumeId = Text(command, "resume"), Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode") });
+                    var resume = Text(command, "resume");
+                    string? resumeAt = null;
+                    if (resume != null && Folder != null && Text(command, "rewindTo") is { } rewindTo && (resumeAt = store.MessageBefore(Folder, resume, rewindTo)) == null)
+                    {
+                        Stop();
+                        Fail("That message was not found in the session, so the conversation was not rewound.");
+                        return true;
+                    }
+                    Start(new StartOptions { ResumeAt = resumeAt, ResumeId = resume, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode") });
                     return true;
                 case "send":
-                    process?.Send(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command)));
+                    process?.Send(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id")));
                     return true;
                 case "answer":
                     Answer(command);
+                    return true;
+                case "rewindPreview":
+                case "rewindFiles":
+                    var kind = Text(command, "kind")!;
+                    Ask(kind, id => ClaudeProtocol.RewindFiles(id, Text(command, "id") ?? "", kind == "rewindPreview"));
                     return true;
                 case "interrupt":
                     Ask("interrupt", ClaudeProtocol.Interrupt);

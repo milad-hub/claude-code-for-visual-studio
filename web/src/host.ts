@@ -1,19 +1,19 @@
 export interface Image { mediaType: string; data: string }
 export interface Session { id: string; title: string; modified: number }
-export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string }
+export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; rewindTo?: string }
 
 export type Command =
   | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'listSessions' | 'usage' | 'context' | 'attach' | 'dictate' }
   | ({ kind: 'start' } & StartOptions)
   | { kind: 'history'; id: string }
-  | { kind: 'send'; text: string; images: Image[] }
+  | { kind: 'send'; id: string; text: string; images: Image[] }
   | { kind: 'answer'; id: string; allow: boolean; always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
   | { kind: 'setModel' | 'setEffort' | 'setMode'; value: string }
   | { kind: 'setFastMode'; on: boolean }
   | { kind: 'files'; query: string }
   | { kind: 'openFile'; path: string; line?: number }
   | { kind: 'openLink'; url: string }
-  | { kind: 'title'; text: string };
+  | { kind: 'rewindPreview' | 'rewindFiles'; id: string };
 
 export type CliEvent = Record<string, any>;
 

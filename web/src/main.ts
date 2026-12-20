@@ -1,12 +1,12 @@
 import { bookmarks } from './bookmarks.ts';
-import { requestCard } from './cards.ts';
+import { choiceCard, requestCard, type Choice } from './cards.ts';
 import { byId, h } from './dom.ts';
 import { listen, post, type CliEvent, type HostMessage, type Image, type Session } from './host.ts';
 import { icon, type IconName } from './icons.ts';
 import { openTarget } from './markdown.ts';
 import { Menu, type Group, type Item } from './menu.ts';
 import { findLimit, type Limit } from './limits.ts';
-import { picture, Transcript } from './transcript.ts';
+import { picture, Transcript, type Prompt } from './transcript.ts';
 
 interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean }
 interface SlashCommand { name: string; description: string; argumentHint?: string }
@@ -43,7 +43,10 @@ const state = {
   restoring: '',
   reveal: '',
   stale: false,
+  rewindTo: '',
+  partial: false,
 };
+let rewinding: { prompt: Prompt; conversation: boolean } | null = null;
 const preferences: Preferences = readPreferences();
 const images: Image[] = [];
 const queue: { text: string; images: Image[] }[] = [];
@@ -67,7 +70,7 @@ const send = byId<HTMLButtonElement>('send');
 const working = byId('working');
 const menu = new Menu(byId('menu-place'));
 const panel = new Menu(byId('panel-place'));
-const transcript = new Transcript(() => ({ id: state.sessionId, title: state.title }));
+const transcript = new Transcript(() => ({ id: state.sessionId, title: state.title }), previewRewind);
 byId('content').prepend(transcript.el);
 
 function readPreferences(): Preferences {
@@ -86,7 +89,7 @@ function prefer(change: Preferences): void {
 function start(resume?: string): void {
   state.alive = true;
   state.run = -1;
-  post({ kind: 'start', ...preferences, ...(resume ? { resume } : {}) });
+  post({ kind: 'start', ...preferences, ...(resume ? { resume } : {}), ...(resume && state.rewindTo ? { rewindTo: state.rewindTo } : {}) });
 }
 
 function newSession(): void {
@@ -102,6 +105,9 @@ function newSession(): void {
 
 function resetConversation(): void {
   transcript.clear();
+  rewinding = null;
+  state.rewindTo = '';
+  state.partial = false;
   requests.clear();
   queue.length = 0;
   tasks.clear();
@@ -144,13 +150,93 @@ function submit(): void {
 
 function deliver(message: { text: string; images: Image[] }): void {
   if (!state.alive) start(state.sessionId || undefined);
-  transcript.addUser(message.text, message.images);
+  const id = crypto.randomUUID();
+  transcript.addUser(message.text, message.images, id);
   if (!state.title) state.title = message.text.split('\n')[0]!.slice(0, 80) || 'Image';
-  post({ kind: 'send', ...message });
+  post({ kind: 'send', id, ...message });
   state.busy = true;
   state.since = Date.now();
   render();
   scrollDown();
+}
+
+function previewRewind(prompt: Prompt): void {
+  if (state.busy || !state.sessionId) {
+    showNotice('Stop the reply before you rewind.');
+    return;
+  }
+  if (!state.alive) start(state.sessionId);
+  rewinding = { prompt, conversation: false };
+  post({ kind: 'rewindPreview', id: prompt.id });
+}
+
+function closeRewind(): void {
+  rewinding = null;
+  drawCards();
+}
+
+function showRewind(data: CliEvent, error = ''): void {
+  const current = rewinding;
+  if (!current || state.busy || requests.size) return;
+  const files: string[] = data.filesChanged ?? [];
+  const code = !!data.canRewind && files.length > 0;
+  const restore = (conversation: boolean): void => {
+    current.conversation = conversation;
+    drawCards();
+    post({ kind: 'rewindFiles', id: current.prompt.id });
+  };
+  const talk = (): void => {
+    closeRewind();
+    rewindConversation(current.prompt);
+  };
+  const choices: Choice[] = [
+    ...(code ? [{ label: 'Rewind code and conversation', run: () => restore(true) }] : []),
+    { label: code ? 'Rewind conversation only' : 'Rewind conversation', run: talk },
+    ...(code ? [{ label: 'Rewind code only', run: () => restore(false) }] : []),
+    { label: 'Cancel', run: closeRewind },
+  ];
+  const reason = error || data.error || (data.canRewind ? 'No file changes to undo.' : 'File changes cannot be undone for this message.');
+  const details = code
+    ? [h('div', {}, `These files go back to how they were before this message, including edits you made since (+${data.insertions ?? 0} −${data.deletions ?? 0}):`), h('div', { class: 'path' }, ...files.map((f) => h('div', {}, f))), h('div', { class: 'muted' }, 'Changes made by shell commands or subagents are not undone.')]
+    : [h('div', { class: 'muted' }, String(reason))];
+  const card = choiceCard('Rewind to before this message?', [h('div', { class: 'rewind-prompt' }, current.prompt.text || 'Image'), ...details], choices);
+  menu.close();
+  composer.hidden = true;
+  cards.dataset.id = 'rewind';
+  cards.replaceChildren(card);
+  card.focus();
+}
+
+function rewindConversation(prompt: Prompt): void {
+  const draft = { text: prompt.text, images: [...prompt.images] };
+  if (prompt.first && !state.partial) newSession();
+  else {
+    transcript.cut(prompt);
+    state.rewindTo = prompt.id;
+    state.cacheEnds = 0;
+    start(state.sessionId);
+  }
+  input.value = draft.text;
+  images.splice(0, images.length, ...draft.images);
+  drawChips();
+  input.focus();
+}
+
+function onRewound(data: CliEvent): void {
+  const current = rewinding;
+  closeRewind();
+  if (!current) return;
+  if (!data.canRewind) {
+    showNotice(String(data.error ?? 'The files could not be restored.'));
+    return;
+  }
+  if (current.conversation) rewindConversation(current.prompt);
+  showNotice(data.skippedLinks ? `Files restored, except ${data.skippedLinks} linked files.` : 'Files restored.');
+}
+
+function openRewind(): void {
+  const items = transcript.rewindable.toReversed().map((p): Item => ({ label: p.text.split('\n')[0] || 'Image', run: () => previewRewind(p) }));
+  panel.open({ kind: 'sessions', label: 'Rewind', groups: [{ title: 'Rewind to before', items }], filter: 'Search messages...', empty: 'No messages to rewind to' }, byId('commands'));
 }
 
 function settle(): void {
@@ -179,6 +265,7 @@ function onCli(event: CliEvent): void {
     if (event.session_id) state.sessionId = event.session_id;
     if (event.permissionMode && event.permissionMode !== state.mode) state.mode = event.permissionMode;
   }
+  if (event.type === 'assistant') state.rewindTo = '';
   if (event.type === 'assistant' && !event.parent_tool_use_id) trackCache(event.message?.usage);
   transcript.handle(event);
   if (event.type === 'result') onResult(event);
@@ -211,6 +298,14 @@ function onResult(event: CliEvent): void {
 function onReply(response: CliEvent): void {
   const kind = String(response.request_id).split('-')[0];
   const data = response.response ?? {};
+  if (kind === 'rewindPreview') {
+    showRewind(data, response.subtype === 'error' ? String(response.error) : '');
+    return;
+  }
+  if (kind === 'rewindFiles') {
+    onRewound(response.subtype === 'error' ? { error: response.error } : data);
+    return;
+  }
   if (response.subtype === 'error') {
     if (kind !== 'usage' && kind !== 'settings' && kind !== 'context') showNotice(String(response.error));
     if (kind === 'setModel' || kind === 'setEffort' || kind === 'setMode') post({ kind: 'usage' });
@@ -365,6 +460,7 @@ function onExit(code: number, error: string): void {
 function onHistory(records: CliEvent[], partial: boolean): void {
   state.restoring = '';
   transcript.load(records);
+  state.partial = partial;
   if (partial) showNotice('This is a long session. Only the latest part is shown.');
   const last = records.findLast((r) => r.type === 'assistant');
   if (last?.timestamp) trackCache(last.message?.usage, Date.parse(last.timestamp));
@@ -511,7 +607,7 @@ function commandGroups(): Group[] {
     {
       title: 'Session',
       items: [
-        { label: 'Rewind', detail: 'Code and conversation', off: notYet },
+        { label: 'Rewind', detail: 'Code and conversation', off: state.busy ? 'Stop the reply first' : transcript.rewindable.length ? undefined : 'No messages yet', run: openRewind },
         { label: 'Bookmarks', detail: 'Saved responses', run: openBookmarks },
         { label: 'Export session', detail: 'Copy as text', run: exportSession },
         { label: 'Clear session', detail: 'Start a new session', run: newSession },
@@ -684,10 +780,8 @@ function drawCards(): void {
 const nearBottom = (): boolean => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
 const scrollDown = (): void => void (scroller.scrollTop = scroller.scrollHeight);
 
-let shownTitle = '';
 function render(): void {
   title.textContent = state.title || 'New session';
-  if (shownTitle !== state.title) post({ kind: 'title', text: (shownTitle = state.title) });
   byId('welcome').hidden = !transcript.empty || !state.ready;
   byId('welcome-folder').textContent = state.folder ?? '';
   const showEffort = !!model()?.supportedEffortLevels && !!state.effort;

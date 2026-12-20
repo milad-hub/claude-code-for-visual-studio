@@ -14,9 +14,10 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - Model, effort, fast mode and permission mode
 - `/` commands, `@` file mentions, pasted and attached images, bookmarks
 - Usage limit warning, context use, running tasks, prompt cache time
+- Rewind code, conversation or both to before any message. Shell command and subagent changes are not undone
 - Several chats side by side, in the Visual Studio theme colours
 
-Not built yet: rewind, and switching models when a message is flagged.
+Not built yet: switching models when a message is flagged.
 
 ## Use
 
@@ -35,7 +36,7 @@ Not built yet: rewind, and switching models when a message is flagged.
 
 Each chat keeps one `claude -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio` process. The host passes its JSON lines to the page. The page sends back a fixed set of commands, which the host validates. Permission answers always use the request the CLI sent, never input from the page.
 
-Parley reads sessions from `~/.claude/projects` and never changes them. It keeps trusted folders and web view data in `%LOCALAPPDATA%\Parley`.
+Parley reads sessions from `~/.claude/projects`; only the CLI writes them. It keeps trusted folders and web view data in `%LOCALAPPDATA%\Parley`.
 
 ## Build
 
@@ -50,3 +51,8 @@ Run `MSBuild.exe` from a Developer PowerShell. The package is `src\Parley.Visual
 `npm run demo` writes a browser version with sample data to `web/tmp/demo`.
 
 To test apart from your normal profile, install with `VSIXInstaller.exe /rootSuffix:Parley <vsix>`, then run `devenv /rootsuffix Parley /updateconfiguration` before starting `devenv /rootsuffix Parley`. Without the update step, reinstalling the same version leaves the window blank.
+
+## Before publishing
+
+- Change `TabTitle` in `src/Parley.VisualStudio/ChatWindow.cs`. It says "Claude Code", which Anthropic does not allow as a product or feature name.
+- Ask Anthropic whether its Commercial Terms cover an extension that runs each person's own installed CLI.

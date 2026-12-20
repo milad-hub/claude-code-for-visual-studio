@@ -57,12 +57,39 @@ namespace Parley.Core
 
         public IReadOnlyList<string> Transcript(string folder, string id)
         {
-            var project = ProjectFolder(folder);
-            if (project == null || !IsSessionId(id)) return Array.Empty<string>();
-            var file = Path.Combine(project, id + ".jsonl");
-            if (!File.Exists(file)) return Array.Empty<string>();
+            var records = Records(folder, id, out var last);
+            var chain = new List<string>();
+            var seen = new HashSet<string>();
+            while (last != null && seen.Add(last) && records.TryGetValue(last, out var current))
+            {
+                if (current.Shown) chain.Add(current.Line);
+                last = current.Parent;
+            }
+            chain.Reverse();
+            return chain;
+        }
+
+        public string? MessageBefore(string folder, string id, string prompt)
+        {
+            var records = Records(folder, id, out _);
+            var seen = new HashSet<string>();
+            var next = records.TryGetValue(prompt, out var start) ? start.Parent : null;
+            while (next != null && seen.Add(next) && records.TryGetValue(next, out var current))
+            {
+                if (current.Shown) return next;
+                next = current.Parent;
+            }
+            return null;
+        }
+
+        private Dictionary<string, (string Line, string? Parent, bool Shown)> Records(string folder, string id, out string? last)
+        {
             var records = new Dictionary<string, (string Line, string? Parent, bool Shown)>();
-            string? last = null;
+            last = null;
+            var project = ProjectFolder(folder);
+            if (project == null || !IsSessionId(id)) return records;
+            var file = Path.Combine(project, id + ".jsonl");
+            if (!File.Exists(file)) return records;
             using (var reader = new StreamReader(Open(file), Encoding.UTF8))
                 while (reader.ReadLine() is { } line)
                 {
@@ -74,15 +101,7 @@ namespace Parley.Core
                     records[uuid] = (line, Text(record, "parentUuid") ?? Text(record, "logicalParentUuid"), message && !Flag(record, "isMeta"));
                     if (message) last = uuid;
                 }
-            var chain = new List<string>();
-            var seen = new HashSet<string>();
-            while (last != null && seen.Add(last) && records.TryGetValue(last, out var current))
-            {
-                if (current.Shown) chain.Add(current.Line);
-                last = current.Parent;
-            }
-            chain.Reverse();
-            return chain;
+            return records;
         }
 
         private string? ProjectFolder(string folder)

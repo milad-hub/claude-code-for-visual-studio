@@ -20,6 +20,7 @@ namespace Parley.Core
     public sealed class StartOptions
     {
         public string? ResumeId { get; set; }
+        public string? ResumeAt { get; set; }
         public string? Model { get; set; }
         public string? Effort { get; set; }
         public string? Mode { get; set; }
@@ -42,6 +43,7 @@ namespace Parley.Core
                 "--permission-prompt-tool", "stdio",
             };
             if (options.ResumeId != null) args.AddRange(new[] { "--resume", Checked(options.ResumeId, SessionStore.IsSessionId) });
+            if (options.ResumeAt != null) args.AddRange(new[] { "--resume-session-at", Checked(options.ResumeAt, SessionStore.IsSessionId) });
             if (options.Model != null) args.AddRange(new[] { "--model", Checked(options.Model, IsModelName) });
             if (options.Effort != null) args.AddRange(new[] { "--effort", Checked(options.Effort, Efforts.Contains) });
             if (options.Mode != null) args.AddRange(new[] { "--permission-mode", Checked(options.Mode, Modes.Contains) });
@@ -52,7 +54,7 @@ namespace Parley.Core
             value.Length > 0 && value.Length <= 100 && value[0] != '-'
             && value.All(c => (c < 128 && char.IsLetterOrDigit(c)) || "-._:/[]@".IndexOf(c) >= 0);
 
-        public static string User(string text, IReadOnlyCollection<ImageAttachment>? images = null)
+        public static string User(string text, IReadOnlyCollection<ImageAttachment>? images = null, string? id = null)
         {
             var content = new JsonArray();
             foreach (var image in images ?? Array.Empty<ImageAttachment>())
@@ -62,11 +64,13 @@ namespace Parley.Core
                     ["source"] = new JsonObject { ["type"] = "base64", ["media_type"] = image.MediaType, ["data"] = image.Base64 },
                 });
             if (text.Length > 0) content.Add(new JsonObject { ["type"] = "text", ["text"] = text });
-            return new JsonObject
+            var message = new JsonObject
             {
                 ["type"] = "user",
                 ["message"] = new JsonObject { ["role"] = "user", ["content"] = content },
-            }.ToJsonString();
+            };
+            if (id != null) message["uuid"] = Checked(id, SessionStore.IsSessionId);
+            return message.ToJsonString();
         }
 
         public static string Initialize(string id) => Control(id, "initialize");
@@ -90,6 +94,12 @@ namespace Parley.Core
 
         public static string SetFastMode(string id, bool on) =>
             Control(id, "apply_flag_settings", "settings", new JsonObject { ["fastMode"] = on });
+
+        public static string RewindFiles(string id, string prompt, bool preview)
+        {
+            var request = new JsonObject { ["subtype"] = "rewind_files", ["user_message_id"] = Checked(prompt, SessionStore.IsSessionId), ["dry_run"] = preview };
+            return new JsonObject { ["type"] = "control_request", ["request_id"] = id, ["request"] = request }.ToJsonString();
+        }
 
         public static string Allow(string requestId, JsonNode input, JsonNode? permissions)
         {

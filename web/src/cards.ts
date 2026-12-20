@@ -3,7 +3,7 @@ import { post, type CliEvent } from './host.ts';
 import { renderMarkdown } from './markdown.ts';
 import { block, diff, hunksOf, summarize } from './tools.ts';
 
-interface Choice { label: string; run: () => void }
+export interface Choice { label: string; run: () => void }
 
 const places: Record<string, string> = {
   session: 'for this session',
@@ -70,18 +70,18 @@ function planCard(input: CliEvent, answer: Answer): HTMLElement {
   );
 }
 
-function choiceCard(title: string, details: (Node | string | false | undefined)[], choices: Choice[], reply: (message: string) => void): HTMLElement {
+export function choiceCard(title: string, details: (Node | string | false | undefined)[], choices: Choice[], reply?: (message: string) => void): HTMLElement {
   const input = h('input', { class: 'card-reply', label: 'Say what to do instead' });
   input.placeholder = 'Say what to do instead';
   input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.isComposing && input.value.trim()) reply(input.value.trim());
+    if (event.key === 'Enter' && !event.isComposing && input.value.trim()) reply?.(input.value.trim());
   });
   const card = h(
     'div',
     { class: 'card', role: 'alertdialog', label: title },
     h('div', { class: 'card-title' }, title),
     h('div', { class: 'card-body' }, ...details),
-    h('div', { class: 'card-choices' }, ...choices.map((choice, i) => h('button', { class: i ? 'choice' : 'choice first', click: choice.run }, h('kbd', {}, String(i + 1)), choice.label)), input),
+    h('div', { class: 'card-choices' }, ...choices.map((choice, i) => h('button', { class: i ? 'choice' : 'choice first', click: choice.run }, h('kbd', {}, String(i + 1)), choice.label)), reply && input),
   );
   card.tabIndex = -1;
   card.addEventListener('keydown', (event) => {

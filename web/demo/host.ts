@@ -111,6 +111,12 @@ function handle(command: Command): void {
       cli({ type: 'result', subtype: 'error_during_execution', is_error: true, terminal_reason: 'aborted_streaming' });
       busy = 0;
       break;
+    case 'rewindPreview':
+      reply('rewindPreview-1', { canRewind: true, filesChanged: ['C:\\Work\\Shop\\src\\OrderTotal.cs'], insertions: 2, deletions: 1 });
+      break;
+    case 'rewindFiles':
+      reply('rewindFiles-1', { canRewind: true, skippedLinks: 0 });
+      break;
     case 'usage':
       reply('usage-1', { session: { total_lines_added: 14_000, total_lines_removed: 463 } });
       break;

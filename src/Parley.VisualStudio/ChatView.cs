@@ -30,14 +30,12 @@ namespace Parley.VisualStudio
         private readonly ConcurrentQueue<string> outgoing = new ConcurrentQueue<string>();
         private readonly FolderTrust trust = new FolderTrust();
         private readonly ChatController chat;
-        private readonly Action<string> titled;
         private string? chosen;
         private int sending;
         private bool disposed;
 
-        public ChatView(Action<string> titled)
+        public ChatView()
         {
-            this.titled = titled;
             chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore());
             web.PreviewKeyDown += ShortcutRouter.Offer;
             Children.Add(web);
@@ -116,9 +114,6 @@ namespace Parley.VisualStudio
                         break;
                     case "dictate":
                         Dictation.Start();
-                        break;
-                    case "title":
-                        titled(Text(command, "text") ?? "");
                         break;
                     case "openFile":
                         OpenFile(Text(command, "path") ?? "", command.TryGetProperty("line", out var line) && line.TryGetInt32(out var number) ? number : 0);
