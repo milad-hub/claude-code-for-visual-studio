@@ -19,17 +19,20 @@ namespace Parley.Core
         private readonly Action<string> post;
         private readonly Func<string?> locate;
         private readonly SessionStore store;
+        private readonly ClaudeSettings settings;
         private readonly ProjectFiles files = new ProjectFiles();
         private readonly ConcurrentDictionary<string, JsonObject> pending = new ConcurrentDictionary<string, JsonObject>();
         private ClaudeProcess? process;
         private int run;
         private int request;
+        private Task saves = Task.CompletedTask;
 
-        public ChatController(Action<string> post, Func<string?> locate, SessionStore store)
+        public ChatController(Action<string> post, Func<string?> locate, SessionStore store, ClaudeSettings? settings = null)
         {
             this.post = post;
             this.locate = locate;
             this.store = store;
+            this.settings = settings ?? new ClaudeSettings();
         }
 
         public string? Folder { get; set; }
@@ -137,6 +140,37 @@ namespace Parley.Core
                 case "setPlugin":
                     Plugins(ClaudeCommand.SetPlugin(Text(command, "id") ?? "", Text(command, "scope") ?? "", Flag(command, "on") == true));
                     return true;
+                case "addRule":
+                case "removeRule":
+                    var add = Text(command, "kind") == "addRule";
+                    string source = Text(command, "source") ?? "", behavior = Text(command, "behavior") ?? "", rule = Text(command, "rule") ?? "";
+                    Save(command, "list_permission_rules", folder =>
+                    {
+                        if (add) settings.AddRule(folder, source, behavior, rule.Trim());
+                        else settings.RemoveRule(folder, source, behavior, rule);
+                    });
+                    return true;
+                case "setSkill":
+                    string skill = Text(command, "name") ?? "", state = Text(command, "value") ?? "";
+                    Save(command, "get_skills_dialog", folder => settings.SetSkill(folder, skill, state));
+                    return true;
+                case "setAutoMemory":
+                    var memory = Flag(command, "on") == true;
+                    Save(command, "get_memory_dialog", _ => settings.SetAutoMemory(memory));
+                    return true;
+                case "addMcp":
+                    string added = Text(command, "name") ?? "", scope = Text(command, "scope") ?? "", transport = Text(command, "transport") ?? "", target = Text(command, "target") ?? "", extra = Text(command, "extra") ?? "";
+                    var started = Volatile.Read(ref run);
+                    Task.Run(Change(command, "mcp_status", folder =>
+                    {
+                        Mcp(folder, McpServers.AddArguments(added, scope), McpServers.Definition(transport, target, extra));
+                        if (started == Volatile.Read(ref run)) Ask("mcpReconnect", id => ClaudeProtocol.McpReconnect(id, added));
+                    }));
+                    return true;
+                case "removeMcp":
+                    string removed = Text(command, "name") ?? "", from = Text(command, "scope") ?? "";
+                    Task.Run(Change(command, "mcp_status", folder => Mcp(folder, McpServers.RemoveArguments(removed, from), null)));
+                    return true;
                 case "listSessions":
                     Background(folder => new JsonObject { ["kind"] = "sessions", ["items"] = new JsonArray(store.List(folder).Select(Item).ToArray<JsonNode?>()) }.ToJsonString());
                     return true;
@@ -179,6 +213,40 @@ namespace Parley.Core
             if (switchOnFlag is { } on) Ask("setSwitchOnFlag", id => ClaudeProtocol.SetSwitchOnFlag(id, on));
             Ask("settings", ClaudeProtocol.Settings);
         }
+
+        private void Save(JsonElement command, string panel, Action<string> change)
+        {
+            var job = Change(command, panel, change);
+            saves = saves.ContinueWith(_ => job(), TaskScheduler.Default);
+        }
+
+        private Action Change(JsonElement command, string panel, Action<string> change)
+        {
+            var folder = Folder;
+            var saved = new JsonObject
+            {
+                ["kind"] = "saved",
+                ["request"] = command.TryGetProperty("request", out var number) && number.TryGetInt32(out var value) ? value : 0,
+                ["change"] = Text(command, "kind"),
+                ["panel"] = panel,
+                ["name"] = Text(command, "name"),
+            };
+            return () =>
+            {
+                try
+                {
+                    change(folder ?? throw new IOException("Open a folder first."));
+                }
+                catch (Exception error) when (IsExpected(error))
+                {
+                    saved["error"] = error.Message;
+                }
+                post(saved.ToJsonString());
+            };
+        }
+
+        private void Mcp(string folder, string arguments, string? definition) =>
+            ClaudeCommand.Run(locate() ?? throw new IOException("The claude command was not found."), arguments, folder, 30000, definition);
 
         private void Plugins(string? change)
         {
@@ -324,12 +392,15 @@ namespace Parley.Core
                 {
                     if (work(folder) is { } message) post(message);
                 }
-                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is JsonException || error is InvalidOperationException || error is Win32Exception)
+                catch (Exception error) when (IsExpected(error))
                 {
                     Fail(error.Message);
                 }
             });
         }
+
+        private static bool IsExpected(Exception error) =>
+            error is IOException || error is UnauthorizedAccessException || error is JsonException || error is InvalidOperationException || error is Win32Exception || error is ArgumentException;
 
         private void Fail(string text) => post(new JsonObject { ["kind"] = "error", ["text"] = text }.ToJsonString());
 

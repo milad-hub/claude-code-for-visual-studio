@@ -53,6 +53,10 @@ export class Menu {
     return this.options?.kind ?? null;
   }
 
+  get untouched(): boolean {
+    return this.current <= 0;
+  }
+
   get typed(): boolean {
     return !!this.options?.typed;
   }
@@ -120,6 +124,10 @@ export class Menu {
     if (item?.key?.(event)) {
       event.preventDefault();
       return true;
+    }
+    if (event.key === 'Enter' && !item && this.options?.typed && this.options.kind === 'commands') {
+      this.close();
+      return false;
     }
     const moves: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
     const move = moves[event.key];

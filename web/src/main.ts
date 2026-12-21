@@ -4,9 +4,9 @@ import { byId, calm, h } from './dom.ts';
 import { listen, post, type CliEvent, type HostMessage, type Image, type Session } from './host.ts';
 import { icon, type IconName } from './icons.ts';
 import { openTarget } from './markdown.ts';
-import { dialogName } from './dialog.ts';
+import { closeDialog, dialogName } from './dialog.ts';
 import { Menu, type Group, type Item } from './menu.ts';
-import { info, onHostError, onPanelReply, onPlugins, openPanel, redrawPanels } from './panels.ts';
+import { info, onHostError, onPanelReply, onPlugins, onSaved, onStarted, openPanel, redrawPanels } from './panels.ts';
 import { findLimit, type Limit } from './limits.ts';
 import { startTips } from './tips.ts';
 import { picture, Transcript, type Prompt } from './transcript.ts';
@@ -170,7 +170,8 @@ function submit(): void {
   } else deliver(message);
 }
 
-const commandPanels: Record<string, () => void> = {
+const commandPanels: Record<string, (() => void) | undefined> = {
+  __proto__: null as never,
   usage: () => openPanel('account'),
   mcp: () => openPanel('mcp'),
   plugin: () => openPanel('plugins'),
@@ -517,6 +518,7 @@ function onHost(message: HostMessage): void {
       break;
     case 'started':
       state.run = message.run;
+      onStarted();
       break;
     case 'cli':
       if (message.run === state.run) onCli(message.event);
@@ -536,6 +538,9 @@ function onHost(message: HostMessage): void {
     case 'plugins':
       onPlugins(message.items);
       break;
+    case 'saved':
+      if (!onSaved(message) && message.error) showNotice(message.error);
+      break;
     case 'attached':
       images.push(...message.images);
       insert(message.mentions.map((m) => (/\s/.test(m) ? `@"${m}" ` : `@${m} `)).join(''));
@@ -546,8 +551,7 @@ function onHost(message: HostMessage): void {
       document.documentElement.dataset.theme = message.dark ? 'dark' : 'light';
       break;
     case 'error':
-      onHostError(message.text);
-      showNotice(message.text);
+      if (!onHostError(message.text)) showNotice(message.text);
   }
 }
 
@@ -555,6 +559,7 @@ function onState(message: Extract<HostMessage, { kind: 'state' }>): void {
   const moved = state.folder !== null && state.folder !== message.folder;
   state.folder = message.folder;
   const ready = message.installed && message.trusted && !!message.folder;
+  if (moved || !ready) closeDialog(false);
   if (!ready) {
     state.ready = false;
     resetConversation();
@@ -571,6 +576,7 @@ function onState(message: Extract<HostMessage, { kind: 'state' }>): void {
 function onFolderChanged(folder: string | null): void {
   if (folder === state.folder && state.ready) return;
   if (transcript.empty) {
+    closeDialog(false);
     state.ready = false;
     post({ kind: 'ready' });
   } else {
@@ -1101,7 +1107,9 @@ input.addEventListener('input', () => {
 });
 input.addEventListener('keydown', (event) => {
   if (event.isComposing) return;
-  if (menu.typed && menu.key(event)) return;
+  const exact = event.key === 'Enter' && menu.untouched && !!commandPanels[/^\/([\w-]+)$/.exec(input.value.trim())?.[1] ?? ''];
+  if (exact) menu.close();
+  else if (menu.typed && menu.key(event)) return;
   if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey) {
     event.preventDefault();
     submit();

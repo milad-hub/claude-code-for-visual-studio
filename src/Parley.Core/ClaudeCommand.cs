@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace Parley.Core
 {
@@ -32,7 +33,19 @@ namespace Parley.Core
             }
         }
 
-        public static string Run(string executable, string arguments, string folder, int timeout = 30000)
+        private static void Feed(Stream stdin, string? input)
+        {
+            try
+            {
+                using (var writer = new StreamWriter(stdin, new UTF8Encoding(false)))
+                    if (input != null) writer.Write(input);
+            }
+            catch (Exception error) when (error is IOException || error is ObjectDisposedException)
+            {
+            }
+        }
+
+        public static string Run(string executable, string arguments, string folder, int timeout = 30000, string? input = null)
         {
             var script = executable.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
             var start = new ProcessStartInfo
@@ -42,6 +55,7 @@ namespace Parley.Core
                 WorkingDirectory = folder,
                 UseShellExecute = false,
                 CreateNoWindow = true,
+                RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 StandardOutputEncoding = Encoding.UTF8,
@@ -54,6 +68,8 @@ namespace Parley.Core
                 ChildProcessJob.Add(process);
                 var output = process.StandardOutput.ReadToEndAsync();
                 var errors = process.StandardError.ReadToEndAsync();
+                var stdin = process.StandardInput.BaseStream;
+                Task.Run(() => Feed(stdin, input));
                 if (!process.WaitForExit(timeout))
                 {
                     KillTree(process.Id);

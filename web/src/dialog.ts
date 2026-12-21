@@ -38,7 +38,7 @@ export function showDialog(dialog: Dialog): void {
   place.hidden = false;
   for (const el of background()) el.inert = true;
   redrawDialog(dialog.name);
-  (card.querySelector<HTMLElement>('.dialog-filter') ?? body.querySelector<HTMLElement>('[data-first]') ?? body.querySelector<HTMLElement>('button:not(:disabled), a, input') ?? close).focus();
+  (card.querySelector<HTMLElement>('.dialog-filter') ?? body.querySelector<HTMLElement>('[data-first]') ?? body.querySelector<HTMLElement>('button:not(:disabled), a, input, select, textarea') ?? close).focus();
 }
 
 export function redrawDialog(name: string, top = false): void {
@@ -66,7 +66,7 @@ export function closeDialog(restore = true): void {
 const background = (): HTMLElement[] => [...document.body.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== place && el.tagName !== 'SCRIPT');
 
 function trap(event: KeyboardEvent): void {
-  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+  if (event.repeat && (event.key === 'Enter' || event.key === ' ') && !(event.target as HTMLElement).matches('input, textarea')) {
     event.preventDefault();
     return;
   }
@@ -77,7 +77,7 @@ function trap(event: KeyboardEvent): void {
     return;
   }
   if (event.key !== 'Tab') return;
-  const all = [...place.querySelectorAll<HTMLElement>('button:not(:disabled), input, a[href], [tabindex="0"]')].filter((el) => el.getClientRects().length);
+  const all = [...place.querySelectorAll<HTMLElement>('button:not(:disabled), input, select, textarea, a[href], [tabindex="0"]')].filter((el) => el.getClientRects().length);
   const first = all[0];
   const last = all.at(-1);
   if (event.shiftKey && document.activeElement === first) {

@@ -8,7 +8,12 @@ export type Command =
   | { kind: 'mcpToggle'; name: string; on: boolean }
   | { kind: 'setOutputStyle'; value: string }
   | { kind: 'setPlugin'; id: string; scope: string; on: boolean }
-  | { kind: 'openTerminal'; account?: 'login' | 'logout' }
+  | { kind: 'addRule' | 'removeRule'; request: number; source: string; behavior: string; rule: string }
+  | { kind: 'setSkill'; request: number; name: string; value: string }
+  | { kind: 'setAutoMemory'; request: number; on: boolean }
+  | { kind: 'addMcp'; request: number; name: string; scope: string; transport: string; target: string; extra: string }
+  | { kind: 'removeMcp'; request: number; name: string; scope: string }
+  | { kind: 'openTerminal'; account?: 'login' | 'logout'; mcp?: string }
   | { kind: 'openClaudeFile'; which: 'user' | 'project' | 'settings' }
   | { kind: 'openFolder'; path: string }
   | ({ kind: 'start' } & StartOptions)
@@ -24,6 +29,8 @@ export type Command =
 
 export type CliEvent = Record<string, any>;
 
+export interface Saved { request: number; change: string; panel: string; name: string | null; error?: string }
+
 export type HostMessage =
   | { kind: 'state'; folder: string | null; trusted: boolean; installed: boolean }
   | { kind: 'focus' }
@@ -35,6 +42,7 @@ export type HostMessage =
   | { kind: 'sessions'; items: Session[] }
   | { kind: 'files'; query: string; items: string[] }
   | { kind: 'plugins'; items: CliEvent[] }
+  | ({ kind: 'saved' } & Saved)
   | { kind: 'attached'; mentions: string[]; images: Image[] }
   | { kind: 'theme'; background: string; text: string; link: string; highlight: string; button: string; dark: boolean }
   | { kind: 'error'; text: string };

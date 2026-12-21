@@ -103,7 +103,10 @@ namespace Parley.Core
         }
 
         public static string SetOutputStyle(string id, string style) =>
-            Control(id, "apply_flag_settings", "settings", new JsonObject { ["outputStyle"] = Checked(style, IsServerName) });
+            Request(id, new JsonObject { ["subtype"] = "update_settings", ["source"] = "localSettings", ["settings"] = new JsonObject { ["outputStyle"] = Checked(style, IsServerName) } });
+
+        private static string Request(string id, JsonObject request) =>
+            new JsonObject { ["type"] = "control_request", ["request_id"] = id, ["request"] = request }.ToJsonString();
 
         public static bool IsServerName(string value) => value.Length > 0 && value.Length <= 200 && !value.Any(char.IsControl);
 

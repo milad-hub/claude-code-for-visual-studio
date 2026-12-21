@@ -127,7 +127,7 @@ namespace Parley.VisualStudio
                         OpenLink(Text(command, "url") ?? "");
                         break;
                     case "openTerminal":
-                        OpenTerminal(Text(command, "account"));
+                        OpenTerminal(Text(command, "account"), Text(command, "mcp"));
                         break;
                     case "openClaudeFile":
                         OpenClaudeFile(Text(command, "which"));
@@ -302,12 +302,17 @@ namespace Parley.VisualStudio
             }
         }
 
-        private static bool NeedsTrust(string? kind) => kind == "plugins" || kind == "setPlugin" || kind == "openTerminal";
+        private static bool NeedsTrust(string? kind) => new[] { "plugins", "setPlugin", "openTerminal", "addRule", "removeRule", "setSkill", "setAutoMemory", "addMcp", "removeMcp" }.Contains(kind);
 
-        private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        private static string Config => SessionStore.DefaultConfigFolder();
 
-        private void OpenTerminal(string? account)
+        private void OpenTerminal(string? account, string? mcp)
         {
+            if (mcp != null && !McpServers.IsLoginName(mcp))
+            {
+                SendError("Sign in to this server from a terminal with claude mcp login.");
+                return;
+            }
             var executable = ClaudeLocator.Find();
             var folder = chat.Folder;
             if (executable == null || folder == null || !Directory.Exists(folder))
@@ -315,7 +320,7 @@ namespace Parley.VisualStudio
                 SendError(executable == null ? "The claude command was not found." : "Open a folder first.");
                 return;
             }
-            var extra = account == "login" ? " auth login" : account == "logout" ? " auth logout" : "";
+            var extra = mcp != null ? $" mcp login \"{mcp}\"" : account == "login" ? " auth login" : account == "logout" ? " auth logout" : "";
             var terminal = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "wt.exe");
             if (executable.IndexOfAny(new[] { '"', '%' }) >= 0 || executable.Any(char.IsControl))
             {
@@ -340,8 +345,8 @@ namespace Parley.VisualStudio
         private void OpenClaudeFile(string? which)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var file = which == "user" ? Path.Combine(Home, ".claude", "CLAUDE.md")
-                : which == "settings" ? Path.Combine(Home, ".claude", "settings.json")
+            var file = which == "user" ? Path.Combine(Config, "CLAUDE.md")
+                : which == "settings" ? Path.Combine(Config, "settings.json")
                 : which == "project" && chat.Folder != null ? Path.Combine(chat.Folder, "CLAUDE.md")
                 : null;
             if (file == null) return;
@@ -366,7 +371,7 @@ namespace Parley.VisualStudio
             try
             {
                 var full = Path.GetFullPath(path).TrimEnd('\\');
-                var claude = Path.Combine(Home, ".claude");
+                var claude = Path.GetFullPath(Config).TrimEnd('\\');
                 if (!full.StartsWith(claude + "\\", StringComparison.OrdinalIgnoreCase) && !full.Equals(claude, StringComparison.OrdinalIgnoreCase)) return;
                 Directory.CreateDirectory(full);
                 Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"\"{full}\"") { UseShellExecute = false })?.Dispose();

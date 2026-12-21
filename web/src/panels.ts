@@ -1,6 +1,6 @@
-import { closeDialog, dialogName, link, matches, note, redrawDialog, row, section, showDialog, toggle } from './dialog.ts';
+import { closeDialog, dialogName, type Dialog, link, matches, note, redrawDialog, row, section, showDialog, toggle } from './dialog.ts';
 import { h, timeText, type Child } from './dom.ts';
-import { post, type CliEvent } from './host.ts';
+import { post, type CliEvent, type Command, type Saved } from './host.ts';
 import { icon } from './icons.ts';
 
 export const info = {
@@ -16,9 +16,16 @@ const panelNames = ['mcp_status', 'get_hooks_listing', 'get_memory_dialog', 'get
 const replies = new Map<string, CliEvent>();
 const openServers = new Set<string>();
 const busyServers = new Set<string>();
+const removedServers = new Set<string>();
+const removing = new Set<string>();
 const busyPlugins = new Set<string>();
 let plugins: CliEvent[] | null = null;
 let pluginError = '';
+let problem = '';
+let message = '';
+let requests = 0;
+let formRequest = 0;
+let confirming = '';
 
 const redraw = (): void => {
   const name = dialogName();
@@ -29,9 +36,10 @@ const https = (url: unknown): void => {
   if (typeof url === 'string' && url.startsWith('https://')) post({ kind: 'openLink', url });
 };
 
-function button(text: string, run: () => void, style = 'dialog-button', disabled = false): HTMLElement {
+function button(text: string, run: () => void, style = 'dialog-button', disabled = false, key = ''): HTMLElement {
   const el = h('button', { class: style, click: run }, text);
   el.disabled = disabled;
+  if (key) el.dataset.key = key;
   return el;
 }
 
@@ -75,11 +83,144 @@ export function onPlugins(items: CliEvent[]): void {
   redraw();
 }
 
-export function onHostError(text: string): void {
-  if (!busyPlugins.size && plugins) return;
+export function onHostError(text: string): boolean {
   busyPlugins.clear();
+  busyServers.clear();
   if (!plugins) pluginError = text;
+  const name = dialogName();
+  if (!name) return false;
+  if (name !== 'plugins' || plugins) problem = text;
   redraw();
+  return true;
+}
+
+export const onStarted = (): void => removedServers.clear();
+
+type Unsent<T> = T extends { request: number } ? Omit<T, 'request'> : never;
+
+function save(command: Unsent<Command>): number {
+  problem = '';
+  message = '';
+  requests += 1;
+  post({ ...command, request: requests } as Command);
+  return requests;
+}
+
+export function onSaved({ request, change, panel, name, error }: Saved): boolean {
+  const at = dialogName();
+  const mine = formRequest === request && (at === 'mcp-add' || at === 'rule-add');
+  if (mine) formRequest = 0;
+  if (change === 'removeMcp' && name) removing.delete(name);
+  if (!error && name && change === 'removeMcp') removedServers.add(name);
+  if (!error && name && change === 'addMcp') {
+    removedServers.delete(name);
+    openServers.add(name);
+  }
+  if (!at) return false;
+  if (mine && !error) openPanel(at === 'mcp-add' ? 'mcp' : 'permissions');
+  if (error) problem = error;
+  else if (dialogName() === 'mcp' && panel === 'mcp_status') message = change === 'removeMcp' ? `${name} is removed. Sessions already open keep it until they restart.` : `${name} is added.`;
+  redraw();
+  ask(panel, false);
+  if (!error) window.setTimeout(() => dialogName() && ask(panel, false), 1500);
+  return true;
+}
+
+function select(key: string, label: string, value: string, options: [string, string][], change?: (value: string) => void): HTMLSelectElement {
+  const el = h('select', { class: 'dialog-select', label }, ...options.map(([id, text]) => {
+    const option = h('option', {}, text);
+    option.value = id;
+    return option;
+  }));
+  el.value = value;
+  el.dataset.key = key;
+  if (change) el.addEventListener('change', () => change(el.value));
+  return el;
+}
+
+function field(key: string, placeholder: string, lines = 1): HTMLInputElement | HTMLTextAreaElement {
+  const el = lines > 1 ? h('textarea', { class: 'dialog-input' }) : h('input', { class: 'dialog-input' });
+  if (el instanceof HTMLTextAreaElement) el.rows = lines;
+  el.placeholder = placeholder;
+  el.spellcheck = false;
+  el.dataset.key = key;
+  return el;
+}
+
+const labelled = (text: string, el: HTMLElement, hint = ''): HTMLElement => h('label', { class: 'dialog-field' }, h('span', {}, text), el, hint ? h('span', { class: 'dialog-detail' }, hint) : null);
+
+const headButton = (text: string, run: () => void): HTMLElement => h('button', { class: 'dialog-add', click: run }, icon('plus', 16), text);
+
+const places: [string, string][] = [
+  ['localSettings', 'This project, only you'],
+  ['projectSettings', 'This project, shared'],
+  ['userSettings', 'All your projects'],
+];
+
+function openRuleForm(behavior: 'allow' | 'ask' | 'deny'): void {
+  const rule = field('rule', 'Bash(npm test *)');
+  const source = select('source', 'Save in', 'localSettings', places);
+  const send = (): void => {
+    if (!rule.value.trim() || formRequest) return;
+    formRequest = save({ kind: 'addRule', source: source.value, behavior, rule: rule.value });
+    redraw();
+  };
+  rule.addEventListener('keydown', (e) => {
+    const event = e as KeyboardEvent;
+    if (event.key === 'Enter' && !event.isComposing && !event.repeat) send();
+  });
+  const form = [
+    labelled('Rule', rule, 'A tool name, or a tool and a pattern: Bash(npm test *), Edit(src/**), WebFetch'),
+    labelled('Save in', source),
+  ];
+  first(rule);
+  show({ name: 'rule-add', title: `Add ${behavior} rule`, draw: () => [...form, formButtons('Add rule', send, () => openPanel('permissions'))] });
+}
+
+const formButtons = (text: string, send: () => void, back: () => void): HTMLElement => h('div', { class: 'dialog-buttons dialog-form-end' }, button(formRequest ? 'Saving…' : text, send, 'dialog-button primary', formRequest > 0, 'send'), button('Cancel', back));
+
+function openServerForm(): void {
+  const name = field('name', 'my-server');
+  const target = field('target', '');
+  const extra = field('extra', '', 3);
+  const scope = select('scope', 'Available in', 'local', [['local', 'This project, only you'], ['project', 'This project, shared'], ['user', 'All your projects']], (value) => (shared.hidden = value !== 'project'));
+  const shared = note('This is saved in .mcp.json, which your team shares. Do not type keys here. Write ${API_KEY} and set that variable on each computer.', 'warn');
+  shared.hidden = true;
+  const targetText = h('span', {}, '');
+  const extraText = h('span', {}, '');
+  const describe = (): void => {
+    const local = transport.value === 'stdio';
+    targetText.textContent = local ? 'Command' : 'URL';
+    target.placeholder = local ? 'npx -y some-mcp-server' : 'https://example.com/mcp';
+    extraText.textContent = local ? 'Environment variables (optional)' : 'Headers (optional)';
+    extra.placeholder = local ? 'API_KEY=value' : 'Authorization: Bearer value';
+  };
+  const transport = select('transport', 'Type', 'http', [['http', 'HTTP'], ['sse', 'SSE'], ['stdio', 'Command on this computer']], describe);
+  describe();
+  const send = (): void => {
+    if (!name.value.trim() || !target.value.trim() || formRequest) return;
+    formRequest = save({ kind: 'addMcp', name: name.value.trim(), scope: scope.value, transport: transport.value, target: target.value, extra: extra.value });
+    redraw();
+  };
+  const form = [
+    labelled('Name', name),
+    labelled('Type', transport),
+    h('label', { class: 'dialog-field' }, targetText, target),
+    h('label', { class: 'dialog-field' }, extraText, extra),
+    labelled('Available in', scope),
+    shared,
+    note('Only add servers you trust. A command runs on this computer.', 'quiet'),
+  ];
+  first(name);
+  show({ name: 'mcp-add', title: 'Add MCP server', draw: () => [...form, formButtons('Add server', send, () => openPanel('mcp'))] });
+}
+
+function show(dialog: Dialog): void {
+  formRequest = 0;
+  confirming = '';
+  problem = '';
+  message = '';
+  showDialog({ ...dialog, draw: (query) => [problem ? note(problem, 'bad') : null, message ? note(message, 'quiet') : null, ...dialog.draw(query)] });
 }
 
 export const redrawPanels = redraw;
@@ -101,7 +242,7 @@ function badge(status: string): HTMLElement {
 function serverRow(server: CliEvent): HTMLElement {
   const name = String(server.name);
   const expanded = openServers.has(name);
-  const head = row(`mcp:${name}`, name, null, h('span', { class: 'dialog-side' }, badge(busyServers.has(name) ? 'pending' : server.status), icon('right', 14)), () => {
+  const head = row(`mcp:${name}`, name, null, h('span', { class: 'dialog-side' }, badge(busyServers.has(name) || removing.has(name) ? 'pending' : server.status), icon('right', 14)), () => {
     if (expanded) openServers.delete(name);
     else openServers.add(name);
     redraw();
@@ -110,10 +251,27 @@ function serverRow(server: CliEvent): HTMLElement {
   head.classList.toggle('open', expanded);
   if (!expanded) return head;
   const off = server.status === 'disabled';
+  const busy = busyServers.size + removing.size > 0;
   const act = (kind: 'mcpReconnect' | 'mcpToggle', on?: boolean) => () => {
     busyServers.add(name);
     replies.delete('mcp_error');
     post(kind === 'mcpToggle' ? { kind, name, on: !!on } : { kind, name });
+    redraw();
+  };
+  const own = ['user', 'project', 'local'].includes(server.scope) && server.source !== 'plugin';
+  const login = (): void => {
+    message = 'Finish signing in with your browser, then choose Reconnect.';
+    post({ kind: 'openTerminal', mcp: server.scope === 'claudeai' && !name.startsWith('claude.ai ') ? `claude.ai ${name}` : name });
+    redraw();
+  };
+  const remove = (): void => {
+    if (confirming !== name) {
+      confirming = name;
+      return redraw();
+    }
+    confirming = '';
+    removing.add(name);
+    save({ kind: 'removeMcp', name, scope: String(server.scope) });
     redraw();
   };
   const facts = [server.transport, server.serverInfo?.name && server.serverInfo?.version ? `${server.serverInfo.name} ${server.serverInfo.version}` : ''].filter(Boolean).join(' · ');
@@ -125,7 +283,7 @@ function serverRow(server: CliEvent): HTMLElement {
       'div',
       { class: 'dialog-more' },
       facts ? h('div', { class: 'dialog-detail' }, facts) : null,
-      h('div', { class: 'dialog-buttons' }, off ? null : button('Reconnect', act('mcpReconnect'), 'dialog-button', busyServers.size > 0), button(off ? 'Enable in this project' : 'Disable in this project', act('mcpToggle', off), 'dialog-button', busyServers.size > 0)),
+      h('div', { class: 'dialog-buttons' }, server.status === 'needs-auth' ? button('Sign in', login, 'dialog-button primary', false, `sign-in:${name}`) : null, off ? null : button('Reconnect', act('mcpReconnect'), 'dialog-button', busy, `reconnect:${name}`), button(off ? 'Enable in this project' : 'Disable in this project', act('mcpToggle', off), 'dialog-button', busy, `switch:${name}`), own ? button(confirming === name ? 'Remove for good?' : 'Remove', remove, `dialog-button${confirming === name ? ' danger' : ''}`, busy, `remove:${name}`) : null),
     ),
   );
 }
@@ -133,7 +291,7 @@ function serverRow(server: CliEvent): HTMLElement {
 function drawMcp(query: string): Child[] {
   const data = loaded('mcp_status');
   if (!data?.mcpServers) return waiting('mcp_status');
-  const servers = (data.mcpServers as CliEvent[]).filter((s) => matches(query, s.name));
+  const servers = (data.mcpServers as CliEvent[]).filter((s) => !removedServers.has(String(s.name)) && matches(query, s.name));
   const groups = new Map<string, CliEvent[]>(['User', 'Project', 'Local', 'claude.ai', 'Plugin', 'Managed', 'Dynamic'].map((title) => [title, []]));
   for (const server of servers) {
     const title = server.source === 'plugin' ? 'Plugin' : (scopes[server.scope] ?? String(server.scope ?? 'Other'));
@@ -174,7 +332,7 @@ function drawPlugins(query: string): Child[] {
   ];
 }
 
-const skillStates: Record<string, string> = { off: 'Off', 'user-invocable-only': 'Only when typed' };
+const skillStates: [string, string][] = [['on', 'On'], ['name-only', 'Name only'], ['user-invocable-only', 'User only'], ['off', 'Off']];
 const sources: Record<string, string> = { userSettings: 'User', projectSettings: 'Project', localSettings: 'Local', policySettings: 'Managed', flagSettings: 'Session', cliArg: 'Command line', session: 'Session' };
 
 function drawSkills(query: string): Child[] {
@@ -184,8 +342,12 @@ function drawSkills(query: string): Child[] {
   return [
     ...skills.map((skill) => {
       const meta = [skill.source, skill.tokens ? `~${skill.tokens} tokens` : ''].filter(Boolean).join(' · ');
-      const state = skillStates[skill.state];
-      return row(`skill:${skill.name}`, `/${skill.display_name ?? skill.name}`, h('span', { class: 'stack' }, h('span', { class: 'clamp' }, String(skill.description ?? '')), h('span', { class: 'dialog-meta' }, meta)), state ? h('span', { class: 'dialog-state' }, state) : null);
+      const state = skillStates.find(([id]) => id === skill.state)?.[1];
+      const pick = select(`state:${skill.name}`, `${skill.name} state`, String(skill.state), skillStates, (value) => {
+        skill.state = value;
+        save({ kind: 'setSkill', name: String(skill.name), value });
+      });
+      return row(`skill:${skill.name}`, `/${skill.display_name ?? skill.name}`, h('span', { class: 'stack' }, h('span', { class: 'clamp' }, String(skill.description ?? '')), h('span', { class: 'dialog-meta' }, meta)), skill.source === 'plugin' || !state ? (state && skill.state !== 'on' ? h('span', { class: 'dialog-state' }, state) : null) : pick);
     }),
     skills.length ? null : note('No commands match.', 'quiet'),
   ];
@@ -232,7 +394,13 @@ function drawMemory(): Child[] {
   const memories = (data.memories ?? []) as CliEvent[];
   const auto = data.auto_memory ?? {};
   return [
-    row('auto', 'Auto-memory', 'Lets Claude keep notes between sessions.', h('span', { class: 'dialog-state' }, auto.enabled ? 'On' : 'Off')),
+    row('auto', 'Auto-memory', auto.toggleable ? 'Lets Claude keep notes between sessions. Sets the default for all projects.' : String(auto.status ?? ''), auto.toggleable
+      ? toggle('auto-switch', !!auto.enabled, 'Auto-memory', () => {
+          auto.enabled = !auto.enabled;
+          save({ kind: 'setAutoMemory', on: auto.enabled });
+          redraw();
+        })
+      : h('span', { class: 'dialog-state' }, auto.enabled ? 'On' : 'Off')),
     row('instructions', 'Instructions', 'Edit CLAUDE.md files', icon('right', 14), () => openPanel('instructions')),
     memories.length
       ? section(
@@ -252,7 +420,7 @@ function drawPermissions(query: string): Child[] {
   const rules = data?.state?.rules as CliEvent[] | undefined;
   if (!rules) return waiting('list_permission_rules');
   const shown = rules.filter((r) => matches(query, r.rule, r.description?.prefix, r.description?.emphasis));
-  const groups = (['allow', 'ask', 'deny'] as const).map((behavior) => [behavior, shown.filter((r) => r.behavior === behavior)] as const).filter(([, list]) => list.length);
+  const groups = (['allow', 'ask', 'deny'] as const).map((behavior) => [behavior, shown.filter((r) => r.behavior === behavior)] as const).filter(([, list]) => list.length || !query);
   const titles = { allow: 'Allow', ask: 'Ask', deny: 'Deny' };
   return [
     ...groups.map(([behavior, list]) => {
@@ -263,9 +431,16 @@ function drawPermissions(query: string): Child[] {
         if (source !== from) children.push(h('div', { class: 'dialog-sub' }, `From ${String(source).toLowerCase()} settings`));
         from = source;
         const description = rule.description ? h('span', {}, rule.description.prefix ?? '', rule.description.emphasis ? h('strong', {}, rule.description.emphasis) : null) : null;
-        children.push(row(`rule:${behavior}:${i}`, h('code', {}, String(rule.rule)), description));
+        const editable = rule.editability === 'persistent' && places.some(([id]) => id === rule.source);
+        const remove = button('Remove', () => {
+          rules.splice(rules.indexOf(rule), 1);
+          save({ kind: 'removeRule', source: String(rule.source), behavior, rule: String(rule.rule) });
+          redraw();
+        }, 'dialog-button', false, `remove:${behavior}:${rule.source}:${rule.rule}`);
+        remove.setAttribute('aria-label', `Remove ${behavior} rule ${rule.rule}`);
+        children.push(row(`rule:${behavior}:${i}`, h('code', {}, String(rule.rule)), description, editable ? remove : null));
       }
-      return section(`${titles[behavior]} (${list.length})`, ...children);
+      return section(h('span', { class: 'dialog-heading' }, `${titles[behavior]} (${list.length})`, headButton('Add rule', () => openRuleForm(behavior))), ...children);
     }),
     shown.length ? null : note(query ? 'No rules match.' : 'No permission rules yet.', 'quiet'),
     link('Open user settings file', () => {
@@ -425,39 +600,39 @@ export function openPanel(panel: Panel): void {
   switch (panel) {
     case 'mcp':
       ask('mcp_status');
-      return showDialog({ name: panel, title: 'MCP servers', filter: 'Filter servers…', draw: drawMcp });
+      return show({ name: panel, title: 'MCP servers', action: headButton('Add server', openServerForm), filter: 'Filter servers…', draw: drawMcp });
     case 'plugins':
       if (!busyPlugins.size) plugins = null;
       post({ kind: 'plugins' });
-      return showDialog({ name: panel, title: 'Plugins', filter: 'Search plugins…', draw: drawPlugins });
+      return show({ name: panel, title: 'Plugins', filter: 'Search plugins…', draw: drawPlugins });
     case 'skills':
       ask('get_skills_dialog');
-      return showDialog({ name: panel, title: 'Slash commands', filter: 'Filter commands…', draw: drawSkills });
+      return show({ name: panel, title: 'Slash commands', filter: 'Filter commands…', draw: drawSkills });
     case 'hooks':
       ask('get_hooks_listing');
-      return showDialog({ name: panel, title: 'Hooks', draw: drawHooks });
+      return show({ name: panel, title: 'Hooks', draw: drawHooks });
     case 'instructions':
       ask('get_memory_dialog');
-      return showDialog({ name: panel, title: 'Instructions', draw: drawInstructions });
+      return show({ name: panel, title: 'Instructions', draw: drawInstructions });
     case 'memory':
       ask('get_memory_dialog');
-      return showDialog({ name: panel, title: 'Memory', draw: drawMemory });
+      return show({ name: panel, title: 'Memory', draw: drawMemory });
     case 'permissions':
       ask('list_permission_rules');
-      return showDialog({ name: panel, title: 'Permission rules', filter: 'Filter rules…', draw: drawPermissions });
+      return show({ name: panel, title: 'Permission rules', filter: 'Filter rules…', draw: drawPermissions });
     case 'sandbox':
       ask('get_sandbox_dialog');
-      return showDialog({ name: panel, title: 'Sandbox', draw: drawSandbox });
+      return show({ name: panel, title: 'Sandbox', draw: drawSandbox });
     case 'chrome':
       ask('get_chrome_dialog');
-      return showDialog({ name: panel, title: 'Claude in Chrome', draw: drawChrome });
+      return show({ name: panel, title: 'Claude in Chrome', draw: drawChrome });
     case 'account':
       if (info.alive()) post({ kind: 'usage' });
-      return showDialog({ name: panel, title: 'Account and usage', draw: drawAccount });
+      return show({ name: panel, title: 'Account and usage', draw: drawAccount });
     case 'status':
       ask('get_status');
-      return showDialog({ name: panel, title: 'Status', draw: drawStatus });
+      return show({ name: panel, title: 'Status', draw: drawStatus });
     case 'signout':
-      return showDialog({ name: panel, title: 'Sign out?', draw: drawSignOut });
+      return show({ name: panel, title: 'Sign out?', draw: drawSignOut });
   }
 }

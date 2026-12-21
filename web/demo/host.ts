@@ -34,8 +34,8 @@ const panels: Record<string, unknown> = {
   mcp_status: { mcpServers: [server('github', 'user', 'connected', 'http'), server('playwright', 'user', 'connected'), server('Claude Docs', 'claudeai', 'connected', 'http'), server('Calendar', 'claudeai', 'needs-auth', 'http'), { ...server('plugin:context7:context7', 'dynamic', 'failed'), source: 'plugin' }, server('old-tools', 'project', 'disabled')] },
   get_skills_dialog: { skills: [{ name: 'review', display_name: 'review', description: 'Review the current diff for correctness bugs and broken project rules', source: 'user', tokens: 260, state: 'on' }, { name: 'deploy', display_name: 'deploy', description: 'Build, test and publish the app', source: 'plugin', tokens: 110, state: 'user-invocable-only' }, { name: 'old', display_name: 'old', description: 'A command that is turned off', source: 'user', tokens: 40, state: 'off' }] },
   get_hooks_listing: { events: [{ name: 'PreToolUse', summary: 'Before tool execution', hookCount: 1 }, { name: 'PostToolUse', summary: 'After tool execution', hookCount: 1 }, { name: 'Stop', summary: 'When Claude finishes', hookCount: 0 }], hooks: [{ event: 'PreToolUse', matcher: 'Bash', sourceLabel: 'User settings (~/.claude/settings.json)', displayText: 'node ~/.claude/hooks/check-command.js --strict --log ~/.claude/logs/commands.log' }, { event: 'PostToolUse', matcher: 'Edit|Write', sourceLabel: 'Plugin', displayText: 'dotnet format --verify-no-changes' }], policy: {} },
-  get_memory_dialog: { files: [{ kind: 'user', label: 'User instructions', exists: true }, { kind: 'project', label: 'Project instructions', exists: false }], folders: [{ kind: 'auto', path: 'C:\\Users\\you\\.claude\\projects\\C--Work-Shop\\memory\\', label: 'Open auto-memory folder', description: '' }], memories: [], auto_memory: { enabled: true } },
-  list_permission_rules: { state: { rules: [{ behavior: 'allow', source: 'userSettings', rule: 'Bash(dotnet test *)', description: { prefix: 'Any Bash command starting with ', emphasis: 'dotnet test' } }, { behavior: 'allow', source: 'projectSettings', rule: 'Read', description: { prefix: 'Any file read' } }, { behavior: 'ask', source: 'userSettings', rule: 'Bash(git push *)', description: { prefix: 'Any Bash command starting with ', emphasis: 'git push' } }] } },
+  get_memory_dialog: { files: [{ kind: 'user', label: 'User instructions', exists: true }, { kind: 'project', label: 'Project instructions', exists: false }], folders: [{ kind: 'auto', path: 'C:\\Users\\you\\.claude\\projects\\C--Work-Shop\\memory\\', label: 'Open auto-memory folder', description: '' }], memories: [], auto_memory: { enabled: true, toggleable: true } },
+  list_permission_rules: { state: { rules: [{ behavior: 'allow', source: 'userSettings', editability: 'persistent', rule: 'Bash(dotnet test *)', description: { prefix: 'Any Bash command starting with ', emphasis: 'dotnet test' } }, { behavior: 'allow', source: 'projectSettings', editability: 'persistent', rule: 'Read', description: { prefix: 'Any file read' } }, { behavior: 'ask', source: 'userSettings', editability: 'persistent', rule: 'Bash(git push *)', description: { prefix: 'Any Bash command starting with ', emphasis: 'git push' } }] } },
   get_sandbox_dialog: { supported: false, unsupported_reason: 'platform' },
   get_chrome_dialog: { allowed: true, subscriber: true, installed: true, connected: false, enabled_by_default: false, urls: { install: 'https://example.com/install', reconnect: 'https://example.com/reconnect', permissions: 'https://example.com/permissions' } },
   get_status: { sections: [{ title: 'Session', rows: [{ label: 'Version', value: '2.1.353' }, { label: 'Session ID', value: '3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f' }, { label: 'Working folder', value: 'C:\\Work\\Shop' }, { label: 'Email', value: 'you@example.com' }] }, { title: 'Environment', rows: [{ label: 'Model', value: 'claude-opus-5-5' }, { label: 'MCP servers', value: '5 connected, 1 need auth' }] }] },
@@ -190,6 +190,33 @@ function handle(command: Command): void {
     case 'setPlugin':
       plugins = plugins.map((p) => (p.id === command.id ? { ...p, enabled: command.on } : p));
       later(500, () => emit({ kind: 'plugins', items: plugins }));
+      break;
+    case 'addRule':
+    case 'removeRule': {
+      const state = (panels.list_permission_rules as CliEvent).state as { rules: CliEvent[] };
+      if (command.kind === 'addRule' && command.rule === 'bad rule') {
+        emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'list_permission_rules', name: null, error: 'Write a rule as Tool or Tool(pattern).' });
+        break;
+      }
+      state.rules = state.rules.filter((r) => r.rule !== command.rule || r.behavior !== command.behavior);
+      if (command.kind === 'addRule') state.rules.push({ behavior: command.behavior, source: command.source, rule: command.rule, editability: 'persistent' });
+      emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'list_permission_rules', name: null });
+      break;
+    }
+    case 'setSkill':
+      ((panels.get_skills_dialog as CliEvent).skills as CliEvent[]).forEach((s) => s.name === command.name && (s.state = command.value));
+      emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'get_skills_dialog', name: null });
+      break;
+    case 'setAutoMemory':
+      ((panels.get_memory_dialog as CliEvent).auto_memory as CliEvent).enabled = command.on;
+      emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'get_memory_dialog', name: null });
+      break;
+    case 'addMcp':
+      ((panels.mcp_status as CliEvent).mcpServers as CliEvent[]).push(server(command.name, command.scope, 'connected', command.transport));
+      later(300, () => emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'mcp_status', name: command.name }));
+      break;
+    case 'removeMcp':
+      later(300, () => emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'mcp_status', name: command.name }));
       break;
     case 'setOutputStyle':
       initialize.output_style = command.value;
