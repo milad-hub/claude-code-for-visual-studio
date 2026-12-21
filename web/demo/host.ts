@@ -117,6 +117,7 @@ function switched(): void {
   finish();
 }
 
+let updated = false;
 function handle(command: Command): void {
   switch (command.kind) {
     case 'ready':
@@ -206,6 +207,12 @@ function handle(command: Command): void {
     case 'setSkill':
       ((panels.get_skills_dialog as CliEvent).skills as CliEvent[]).forEach((s) => s.name === command.name && (s.state = command.value));
       emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'get_skills_dialog', name: null });
+      break;
+    case 'checkUpdate':
+      if (location.hash.includes('update')) emit({ kind: 'update', current: updated ? '2.1.354' : '2.1.348', newer: updated ? null : '2.1.354' });
+      break;
+    case 'openTerminal':
+      if (command.update) later(1500, () => (updated = true));
       break;
     case 'setAutoMemory':
       ((panels.get_memory_dialog as CliEvent).auto_memory as CliEvent).enabled = command.on;

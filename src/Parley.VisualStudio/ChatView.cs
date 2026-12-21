@@ -127,7 +127,7 @@ namespace Parley.VisualStudio
                         OpenLink(Text(command, "url") ?? "");
                         break;
                     case "openTerminal":
-                        OpenTerminal(Text(command, "account"), Text(command, "mcp"));
+                        OpenTerminal(Text(command, "account"), Text(command, "mcp"), command.TryGetProperty("update", out var update) && update.ValueKind == JsonValueKind.True);
                         break;
                     case "openClaudeFile":
                         OpenClaudeFile(Text(command, "which"));
@@ -306,7 +306,7 @@ namespace Parley.VisualStudio
 
         private static string Config => SessionStore.DefaultConfigFolder();
 
-        private void OpenTerminal(string? account, string? mcp)
+        private void OpenTerminal(string? account, string? mcp, bool update)
         {
             if (mcp != null && !McpServers.IsLoginName(mcp))
             {
@@ -320,14 +320,14 @@ namespace Parley.VisualStudio
                 SendError(executable == null ? "The claude command was not found." : "Open a folder first.");
                 return;
             }
-            var extra = mcp != null ? $" mcp login \"{mcp}\"" : account == "login" ? " auth login" : account == "logout" ? " auth logout" : "";
+            var extra = update ? " update" : mcp != null ? $" mcp login \"{mcp}\"" : account == "login" ? " auth login" : account == "logout" ? " auth logout" : "";
             var terminal = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "wt.exe");
             if (executable.IndexOfAny(new[] { '"', '%' }) >= 0 || executable.Any(char.IsControl))
             {
                 SendError("The path of the claude command has characters a terminal cannot run.");
                 return;
             }
-            var start = File.Exists(terminal) && executable.IndexOf(';') < 0
+            var start = !update && File.Exists(terminal) && executable.IndexOf(';') < 0
                 ? new ProcessStartInfo(terminal, $"new-tab -d . \"{executable}\"{extra}")
                 : new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /v:off /s /k \"\"{executable}\"{extra}\"");
             start.WorkingDirectory = folder;

@@ -20,6 +20,7 @@ namespace Parley.Core
         private readonly Func<string?> locate;
         private readonly SessionStore store;
         private readonly ClaudeSettings settings;
+        private readonly UpdateCheck updates;
         private readonly ProjectFiles files = new ProjectFiles();
         private readonly ConcurrentDictionary<string, JsonObject> pending = new ConcurrentDictionary<string, JsonObject>();
         private ClaudeProcess? process;
@@ -27,12 +28,13 @@ namespace Parley.Core
         private int request;
         private Task saves = Task.CompletedTask;
 
-        public ChatController(Action<string> post, Func<string?> locate, SessionStore store, ClaudeSettings? settings = null)
+        public ChatController(Action<string> post, Func<string?> locate, SessionStore store, ClaudeSettings? settings = null, UpdateCheck? updates = null)
         {
             this.post = post;
             this.locate = locate;
             this.store = store;
             this.settings = settings ?? new ClaudeSettings();
+            this.updates = updates ?? new UpdateCheck();
         }
 
         public string? Folder { get; set; }
@@ -139,6 +141,10 @@ namespace Parley.Core
                     return true;
                 case "setPlugin":
                     Plugins(ClaudeCommand.SetPlugin(Text(command, "id") ?? "", Text(command, "scope") ?? "", Flag(command, "on") == true));
+                    return true;
+                case "checkUpdate":
+                    if (locate() is { } claude)
+                        Background(_ => updates.Check(claude) is { } found ? new JsonObject { ["kind"] = "update", ["current"] = found.Current, ["newer"] = found.Newer }.ToJsonString() : null);
                     return true;
                 case "addRule":
                 case "removeRule":

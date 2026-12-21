@@ -3,7 +3,7 @@ export interface Session { id: string; title: string; modified: number }
 export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; rewindTo?: string; browser?: boolean }
 
 export type Command =
-  | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'listSessions' | 'usage' | 'context' | 'settings' | 'attach' | 'dictate' | 'plugins' }
+  | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'listSessions' | 'usage' | 'context' | 'settings' | 'attach' | 'dictate' | 'plugins' | 'checkUpdate' }
   | { kind: 'panel' | 'mcpReconnect'; name: string }
   | { kind: 'mcpToggle'; name: string; on: boolean }
   | { kind: 'setOutputStyle'; value: string }
@@ -13,7 +13,7 @@ export type Command =
   | { kind: 'setAutoMemory'; request: number; on: boolean }
   | { kind: 'addMcp'; request: number; name: string; scope: string; transport: string; target: string; extra: string }
   | { kind: 'removeMcp'; request: number; name: string; scope: string }
-  | { kind: 'openTerminal'; account?: 'login' | 'logout'; mcp?: string }
+  | { kind: 'openTerminal'; account?: 'login' | 'logout'; mcp?: string; update?: boolean }
   | { kind: 'openClaudeFile'; which: 'user' | 'project' | 'settings' }
   | { kind: 'openFolder'; path: string }
   | ({ kind: 'start' } & StartOptions)
@@ -45,6 +45,7 @@ export type HostMessage =
   | ({ kind: 'saved' } & Saved)
   | { kind: 'attached'; mentions: string[]; images: Image[] }
   | { kind: 'theme'; background: string; text: string; link: string; highlight: string; button: string; dark: boolean }
+  | { kind: 'update'; current: string; newer: string | null }
   | { kind: 'error'; text: string };
 
 export interface Bridge {

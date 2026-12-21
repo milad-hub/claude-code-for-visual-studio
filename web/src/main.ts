@@ -13,7 +13,7 @@ import { picture, Transcript, type Prompt } from './transcript.ts';
 
 interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean }
 interface SlashCommand { name: string; description: string; argumentHint?: string }
-interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; focusView?: boolean }
+interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; focusView?: boolean; updateCheck?: boolean; skippedUpdate?: string }
 
 const modes: { value: string; label: string; detail: string; icon: IconName }[] = [
   { value: 'default', label: 'Manual', detail: 'Asks before edits and most commands', icon: 'hand' },
@@ -552,6 +552,9 @@ function onHost(message: HostMessage): void {
       for (const name of ['background', 'text', 'link', 'highlight', 'button'] as const) document.documentElement.style.setProperty(`--${name}`, message[name]);
       document.documentElement.dataset.theme = message.dark ? 'dark' : 'light';
       break;
+    case 'update':
+      onUpdate(message.current, message.newer);
+      break;
     case 'error':
       if (!onHostError(message.text)) showNotice(message.text);
   }
@@ -572,6 +575,7 @@ function onState(message: Extract<HostMessage, { kind: 'state' }>): void {
   if (!state.ready || moved) {
     state.ready = true;
     newSession();
+    checkUpdate();
   }
 }
 
@@ -645,6 +649,39 @@ function showNotice(content: string | Node): void {
   notice.replaceChildren(content, ...(close ? [close] : []));
   notice.hidden = false;
   if (!close) notice.scrollIntoView({ block: 'nearest' });
+}
+
+const updateBar = byId('update');
+let updating = '';
+const checkUpdate = (): void => void (state.ready && preferences.updateCheck !== false && post({ kind: 'checkUpdate' }));
+
+function onUpdate(current: string, newer: string | null): void {
+  if (preferences.updateCheck === false) return;
+  if (newer && newer !== updating && newer !== preferences.skippedUpdate) {
+    updating = '';
+    drawUpdate(`Claude Code ${newer} is available. You have ${current}.`, 'Update', () => runUpdate(newer), newer);
+  } else if (!newer && updating) {
+    updating = '';
+    drawUpdate(`Claude Code is now ${current}. New sessions use it.`, 'New session', () => {
+      updateBar.hidden = true;
+      leave(newSession);
+    });
+  } else if (!newer) updateBar.hidden = true;
+}
+
+function runUpdate(version: string): void {
+  updating = version;
+  post({ kind: 'openTerminal', update: true });
+  drawUpdate(`Finish the update to ${version} in the terminal.`, 'Try again', () => runUpdate(version), version);
+}
+
+function drawUpdate(text: string, action: string, run: () => void, skip = ''): void {
+  const dismiss = (): void => {
+    if (skip) prefer({ skippedUpdate: skip });
+    updateBar.hidden = true;
+  };
+  updateBar.replaceChildren(h('span', { class: 'update-text' }, text), h('button', { class: 'secondary', click: run }, action), h('button', { class: 'ghost', label: 'Dismiss', click: dismiss }, icon('close', 14)));
+  updateBar.hidden = false;
 }
 
 const model = (): Model | undefined => state.models.find((m) => m.value === state.model);
@@ -795,6 +832,7 @@ function commandGroups(): Group[] {
       items: [
         { label: 'Claude settings', detail: 'settings.json', run: () => post({ kind: 'openClaudeFile', which: 'settings' }) },
         { label: 'Focus view', detail: 'Hide tool calls', right: knob(!!preferences.focusView), keepOpen: true, run: toggleFocusView },
+        { label: 'Check for Claude updates', right: knob(preferences.updateCheck !== false), keepOpen: true, run: toggleUpdateCheck },
         { label: 'Claude in Chrome', run: () => openPanel('chrome') },
       ],
     },
@@ -859,6 +897,14 @@ function flip(change: () => void): void {
   flipped = false;
   const moved = document.querySelector('.switch.flipped');
   moved?.addEventListener('animationend', () => moved.classList.remove('flipped'), { once: true });
+}
+
+function toggleUpdateCheck(): void {
+  flip(() => {
+    prefer({ updateCheck: preferences.updateCheck === false, skippedUpdate: undefined });
+    updateBar.hidden = true;
+    checkUpdate();
+  });
 }
 
 const applyFocusView = (): boolean => document.body.classList.toggle('focus-view', !!preferences.focusView);
@@ -1173,6 +1219,8 @@ jumpSize.observe(scroller);
 document.addEventListener('grow', () => pinned && scrollDown());
 new ResizeObserver(() => document.body.style.setProperty('--gutter', `${(scroller.offsetWidth - scroller.clientWidth) / 2}px`)).observe(scroller);
 setInterval(drawTime, 1000);
+setInterval(checkUpdate, 6 * 3_600_000);
+addEventListener('focus', () => updating && checkUpdate());
 startTips();
 applyFocusView();
 info.alive = () => state.alive;

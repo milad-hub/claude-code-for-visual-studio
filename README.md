@@ -11,7 +11,8 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - Answer questions and review plans
 - Stop a reply, queue the next message, resume after a crash
 - Session history, shared with the `claude` command line
-- Model, effort, fast mode and permission mode. The model list comes from the installed `claude`; run `claude update` to get new models
+- Model, effort, fast mode and permission mode. The model list comes from the installed `claude`
+- Update notice when a newer `claude` is out. **Update** runs `claude update` in a terminal; nothing updates without a click. Switch it off with Command menu > Settings > Check for Claude updates
 - Jump to bottom button when the chat is scrolled up, with a dot when new messages arrived
 - `/` commands, `@` file mentions, pasted and attached images, bookmarks
 - Browse the web: the first message with `@browser` restarts the CLI with `--chrome` and resumes the session. Needs the Claude in Chrome extension
@@ -49,7 +50,9 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 
 Each chat keeps one `claude -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio` process. The host passes its JSON lines to the page. The page sends back a fixed set of commands, which the host validates. Permission answers always use the request the CLI sent, never input from the page.
 
-Parley reads sessions from `~/.claude/projects`; only the CLI writes them. It keeps trusted folders and web view data in `%LOCALAPPDATA%\Parley`.
+Parley reads sessions from `~/.claude/projects`; only the CLI writes them. It keeps trusted folders, web view data and the last update check in `%LOCALAPPDATA%\Parley`.
+
+The update check is the only request Parley itself makes to the internet. At most once a day it reads the public version list of `@anthropic-ai/claude-code` from `registry.npmjs.org` and sends nothing about you or the project. It follows `autoUpdatesChannel` in your user settings and does not run when `DISABLE_UPDATES` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set.
 
 ## Build
 
