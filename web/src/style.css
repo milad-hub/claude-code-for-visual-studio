@@ -243,6 +243,12 @@ a { color: inherit; text-decoration: none; cursor: pointer; }
 .card-buttons { display: flex; justify-content: flex-end; gap: 8px; }
 
 footer { flex: none; padding-bottom: 16px; scrollbar-gutter: stable both-edges; overflow: visible; }
+#jump { position: absolute; left: calc(50% - 14px); bottom: calc(100% + 8px); z-index: 2; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid color-mix(in srgb, var(--text) 55%, var(--background)); border-radius: 50%; background: var(--raised); color: var(--text); animation: pop .2s var(--ease); }
+#jump[hidden] { display: none; }
+#jump:hover { background: color-mix(in srgb, var(--text) 16%, var(--raised)); }
+#jump:active { transform: scale(.92); }
+#jump.fresh::after { content: ''; position: absolute; top: -2px; right: -2px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: pop .25s var(--spring); }
+body:has(#jump:not([hidden])) #notice.toast { bottom: 44px; }
 #menu-place { position: absolute; left: 16px; right: 16px; bottom: calc(100% + 7px); z-index: 5; }
 footer .column { display: flex; flex-direction: column; }
 #composer { --mode: var(--accent); --fill: var(--accent-strong); --on-fill: #fff; border: 1px solid var(--edge); border-radius: 12px; background: var(--raised); transition: border-color .15s; }

@@ -11,7 +11,8 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - Answer questions and review plans
 - Stop a reply, queue the next message, resume after a crash
 - Session history, shared with the `claude` command line
-- Model, effort, fast mode and permission mode
+- Model, effort, fast mode and permission mode. The model list comes from the installed `claude`; run `claude update` to get new models
+- Jump to bottom button when the chat is scrolled up, with a dot when new messages arrived
 - `/` commands, `@` file mentions, pasted and attached images, bookmarks
 - Browse the web: the first message with `@browser` restarts the CLI with `--chrome` and resumes the session. Needs the Claude in Chrome extension
 - Usage limit warning, running tasks, prompt cache time

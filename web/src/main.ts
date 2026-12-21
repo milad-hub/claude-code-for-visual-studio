@@ -332,6 +332,8 @@ function onCli(event: CliEvent): void {
   if (event.type === 'result') onResult(event);
   render();
   if (follow) scrollDown();
+  else if (event.type === 'assistant' && !event.parent_tool_use_id) unseen = true;
+  drawJump();
 }
 
 function onFlagged(event: CliEvent): void {
@@ -729,8 +731,8 @@ function effortItem(): Item[] {
 let allModels = false;
 function modelGroups(): Group[] {
   const items = state.models.map((m): Item => ({ label: m.displayName, detail: m.description, checked: m.value === state.model, run: () => setModel(m.value) }));
-  const more: Item[] = items.length > 5 && !allModels ? [{ label: 'More models', quiet: true, right: icon('down', 12), keepOpen: true, run: () => ((allModels = true), menu.update(modelGroups())) }] : [];
-  return [{ title: 'Model', items: [...(allModels ? items : items.slice(0, 5)), ...more] }, { items: effortItem() }];
+  const more: Item[] = items.length > 5 ? [{ label: 'More models', quiet: true, right: icon(allModels ? 'up' : 'down', 12), keepOpen: true, run: () => ((allModels = !allModels), menu.update(modelGroups())) }] : [];
+  return [{ title: 'Model', items: [...items.slice(0, 5), ...more, ...(allModels ? items.slice(5) : [])] }, { items: effortItem() }];
 }
 
 function openModels(): void {
@@ -1031,6 +1033,16 @@ function drawCards(): void {
 const nearBottom = (): boolean => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
 const scrollDown = (): void => void (scroller.scrollTop = scroller.scrollHeight);
 
+const jump = byId('jump');
+let unseen = false;
+let jumping = false;
+function drawJump(): void {
+  jump.hidden = nearBottom();
+  if (jump.hidden) unseen = false;
+  jump.classList.toggle('fresh', unseen);
+  jump.dataset.tip = jump.ariaLabel = unseen ? 'Jump to bottom: new messages' : 'Jump to bottom';
+}
+
 function render(): void {
   title.textContent = state.title || 'New session';
   byId('welcome').hidden = !transcript.empty || !state.ready;
@@ -1112,7 +1124,7 @@ input.addEventListener('keydown', (event) => {
   else if (menu.typed && menu.key(event)) return;
   if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey) {
     event.preventDefault();
-    submit();
+    if (!event.repeat) submit();
   } else if (event.key === 'Tab' && event.shiftKey && !cards.firstChild) {
     event.preventDefault();
     setMode(modes[(modes.findIndex((m) => m.value === state.mode) + 1) % modes.length]!.value);
@@ -1140,7 +1152,24 @@ document.addEventListener('click', (event) => {
   openTarget(href);
 });
 let pinned = true;
-scroller.addEventListener('scroll', () => void (pinned = nearBottom()));
+scroller.addEventListener('scroll', () => {
+  pinned = nearBottom();
+  drawJump();
+});
+jump.append(icon('bottom'));
+jump.addEventListener('click', () => {
+  jumping = true;
+  scroller.scrollTo({ top: scroller.scrollHeight, behavior: calm() ? 'instant' : 'smooth' });
+  input.focus({ preventScroll: true });
+});
+scroller.addEventListener('scrollend', () => {
+  if (jumping) scrollDown();
+  jumping = false;
+});
+for (const name of ['wheel', 'pointerdown', 'keydown']) document.addEventListener(name, () => (jumping = false), { capture: true, passive: true });
+const jumpSize = new ResizeObserver(drawJump);
+jumpSize.observe(byId('content'));
+jumpSize.observe(scroller);
 document.addEventListener('grow', () => pinned && scrollDown());
 new ResizeObserver(() => document.body.style.setProperty('--gutter', `${(scroller.offsetWidth - scroller.clientWidth) / 2}px`)).observe(scroller);
 setInterval(drawTime, 1000);
