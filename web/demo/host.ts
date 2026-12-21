@@ -33,7 +33,7 @@ const server = (name: string, scope: string, status: string, transport = 'stdio'
 const panels: Record<string, unknown> = {
   mcp_status: { mcpServers: [server('github', 'user', 'connected', 'http'), server('playwright', 'user', 'connected'), server('Claude Docs', 'claudeai', 'connected', 'http'), server('Calendar', 'claudeai', 'needs-auth', 'http'), { ...server('plugin:context7:context7', 'dynamic', 'failed'), source: 'plugin' }, server('old-tools', 'project', 'disabled')] },
   get_skills_dialog: { skills: [{ name: 'review', display_name: 'review', description: 'Review the current diff for correctness bugs and broken project rules', source: 'user', tokens: 260, state: 'on' }, { name: 'deploy', display_name: 'deploy', description: 'Build, test and publish the app', source: 'plugin', tokens: 110, state: 'user-invocable-only' }, { name: 'old', display_name: 'old', description: 'A command that is turned off', source: 'user', tokens: 40, state: 'off' }] },
-  get_hooks_listing: { events: [{ name: 'PreToolUse', summary: 'Before tool execution', hookCount: 1 }, { name: 'PostToolUse', summary: 'After tool execution', hookCount: 1 }, { name: 'Stop', summary: 'When Claude finishes', hookCount: 0 }], hooks: [{ event: 'PreToolUse', matcher: 'Bash', sourceLabel: 'User settings (~/.claude/settings.json)', displayText: 'node ~/.claude/hooks/check-command.js --strict --log ~/.claude/logs/commands.log' }, { event: 'PostToolUse', matcher: 'Edit|Write', sourceLabel: 'Plugin', displayText: 'dotnet format --verify-no-changes' }], policy: {} },
+  get_hooks_listing: { eventCatalog: [{ name: 'PreToolUse', summary: 'Before tool execution', supportsMatcher: true }, { name: 'PostToolUse', summary: 'After tool execution', supportsMatcher: true }, { name: 'Stop', summary: 'When Claude finishes', supportsMatcher: false }, { name: 'SessionStart', summary: 'When a session starts', supportsMatcher: true }], events: [{ name: 'PreToolUse', summary: 'Before tool execution', hookCount: 1 }, { name: 'PostToolUse', summary: 'After tool execution', hookCount: 1 }, { name: 'Stop', summary: 'When Claude finishes', hookCount: 0 }], hooks: [{ event: 'PreToolUse', matcher: 'Bash', source: 'userSettings', sourceLabel: 'User settings (~/.claude/settings.json)', type: 'command', displayText: 'node ~/.claude/hooks/check-command.js --strict --log ~/.claude/logs/commands.log', editable: { matcher: 'Bash', config: { type: 'command', command: 'node ~/.claude/hooks/check-command.js --strict --log ~/.claude/logs/commands.log', timeout: 5, shell: 'bash' } } }, { event: 'PostToolUse', matcher: 'Edit|Write', source: 'pluginHook', pluginName: 'format@demo', sourceLabel: 'Plugin', type: 'command', displayText: 'dotnet format --verify-no-changes' }], policy: {} },
   get_memory_dialog: { files: [{ kind: 'user', label: 'User instructions', exists: true }, { kind: 'project', label: 'Project instructions', exists: false }], folders: [{ kind: 'auto', path: 'C:\\Users\\you\\.claude\\projects\\C--Work-Shop\\memory\\', label: 'Open auto-memory folder', description: '' }], memories: [], auto_memory: { enabled: true, toggleable: true } },
   list_permission_rules: { state: { rules: [{ behavior: 'allow', source: 'userSettings', editability: 'persistent', rule: 'Bash(dotnet test *)', description: { prefix: 'Any Bash command starting with ', emphasis: 'dotnet test' } }, { behavior: 'allow', source: 'projectSettings', editability: 'persistent', rule: 'Read', description: { prefix: 'Any file read' } }, { behavior: 'ask', source: 'userSettings', editability: 'persistent', rule: 'Bash(git push *)', description: { prefix: 'Any Bash command starting with ', emphasis: 'git push' } }] } },
   get_sandbox_dialog: { supported: false, unsupported_reason: 'platform' },
@@ -207,6 +207,20 @@ function handle(command: Command): void {
     case 'setSkill':
       ((panels.get_skills_dialog as CliEvent).skills as CliEvent[]).forEach((s) => s.name === command.name && (s.state = command.value));
       emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'get_skills_dialog', name: null });
+      break;
+    case 'saveHook':
+    case 'removeHook': {
+      const listing = panels.get_hooks_listing as { hooks: CliEvent[] };
+      const old = command.kind === 'saveHook' ? command.oldHook : command.hook;
+      const next = command.kind === 'saveHook' ? { event: command.event, matcher: command.matcher, source: command.source, sourceLabel: 'Local settings', type: command.hook.type, displayText: command.hook.command ?? command.hook.url ?? command.hook.prompt, editable: { matcher: command.matcher, config: command.hook } } : null;
+      listing.hooks = [...listing.hooks.filter((x) => !old || JSON.stringify(x.editable?.config) !== JSON.stringify(old)), ...(next ? [next] : [])];
+      emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'get_hooks_listing', name: null });
+      break;
+    }
+    case 'addStyle':
+      initialize.available_output_styles = [...((initialize.available_output_styles as string[]) ?? []), command.name];
+      initialize.output_style = command.name;
+      emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'output_style', name: command.name });
       break;
     case 'checkUpdate':
       if (location.hash.includes('update')) emit({ kind: 'update', current: updated ? '2.1.354' : '2.1.348', newer: updated ? null : '2.1.354' });

@@ -522,6 +522,10 @@ button.dialog-row:hover { background: var(--selected); }
 .dialog-input { width: 100%; padding: 4px 8px; border: 1px solid var(--track); border-radius: 4px; background: var(--well); color: var(--text); font: 12px/18px var(--mono); resize: vertical; }
 .dialog-input:focus { border-color: var(--focus); outline: 0; }
 .dialog-input::placeholder { color: var(--muted); opacity: 1; }
+.dialog-form-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 4px; }
+.dialog-form-row > .dialog-button { margin: 0 0 4px 4px; }
+.dialog-field[hidden] { display: none; }
+.dialog-code { max-height: 240px; margin: 6px 8px; padding: 8px; overflow: auto; border-radius: 4px; background: var(--well); font: 12px/18px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .dialog-form-end { padding: 4px 8px; }
 .dialog-button.danger { border-color: var(--red); color: var(--red); }
 .dialog-button:disabled, .dialog-row .switch:disabled { opacity: .5; }

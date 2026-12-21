@@ -156,6 +156,27 @@ namespace Parley.Core
                         else settings.RemoveRule(folder, source, behavior, rule);
                     });
                     return true;
+                case "saveHook":
+                case "removeHook":
+                    var saveHook = Text(command, "kind") == "saveHook";
+                    string place = Text(command, "source") ?? "", hookEvent = Text(command, "event") ?? "", matcher = Text(command, "matcher") ?? "";
+                    var oldMatcher = Text(command, "oldMatcher");
+                    JsonObject hook = Object(command, "hook") ?? new JsonObject(), oldHook = Object(command, "oldHook")!;
+                    Save(command, "get_hooks_listing", folder =>
+                    {
+                        if (saveHook) settings.SaveHook(folder, place, hookEvent, matcher.Trim(), hook, oldMatcher, oldHook);
+                        else settings.RemoveHook(folder, place, hookEvent, matcher, hook);
+                    });
+                    return true;
+                case "addStyle":
+                    string styleName = (Text(command, "name") ?? "").Trim(), about = (Text(command, "description") ?? "").Trim(), instructions = Text(command, "instructions") ?? "";
+                    bool shared = Flag(command, "project") == true, keep = Flag(command, "keepCoding") == true;
+                    Save(command, "output_style", folder =>
+                    {
+                        OutputStyles.Create(Path.Combine(shared ? Path.Combine(folder, ".claude") : SessionStore.DefaultConfigFolder(), "output-styles"), styleName, about, instructions, keep);
+                        settings.SetOutputStyle(folder, styleName);
+                    });
+                    return true;
                 case "setSkill":
                     string skill = Text(command, "name") ?? "", state = Text(command, "value") ?? "";
                     Save(command, "get_skills_dialog", folder => settings.SetSkill(folder, skill, state));
@@ -415,6 +436,9 @@ namespace Parley.Core
 
         private static bool IsFlagged(JsonObject request) =>
             request["subtype"]?.ToString() == "request_user_dialog" && request["dialog_kind"]?.ToString() == ClaudeProtocol.FlaggedDialog;
+
+        private static JsonObject? Object(JsonElement element, string name) =>
+            element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Object ? JsonNode.Parse(value.GetRawText()) as JsonObject : null;
 
         private static bool? Flag(JsonElement element, string name) =>
             element.TryGetProperty(name, out var value) && (value.ValueKind == JsonValueKind.True || value.ValueKind == JsonValueKind.False) ? value.GetBoolean() : (bool?)null;

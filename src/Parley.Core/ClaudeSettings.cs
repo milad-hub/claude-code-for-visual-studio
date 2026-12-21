@@ -16,6 +16,8 @@ namespace Parley.Core
         public static readonly IReadOnlyCollection<string> SkillStates = new[] { "on", "name-only", "user-invocable-only", "off" };
         private static readonly Regex Rule = new Regex(@"\A[A-Za-z_][\w*\-]*(\(.+\))?\z", RegexOptions.CultureInvariant);
         private static readonly JsonSerializerOptions Indented = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        private static readonly Regex HookEvent = new Regex(@"\A[A-Z][A-Za-z]{1,59}\z", RegexOptions.CultureInvariant);
+        private static readonly IReadOnlyDictionary<string, string> HookFields = new Dictionary<string, string> { ["command"] = "command", ["http"] = "url", ["prompt"] = "prompt", ["agent"] = "prompt" };
         private static readonly object Gate = new object();
         private static readonly Encoding Strict = new UTF8Encoding(false, true);
         private readonly string configFolder;
@@ -55,6 +57,84 @@ namespace Parley.Core
             if (name.Length == 0 || name.Length > 200 || name.Any(char.IsControl) || !SkillStates.Contains(state)) throw new ArgumentException($"Unexpected value: {state}");
             Edit(FileOf(folder, "localSettings"), root => Section(root, "skillOverrides")[name] = state);
         }
+
+        public void SetOutputStyle(string folder, string name) =>
+            Edit(FileOf(folder, "localSettings"), root => root["outputStyle"] = name);
+
+        public void SaveHook(string folder, string source, string hookEvent, string matcher, JsonObject hook, string? oldMatcher = null, JsonObject? oldHook = null)
+        {
+            CheckHook(hookEvent, matcher, hook);
+            Edit(FileOf(folder, source), root =>
+            {
+                if (oldHook != null)
+                {
+                    var (_, hooks, index) = FindHook(root, hookEvent, oldMatcher ?? "", oldHook);
+                    if ((oldMatcher ?? "") == matcher)
+                    {
+                        hooks[index] = hook.DeepClone();
+                        return;
+                    }
+                    TakeHook(root, hookEvent, oldMatcher ?? "", oldHook);
+                }
+                var groups = Groups(root, hookEvent);
+                var group = groups.OfType<JsonObject>().FirstOrDefault(g => MatcherOf(g) == matcher && g["hooks"] is JsonArray);
+                if (group == null)
+                {
+                    group = new JsonObject();
+                    if (matcher.Length > 0) group["matcher"] = matcher;
+                    group["hooks"] = new JsonArray();
+                    groups.Add((JsonNode)group);
+                }
+                ((JsonArray)group["hooks"]!).Add(hook.DeepClone());
+            });
+        }
+
+        public void RemoveHook(string folder, string source, string hookEvent, string matcher, JsonObject hook) =>
+            Edit(FileOf(folder, source), root => TakeHook(root, hookEvent, matcher, hook));
+
+        private static void CheckHook(string hookEvent, string matcher, JsonObject hook)
+        {
+            if (!HookEvent.IsMatch(hookEvent)) throw new ArgumentException($"Unexpected value: {hookEvent}");
+            if (matcher.Length > 500 || matcher.Any(char.IsControl)) throw new ArgumentException("The matcher must be one line of up to 500 characters.");
+            var field = TextOf(hook["type"]) is { } type && HookFields.TryGetValue(type, out var name) ? name : throw new ArgumentException("Unexpected hook type.");
+            if (string.IsNullOrWhiteSpace(TextOf(hook[field])) || hook.ToJsonString().Length > 50000) throw new ArgumentException("Write what the hook runs.");
+            if (field == "url" && !(Uri.TryCreate(TextOf(hook[field]), UriKind.Absolute, out var url) && (url.Scheme == "http" || url.Scheme == "https"))) throw new ArgumentException("Write the full address, starting with https://.");
+            if (hook["timeout"] != null && !(hook["timeout"] is JsonValue timeout && timeout.TryGetValue<double>(out var seconds) && seconds > 0 && seconds <= 86400)) throw new ArgumentException("The timeout is a number of seconds.");
+        }
+
+        private static JsonArray Groups(JsonObject root, string hookEvent)
+        {
+            var all = Section(root, "hooks");
+            if (all[hookEvent] is JsonArray groups) return groups;
+            if (all[hookEvent] != null) throw new IOException($"\"{hookEvent}\" in the settings file is not a list, so nothing was changed.");
+            all[hookEvent] = groups = new JsonArray();
+            return groups;
+        }
+
+        private static (JsonObject Group, JsonArray Hooks, int Index) FindHook(JsonObject root, string hookEvent, string matcher, JsonObject hook)
+        {
+            if ((root["hooks"] as JsonObject)?[hookEvent] is JsonArray groups)
+                foreach (var group in groups.OfType<JsonObject>().Where(g => MatcherOf(g) == matcher))
+                    if (group["hooks"] is JsonArray hooks)
+                        for (var i = 0; i < hooks.Count; i++)
+                            if (JsonNode.DeepEquals(hooks[i], hook)) return (group, hooks, i);
+            throw new IOException("That hook is not in the settings file any more.");
+        }
+
+        private static void TakeHook(JsonObject root, string hookEvent, string matcher, JsonObject hook)
+        {
+            var (group, hooks, index) = FindHook(root, hookEvent, matcher, hook);
+            hooks.RemoveAt(index);
+            if (hooks.Count > 0) return;
+            var all = (JsonObject)root["hooks"]!;
+            var groups = (JsonArray)all[hookEvent]!;
+            groups.Remove(group);
+            if (groups.Count == 0) all.Remove(hookEvent);
+        }
+
+        private static string MatcherOf(JsonObject group) => TextOf(group["matcher"]) ?? "";
+
+        private static string? TextOf(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
         public void SetAutoMemory(bool on) =>
             Edit(Path.Combine(configFolder, "settings.json"), root => root["autoMemoryEnabled"] = on);

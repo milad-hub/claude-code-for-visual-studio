@@ -9,6 +9,9 @@ export type Command =
   | { kind: 'setOutputStyle'; value: string }
   | { kind: 'setPlugin'; id: string; scope: string; on: boolean }
   | { kind: 'addRule' | 'removeRule'; request: number; source: string; behavior: string; rule: string }
+  | { kind: 'saveHook'; request: number; source: string; event: string; matcher: string; hook: CliEvent; oldMatcher?: string; oldHook?: CliEvent }
+  | { kind: 'removeHook'; request: number; source: string; event: string; matcher: string; hook: CliEvent }
+  | { kind: 'addStyle'; request: number; name: string; description: string; instructions: string; keepCoding: boolean; project: boolean }
   | { kind: 'setSkill'; request: number; name: string; value: string }
   | { kind: 'setAutoMemory'; request: number; on: boolean }
   | { kind: 'addMcp'; request: number; name: string; scope: string; transport: string; target: string; extra: string }

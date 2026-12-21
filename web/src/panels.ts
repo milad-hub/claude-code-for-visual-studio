@@ -6,6 +6,9 @@ import { icon } from './icons.ts';
 export const info = {
   alive: (): boolean => false,
   browser: (): boolean => false,
+  browserDefault: (_on?: boolean): boolean => false,
+  styled: (_name: string): void => {},
+  stylesFolder: (): string => '',
   account: null as CliEvent | null,
   usage: null as CliEvent | null,
   draft: (_text: string): void => {},
@@ -106,9 +109,11 @@ function save(command: Unsent<Command>): number {
   return requests;
 }
 
+const forms: Record<string, Panel | null> = { 'mcp-add': 'mcp', 'rule-add': 'permissions', 'hook-add': 'hooks', 'style-add': null };
+
 export function onSaved({ request, change, panel, name, error }: Saved): boolean {
   const at = dialogName();
-  const mine = formRequest === request && (at === 'mcp-add' || at === 'rule-add');
+  const mine = formRequest === request && !!at && at in forms;
   if (mine) formRequest = 0;
   if (change === 'removeMcp' && name) removing.delete(name);
   if (!error && name && change === 'removeMcp') removedServers.add(name);
@@ -116,14 +121,150 @@ export function onSaved({ request, change, panel, name, error }: Saved): boolean
     removedServers.delete(name);
     openServers.add(name);
   }
+  if (change === 'addStyle' && !error && name) info.styled(name);
   if (!at) return false;
-  if (mine && !error) openPanel(at === 'mcp-add' ? 'mcp' : 'permissions');
+  if (mine && !error) {
+    const back = forms[at!];
+    if (!back) return closeDialog(), true;
+    openPanel(back);
+  }
   if (error) problem = error;
   else if (dialogName() === 'mcp' && panel === 'mcp_status') message = change === 'removeMcp' ? `${name} is removed. Sessions already open keep it until they restart.` : `${name} is added.`;
   redraw();
+  if (!panelNames.includes(panel)) return true;
   ask(panel, false);
   if (!error) window.setTimeout(() => dialogName() && ask(panel, false), 1500);
   return true;
+}
+
+const kinds: Record<string, [string, string, string]> = {
+  command: ['Command', 'command', 'npm run lint'],
+  http: ['URL', 'url', 'https://example.com/hook'],
+  prompt: ['Prompt', 'prompt', 'Block any command that reads .env files'],
+  agent: ['Agent prompt', 'prompt', 'Check that all tests pass. $ARGUMENTS'],
+};
+const promptEvents = new Set(['PermissionDenied', 'PermissionRequest', 'PostToolBatch', 'PostToolUse', 'PostToolUseFailure', 'PreToolUse', 'Stop', 'SubagentStop', 'TaskCompleted', 'TaskCreated', 'TeammateIdle', 'UserPromptExpansion', 'UserPromptSubmit']);
+const typesFor = (event: string): string[] => (event === 'Setup' || event === 'SessionStart' ? ['command'] : promptEvents.has(event) ? ['command', 'http', 'prompt'] : ['command', 'http']);
+const canEdit = (hook: CliEvent): boolean => !!hook.editable?.config && places.some(([id]) => id === hook.source);
+const hookSource = (hook: CliEvent): string => String(hook.sourceLabel ?? hook.source ?? '').split(' (')[0]!.replace(/ settings$/, '');
+
+function openHook(hook: CliEvent): void {
+  if (canEdit(hook) && kinds[hook.editable.config.type]) return openHookForm(hook);
+  const fact = (label: string, value: unknown): Child[] => (value ? [h('dt', {}, label), h('dd', {}, String(value))] : []);
+  show({
+    name: 'hook',
+    title: `${hook.event} hook`,
+    draw: () => [
+      h('dl', { class: 'dialog-facts' }, ...fact('Matcher', hook.matcher), ...fact('Source', hookSource(hook)), ...fact('Plugin', hook.pluginName), ...fact('Type', hook.type), ...fact('Timeout', hook.timeout && `${hook.timeout} seconds`)),
+      h('pre', { class: 'dialog-code' }, String(hook.commandText ?? hook.displayText ?? '')),
+      canEdit(hook) ? null : note(hook.source === 'pluginHook' ? 'This hook comes from a plugin. Turn the plugin off to stop it.' : 'This hook cannot be changed here.', 'quiet'),
+      h('div', { class: 'dialog-buttons dialog-form-end' }, canEdit(hook) ? removeHook(hook) : null, button('Back', () => openPanel('hooks'))),
+    ],
+  });
+}
+
+function removeHook(hook: CliEvent): HTMLElement {
+  const sure = confirming === 'hook';
+  const run = (): void => {
+    if (formRequest) return;
+    if (sure) formRequest = save({ kind: 'removeHook', source: String(hook.source), event: String(hook.event), matcher: String(hook.editable.matcher ?? ''), hook: hook.editable.config });
+    confirming = sure ? '' : 'hook';
+    redraw();
+  };
+  return button(sure ? 'Remove for good?' : 'Remove', run, `dialog-button${sure ? ' danger' : ''}`, formRequest > 0, 'remove');
+}
+
+function openHookForm(hook?: CliEvent): void {
+  const config = (hook?.editable.config ?? { type: 'command' }) as CliEvent;
+  const data = loaded('get_hooks_listing');
+  const catalog = ((data?.eventCatalog ?? data?.events ?? []) as CliEvent[]).map((e) => ({ name: String(e.name), summary: String(e.summary ?? ''), matches: e.supportsMatcher !== false }));
+  const event = select('event', 'Event', String(hook?.event ?? 'PreToolUse'), catalog.map((e) => [e.name, e.name]), () => describe());
+  event.disabled = !!hook;
+  const summary = h('span', { class: 'dialog-detail' });
+  const matcher = field('matcher', 'Edit|Write');
+  matcher.value = String(hook?.editable.matcher ?? '');
+  const matcherField = labelled('Matcher (optional)', matcher, 'Which tools or events it runs for. Empty means all.');
+  const type = select('type', 'Type', config.type, Object.entries(kinds).map(([id, [text]]) => [id, text]), () => describe());
+  const value = field('value', '', 3);
+  value.value = String(config[kinds[config.type]![1]] ?? '');
+  const valueText = h('span');
+  const timeout = field('timeout', 'Default');
+  timeout.value = config.timeout ? String(config.timeout) : '';
+  timeout.inputMode = 'numeric';
+  const source = select('source', 'Save in', String(hook?.source ?? 'localSettings'), places);
+  source.disabled = !!hook;
+  function describe(): void {
+    const picked = catalog.find((e) => e.name === event.value);
+    summary.textContent = picked?.summary ?? '';
+    matcherField.hidden = picked?.matches === false && !matcher.value;
+    const allowed = typesFor(event.value);
+    for (const option of type.options) option.hidden = option.disabled = !allowed.includes(option.value) && option.value !== config.type;
+    if (type.selectedOptions[0]?.disabled) type.value = 'command';
+    valueText.textContent = kinds[type.value]![0];
+    value.placeholder = kinds[type.value]![2];
+  }
+  describe();
+  const send = (): void => {
+    if (formRequest) return;
+    const seconds = Number(timeout.value.trim());
+    if (!value.value.trim() || (timeout.value.trim() && !(seconds > 0))) {
+      problem = value.value.trim() ? 'The timeout is a number of seconds.' : 'Write what the hook runs.';
+      return redraw();
+    }
+    const { timeout: _, ...rest } = config;
+    const base = type.value === config.type ? rest : {};
+    const next = { ...base, type: type.value, [kinds[type.value]![1]]: value.value.trim(), ...(timeout.value.trim() ? { timeout: seconds } : {}) };
+    formRequest = save({ kind: 'saveHook', source: source.value, event: event.value, matcher: matcherField.hidden ? '' : matcher.value, hook: next, ...(hook ? { oldMatcher: String(hook.editable.matcher ?? ''), oldHook: config } : {}) });
+    redraw();
+  };
+  const form = [
+    h('label', { class: 'dialog-field' }, h('span', {}, 'Event'), event, summary),
+    matcherField,
+    labelled('Type', type),
+    h('label', { class: 'dialog-field' }, valueText, value),
+    labelled('Timeout in seconds (optional)', timeout),
+    labelled('Save in', source),
+    note('Hooks run by themselves with your account. Only add commands you trust.', 'quiet'),
+  ];
+  first(hook ? value : event);
+  show({
+    name: 'hook-add',
+    title: hook ? 'Edit hook' : 'Add hook',
+    draw: () => [...form, h('div', { class: 'dialog-form-row' }, formButtons(hook ? 'Save' : 'Add hook', send, () => openPanel('hooks')), hook ? removeHook(hook) : null)],
+  });
+}
+
+export function openStyleForm(): void {
+  const name = field('name', 'Diagrams first');
+  const description = field('description', 'Lead every explanation with a diagram');
+  const instructions = field('instructions', 'When explaining code, start with a diagram, then explain in prose.', 7);
+  let keep = true;
+  const project = select('source', 'Save in', 'user', [['user', 'All your projects'], ['project', 'This project, shared']]);
+  const send = (): void => {
+    if (formRequest) return;
+    if (!name.value.trim() || !instructions.value.trim()) {
+      problem = name.value.trim() ? 'Write the instructions for the style.' : 'Give the style a name.';
+      return redraw();
+    }
+    formRequest = save({ kind: 'addStyle', name: name.value.trim(), description: description.value, instructions: instructions.value, keepCoding: keep, project: project.value === 'project' });
+    redraw();
+  };
+  const form = [labelled('Name', name), labelled('Description (optional)', description), labelled('Instructions', instructions)];
+  first(name);
+  show({
+    name: 'style-add',
+    title: 'Build a custom style',
+    draw: () => [
+      ...form,
+      row('keep', 'Keep coding instructions', 'Claude keeps its normal way of working on code. Turn off for work that is not coding.', toggle('keep-switch', keep, 'Keep coding instructions', () => {
+        keep = !keep;
+        redraw();
+      })),
+      labelled('Save in', project),
+      note('The style is chosen for this project when you save. The session restarts to load it and keeps the conversation.', 'quiet'),
+      h('div', { class: 'dialog-form-row' }, formButtons('Save and use', send, () => closeDialog()), info.stylesFolder() ? button('Open styles folder', () => post({ kind: 'openFolder', path: info.stylesFolder() })) : null),
+    ],
+  });
 }
 
 function select(key: string, label: string, value: string, options: [string, string][], change?: (value: string) => void): HTMLSelectElement {
@@ -358,7 +499,6 @@ function drawHooks(): Child[] {
   if (!data?.events) return waiting('get_hooks_listing');
   const hooks = (data.hooks ?? []) as CliEvent[];
   const events = (data.events as CliEvent[]).filter((e) => hooks.some((hook) => hook.event === e.name));
-  const source = (hook: CliEvent): string => String(hook.sourceLabel ?? hook.source ?? '').split(' (')[0]!.replace(/ settings$/, '');
   return [
     data.policy?.allDisabled ? note('Hooks are turned off by your organization.', 'warn') : null,
     ...events.map((event) =>
@@ -366,7 +506,7 @@ function drawHooks(): Child[] {
         h('span', { class: 'dialog-event' }, event.name, h('span', { class: 'dialog-detail' }, event.summary)),
         ...hooks
           .filter((hook) => hook.event === event.name)
-          .map((hook, i) => row(`hook:${event.name}:${i}`, h('code', { class: 'clamp' }, String(hook.displayText ?? '')), [source(hook), hook.matcher ? `Matcher: ${hook.matcher}` : ''].filter(Boolean).join(' · '))),
+          .map((hook, i) => row(`hook:${event.name}:${i}`, h('code', { class: 'clamp' }, String(hook.displayText ?? '')), [hookSource(hook), hook.matcher ? `Matcher: ${hook.matcher}` : ''].filter(Boolean).join(' · '), icon('right', 14), () => openHook(hook))),
       ),
     ),
     events.length ? null : note('No hooks yet.', 'quiet'),
@@ -478,7 +618,10 @@ function drawChrome(): Child[] {
     facts,
     h('div', { class: 'dialog-buttons column-buttons' }, ...(data.installed ? [button('Manage permissions', () => https(urls.permissions)), button('Reconnect extension', () => https(urls.reconnect))] : [button('Install extension', () => https(urls.install))])),
     note('Site permissions are set in the Chrome extension. They control which sites Claude can browse, click, and type on.', 'quiet'),
-    h('div', { class: 'dialog-section' }, row('default', 'Enabled by default', 'Add @browser to a message to use Chrome in this session.', h('span', { class: 'dialog-state' }, data.enabled_by_default ? 'On' : 'Off'))),
+    h('div', { class: 'dialog-section' }, row('default', 'Enabled by default', 'When on, new Parley sessions connect to Chrome, which uses more context. When off, a session connects when you use @browser. This does not change the setting in Claude Code itself.', toggle('default-switch', info.browserDefault(), 'Enabled by default', () => {
+      info.browserDefault(!info.browserDefault());
+      redraw();
+    }, !data.allowed || !data.subscriber))),
     link('Learn more about Claude in Chrome', () => https('https://code.claude.com/docs/en/chrome')),
   ];
 }
@@ -610,7 +753,7 @@ export function openPanel(panel: Panel): void {
       return show({ name: panel, title: 'Slash commands', filter: 'Filter commands…', draw: drawSkills });
     case 'hooks':
       ask('get_hooks_listing');
-      return show({ name: panel, title: 'Hooks', draw: drawHooks });
+      return show({ name: panel, title: 'Hooks', action: headButton('Add hook', () => openHookForm()), draw: drawHooks });
     case 'instructions':
       ask('get_memory_dialog');
       return show({ name: panel, title: 'Instructions', draw: drawInstructions });

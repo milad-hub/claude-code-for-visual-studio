@@ -6,14 +6,14 @@ import { icon, type IconName } from './icons.ts';
 import { openTarget } from './markdown.ts';
 import { closeDialog, dialogName } from './dialog.ts';
 import { Menu, type Group, type Item } from './menu.ts';
-import { info, onHostError, onPanelReply, onPlugins, onSaved, onStarted, openPanel, redrawPanels } from './panels.ts';
+import { info, onHostError, onPanelReply, onPlugins, onSaved, onStarted, openPanel, openStyleForm, redrawPanels } from './panels.ts';
 import { findLimit, type Limit } from './limits.ts';
 import { startTips } from './tips.ts';
 import { picture, Transcript, type Prompt } from './transcript.ts';
 
 interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean }
 interface SlashCommand { name: string; description: string; argumentHint?: string }
-interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; focusView?: boolean; updateCheck?: boolean; skippedUpdate?: string }
+interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; focusView?: boolean; updateCheck?: boolean; browserDefault?: boolean; skippedUpdate?: string }
 
 const modes: { value: string; label: string; detail: string; icon: IconName }[] = [
   { value: 'default', label: 'Manual', detail: 'Asks before edits and most commands', icon: 'hand' },
@@ -121,7 +121,7 @@ function resetConversation(): void {
   state.rewindTo = '';
   state.partial = false;
   state.flaggedEnd = '';
-  state.browser = false;
+  state.browser = !!preferences.browserDefault;
   state.context = null;
   requests.clear();
   queue.length = 0;
@@ -919,8 +919,8 @@ function toggleFocusView(): void {
 function openStyles(): void {
   const styles = state.styles.length ? state.styles : ['default'];
   const items = styles.map((name): Item => ({ label: name === 'default' ? 'Default' : name, checked: name === state.style, run: () => setStyle(name) }));
-  const custom: Item[] = state.stylesDir ? [{ label: 'Build a custom style', right: icon('right', 14), run: () => post({ kind: 'openFolder', path: state.stylesDir }) }] : [];
-  menu.open({ kind: 'styles', label: 'Output style', groups: [{ title: 'Output style', items }, ...(custom.length ? [{ items: custom }] : [])], closed: () => input.focus() }, byId('commands'));
+  const custom: Item[] = [{ label: 'Build a custom style', right: icon('right', 14), run: openStyleForm }];
+  menu.open({ kind: 'styles', label: 'Output style', groups: [{ title: 'Output style', items }, { items: custom }], closed: () => input.focus() }, byId('commands'));
 }
 
 function setStyle(name: string): void {
@@ -1230,6 +1230,16 @@ info.draft = (text) => {
   input.focus();
 };
 info.browser = () => state.browser;
+info.browserDefault = (on) => {
+  if (on !== undefined) prefer({ browserDefault: on });
+  return !!preferences.browserDefault;
+};
+info.stylesFolder = () => state.stylesDir;
+info.styled = (name) => {
+  if (state.busy || tasks.size) return showNotice(`${name} is saved. New sessions in this project use it.`);
+  if (state.ready) start(transcript.empty ? undefined : state.sessionId || undefined);
+  showNotice(`Now using the ${name} style.`);
+};
 listen(onHost);
 render();
 post({ kind: 'ready' });

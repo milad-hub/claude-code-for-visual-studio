@@ -302,7 +302,7 @@ namespace Parley.VisualStudio
             }
         }
 
-        private static bool NeedsTrust(string? kind) => new[] { "plugins", "setPlugin", "openTerminal", "addRule", "removeRule", "setSkill", "setAutoMemory", "addMcp", "removeMcp" }.Contains(kind);
+        private static bool NeedsTrust(string? kind) => new[] { "plugins", "setPlugin", "openTerminal", "addRule", "removeRule", "saveHook", "removeHook", "addStyle", "setSkill", "setAutoMemory", "addMcp", "removeMcp" }.Contains(kind);
 
         private static string Config => SessionStore.DefaultConfigFolder();
 

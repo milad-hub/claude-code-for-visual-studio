@@ -40,6 +40,56 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(text, File.ReadAllText(UserFile));
     }
 
+    private static JsonObject Json(string text) => (JsonObject)JsonNode.Parse(text)!;
+
+    [Fact]
+    public void AddsEditsAndRemovesHooks()
+    {
+        const string start = "{\n  \"hooks\": {\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"Edit\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"a\"\n          }\n        ]\n      }\n    ]\n  }\n}\n";
+        File.WriteAllText(UserFile, start);
+        var hook = Json("{\"type\":\"command\",\"command\":\"b\",\"shell\":\"bash\",\"timeout\":5}");
+        settings.SaveHook(root, "userSettings", "PostToolUse", "Edit", hook);
+        var group = JsonNode.Parse(File.ReadAllText(UserFile))!["hooks"]!["PostToolUse"]!.AsArray().Single()!;
+        Assert.Equal(2, group["hooks"]!.AsArray().Count);
+        var edited = Json("{\"type\":\"command\",\"command\":\"c\",\"shell\":\"bash\"}");
+        settings.SaveHook(root, "userSettings", "PostToolUse", "Edit", edited, "Edit", hook);
+        Assert.Equal("c", (string?)JsonNode.Parse(File.ReadAllText(UserFile))!["hooks"]!["PostToolUse"]![0]!["hooks"]![1]!["command"]);
+        settings.SaveHook(root, "userSettings", "PostToolUse", "", edited, "Edit", edited);
+        var groups = JsonNode.Parse(File.ReadAllText(UserFile))!["hooks"]!["PostToolUse"]!.AsArray();
+        Assert.Equal(2, groups.Count);
+        Assert.Null(groups[1]!["matcher"]);
+        settings.RemoveHook(root, "userSettings", "PostToolUse", "", edited);
+        Assert.Equal(start, File.ReadAllText(UserFile));
+        Assert.Throws<IOException>(() => settings.RemoveHook(root, "userSettings", "PostToolUse", "Edit", hook));
+        Assert.Equal(start, File.ReadAllText(UserFile));
+    }
+
+    [Theory]
+    [InlineData("PostToolUse", "{\"type\":\"command\"}")]
+    [InlineData("PostToolUse", "{\"type\":\"command\",\"command\":\" \"}")]
+    [InlineData("PostToolUse", "{\"type\":\"http\",\"url\":\"file:///c:/x\"}")]
+    [InlineData("PostToolUse", "{\"type\":\"other\",\"command\":\"a\"}")]
+    [InlineData("PostToolUse", "{\"type\":\"command\",\"command\":\"a\",\"timeout\":-1}")]
+    [InlineData("bad event", "{\"type\":\"command\",\"command\":\"a\"}")]
+    public void RejectsBadHooks(string hookEvent, string hook)
+    {
+        Assert.Throws<ArgumentException>(() => settings.SaveHook(root, "userSettings", hookEvent, "", Json(hook)));
+        Assert.False(File.Exists(UserFile));
+    }
+
+    [Fact]
+    public void WritesOutputStylesOnceAndQuotesThem()
+    {
+        var folder = Path.Combine(root, "output-styles");
+        OutputStyles.Create(folder, "Say: \"hi\" é", "a: b # c", "Line 1\r\n---\r\nLine 3\n", true);
+        var file = Assert.Single(Directory.GetFiles(folder));
+        Assert.Equal("---\nname: \"Say: \\\"hi\\\" é\"\ndescription: \"a: b # c\"\nkeep-coding-instructions: true\n---\n\nLine 1\n---\nLine 3\n", File.ReadAllText(file));
+        Assert.Throws<IOException>(() => OutputStyles.Create(folder, "say hi É", "", "x", false));
+        foreach (var name in new[] { "", "Concise", "../..", "a\nb" })
+            Assert.Throws<ArgumentException>(() => OutputStyles.Create(folder, name, "", "x", false));
+        Assert.Single(Directory.GetFiles(folder));
+    }
+
     [Fact]
     public void NeverRewritesInvalidText()
     {
