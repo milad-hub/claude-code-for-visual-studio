@@ -320,6 +320,8 @@ footer .column { display: flex; flex-direction: column; }
 .keys .menu-row.selected { outline: 1px solid var(--focus); outline-offset: -1px; }
 .menu-row.quiet { color: var(--soft); }
 .menu-group + .menu-group::before { content: ''; position: absolute; left: 7px; right: 7px; top: 0; height: 1px; background: var(--line); }
+.menu-model .menu-group:has(.slider) { position: sticky; bottom: -5px; z-index: 1; margin-bottom: -5px; padding-bottom: 5px; background: var(--raised); }
+.menu-model .menu-list:has(.slider) { scroll-padding-bottom: 42px; }
 .menu-title > :nth-child(2) { font-weight: 400; font-size: 11.05px; }
 .menu-title kbd { display: inline-block; width: auto; padding: 0 4px; border: 1px solid var(--track); border-radius: 4px; font-size: 11.05px; line-height: 14.9px; font-weight: 500; opacity: 1; }
 .menu-row.off { opacity: .45; cursor: default; }
