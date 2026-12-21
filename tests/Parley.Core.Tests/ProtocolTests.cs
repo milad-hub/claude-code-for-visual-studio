@@ -96,4 +96,30 @@ public class ProtocolTests
         Assert.Null(JsonNode.Parse(ClaudeProtocol.SetModel("a", null))!["request"]!["model"]);
         Assert.Throws<ArgumentException>(() => ClaudeProtocol.SetMode("a", "bypassPermissions"));
     }
+
+    [Theory]
+    [InlineData("install", "a@b", "local", "plugin install --scope local a@b")]
+    [InlineData("uninstall", "a@b", "user", "plugin uninstall --scope user a@b")]
+    [InlineData("update", "a@b", "user", "plugin update --scope user a@b")]
+    [InlineData("disable", "a@b", "local", "plugin disable --scope local a@b")]
+    [InlineData("addMarket", "anthropics/x", "", "plugin marketplace add \"anthropics/x\"")]
+    [InlineData("addMarket", "C:\\My Tools\\m", "", "plugin marketplace add \"C:\\My Tools\\m\"")]
+    [InlineData("addMarket", "https://a.example/m.git#v1", "", "plugin marketplace add \"https://a.example/m.git#v1\"")]
+    [InlineData("removeMarket", "team-tools", "", "plugin marketplace remove team-tools")]
+    [InlineData("refreshMarket", "team-tools", "", "plugin marketplace update team-tools")]
+    public void PluginActionsAreBuiltFromSafeParts(string action, string name, string scope, string expected) =>
+        Assert.Equal(expected, ClaudeCommand.PluginChange(action, name, scope));
+
+    [Theory]
+    [InlineData("install", "a b", "user")]
+    [InlineData("install", "a@b", "managed")]
+    [InlineData("addMarket", "", "")]
+    [InlineData("addMarket", "--scope", "")]
+    [InlineData("addMarket", "a\" & calc", "")]
+    [InlineData("addMarket", "a%PATH%", "")]
+    [InlineData("addMarket", "C:\\x\\", "")]
+    [InlineData("removeMarket", "-y", "")]
+    [InlineData("other", "a@b", "user")]
+    public void PluginActionsRejectUnsafeParts(string action, string name, string scope) =>
+        Assert.Throws<ArgumentException>(() => ClaudeCommand.PluginChange(action, name, scope));
 }

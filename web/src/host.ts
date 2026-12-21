@@ -2,12 +2,17 @@ export interface Image { mediaType: string; data: string }
 export interface Session { id: string; title: string; modified: number }
 export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; rewindTo?: string; browser?: boolean }
 
+export type PluginAction = 'enable' | 'disable' | 'install' | 'uninstall' | 'update' | 'addMarket' | 'removeMarket' | 'refreshMarket';
+
 export type Command =
   | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'listSessions' | 'usage' | 'context' | 'settings' | 'attach' | 'dictate' | 'plugins' | 'checkUpdate' }
   | { kind: 'panel' | 'mcpReconnect'; name: string }
   | { kind: 'mcpToggle'; name: string; on: boolean }
   | { kind: 'setOutputStyle'; value: string }
-  | { kind: 'setPlugin'; id: string; scope: string; on: boolean }
+  | { kind: 'pluginChange'; request: number; action: PluginAction; name: string; scope: string }
+  | { kind: 'setPluginOptions'; request: number; name: string; values: Record<string, string> }
+  | { kind: 'pluginOptions'; name: string }
+  | { kind: 'pluginSearch'; query: string }
   | { kind: 'addRule' | 'removeRule'; request: number; source: string; behavior: string; rule: string }
   | { kind: 'saveHook'; request: number; source: string; event: string; matcher: string; hook: CliEvent; oldMatcher?: string; oldHook?: CliEvent }
   | { kind: 'removeHook'; request: number; source: string; event: string; matcher: string; hook: CliEvent }
@@ -44,7 +49,9 @@ export type HostMessage =
   | { kind: 'history'; id: string; records: CliEvent[]; partial?: boolean }
   | { kind: 'sessions'; items: Session[] }
   | { kind: 'files'; query: string; items: string[] }
-  | { kind: 'plugins'; items: CliEvent[] }
+  | { kind: 'plugins'; items: CliEvent[]; markets: CliEvent[] }
+  | { kind: 'pluginResults'; query: string; total: number; items: CliEvent[] }
+  | { kind: 'pluginOptions'; name: string; options: CliEvent }
   | ({ kind: 'saved' } & Saved)
   | { kind: 'attached'; mentions: string[]; images: Image[] }
   | { kind: 'theme'; background: string; text: string; link: string; highlight: string; button: string; dark: boolean }

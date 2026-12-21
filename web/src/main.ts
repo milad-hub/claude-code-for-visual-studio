@@ -6,7 +6,7 @@ import { icon, type IconName } from './icons.ts';
 import { openTarget } from './markdown.ts';
 import { closeDialog, dialogName } from './dialog.ts';
 import { Menu, type Group, type Item } from './menu.ts';
-import { info, onHostError, onPanelReply, onPlugins, onSaved, onStarted, openPanel, openStyleForm, redrawPanels } from './panels.ts';
+import { info, onHostError, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openStyleForm, redrawPanels } from './panels.ts';
 import { findLimit, type Limit } from './limits.ts';
 import { startTips } from './tips.ts';
 import { picture, Transcript, type Prompt } from './transcript.ts';
@@ -538,7 +538,13 @@ function onHost(message: HostMessage): void {
       onFiles(message.query, message.items);
       break;
     case 'plugins':
-      onPlugins(message.items);
+      onPlugins(message.items, message.markets);
+      break;
+    case 'pluginResults':
+      onPluginResults(message.query, message.total, message.items);
+      break;
+    case 'pluginOptions':
+      openOptionsForm(message.name, message.options);
       break;
     case 'saved':
       if (!onSaved(message) && message.error) showNotice(message.error);

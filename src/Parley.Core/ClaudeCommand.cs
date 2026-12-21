@@ -21,6 +21,35 @@ namespace Parley.Core
         public static string SetPlugin(string id, string scope, bool on) =>
             IsPluginId(id) && Scopes.Contains(scope) ? $"plugin {(on ? "enable" : "disable")} --scope {scope} {id}" : throw new ArgumentException($"Unexpected value: {id}");
 
+        public const string ListAvailable = "plugin list --json --available";
+        public const string ListMarketplaces = "plugin marketplace list --json";
+
+        public static bool IsMarketplaceSource(string value) =>
+            value.Length > 0 && value.Length <= 500 && value[0] != '-' && !value.EndsWith("\\", StringComparison.Ordinal)
+            && value.All(c => char.IsLetterOrDigit(c) || "-._@:/\\~#+ ".IndexOf(c) >= 0);
+
+        public static string PluginChange(string action, string id, string scope)
+        {
+            switch (action)
+            {
+                case "enable":
+                case "disable": return SetPlugin(id, scope, action == "enable");
+                case "install":
+                case "uninstall":
+                case "update":
+                    return IsPluginId(id) && Scopes.Contains(scope) ? $"plugin {action} --scope {scope} {id}" : throw new ArgumentException($"Unexpected value: {id}");
+                case "addMarket":
+                    return IsMarketplaceSource(id) ? $"plugin marketplace add \"{id}\"" : throw new ArgumentException("Write a GitHub repository as owner/name, a web address or a folder.");
+                case "removeMarket":
+                case "refreshMarket":
+                    return IsPluginId(id) ? $"plugin marketplace {(action == "removeMarket" ? "remove" : "update")} {id}" : throw new ArgumentException($"Unexpected value: {id}");
+                default: throw new ArgumentException($"Unexpected value: {action}");
+            }
+        }
+
+        public static string PluginOptions(string id, bool save) =>
+            IsPluginId(id) ? $"plugin configure {id} {(save ? "--values-stdin" : "--json")}" : throw new ArgumentException($"Unexpected value: {id}");
+
         private static void KillTree(int id)
         {
             try

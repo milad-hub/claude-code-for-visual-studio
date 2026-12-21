@@ -27,6 +27,7 @@ namespace Parley.Core
         private int run;
         private int request;
         private Task saves = Task.CompletedTask;
+        private volatile JsonObject[]? catalog;
 
         public ChatController(Action<string> post, Func<string?> locate, SessionStore store, ClaudeSettings? settings = null, UpdateCheck? updates = null)
         {
@@ -137,10 +138,28 @@ namespace Parley.Core
                     Ask("settings", ClaudeProtocol.Settings);
                     return true;
                 case "plugins":
-                    Plugins(null);
+                    Plugins();
                     return true;
-                case "setPlugin":
-                    Plugins(ClaudeCommand.SetPlugin(Text(command, "id") ?? "", Text(command, "scope") ?? "", Flag(command, "on") == true));
+                case "pluginChange":
+                    string action = Text(command, "action") ?? "", plugin = Text(command, "name") ?? "", at = Text(command, "scope") ?? "";
+                    PluginJob(command, folder =>
+                    {
+                        ClaudeCommand.Run(Executable(), ClaudeCommand.PluginChange(action, plugin.Trim(), at), folder, 180000);
+                        if (action.EndsWith("Market", StringComparison.Ordinal)) catalog = null;
+                    });
+                    return true;
+                case "setPluginOptions":
+                    var configured = Text(command, "name") ?? "";
+                    var values = (Object(command, "values") ?? new JsonObject()).ToJsonString();
+                    PluginJob(command, folder => ClaudeCommand.Run(Executable(), ClaudeCommand.PluginOptions(configured, true), folder, 60000, values));
+                    return true;
+                case "pluginOptions":
+                    var asked = Text(command, "name") ?? "";
+                    Background(folder => Options(asked, JsonNode.Parse(ClaudeCommand.Run(Executable(), ClaudeCommand.PluginOptions(asked, false), folder)) as JsonObject ?? throw new JsonException()));
+                    return true;
+                case "pluginSearch":
+                    var wanted = Text(command, "query") ?? "";
+                    Background(folder => Search(folder, wanted));
                     return true;
                 case "checkUpdate":
                     if (locate() is { } claude)
@@ -273,33 +292,64 @@ namespace Parley.Core
         }
 
         private void Mcp(string folder, string arguments, string? definition) =>
-            ClaudeCommand.Run(locate() ?? throw new IOException("The claude command was not found."), arguments, folder, 30000, definition);
+            ClaudeCommand.Run(Executable(), arguments, folder, 30000, definition);
 
-        private void Plugins(string? change)
+        private string Executable() => locate() ?? throw new IOException("The claude command was not found.");
+
+        private void PluginJob(JsonElement command, Action<string> change)
         {
-            var executable = locate();
-            if (executable == null)
+            var started = Volatile.Read(ref run);
+            Task.Run(Change(command, "plugins", folder =>
             {
-                Fail("The claude command was not found.");
-                return;
-            }
-            var current = Volatile.Read(ref run);
+                change(folder);
+                if (started == Volatile.Read(ref run)) Ask("reload_plugins", id => ClaudeProtocol.Panel(id, "reload_plugins"));
+            }));
+        }
+
+        private void Plugins() =>
             Background(folder =>
             {
-                if (change != null) ClaudeCommand.Run(executable, change, folder);
-                var list = JsonNode.Parse(ClaudeCommand.Run(executable, ClaudeCommand.ListPlugins, folder)) as JsonArray ?? new JsonArray();
-                if (current != Volatile.Read(ref run)) return null;
-                if (change != null) Ask("reload_plugins", id => ClaudeProtocol.Panel(id, "reload_plugins"));
-                var items = list.OfType<JsonObject>().Select(p => (JsonNode?)new JsonObject
+                var executable = Executable();
+                var markets = Task.Run(() => JsonNode.Parse(ClaudeCommand.Run(executable, ClaudeCommand.ListMarketplaces, folder)) as JsonArray);
+                var list = JsonNode.Parse(ClaudeCommand.Run(executable, ClaudeCommand.ListPlugins, folder)) as JsonArray;
+                return new JsonObject
                 {
-                    ["id"] = p["id"]?.DeepClone(),
-                    ["version"] = p["version"]?.DeepClone(),
-                    ["scope"] = p["scope"]?.DeepClone(),
-                    ["enabled"] = p["enabled"]?.DeepClone(),
-                    ["notes"] = p["notes"]?.DeepClone(),
-                });
-                return new JsonObject { ["kind"] = "plugins", ["items"] = new JsonArray(items.ToArray()) }.ToJsonString();
+                    ["kind"] = "plugins",
+                    ["items"] = Pick(list, "id", "version", "scope", "enabled", "notes", "displayName", "summary", "hasUserConfig", "projectEnabled"),
+                    ["markets"] = Pick(markets.GetAwaiter().GetResult(), "name", "source", "repo", "url", "path"),
+                }.ToJsonString();
             });
+
+        private static JsonArray Pick(JsonArray? list, params string[] names) =>
+            new JsonArray((list ?? new JsonArray()).OfType<JsonObject>().Select(item => (JsonNode?)Pick(item, names)).ToArray());
+
+        private static JsonObject Pick(JsonObject item, string[] names)
+        {
+            var picked = new JsonObject();
+            foreach (var name in names)
+                if (item[name] is { } value) picked[name] = value.DeepClone();
+            return picked;
+        }
+
+        private static string Options(string name, JsonObject found)
+        {
+            if (found["schema"] is JsonObject schema && found["inputs"] is JsonObject inputs)
+                foreach (var secret in schema.Where(o => (o.Value as JsonObject)?["sensitive"] is JsonValue flag && flag.TryGetValue<bool>(out var on) && on).Select(o => o.Key).ToList())
+                    inputs[secret] = "";
+            return new JsonObject { ["kind"] = "pluginOptions", ["name"] = name, ["options"] = Pick(found, new[] { "displayName", "schema", "inputs", "choices", "configured" }) }.ToJsonString();
+        }
+
+        private string Search(string folder, string query)
+        {
+            var known = catalog ??= ((JsonNode.Parse(ClaudeCommand.Run(Executable(), ClaudeCommand.ListAvailable, folder, 60000)) as JsonObject)?["available"] as JsonArray ?? new JsonArray())
+                .OfType<JsonObject>().Select(p => Pick(p, new[] { "pluginId", "name", "description", "marketplaceName", "installCount" })).ToArray();
+            var words = query.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            bool Has(JsonObject item, string field, string word) => item[field]?.ToString().IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
+            var found = known.Where(p => words.All(w => Has(p, "name", w) || Has(p, "description", w) || Has(p, "marketplaceName", w)))
+                .OrderByDescending(p => words.Length > 0 && words.All(w => Has(p, "name", w)))
+                .ThenByDescending(p => p["installCount"] is JsonValue count && count.TryGetValue<double>(out var installs) ? installs : 0)
+                .ToList();
+            return new JsonObject { ["kind"] = "pluginResults", ["query"] = query, ["total"] = found.Count, ["items"] = new JsonArray(found.Take(40).Select(p => p.DeepClone()).ToArray()) }.ToJsonString();
         }
 
         private void FailStart(string error)

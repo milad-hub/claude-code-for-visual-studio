@@ -6,6 +6,7 @@ export interface Dialog {
   title: string;
   action?: HTMLElement;
   filter?: string;
+  top?: HTMLElement;
   draw: (query: string) => Child[];
 }
 
@@ -22,6 +23,7 @@ export function showDialog(dialog: Dialog): void {
   const card = h('section', { class: 'dialog', role: 'dialog', label: dialog.title }, h('div', { class: 'dialog-head' }, h('h2', {}, dialog.title), dialog.action ?? null, close));
   card.setAttribute('aria-modal', 'true');
   open = { ...dialog, body, query: '', opener };
+  if (dialog.top) card.append(dialog.top);
   if (dialog.filter) {
     const search = h('input', { class: 'dialog-filter', label: dialog.filter });
     search.placeholder = dialog.filter;

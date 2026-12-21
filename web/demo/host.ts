@@ -40,9 +40,13 @@ const panels: Record<string, unknown> = {
   get_chrome_dialog: { allowed: true, subscriber: true, installed: true, connected: false, enabled_by_default: false, urls: { install: 'https://example.com/install', reconnect: 'https://example.com/reconnect', permissions: 'https://example.com/permissions' } },
   get_status: { sections: [{ title: 'Session', rows: [{ label: 'Version', value: '2.1.353' }, { label: 'Session ID', value: '3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f' }, { label: 'Working folder', value: 'C:\\Work\\Shop' }, { label: 'Email', value: 'you@example.com' }] }, { title: 'Environment', rows: [{ label: 'Model', value: 'claude-opus-5-5' }, { label: 'MCP servers', value: '5 connected, 1 need auth' }] }] },
 };
+let markets = [{ name: 'claude-plugins-official', source: 'github', repo: 'anthropics/claude-plugins-official' }, { name: 'team-tools', source: 'git', url: 'https://example.com/team/tools.git' }] as { name: string; source: string; repo?: string; url?: string }[];
+const store = [{ pluginId: 'code-review@claude-plugins-official', name: 'code-review', description: 'Reviews a pull request with several checks and leaves comments on the lines that matter', marketplaceName: 'claude-plugins-official', installCount: 91234 }, { pluginId: 'feature-dev@claude-plugins-official', name: 'feature-dev', description: 'Plans, builds and reviews a feature', marketplaceName: 'claude-plugins-official', installCount: 45012 }];
 let plugins = [
   { id: 'review-kit@official', version: '1.4.0', scope: 'user', enabled: true },
   { id: 'browser-tools@official', version: '0.9.2', scope: 'user', enabled: true, notes: ['Some packages it lists could not be installed.'] },
+  { id: 'agents-md@builtin', version: 'unknown', scope: 'user', enabled: true, displayName: 'AGENTS.md', summary: 'AGENTS.md as project instructions', hasUserConfig: true },
+  { id: 'team-lint@team-tools', version: '2.0.0', scope: 'project', enabled: true, hasUserConfig: true },
   { id: 'notes@community', version: '63a91ecadbf4', scope: 'project', enabled: false },
 ];
 const answer = `The total was off because tax was added **twice**. I fixed it and the tests pass.
@@ -186,12 +190,32 @@ function handle(command: Command): void {
       later(300, () => reply(`${command.kind}-1`, {}));
       break;
     case 'plugins':
-      later(200, () => emit({ kind: 'plugins', items: plugins }));
+      later(200, () => emit({ kind: 'plugins', items: plugins, markets }));
       break;
-    case 'setPlugin':
-      plugins = plugins.map((p) => (p.id === command.id ? { ...p, enabled: command.on } : p));
-      later(500, () => emit({ kind: 'plugins', items: plugins }));
+    case 'pluginSearch': {
+      const hits = store.filter((p) => `${p.name} ${p.description}`.toLowerCase().includes(command.query));
+      later(100, () => emit({ kind: 'pluginResults', query: command.query, total: hits.length + 200, items: hits }));
       break;
+    }
+    case 'pluginOptions':
+      later(50, () => emit({ kind: 'pluginOptions', name: command.name, options: { displayName: 'Notes', schema: { mode: { title: 'Mode', description: 'How it works' }, token: { title: 'Token', sensitive: true, required: true }, folder: { title: 'Folder' } }, inputs: { mode: 'fast', token: '', folder: 'docs' }, choices: { mode: ['fast', 'safe'] }, configured: ['token'] } }));
+      break;
+    case 'setPluginOptions':
+      emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'plugins', name: command.name });
+      break;
+    case 'pluginChange': {
+      const { action, name, scope } = command;
+      const fail = name === 'bad/source';
+      later(400, () => {
+        if (action === 'enable' || action === 'disable') plugins = plugins.map((p) => (p.id === name ? { ...p, enabled: action === 'enable', projectEnabled: p.scope === 'project' && scope === 'local' } : p));
+        if (action === 'uninstall') plugins = plugins.filter((p) => p.id !== name);
+        if (action === 'install') plugins = [{ id: name, version: '1.0.0', scope, enabled: true } as (typeof plugins)[number], ...plugins];
+        if (action === 'addMarket' && !fail) markets.push({ name: name.split('/').pop()!, source: 'github', repo: name });
+        if (action === 'removeMarket') markets = markets.filter((m) => m.name !== name);
+        emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'plugins', name, ...(fail ? { error: 'Repository not found.' } : {}) });
+      });
+      break;
+    }
     case 'addRule':
     case 'removeRule': {
       const state = (panels.list_permission_rules as CliEvent).state as { rules: CliEvent[] };

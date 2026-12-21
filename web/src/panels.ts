@@ -1,6 +1,6 @@
 import { closeDialog, dialogName, type Dialog, link, matches, note, redrawDialog, row, section, showDialog, toggle } from './dialog.ts';
 import { h, timeText, type Child } from './dom.ts';
-import { post, type CliEvent, type Command, type Saved } from './host.ts';
+import { post, type CliEvent, type Command, type PluginAction, type Saved } from './host.ts';
 import { icon } from './icons.ts';
 
 export const info = {
@@ -23,6 +23,13 @@ const removedServers = new Set<string>();
 const removing = new Set<string>();
 const busyPlugins = new Set<string>();
 let plugins: CliEvent[] | null = null;
+let markets: CliEvent[] = [];
+let found: { query: string; total: number; items: CliEvent[] } | null = null;
+let searched: string | null = null;
+let searchTimer = 0;
+let pluginTab: 'plugins' | 'builtin' | 'markets' = 'plugins';
+let opened = '';
+const doneTexts = new Map<number, string>();
 let pluginError = '';
 let problem = '';
 let message = '';
@@ -79,10 +86,10 @@ export function onPanelReply(kind: string, response: CliEvent): boolean {
   return true;
 }
 
-export function onPlugins(items: CliEvent[]): void {
+export function onPlugins(items: CliEvent[], sources: CliEvent[]): void {
   plugins = items;
+  markets = sources;
   pluginError = '';
-  busyPlugins.clear();
   redraw();
 }
 
@@ -109,7 +116,7 @@ function save(command: Unsent<Command>): number {
   return requests;
 }
 
-const forms: Record<string, Panel | null> = { 'mcp-add': 'mcp', 'rule-add': 'permissions', 'hook-add': 'hooks', 'style-add': null };
+const forms: Record<string, Panel | null> = { 'mcp-add': 'mcp', 'rule-add': 'permissions', 'hook-add': 'hooks', 'style-add': null, 'plugin-options': 'plugins' };
 
 export function onSaved({ request, change, panel, name, error }: Saved): boolean {
   const at = dialogName();
@@ -121,12 +128,21 @@ export function onSaved({ request, change, panel, name, error }: Saved): boolean
     removedServers.delete(name);
     openServers.add(name);
   }
+  const done = doneTexts.get(request) ?? '';
+  doneTexts.delete(request);
+  if (panel === 'plugins') busyPlugins.clear();
   if (change === 'addStyle' && !error && name) info.styled(name);
   if (!at) return false;
   if (mine && !error) {
     const back = forms[at!];
     if (!back) return closeDialog(), true;
     openPanel(back);
+  }
+  if (dialogName() === 'plugins' && panel === 'plugins') {
+    opened = '';
+    searched = null;
+    if (!mine || error) post({ kind: 'plugins' });
+    if (!error) message = done;
   }
   if (error) problem = error;
   else if (dialogName() === 'mcp' && panel === 'mcp_status') message = change === 'removeMcp' ? `${name} is removed. Sessions already open keep it until they restart.` : `${name} is added.`;
@@ -450,27 +466,224 @@ function drawMcp(query: string): Child[] {
 
 const shortVersion = (version: unknown): string => (typeof version !== 'string' || !version ? '' : /^[0-9a-f]{12,}$/.test(version) ? `version ${version.slice(0, 7)}` : `v${version}`);
 
-function drawPlugins(query: string): Child[] {
-  if (!plugins) return [note(pluginError ? `Could not load plugins. ${pluginError}` : 'Loading…', pluginError ? 'bad' : 'quiet')];
-  const list = plugins.filter((p) => matches(query, p.id));
-  const rows = list.map((plugin) => {
-    const id = String(plugin.id);
-    const [name, market] = id.split('@');
-    const detail = [market ? `from ${market}` : '', shortVersion(plugin.version), scopes[plugin.scope] ?? plugin.scope].filter(Boolean).join(' · ');
-    const flip = (): void => {
-      busyPlugins.add(id);
-      post({ kind: 'setPlugin', id, scope: String(plugin.scope), on: !plugin.enabled });
-      redraw();
-    };
-    const notes = (Array.isArray(plugin.notes) ? plugin.notes : []).map((n: unknown) => h('span', { class: 'dialog-warn' }, String(n)));
-    return row(`plugin:${id}`, name, h('span', { class: 'stack' }, detail, ...notes), toggle(`switch:${id}`, !!plugin.enabled, `${name} ${plugin.enabled ? 'on' : 'off'}`, flip, busyPlugins.size > 0));
+const isBuiltIn = (plugin: CliEvent): boolean => String(plugin.id).endsWith('@builtin');
+const pluginName = (id: string): string => id.split('@')[0]!;
+
+function showPlugins(): void {
+  if (dialogName() !== 'plugin-options') pluginTab = 'plugins';
+  if (!busyPlugins.size) plugins = null;
+  found = null;
+  searched = null;
+  opened = '';
+  const tabs = h('div', { class: 'dialog-tabs', role: 'tablist' });
+  const source = field('market', 'owner/repository, web address or folder');
+  source.setAttribute('aria-label', 'Marketplace to add');
+  source.addEventListener('keydown', (e) => {
+    const event = e as KeyboardEvent;
+    if (event.key === 'Enter' && !event.isComposing && !event.repeat) addMarket(source);
   });
+  post({ kind: 'plugins' });
+  show({
+    name: 'plugins',
+    title: 'Plugins',
+    top: tabs,
+    filter: 'Search plugins…',
+    draw: (query) => {
+      drawTabs(tabs);
+      const search = tabs.nextElementSibling as HTMLElement | null;
+      if (search) search.hidden = pluginTab !== 'plugins';
+      if (!plugins) return [note(pluginError ? `Could not load plugins. ${pluginError}` : 'Loading…', pluginError ? 'bad' : 'quiet')];
+      return pluginTab === 'markets' ? drawMarkets(source) : pluginTab === 'builtin' ? drawBuiltIn() : drawPlugins(query);
+    },
+  });
+}
+
+function drawTabs(tabs: HTMLElement): void {
+  const list = plugins ?? [];
+  const items: [typeof pluginTab, string, number][] = [
+    ['plugins', 'Plugins', list.filter((p) => !isBuiltIn(p)).length],
+    ['builtin', 'Built-in', list.filter(isBuiltIn).length],
+    ['markets', 'Marketplaces', markets.length],
+  ];
+  const focused = tabs.contains(document.activeElement);
+  tabs.replaceChildren(
+    ...items.map(([id, text, count]) => {
+      const el = h('button', { class: 'dialog-tab', role: 'tab', click: () => pick(id) }, text, plugins ? h('span', { class: 'dialog-count' }, String(count)) : null);
+      el.setAttribute('aria-selected', String(id === pluginTab));
+      el.tabIndex = id === pluginTab ? 0 : -1;
+      el.addEventListener('keydown', (event) => {
+        const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        event.preventDefault();
+        pick(items[(items.findIndex(([other]) => other === id) + step + items.length) % items.length]![0]);
+      });
+      return el;
+    }),
+  );
+  if (focused) tabs.querySelector<HTMLElement>('[aria-selected="true"]')!.focus();
+  function pick(id: typeof pluginTab): void {
+    pluginTab = id;
+    opened = confirming = problem = message = '';
+    redraw();
+  }
+}
+
+function changePlugin(action: PluginAction, name: string, scope: string, done: string): void {
+  if (busyPlugins.size) return;
+  busyPlugins.add(name);
+  confirming = '';
+  doneTexts.set(save({ kind: 'pluginChange', action, name, scope }), done);
+  redraw();
+}
+
+function sure(key: string, text: string, question: string, run: () => void): HTMLElement {
+  const asked = confirming === key;
+  return button(asked ? question : text, () => {
+    if (asked) return run();
+    confirming = key;
+    redraw();
+  }, `dialog-button${asked ? ' danger' : ''}`, busyPlugins.size > 0, key);
+}
+
+function pluginRow(plugin: CliEvent, builtIn = false): HTMLElement {
+  const id = String(plugin.id);
+  const market = id.split('@')[1];
+  const name = String((builtIn && plugin.displayName) || pluginName(id));
+  const scope = String(plugin.scope);
+  const own = scope in { user: 1, project: 1, local: 1 };
+  const busy = busyPlugins.size > 0;
+  const expanded = opened === id;
+  const detail = builtIn ? String(plugin.summary ?? '') : [market ? `from ${market}` : '', shortVersion(plugin.version), scopes[scope] ?? scope].filter(Boolean).join(' · ');
+  const flip = (): void => {
+    if (scope === 'project' && plugin.enabled) {
+      opened = id;
+      confirming = `off:${id}`;
+      return redraw();
+    }
+    changePlugin(plugin.enabled ? 'disable' : 'enable', id, !plugin.enabled && plugin.projectEnabled ? 'local' : scope, '');
+  };
+  const notes = (Array.isArray(plugin.notes) ? plugin.notes : []).map((n: unknown) => h('span', { class: 'dialog-warn' }, String(n)));
+  const more = h('button', { class: 'ghost dialog-dots', label: `More actions for ${name}`, click: () => {
+    opened = expanded ? '' : id;
+    confirming = '';
+    redraw();
+  } }, '…');
+  more.dataset.key = `more:${id}`;
+  more.setAttribute('aria-expanded', String(expanded));
+  const hasMore = own && (!builtIn || plugin.hasUserConfig);
+  const head = row(`plugin:${id}`, name, h('span', { class: 'stack' }, busyPlugins.has(id) ? 'Working…' : detail, ...notes), h('span', { class: 'dialog-side' }, toggle(`switch:${id}`, !!plugin.enabled, `${name} ${plugin.enabled ? 'on' : 'off'}`, flip, busy || !own), hasMore ? more : null));
+  if (!expanded) return head;
+  const actions = confirming === `off:${id}`
+    ? [
+        button('Disable for me', () => changePlugin('disable', id, 'local', `${name} is off for you in this project.`), 'dialog-button', busy, `off-me:${id}`),
+        button('Disable for everyone', () => changePlugin('disable', id, 'project', `${name} is off for everyone in this project.`), 'dialog-button', busy, `off-all:${id}`),
+      ]
+    : [
+        builtIn ? null : button('Update', () => changePlugin('update', id, scope, `${name} is up to date.`), 'dialog-button', busy, `update:${id}`),
+        plugin.hasUserConfig ? button('Configure options', () => post({ kind: 'pluginOptions', name: id }), 'dialog-button', busy, `options:${id}`) : null,
+        builtIn ? null : sure(`uninstall:${id}`, 'Uninstall', scope === 'project' ? 'Uninstall for everyone?' : 'Uninstall for good?', () => changePlugin('uninstall', id, scope, `${name} is uninstalled.`)),
+      ];
+  return h('div', { class: 'dialog-group' }, head, h('div', { class: 'dialog-more' }, confirming === `off:${id}` ? h('div', { class: 'dialog-detail' }, 'This project’s shared settings turn this plugin on.') : null, h('div', { class: 'dialog-buttons' }, ...actions)));
+}
+
+export function onPluginResults(query: string, total: number, items: CliEvent[]): void {
+  if (query !== searched) return;
+  found = { query, total, items };
+  if (dialogName() === 'plugins') redraw();
+}
+
+function drawPlugins(query: string): Child[] {
+  if (searched !== query) {
+    searched = query;
+    clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => post({ kind: 'pluginSearch', query }), query ? 250 : 0);
+  }
+  const all = plugins!.filter((p) => !isBuiltIn(p));
+  const list = all.filter((p) => matches(query, p.id));
+  const installed = new Set(all.map((p) => p.id));
+  const available = (found?.items ?? []).filter((p) => !installed.has(p.pluginId));
   return [
-    section(`Installed (${list.length})`, ...rows),
-    list.length ? null : note(query ? 'No plugins match.' : 'No plugins installed.', 'quiet'),
-    note('Turning a plugin on or off changes your Claude Code settings for every session.', 'quiet'),
+    list.length ? section('Installed', ...list.map((p) => pluginRow(p))) : query ? null : note('No plugins installed.', 'quiet'),
+    section('Available', found?.query !== query ? note(found ? 'Searching…' : 'Loading…', 'quiet') : null, ...available.map(availableRow), found?.query === query && !available.length ? note(query ? 'No other plugins match.' : 'No plugins to show. Add a marketplace first.', 'quiet') : null, found?.query === query && found.total > found.items.length ? note(`Showing ${found.items.length} of ${found.total}. Search to narrow the list.`, 'quiet') : null),
     link('Learn more about plugins', () => https('https://code.claude.com/docs/en/plugins')),
   ];
+}
+
+function availableRow(plugin: CliEvent): HTMLElement {
+  const id = String(plugin.pluginId);
+  const name = String(plugin.name);
+  const busy = busyPlugins.size > 0;
+  const expanded = opened === id;
+  const installs = Number(plugin.installCount) || 0;
+  const meta = [`from ${plugin.marketplaceName}`, installs ? `${installs.toLocaleString()} installs` : ''].filter(Boolean).join(' · ');
+  const head = row(`available:${id}`, name, h('span', { class: 'stack' }, h('span', { class: 'clamp' }, String(plugin.description ?? '')), h('span', { class: 'dialog-meta' }, meta)), button(busyPlugins.has(id) ? 'Installing…' : 'Install', () => {
+    opened = expanded ? '' : id;
+    redraw();
+  }, 'dialog-button', busy, `install:${id}`));
+  if (!expanded) return head;
+  const into = (scope: string, text: string): HTMLElement => button(text, () => changePlugin('install', id, scope, `${name} is installed.`), 'dialog-button', busy, `into-${scope}:${id}`);
+  return h('div', { class: 'dialog-group' }, head, h('div', { class: 'dialog-more' }, h('div', { class: 'dialog-detail' }, 'Plugins can run code on this computer. Only install ones you trust. Install for:'), h('div', { class: 'dialog-buttons' }, into('user', 'All your projects'), into('project', 'This project, shared'), into('local', 'This project, only you'))));
+}
+
+function drawBuiltIn(): Child[] {
+  const list = plugins!.filter(isBuiltIn);
+  return [section('Built-in', ...list.map((p) => pluginRow(p, true))), list.length ? null : note('No built-in plugins.', 'quiet'), note('These come with Claude Code. A change applies to every session.', 'quiet')];
+}
+
+function addMarket(source: HTMLInputElement | HTMLTextAreaElement): void {
+  const value = source.value.trim();
+  if (value) changePlugin('addMarket', value, '', 'The marketplace is added.');
+}
+
+function drawMarkets(source: HTMLInputElement | HTMLTextAreaElement): Child[] {
+  const busy = busyPlugins.size > 0;
+  if (message === 'The marketplace is added.') source.value = '';
+  return [
+    h('div', { class: 'dialog-market' }, source, button(busy && busyPlugins.has(source.value.trim()) ? 'Adding…' : 'Add', () => addMarket(source), 'dialog-button primary', busy, 'add-market')),
+    ...markets.map((market) => {
+      const name = String(market.name);
+      const key = `market:${name}`;
+      const from = plugins!.filter((p) => String(p.id).endsWith(`@${name}`)).map((p) => pluginName(String(p.id)));
+      return h(
+        'div',
+        { class: 'dialog-group' },
+        row(name, name, busyPlugins.has(name) ? 'Working…' : String(market.repo ?? market.url ?? market.path ?? market.source ?? ''), h('span', { class: 'dialog-side' }, button('Update', () => changePlugin('refreshMarket', name, '', `${name} is updated.`), 'dialog-button', busy, `refresh:${name}`), sure(key, 'Remove', 'Remove for good?', () => changePlugin('removeMarket', name, '', `${name} is removed.`)))),
+        confirming === key && from.length ? note(`This can also uninstall: ${from.join(', ')}.`, 'warn') : null,
+      );
+    }),
+    markets.length ? null : note('No marketplaces yet.', 'quiet'),
+    note('Only add marketplaces you trust. Their plugins can run code on this computer.', 'quiet'),
+  ];
+}
+
+export function openOptionsForm(name: string, options: CliEvent): void {
+  if (dialogName() !== 'plugins') return;
+  const schema = (options.schema ?? {}) as Record<string, CliEvent>;
+  const start = (options.inputs ?? {}) as Record<string, string>;
+  const inputs = Object.entries(schema).map(([key, option]) => {
+    const choices = (options.choices?.[key] ?? []) as string[];
+    const value = String(start[key] ?? '');
+    const text = String(option.title ?? key) + (option.required ? '' : ' (optional)');
+    const el = choices.length ? select(`option:${key}`, text, value, [...(choices.includes(value) ? [] : [[value, value || 'Not set'] as [string, string]]), ...choices.map((c): [string, string] => [c, c === 'true' ? 'On' : c === 'false' ? 'Off' : c])]) : field(`option:${key}`, option.sensitive && options.configured?.includes(key) ? '(unchanged)' : '');
+    if (el instanceof HTMLInputElement) {
+      el.value = value;
+      if (option.sensitive) {
+        el.type = 'password';
+        el.autocomplete = 'off';
+      }
+    }
+    return { key, el, value, form: labelled(text, el, String(option.description ?? '')) };
+  });
+  const send = (): void => {
+    if (formRequest) return;
+    const values = Object.fromEntries(inputs.filter((i) => i.el.value !== i.value).map((i) => [i.key, i.el.value]));
+    if (!Object.keys(values).length) return openPanel('plugins');
+    formRequest = save({ kind: 'setPluginOptions', name, values });
+    doneTexts.set(formRequest, 'The options are saved.');
+    redraw();
+  };
+  if (inputs[0]) first(inputs[0].el);
+  show({ name: 'plugin-options', title: `${options.displayName ?? pluginName(name)} options`, draw: () => [...inputs.map((i) => i.form), inputs.length ? null : note('This plugin has no options.', 'quiet'), formButtons('Save', send, () => openPanel('plugins'))] });
 }
 
 const skillStates: [string, string][] = [['on', 'On'], ['name-only', 'Name only'], ['user-invocable-only', 'User only'], ['off', 'Off']];
@@ -628,6 +841,19 @@ function drawChrome(): Child[] {
 
 const limitNames: Record<string, string> = { session: '5-hour limit', weekly_all: 'Weekly limit', weekly_opus: 'Weekly Opus limit', weekly_sonnet: 'Weekly Sonnet limit' };
 
+const limitWindows: [string, string][] = [['five_hour', 'session'], ['seven_day', 'weekly_all'], ['seven_day_opus', 'weekly_opus'], ['seven_day_sonnet', 'weekly_sonnet']];
+
+function usageLimits(usage: CliEvent | null | undefined): CliEvent[] {
+  const all = usage?.rate_limits;
+  const ready = all?.limits ?? usage?.limits;
+  if (Array.isArray(ready) && ready.length) return ready;
+  const { warning = 75, critical = 90 } = all?.meter ?? {};
+  return limitWindows.flatMap(([key, kind]) => {
+    const used = all?.[key]?.utilization;
+    return typeof used === 'number' ? [{ kind, percent: Math.round(used), resets_at: all[key].resets_at, severity: used >= critical ? 'critical' : used >= warning ? 'warning' : 'normal' }] : [];
+  });
+}
+
 function resetText(at: string): string {
   const time = Date.parse(at);
   if (!Number.isFinite(time)) return '';
@@ -641,7 +867,7 @@ function resetText(at: string): string {
 function drawAccount(): Child[] {
   const account = info.account ?? {};
   const usage = info.usage;
-  const limits = (usage?.rate_limits?.limits ?? usage?.limits ?? []) as CliEvent[];
+  const limits = usageLimits(usage);
   const extra = usage?.rate_limits?.extra_usage;
   const money = (value: number): string => `${(value / 10 ** (extra?.decimal_places ?? 2)).toFixed(extra?.decimal_places ?? 2)} ${extra?.currency ?? ''}`.trim();
   return [
@@ -745,15 +971,13 @@ export function openPanel(panel: Panel): void {
       ask('mcp_status');
       return show({ name: panel, title: 'MCP servers', action: headButton('Add server', openServerForm), filter: 'Filter servers…', draw: drawMcp });
     case 'plugins':
-      if (!busyPlugins.size) plugins = null;
-      post({ kind: 'plugins' });
-      return show({ name: panel, title: 'Plugins', filter: 'Search plugins…', draw: drawPlugins });
+      return showPlugins();
     case 'skills':
       ask('get_skills_dialog');
       return show({ name: panel, title: 'Slash commands', filter: 'Filter commands…', draw: drawSkills });
     case 'hooks':
       ask('get_hooks_listing');
-      return show({ name: panel, title: 'Hooks', action: headButton('Add hook', () => openHookForm()), draw: drawHooks });
+      return show({ name: panel, title: 'Hooks', action: headButton('Add hook', () => loaded('get_hooks_listing') && openHookForm()), draw: drawHooks });
     case 'instructions':
       ask('get_memory_dialog');
       return show({ name: panel, title: 'Instructions', draw: drawInstructions });
