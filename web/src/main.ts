@@ -1138,11 +1138,11 @@ function drawTime(): void {
       working.querySelector('.word')!.replaceWith(word);
     }
   }
-  const left = Math.ceil((state.cacheEnds - Date.now()) / 60_000);
-  clock.hidden = left <= 0;
-  const ends = left > 0 ? `Prompt cache expires in about ${left} min.` : '';
-  pill.dataset.hint = clock.dataset.tip = ends;
-  clock.replaceChildren(icon('clock'), `${state.busy ? state.cacheMinutes : left}m`);
+  const fresh = state.cacheEnds > Date.now();
+  const left = state.busy ? state.cacheMinutes : Math.ceil((state.cacheEnds - Date.now()) / 60_000);
+  clock.hidden = !fresh;
+  pill.dataset.hint = clock.dataset.tip = clock.ariaLabel = fresh ? `Prompt cache expires in about ${left} min.` : '';
+  clock.replaceChildren(icon('clock'), `${left}m`);
 }
 
 byId('new').append(icon('plus'));
