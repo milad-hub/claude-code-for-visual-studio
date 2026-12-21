@@ -7,7 +7,7 @@ import { block, changeCount, diff, hunksOf, resultText, summarize } from './tool
 
 interface ToolRow { el: HTMLElement; head: HTMLButtonElement; count: HTMLElement; detail: HTMLElement; name: string; input: CliEvent; output?: string; result?: CliEvent }
 export interface Prompt { id: string; text: string; images: Image[]; el: HTMLElement; first: boolean }
-interface TextRow { el: HTMLElement; text: string; id: string }
+interface TextRow { el: HTMLElement; text: string; id: string; breaks?: boolean }
 interface Stream { kind: string; text: string; row?: TextRow; step?: HTMLElement; started: number; tool?: string }
 
 const longestOpenDiff = 60;
@@ -200,7 +200,7 @@ export class Transcript {
     const id: string = event.uuid ?? event.message?.id ?? '';
     const time = event.timestamp ? Date.parse(event.timestamp) : undefined;
     for (const part of event.message?.content ?? []) {
-      if (part.type === 'text') this.completeText(part.text, id, time);
+      if (part.type === 'text') this.completeText(part.text, id, time, event.message.model === '<synthetic>');
       else if (part.type === 'tool_use') {
         this.tool(part.id, part.name, part.input ?? {});
         const row = this.tools.get(part.id);
@@ -212,7 +212,7 @@ export class Transcript {
     }
   }
 
-  private completeText(text: string, id: string, time?: number): void {
+  private completeText(text: string, id: string, time?: number, breaks = false): void {
     const open = [...this.streams.entries()].find(([, s]) => s.kind === 'text');
     if (open) {
       this.streams.delete(open[0]);
@@ -221,6 +221,7 @@ export class Transcript {
     if (!text.trim()) return;
     const row = open?.[1].row ?? this.textRow();
     row.text = text;
+    row.breaks = breaks;
     row.id = id;
     row.el.dataset.id = id;
     if (time) row.el.dataset.time = String(time);
@@ -274,7 +275,7 @@ export class Transcript {
   }
 
   private textRow(): TextRow {
-    const row = { el: h('div', { class: 'answer md' }), text: '', id: this.streamMessage };
+    const row: TextRow = { el: h('div', { class: 'answer md' }), text: '', id: this.streamMessage };
     this.place(row.el);
     this.lastText = row;
     return row;
@@ -385,7 +386,7 @@ function markLong(bubble: HTMLElement): void {
 
 function draw(row: TextRow, later = false): void {
   row.el.dataset.source = row.text;
-  row.el.replaceChildren(renderMarkdown(row.text, later));
+  row.el.replaceChildren(renderMarkdown(row.text, later, row.breaks));
 }
 
 export function picture(image: Image): HTMLImageElement {
