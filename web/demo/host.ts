@@ -284,15 +284,23 @@ function handle(command: Command): void {
     case 'listSessions':
       emit({ kind: 'sessions', items: [{ id: session, title: 'Fix the order total', modified: Date.now() - 120_000 }, { id: '4f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f', title: 'Add a checkout page', modified: Date.now() - 90_000_000 }] });
       break;
+    case 'changes': {
+      const one = [{ path: 'C:\\Work\\Shop\\src\\OrderTotal.cs', added: 1, removed: 2 }];
+      emit({ kind: 'changes', id: command.id, items: location.hash.includes('one') ? one : [...one, { path: 'C:\\Work\\Shop\\tests\\OrderTotalTests.cs', added: 24, removed: 0 }] });
+      break;
+    }
     case 'title':
       emit({ kind: 'title', id: command.id, title: 'Fix the order total' });
       break;
     case 'setModel':
       reply('setModel-1', {});
       break;
-    case 'history':
-      emit({ kind: 'history', id: command.id, records: [{ type: 'user', message: { content: 'Fix the order total' } }, { type: 'assistant', uuid: 'h1', timestamp: new Date().toISOString(), message: { content: [{ type: 'text', text: answer }] } }] });
+    case 'history': {
+      const file = location.hash.includes('edited') ? 'C:/Work/Shop/a.txt' : location.hash.includes('planned') ? 'C:/Users/you/.claude/plans/a.md' : '';
+      const wrote = file ? [{ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'w1', name: 'Write', input: { file_path: file, content: 'x' } }] } }, { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'w1', content: 'ok' }] } }] : [];
+      emit({ kind: 'history', id: command.id, records: [{ type: 'user', message: { content: 'Fix the order total' } }, ...wrote, { type: 'assistant', uuid: 'h1', timestamp: new Date().toISOString(), message: { content: [{ type: 'text', text: answer }] } }] });
       break;
+    }
     case 'files':
       emit({ kind: 'files', query: command.query, items: ['src/OrderTotal.cs', 'src/Checkout.cs', 'tests/OrderTotalTests.cs'].filter((f) => f.toLowerCase().includes(command.query.toLowerCase())) });
   }

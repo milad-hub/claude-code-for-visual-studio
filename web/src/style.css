@@ -87,6 +87,7 @@ header .column { display: flex; align-items: center; height: 35px; gap: 2px; pad
 h1 { flex: 1; margin: 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 header .ghost { width: 28px; height: 28px; }
 #changes { margin-right: 2px; padding: 0 5px; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; line-height: 22px; white-space: nowrap; }
+#changes:hover { background: var(--pressed); }
 #panel-place { position: absolute; top: 34px; right: 16px; z-index: 5; }
 
 main { flex: 1; min-height: 0; overflow-y: auto; scrollbar-color: var(--thumb) transparent; scrollbar-width: thin; scrollbar-gutter: stable both-edges; }
@@ -358,6 +359,7 @@ footer .column { display: flex; flex-direction: column; }
 .menu-detail { color: var(--soft); font-size: 11.05px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lead { color: var(--text); }
 .menu-commands .menu-row:has(.menu-detail):not(:has(.slider)) .menu-label, .menu-files .menu-label { flex: 0 0 111.8px; margin-right: 10px; }
+.menu-changes .menu-label { flex: none; max-width: 60%; margin-right: 10px; }
 .menu-attach .menu-label { flex: 0 0 100px; margin-right: 14px; }
 .menu-commands .menu-group:last-child .menu-label, .menu-files .menu-label { flex-basis: 190px; }
 .menu-right { margin-left: auto; padding-left: 10px; color: var(--soft); font-size: 12px; white-space: nowrap; }
@@ -413,6 +415,7 @@ footer .column { display: flex; flex-direction: column; }
 .card-body > * { flex: none; }
 code { font-family: var(--mono); }
 .card-title code { font-size: 13px; font-weight: 700; }
+.open-diff:hover, .open-diff:focus-visible { text-decoration: underline; }
 .card-count { display: inline-flex; gap: 5px; margin-left: 8px; font-size: 12px; font-weight: 400; }
 .folder { font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
 .fold { position: absolute; top: 9px; right: 8px; min-width: 24px; height: 24px; color: var(--muted); }

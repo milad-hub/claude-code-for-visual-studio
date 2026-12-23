@@ -20,6 +20,7 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - Context ring: hover for the space left, click for what uses it and Compact now
 - Type the next message while a question or permission card is open. The Up arrow moves to the card
 - Rewind code, conversation or both to before any message. Shell command and subagent changes are not undone
+- See each edit as a Visual Studio diff before you answer. The line count in the header opens the changes of the whole session, without changes by shell commands and subagents
 - Fork a session from any message. The original session stays as it was
 - Open a recent session from the empty screen
 - Switch models when a message is flagged. When off, the chat pauses and asks. The choice is kept by Parley; your `claude` settings file is not changed

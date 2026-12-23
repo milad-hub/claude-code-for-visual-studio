@@ -60,6 +60,29 @@ public sealed class StoreTests : IDisposable
         Assert.Null(new SessionStore(root).MessageBefore(@"C:\t", Id, "unknown"));
     }
 
+    [Theory]
+    [InlineData("r1")]
+    [InlineData("r2")]
+    public void TranscriptKeepsParallelToolCallsAndTheirResults(string next)
+    {
+        var lines = new[]
+        {
+            "{\"type\":\"user\",\"uuid\":\"a\",\"parentUuid\":null}",
+            "{\"type\":\"assistant\",\"uuid\":\"t1\",\"parentUuid\":\"a\",\"message\":{\"id\":\"m\"}}",
+            "{\"type\":\"assistant\",\"uuid\":\"t2\",\"parentUuid\":\"t1\",\"message\":{\"id\":\"m\"}}",
+            "{\"type\":\"user\",\"uuid\":\"r1\",\"parentUuid\":\"t1\",\"sourceToolAssistantUUID\":\"t1\"}",
+            "{\"type\":\"user\",\"uuid\":\"r2\",\"parentUuid\":\"t2\",\"sourceToolAssistantUUID\":\"t2\"}",
+            "{\"type\":\"assistant\",\"uuid\":\"rewound\",\"parentUuid\":\"r2\",\"message\":{\"id\":\"old\"}}",
+            "{\"type\":\"user\",\"uuid\":\"lost\",\"parentUuid\":\"rewound\",\"sourceToolAssistantUUID\":\"rewound\"}",
+            "{\"type\":\"assistant\",\"uuid\":\"end\",\"parentUuid\":\"" + next + "\",\"message\":{\"id\":\"n\"}}",
+        };
+        File.WriteAllLines(Path.Combine(Project(@"C:\t"), Id + ".jsonl"), lines);
+        var shown = new SessionStore(root).Transcript(@"C:\t", Id).ToList();
+        Assert.Equal(new[] { lines[0], lines[1], lines[2], lines[3], lines[4], lines[7] }.OrderBy(l => l), shown.OrderBy(l => l));
+        Assert.True(shown.IndexOf(lines[1]) < shown.IndexOf(lines[3]) && shown.IndexOf(lines[2]) < shown.IndexOf(lines[4]));
+        Assert.Equal(lines[7], shown.Last());
+    }
+
     [Fact]
     public void TrustComesFromClaudeOrFromTheUser()
     {

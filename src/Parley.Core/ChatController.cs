@@ -63,6 +63,12 @@ namespace Parley.Core
 
         public void Dispose() => Stop();
 
+        public FileChange? Proposed(string id) =>
+            pending.TryGetValue(id, out var asked) && asked["input"] is JsonObject input ? FileChanges.Proposed(asked["tool_name"]?.ToString() ?? "", input) : null;
+
+        public IReadOnlyList<FileChange> Changes(string session) =>
+            Folder is { } folder ? FileChanges.InSession(store.Transcript(folder, session)) : Array.Empty<FileChange>();
+
         private bool Run(JsonElement command)
         {
             switch (Text(command, "kind"))
@@ -219,6 +225,10 @@ namespace Parley.Core
                 case "title":
                     var titled = Text(command, "id") ?? "";
                     Background(folder => store.Title(folder, titled) is { } name ? new JsonObject { ["kind"] = "title", ["id"] = titled, ["title"] = name }.ToJsonString() : null);
+                    return true;
+                case "changes":
+                    var reviewed = Text(command, "id") ?? "";
+                    Background(folder => new JsonObject { ["kind"] = "changes", ["id"] = reviewed, ["items"] = new JsonArray(Changes(reviewed).Select(c => (JsonNode?)new JsonObject { ["path"] = c.Path, ["added"] = c.Added, ["removed"] = c.Removed }).ToArray()) }.ToJsonString());
                     return true;
                 case "history":
                     var session = Text(command, "id") ?? "";

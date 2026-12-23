@@ -44,6 +44,8 @@ export function flaggedCard(from: string, to: string, choose: (choice?: 'retry_f
   );
 }
 
+export const isEdit = (request: CliEvent): boolean => ['Edit', 'MultiEdit', 'Write'].includes(request.tool_name);
+
 export function requestCard(id: string, request: CliEvent, auto: boolean, done: () => void): HTMLElement {
   const answer = (allow: boolean, extra: { always?: boolean; mode?: string; message?: string; answers?: Record<string, string> } = {}): void => {
     post({ kind: 'answer', id, allow, ...extra });
@@ -51,17 +53,17 @@ export function requestCard(id: string, request: CliEvent, auto: boolean, done: 
   };
   if (request.tool_name === 'AskUserQuestion' && request.input?.questions?.length && Array.isArray(request.input.questions)) return questionCard(request.input.questions, answer);
   if (request.tool_name === 'ExitPlanMode') return planCard(request.input ?? {}, auto, answer);
-  return permissionCard(request, answer);
+  return permissionCard(id, request, answer);
 }
 
 type Answer = (allow: boolean, extra?: { always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }) => void;
 
-function permissionCard(request: CliEvent, answer: Answer): HTMLElement {
+function permissionCard(id: string, request: CliEvent, answer: Answer): HTMLElement {
   const input = request.input ?? {};
   const summary = summarize(request.tool_name, input);
   const hunks = hunksOf(request.tool_name, input);
   const shell = request.tool_name === 'Bash' || request.tool_name === 'PowerShell';
-  const what = summary.text && h('code', {}, summary.text);
+  const what = summary.text && (hunks.length ? h('button', { class: 'open-diff', title: 'Open the change in the editor', click: () => post({ kind: 'previewEdit', id }) }, h('code', {}, summary.text)) : h('code', {}, summary.text));
   const { added, removed } = changeCount(hunks);
   const changed = h('span', { class: 'card-count' }, added > 0 && h('span', { class: 'added' }, `+${added}`), removed > 0 && h('span', { class: 'removed' }, `−${removed}`));
   const title: Child[] = shell ? [`Allow this ${summary.name === 'Bash' ? 'bash' : summary.name} command?`] : hunks.length ? [summary.name === 'Write' ? 'Write ' : 'Make this edit to ', what, '? ', changed] : [`Allow ${summary.name} `, what, '?'];

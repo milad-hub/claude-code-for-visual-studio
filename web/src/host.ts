@@ -25,7 +25,8 @@ export type Command =
   | { kind: 'openClaudeFile'; which: 'user' | 'project' | 'settings' }
   | { kind: 'openFolder'; path: string }
   | ({ kind: 'start' } & StartOptions)
-  | { kind: 'history' | 'title'; id: string }
+  | { kind: 'history' | 'title' | 'changes' | 'previewEdit' | 'closePreview'; id: string }
+  | { kind: 'openChange'; id: string; path: string }
   | { kind: 'send'; id: string; text: string; images: Image[] }
   | { kind: 'answer'; id: string; allow: boolean; choice?: string; always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
   | { kind: 'setModel' | 'setEffort' | 'setMode'; value: string }
@@ -49,6 +50,7 @@ export type HostMessage =
   | { kind: 'history'; id: string; records: CliEvent[]; partial?: boolean }
   | { kind: 'sessions'; items: Session[] }
   | { kind: 'title'; id: string; title: string }
+  | { kind: 'changes'; id: string; items: { path: string; added: number; removed: number }[] }
   | { kind: 'files'; query: string; items: string[] }
   | { kind: 'plugins'; items: CliEvent[]; markets: CliEvent[] }
   | { kind: 'pluginResults'; query: string; total: number; items: CliEvent[] }

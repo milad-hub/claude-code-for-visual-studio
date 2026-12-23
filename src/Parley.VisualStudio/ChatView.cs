@@ -30,7 +30,9 @@ namespace Parley.VisualStudio
         private readonly ConcurrentQueue<string> outgoing = new ConcurrentQueue<string>();
         private readonly FolderTrust trust = new FolderTrust();
         private readonly ChatController chat;
+        private readonly DiffWindows diffs = new DiffWindows();
         private string? chosen;
+        private string preview = "";
         private int sending;
         private bool disposed;
 
@@ -44,8 +46,10 @@ namespace Parley.VisualStudio
 
         public void Dispose()
         {
+            ThreadHelper.ThrowIfNotOnUIThread();
             if (disposed) return;
             disposed = true;
+            diffs.Dispose();
             SolutionEvents.OnAfterOpenSolution -= SolutionChanged;
             SolutionEvents.OnAfterCloseSolution -= SolutionChanged;
             SolutionEvents.OnAfterOpenFolder -= SolutionChanged;
@@ -104,6 +108,8 @@ namespace Parley.VisualStudio
                 switch (Text(command, "kind"))
                 {
                     case "ready":
+                        preview = "";
+                        diffs.ClosePreviews();
                         SendTheme();
                         SendState();
                         break;
@@ -122,6 +128,18 @@ namespace Parley.VisualStudio
                         break;
                     case "openFile":
                         OpenFile(Text(command, "path") ?? "", command.TryGetProperty("line", out var line) && line.TryGetInt32(out var number) ? number : 0);
+                        break;
+                    case "previewEdit":
+                        preview = Text(command, "id") ?? "";
+                        diffs.ClosePreviews();
+                        ShowDiff("edit:" + preview, preview, null);
+                        break;
+                    case "closePreview":
+                        preview = "";
+                        diffs.ClosePreviews();
+                        break;
+                    case "openChange":
+                        ShowDiff("change:" + Text(command, "path"), Text(command, "id") ?? "", Text(command, "path") ?? "");
                         break;
                     case "openLink":
                         OpenLink(Text(command, "url") ?? "");
@@ -288,6 +306,22 @@ namespace Parley.VisualStudio
                 SendError($"Could not open {path}. {error.Message}");
             }
         }
+
+        private void ShowDiff(string key, string id, string? path) =>
+            ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+            {
+                try
+                {
+                    var change = await Task.Run(() => path == null ? chat.Proposed(id) : chat.Changes(id).FirstOrDefault(c => c.Path == path));
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                    if (disposed || change == null || (path == null && preview != id)) return;
+                    diffs.Show(key, change, path == null);
+                }
+                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is COMException || error is JsonException || error is ArgumentException)
+                {
+                    SendError($"Could not open the changes. {error.Message}");
+                }
+            }).FileAndForget("parley/diff");
 
         private void OpenLink(string url)
         {

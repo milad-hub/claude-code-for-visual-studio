@@ -24,6 +24,24 @@ namespace Parley.Core
 
     public sealed class SessionStore
     {
+        private sealed class Record
+        {
+            public Record(string line, string? parent, bool shown, string? message, string? source)
+            {
+                Line = line;
+                Parent = parent;
+                Shown = shown;
+                Message = message;
+                Source = source;
+            }
+
+            public string Line { get; }
+            public string? Parent { get; }
+            public bool Shown { get; }
+            public string? Message { get; }
+            public string? Source { get; }
+        }
+
         private const int HeadSize = 256 * 1024;
         private const int TailSize = 512 * 1024;
         private const int MaxEncodedName = 200;
@@ -70,11 +88,27 @@ namespace Parley.Core
             var seen = new HashSet<string>();
             while (last != null && seen.Add(last) && records.TryGetValue(last, out var current))
             {
-                if (current.Shown) chain.Add(current.Line);
+                if (current.Shown) chain.Add(last);
                 last = current.Parent;
             }
             chain.Reverse();
-            return chain;
+            var aside = records.Where(r => r.Value.Shown && !seen.Contains(r.Key)).ToList();
+            var results = aside.ToLookup(r => r.Value.Source, r => r.Value.Line);
+            var siblings = aside.ToLookup(r => r.Value.Message, r => r.Key);
+            var ends = chain.Where(id => records[id].Message != null).GroupBy(id => records[id].Message).ToDictionary(g => g.Last(), g => g.Key);
+            var lines = new List<string>();
+            foreach (var step in chain)
+            {
+                lines.Add(records[step].Line);
+                lines.AddRange(results[step]);
+                if (!ends.TryGetValue(step, out var message)) continue;
+                foreach (var sibling in siblings[message])
+                {
+                    lines.Add(records[sibling].Line);
+                    lines.AddRange(results[sibling]);
+                }
+            }
+            return lines;
         }
 
         public string? MessageBefore(string folder, string id, string prompt)
@@ -90,9 +124,9 @@ namespace Parley.Core
             return null;
         }
 
-        private Dictionary<string, (string Line, string? Parent, bool Shown)> Records(string folder, string id, out string? last)
+        private Dictionary<string, Record> Records(string folder, string id, out string? last)
         {
-            var records = new Dictionary<string, (string Line, string? Parent, bool Shown)>();
+            var records = new Dictionary<string, Record>();
             last = null;
             var project = ProjectFolder(folder);
             if (project == null || !IsSessionId(id)) return records;
@@ -106,7 +140,8 @@ namespace Parley.Core
                     if (uuid == null || Flag(record, "isSidechain")) continue;
                     var type = Text(record, "type");
                     var message = type == "user" || type == "assistant";
-                    records[uuid] = (line, Text(record, "parentUuid") ?? Text(record, "logicalParentUuid"), message && !Flag(record, "isMeta"));
+                    var reply = type == "assistant" && record.TryGetProperty("message", out var body) && body.ValueKind == JsonValueKind.Object ? Text(body, "id") : null;
+                    records[uuid] = new Record(line, Text(record, "parentUuid") ?? Text(record, "logicalParentUuid"), message && !Flag(record, "isMeta"), reply, Text(record, "sourceToolAssistantUUID"));
                     if (message) last = uuid;
                 }
             return records;

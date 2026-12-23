@@ -37,6 +37,10 @@ export class Transcript {
     return this.prompts.filter((p) => p.id);
   }
 
+  get edited(): boolean {
+    return [...this.tools.values()].some((row) => row.el.classList.contains('done') && !isPlanFile(row.input.file_path) && hunksOf(row.name, row.input, row.result).length > 0);
+  }
+
   get empty(): boolean {
     return !this.el.firstChild;
   }

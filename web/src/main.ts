@@ -1,5 +1,5 @@
 import { bookmarks } from './bookmarks.ts';
-import { choiceCard, flaggedCard, isFlagged, requestCard, type Choice } from './cards.ts';
+import { choiceCard, flaggedCard, isEdit, isFlagged, requestCard, type Choice } from './cards.ts';
 import { byId, calm, h } from './dom.ts';
 import { listen, post, type CliEvent, type HostMessage, type Image, type Session } from './host.ts';
 import { icon, type IconName } from './icons.ts';
@@ -447,12 +447,17 @@ function onReply(response: CliEvent): void {
     redrawPanels();
     const added = data.session?.total_lines_added ?? 0;
     const removed = data.session?.total_lines_removed ?? 0;
-    changes.hidden = !added && !removed;
-    changes.replaceChildren(...(added ? [h('span', { class: 'added' }, `+${short(added)}`)] : []), added && removed ? ' ' : '', ...(removed ? [h('span', { class: 'removed' }, `−${short(removed)}`)] : []));
+    drawChanges(added, removed);
   }
   render();
 }
 
+function drawChanges(added = 0, removed = 0): void {
+  changes.hidden = !transcript.edited;
+  changes.replaceChildren(added || removed ? counts(added, removed) : '±');
+}
+
+const counts = (added: number, removed: number): HTMLElement => h('span', {}, added > 0 && h('span', { class: 'added' }, `+${short(added)}`), added > 0 && removed > 0 && ' ', removed > 0 && h('span', { class: 'removed' }, `−${short(removed)}`));
 const short = (count: number): string => (count < 1000 ? String(count) : `${(count / 1000).toFixed(count < 10_000 ? 1 : 0).replace(/\.0$/, '')}k`);
 
 function trackTask(event: CliEvent): void {
@@ -558,6 +563,9 @@ function onHost(message: HostMessage): void {
     case 'sessions':
       onSessions(message.items);
       break;
+    case 'changes':
+      if (message.id === state.sessionId) onChanges(message.items);
+      break;
     case 'title':
       if (message.id === state.sessionId) state.title = message.title;
       render();
@@ -644,6 +652,7 @@ function onExit(code: number, error: string): void {
 function onHistory(records: CliEvent[], partial: boolean): void {
   state.restoring = '';
   transcript.load(records);
+  drawChanges();
   state.partial = partial;
   if (partial) showNotice('This is a long session. Only the latest part is shown.');
   const last = records.findLast((r) => r.type === 'assistant');
@@ -1022,6 +1031,15 @@ function openSessions(): void {
   panel.open({ kind: 'sessions', label: 'Sessions', groups: sessionGroups(), tab: 'Local', filter: 'Search sessions…', empty: 'No sessions in this folder' }, byId('history'));
 }
 
+function onChanges(items: { path: string; added: number; removed: number }[]): void {
+  const id = state.sessionId;
+  const show = (path: string): void => post({ kind: 'openChange', id, path });
+  if (!items.length) return showNotice('No file changes to review in this session.');
+  if (items.length === 1) return show(items[0]!.path);
+  const short = (path: string): string => (state.folder && path.toLowerCase().startsWith(`${state.folder.toLowerCase()}\\`) ? path.slice(state.folder.length + 1) : path);
+  panel.open({ kind: 'changes', label: 'Changes', groups: [{ items: items.map((c): Item => ({ label: short(c.path).split('\\').pop()!, detail: short(c.path), right: counts(c.added, c.removed), run: () => show(c.path) })) }], tab: `${items.length} changed files`, filter: 'Search files…', empty: 'No matching files' }, changes);
+}
+
 function openBookmarks(): void {
   const items = bookmarks().map((b): Item => ({
     label: b.text.split('\n')[0]!.replace(/[*_`#]/g, ''),
@@ -1107,8 +1125,17 @@ function drawQueue(): void {
   shownQueue = queue.length;
 }
 
+let previewed = '';
+function previewEdit(id: string): void {
+  if (id === previewed) return;
+  if (previewed && !id) post({ kind: 'closePreview', id: previewed });
+  if (id) post({ kind: 'previewEdit', id });
+  previewed = id;
+}
+
 function drawCards(): void {
   const first = requests.entries().next().value;
+  previewEdit(first && isEdit(first[1]) ? first[0] : '');
   if (!first) {
     const had = cards.firstChild;
     cards.replaceChildren();
@@ -1208,6 +1235,7 @@ byId('dictate').append(icon('mic'));
 
 byId('new').addEventListener('click', () => leave(newSession));
 byId('history').addEventListener('click', openSessions);
+changes.addEventListener('click', () => (panel.kind ? panel.close() : post({ kind: 'changes', id: state.sessionId })));
 byId('bookmarks').addEventListener('click', () => (panel.kind ? panel.close() : openBookmarks()));
 byId('attach').addEventListener('click', () => (menu.kind === 'attach' ? menu.close() : menu.open({ kind: 'attach', label: 'Add context', groups: [{ items: contextItems() }] }, byId('attach'))));
 byId('commands').addEventListener('click', openCommands);
