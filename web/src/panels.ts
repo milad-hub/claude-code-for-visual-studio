@@ -963,6 +963,27 @@ function drawSignOut(): Child[] {
   ];
 }
 
+export function openRemote(run: () => void): void {
+  show({
+    name: 'remote',
+    title: 'Remote Control',
+    draw: () => [
+      note('Continue this session from claude.ai/code or the Claude mobile app. Claude keeps running on this computer.'),
+      note('While Remote Control is connected, this session, with your messages, the replies and tool activity, is stored on Anthropic servers.'),
+      note('This chat stops here and opens in a terminal, which shows the link. Close it there before you continue in Parley.'),
+      h(
+        'div',
+        { class: 'dialog-buttons' },
+        button('Open in terminal', () => {
+          closeDialog();
+          run();
+        }, 'dialog-button primary'),
+        first(button('Cancel', () => closeDialog())),
+      ),
+    ],
+  });
+}
+
 type Panel = 'mcp' | 'plugins' | 'skills' | 'hooks' | 'instructions' | 'memory' | 'permissions' | 'sandbox' | 'chrome' | 'account' | 'status' | 'signout';
 
 export function openPanel(panel: Panel): void {

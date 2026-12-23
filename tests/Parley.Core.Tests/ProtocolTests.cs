@@ -53,6 +53,20 @@ public class ProtocolTests
         Assert.Throws<ArgumentException>(() => ClaudeCommand.SetPlugin(id, scope, true));
 
     [Fact]
+    public void RemoteArgumentsResumeInTheTerminalWithTheFlagLast()
+    {
+        const string id = "1b4e28ba-2fa1-11d2-883f-0016d3cca427";
+        Assert.Equal($"--resume {id} --model haiku --effort low --permission-mode default --remote-control", ClaudeProtocol.RemoteArguments(new StartOptions { ResumeId = id, Model = "haiku", Effort = "low", Mode = "default" }));
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("x\" & calc", null)]
+    [InlineData("1b4e28ba-2fa1-11d2-883f-0016d3cca427", "a;calc")]
+    public void RemoteArgumentsRejectInjectedValues(string? id, string? model) =>
+        Assert.Throws<ArgumentException>(() => ClaudeProtocol.RemoteArguments(new StartOptions { ResumeId = id, Model = model }));
+
+    [Fact]
     public void ArgumentsAddTheBrowserOnlyWhenAsked()
     {
         Assert.DoesNotContain("--chrome", ClaudeProtocol.Arguments(new StartOptions()));

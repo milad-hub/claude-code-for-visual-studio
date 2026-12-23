@@ -22,6 +22,7 @@ export type Command =
   | { kind: 'addMcp'; request: number; name: string; scope: string; transport: string; target: string; extra: string }
   | { kind: 'removeMcp'; request: number; name: string; scope: string }
   | { kind: 'openTerminal'; account?: 'login' | 'logout'; mcp?: string; update?: boolean }
+  | { kind: 'remoteControl'; id: string; model?: string; effort?: string; mode?: string; browser?: boolean }
   | { kind: 'openClaudeFile'; which: 'user' | 'project' | 'settings' }
   | { kind: 'openFolder'; path: string }
   | ({ kind: 'start' } & StartOptions)
@@ -50,6 +51,7 @@ export type HostMessage =
   | { kind: 'history'; id: string; records: CliEvent[]; partial?: boolean }
   | { kind: 'sessions'; items: Session[] }
   | { kind: 'title'; id: string; title: string }
+  | { kind: 'handedOff'; id: string }
   | { kind: 'changes'; id: string; items: { path: string; added: number; removed: number }[] }
   | { kind: 'files'; query: string; items: string[] }
   | { kind: 'plugins'; items: CliEvent[]; markets: CliEvent[] }

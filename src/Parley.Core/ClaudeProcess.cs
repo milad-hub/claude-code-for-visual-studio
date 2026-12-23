@@ -41,7 +41,7 @@ namespace Parley.Core
             var reading = Run(() => Read(process.StandardOutput, received));
             var readingErrors = Run(() => Read(process.StandardError, KeepError));
             Run(Write);
-            Run(() =>
+            Ended = Run(() =>
             {
                 Task.WaitAll(reading, readingErrors);
                 process.WaitForExit();
@@ -51,6 +51,8 @@ namespace Parley.Core
         }
 
         public int Id => process.Id;
+
+        public Task Ended { get; }
 
         public void Send(string line)
         {

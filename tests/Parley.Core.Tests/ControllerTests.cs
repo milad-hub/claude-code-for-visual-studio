@@ -143,6 +143,16 @@ public sealed class ControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task ReleaseEndsTheProcessWithoutReportingAnExit()
+    {
+        Assert.True(await chat.Release(TimeSpan.FromSeconds(1)));
+        Do("""{"kind":"start"}""");
+        Next(m => (string?)m["event"]?["type"] == "args");
+        Assert.True(await chat.Release(TimeSpan.FromSeconds(10)));
+        Assert.DoesNotContain(messages, m => (string?)m["kind"] == "exit");
+    }
+
+    [Fact]
     public void RejectsBadValuesAndUnknownCommands()
     {
         Assert.True(Do("""{"kind":"start","model":"x & calc"}"""));

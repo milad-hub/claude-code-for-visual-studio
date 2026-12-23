@@ -61,6 +61,16 @@ namespace Parley.Core
             pending.Clear();
         }
 
+        public Task<bool> Release(TimeSpan limit)
+        {
+            var ending = process?.Ended ?? Task.CompletedTask;
+            Stop();
+            return Finished(ending, limit);
+        }
+
+        private static async Task<bool> Finished(Task ending, TimeSpan limit) =>
+            await Task.WhenAny(ending, Task.Delay(limit)).ConfigureAwait(false) == ending;
+
         public void Dispose() => Stop();
 
         public FileChange? Proposed(string id) =>

@@ -260,6 +260,9 @@ function handle(command: Command): void {
     case 'checkUpdate':
       if (location.hash.includes('update')) emit({ kind: 'update', current: updated ? '2.1.354' : '2.1.348', newer: updated ? null : '2.1.354' });
       break;
+    case 'remoteControl':
+      emit({ kind: 'handedOff', id: command.id });
+      break;
     case 'openTerminal':
       if (command.update) later(1500, () => (updated = true));
       break;

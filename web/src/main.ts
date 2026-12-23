@@ -6,7 +6,7 @@ import { icon, type IconName } from './icons.ts';
 import { openTarget } from './markdown.ts';
 import { closeDialog, dialogName } from './dialog.ts';
 import { Menu, type Group, type Item } from './menu.ts';
-import { info, onHostError, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openStyleForm, redrawPanels } from './panels.ts';
+import { info, onHostError, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openRemote, openStyleForm, redrawPanels } from './panels.ts';
 import { findLimit, type Limit } from './limits.ts';
 import { startTips } from './tips.ts';
 import { picture, Transcript, type Prompt } from './transcript.ts';
@@ -60,6 +60,7 @@ const state = {
   planModel: '',
   stopping: false,
   fork: false,
+  away: false,
   titleAsked: 0,
 };
 let rewinding: { prompt: Prompt; conversation: boolean; edit: boolean; restoring?: boolean } | null = null;
@@ -128,6 +129,8 @@ function resetConversation(): void {
   state.flaggedEnd = '';
   state.planModel = '';
   state.fork = false;
+  state.away = false;
+  drawAway();
   state.browser = !!preferences.browserDefault;
   state.context = null;
   requests.clear();
@@ -194,7 +197,43 @@ const commandPanels: Record<string, (() => void) | undefined> = {
   context: () => openContext(),
   login: () => post({ kind: 'openTerminal', account: 'login' }),
   logout: () => openPanel('signout'),
+  'remote-control': startRemote,
+  rc: startRemote,
 };
+
+const remoteBlock = (): string | undefined =>
+  state.away ? 'This session is already open in a terminal' : state.busy ? 'Stop the reply first' : tasks.size ? 'Wait until the running tasks finish' : !state.sessionId || transcript.empty ? 'No messages yet' : state.rewindTo || rewinding ? 'Send a message first' : undefined;
+
+function startRemote(): void {
+  const block = remoteBlock();
+  if (block) return showNotice(`${block}.`);
+  openRemote(() => {
+    const changed = remoteBlock();
+    if (changed) return showNotice(`${changed}.`);
+    const { model, effort } = preferences;
+    post({ kind: 'remoteControl', id: state.sessionId, model, effort, mode: state.mode, ...(state.browser ? { browser: true } : {}) });
+  });
+}
+
+function onHandedOff(): void {
+  state.alive = false;
+  state.run = -1;
+  state.away = true;
+  settle();
+  drawAway();
+  render();
+  byId('away').querySelector('button')?.focus();
+}
+
+function drawAway(): void {
+  const bar = byId('away');
+  bar.hidden = !state.away;
+  if (!state.away) return;
+  bar.replaceChildren(
+    h('span', { class: 'update-text' }, 'This session is open in a terminal with Remote Control. Close it there, then continue here.'),
+    h('button', { class: 'secondary', click: () => openSession({ id: state.sessionId, title: state.title, modified: 0 }) }, 'Continue here'),
+  );
+}
 
 function leftRewind(): boolean {
   if (rewinding?.restoring) showNotice('Wait until the files are restored.');
@@ -225,6 +264,7 @@ function deliver(message: { text: string; images: Image[] }): void {
 }
 
 function previewRewind(prompt: Prompt, edit = false): void {
+  if (state.away) return showNotice('Continue the session here before you rewind.');
   if (state.busy || !state.sessionId) {
     showNotice('Stop the reply before you rewind.');
     return;
@@ -512,7 +552,7 @@ function openContext(refresh = false): void {
     bar,
     ...parts.map((c) => h('div', { class: `usage-row ${c.kind}` }, h('i'), h('span', { class: 'usage-name' }, c.name), h('span', {}, tokens(c.tokens)), h('span', {}, share(c.tokens)))),
   );
-  const off = state.busy ? 'Stop the reply first' : transcript.empty ? 'No messages yet' : undefined;
+  const off = state.away ? 'Continue the session here first' : state.busy ? 'Stop the reply first' : transcript.empty ? 'No messages yet' : undefined;
   menu.open({ kind: 'context', label: 'Context usage', top, groups: [{ items: [{ label: 'Compact now', detail: 'Summarize to free up space', off, run: () => leftRewind() && deliver({ text: '/compact', images: [] }) }] }], closed: () => input.focus() }, byId('context'));
 }
 
@@ -569,6 +609,9 @@ function onHost(message: HostMessage): void {
     case 'title':
       if (message.id === state.sessionId) state.title = message.title;
       render();
+      break;
+    case 'handedOff':
+      if (message.id === state.sessionId) onHandedOff();
       break;
     case 'files':
       onFiles(message.query, message.items);
@@ -862,6 +905,7 @@ function commandGroups(): Group[] {
       title: 'Session',
       items: [
         { label: 'Rewind', detail: 'Code and conversation', off: state.busy ? 'Stop the reply first' : transcript.rewindable.length ? undefined : 'No messages yet', run: openRewind },
+        { label: 'Remote Control', detail: '/remote-control, /rc', off: remoteBlock(), run: startRemote },
         { label: 'Bookmarks', detail: 'Saved responses', run: openBookmarks },
         { label: 'Export session', detail: 'Copy as text', run: exportSession },
         { label: 'Clear session', detail: 'Start a new session', run: () => leave(newSession) },
@@ -1191,8 +1235,8 @@ function render(): void {
     modeButton.dataset.shown = mode.value;
     modeButton.replaceChildren(symbol, mode.label);
   }
-  input.placeholder = state.busy ? 'Queue another message…' : 'Ask Claude';
-  input.disabled = !state.ready;
+  input.placeholder = state.away ? 'Open in a terminal' : state.busy ? 'Queue another message…' : 'Ask Claude';
+  input.disabled = !state.ready || state.away;
   const stop = state.busy && !input.value.trim() && !images.length;
   const symbol = stop ? 'stop' : 'send';
   if (send.dataset.shown !== symbol) {
@@ -1202,7 +1246,7 @@ function render(): void {
   }
   send.setAttribute('aria-label', stop ? 'Stop' : state.busy ? 'Queue message' : 'Send message');
   send.dataset.tip = send.ariaLabel!;
-  send.disabled = !state.ready || (!stop && !input.value.trim() && !images.length);
+  send.disabled = !state.ready || state.away || (!stop && !input.value.trim() && !images.length);
   working.hidden = !state.busy || requests.size > 0;
   if (!state.busy) state.word = '';
   drawTime();
@@ -1325,7 +1369,7 @@ info.browserDefault = (on) => {
 info.stylesFolder = () => state.stylesDir;
 info.styled = (name) => {
   if (state.busy || tasks.size) return showNotice(`${name} is saved. New sessions in this project use it.`);
-  if (state.ready) start(transcript.empty ? undefined : state.sessionId || undefined);
+  if (state.ready && !state.away) start(transcript.empty ? undefined : state.sessionId || undefined);
   showNotice(`Now using the ${name} style.`);
 };
 listen(onHost);

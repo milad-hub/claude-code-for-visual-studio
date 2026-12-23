@@ -147,6 +147,9 @@ namespace Parley.VisualStudio
                     case "openTerminal":
                         OpenTerminal(Text(command, "account"), Text(command, "mcp"), command.TryGetProperty("update", out var update) && update.ValueKind == JsonValueKind.True);
                         break;
+                    case "remoteControl":
+                        HandOff(command);
+                        break;
                     case "openClaudeFile":
                         OpenClaudeFile(Text(command, "which"));
                         break;
@@ -336,9 +339,30 @@ namespace Parley.VisualStudio
             }
         }
 
-        private static bool NeedsTrust(string? kind) => new[] { "plugins", "pluginChange", "pluginOptions", "setPluginOptions", "pluginSearch", "openTerminal", "addRule", "removeRule", "saveHook", "removeHook", "addStyle", "setSkill", "setAutoMemory", "addMcp", "removeMcp" }.Contains(kind);
+        private static bool NeedsTrust(string? kind) => new[] { "plugins", "pluginChange", "pluginOptions", "setPluginOptions", "pluginSearch", "openTerminal", "remoteControl", "addRule", "removeRule", "saveHook", "removeHook", "addStyle", "setSkill", "setAutoMemory", "addMcp", "removeMcp" }.Contains(kind);
 
         private static string Config => SessionStore.DefaultConfigFolder();
+
+        private void HandOff(JsonElement command)
+        {
+            string id = Text(command, "id") ?? "", extra;
+            try
+            {
+                extra = " " + ClaudeProtocol.RemoteArguments(new StartOptions { ResumeId = id, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode"), Browser = command.TryGetProperty("browser", out var browser) && browser.ValueKind == JsonValueKind.True });
+            }
+            catch (ArgumentException error)
+            {
+                SendError(error.Message);
+                return;
+            }
+            if (!(TerminalStart(extra, true) is { } start)) return;
+            Send(new JsonObject { ["kind"] = "handedOff", ["id"] = id });
+            ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+            {
+                if (await chat.Release(TimeSpan.FromSeconds(6))) Launch(start);
+                else SendError("The chat did not stop in time, so no terminal was opened. Continue here, then try again.");
+            }).FileAndForget("parley/handoff");
+        }
 
         private void OpenTerminal(string? account, string? mcp, bool update)
         {
@@ -347,25 +371,35 @@ namespace Parley.VisualStudio
                 SendError("Sign in to this server from a terminal with claude mcp login.");
                 return;
             }
+            var extra = update ? " update" : mcp != null ? $" mcp login \"{mcp}\"" : account == "login" ? " auth login" : account == "logout" ? " auth logout" : "";
+            if (TerminalStart(extra, !update) is { } start) Launch(start);
+        }
+
+        private ProcessStartInfo? TerminalStart(string extra, bool tab)
+        {
             var executable = ClaudeLocator.Find();
             var folder = chat.Folder;
             if (executable == null || folder == null || !Directory.Exists(folder))
             {
                 SendError(executable == null ? "The claude command was not found." : "Open a folder first.");
-                return;
+                return null;
             }
-            var extra = update ? " update" : mcp != null ? $" mcp login \"{mcp}\"" : account == "login" ? " auth login" : account == "logout" ? " auth logout" : "";
             var terminal = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "wt.exe");
             if (executable.IndexOfAny(new[] { '"', '%' }) >= 0 || executable.Any(char.IsControl))
             {
                 SendError("The path of the claude command has characters a terminal cannot run.");
-                return;
+                return null;
             }
-            var start = !update && File.Exists(terminal) && executable.IndexOf(';') < 0
+            var start = tab && File.Exists(terminal) && executable.IndexOf(';') < 0
                 ? new ProcessStartInfo(terminal, $"new-tab -d . \"{executable}\"{extra}")
                 : new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /v:off /s /k \"\"{executable}\"{extra}\"");
             start.WorkingDirectory = folder;
             start.UseShellExecute = false;
+            return start;
+        }
+
+        private void Launch(ProcessStartInfo start)
+        {
             try
             {
                 Process.Start(start)?.Dispose();

@@ -47,11 +47,24 @@ namespace Parley.Core
             if (options.ResumeId != null) args.AddRange(new[] { "--resume", Checked(options.ResumeId, SessionStore.IsSessionId) });
             if (options.ResumeAt != null) args.AddRange(new[] { "--resume-session-at", Checked(options.ResumeAt, SessionStore.IsSessionId) });
             if (options.Fork && options.ResumeId != null) args.Add("--fork-session");
+            AddChoices(args, options);
+            return string.Join(" ", args);
+        }
+
+        public static string RemoteArguments(StartOptions options)
+        {
+            var args = new List<string> { "--resume", Checked(options.ResumeId ?? "", SessionStore.IsSessionId) };
+            AddChoices(args, options);
+            args.Add("--remote-control");
+            return string.Join(" ", args);
+        }
+
+        private static void AddChoices(List<string> args, StartOptions options)
+        {
             if (options.Model != null) args.AddRange(new[] { "--model", Checked(options.Model, IsModelName) });
             if (options.Effort != null) args.AddRange(new[] { "--effort", Checked(options.Effort, Efforts.Contains) });
             if (options.Mode != null) args.AddRange(new[] { "--permission-mode", Checked(options.Mode, Modes.Contains) });
             if (options.Browser) args.Add("--chrome");
-            return string.Join(" ", args);
         }
 
         public static bool IsModelName(string value) =>
