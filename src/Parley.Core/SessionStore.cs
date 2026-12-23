@@ -55,6 +55,14 @@ namespace Parley.Core
                 .ToList();
         }
 
+        public string? Title(string folder, string id)
+        {
+            var project = ProjectFolder(folder);
+            if (project == null || !IsSessionId(id)) return null;
+            var file = new FileInfo(Path.Combine(project, id + ".jsonl"));
+            return file.Exists ? Describe(file)?.Title : null;
+        }
+
         public IReadOnlyList<string> Transcript(string folder, string id)
         {
             var records = Records(folder, id, out var last);

@@ -5,11 +5,11 @@ import { languageName, paint, whenSeen } from './highlight.ts';
 import { icon } from './icons.ts';
 import { post } from './host.ts';
 
-const marked = new Marked({ gfm: true });
+const marked = new Marked({ gfm: true, breaks: true });
 const allowedLinks = /^(?:https?:|mailto:|file:|[a-z]:[\\/]|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i;
 
-export function renderMarkdown(text: string, later = false, breaks = false): DocumentFragment {
-  const fragment = DOMPurify.sanitize(marked.parse(text, { async: false, breaks }), {
+export function renderMarkdown(text: string, later = false): DocumentFragment {
+  const fragment = DOMPurify.sanitize(marked.parse(text, { async: false }), {
     RETURN_DOM_FRAGMENT: true,
     USE_PROFILES: { html: true },
     FORBID_TAGS: ['img', 'picture', 'video', 'audio', 'source', 'style', 'form', 'input', 'button', 'textarea', 'select'],

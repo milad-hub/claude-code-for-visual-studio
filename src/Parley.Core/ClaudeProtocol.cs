@@ -25,6 +25,7 @@ namespace Parley.Core
         public string? Effort { get; set; }
         public string? Mode { get; set; }
         public bool Browser { get; set; }
+        public bool Fork { get; set; }
     }
 
     public static class ClaudeProtocol
@@ -45,6 +46,7 @@ namespace Parley.Core
             };
             if (options.ResumeId != null) args.AddRange(new[] { "--resume", Checked(options.ResumeId, SessionStore.IsSessionId) });
             if (options.ResumeAt != null) args.AddRange(new[] { "--resume-session-at", Checked(options.ResumeAt, SessionStore.IsSessionId) });
+            if (options.Fork && options.ResumeId != null) args.Add("--fork-session");
             if (options.Model != null) args.AddRange(new[] { "--model", Checked(options.Model, IsModelName) });
             if (options.Effort != null) args.AddRange(new[] { "--effort", Checked(options.Effort, Efforts.Contains) });
             if (options.Mode != null) args.AddRange(new[] { "--permission-mode", Checked(options.Mode, Modes.Contains) });

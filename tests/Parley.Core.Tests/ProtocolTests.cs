@@ -14,6 +14,15 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void ForksOnlyAResumedSession()
+    {
+        var id = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";
+        Assert.Contains("--fork-session", ClaudeProtocol.Arguments(new StartOptions { ResumeId = id, Fork = true }));
+        Assert.DoesNotContain("--fork-session", ClaudeProtocol.Arguments(new StartOptions { ResumeId = id }));
+        Assert.DoesNotContain("--fork-session", ClaudeProtocol.Arguments(new StartOptions { Fork = true }));
+    }
+
+    [Fact]
     public void PanelsAskOnlyForKnownDialogs()
     {
         Assert.Contains("\"subtype\":\"mcp_status\"", ClaudeProtocol.Panel("mcp_status-1", "mcp_status"));

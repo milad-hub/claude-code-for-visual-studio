@@ -20,6 +20,8 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - Context ring: hover for the space left, click for what uses it and Compact now
 - Type the next message while a question or permission card is open. The Up arrow moves to the card
 - Rewind code, conversation or both to before any message. Shell command and subagent changes are not undone
+- Fork a session from any message. The original session stays as it was
+- Open a recent session from the empty screen
 - Switch models when a message is flagged. When off, the chat pauses and asks. The choice is kept by Parley; your `claude` settings file is not changed
 - Command menu groups like the VS Code panel:
   - Customize: MCP servers (add, remove, sign in, reconnect, turn off for this project), plugins (search, install, update, configure, turn on or off and uninstall, plus Built-in and Marketplaces tabs, all through `claude plugin`), slash commands (On, Name only, User only or Off, saved as `skillOverrides` in `.claude/settings.local.json`), hooks (add, edit and remove in user, project or local settings; others are read only), instructions (opens or creates `CLAUDE.md`), memory with the auto-memory switch (user settings), output style (saved for this project; Build a custom style writes the Markdown file and restarts the session to load it), permission rules (add and remove in user, project or local settings), sandbox, and Open Claude in Terminal (Windows Terminal, else `cmd`)

@@ -11,7 +11,7 @@ import { findLimit, type Limit } from './limits.ts';
 import { startTips } from './tips.ts';
 import { picture, Transcript, type Prompt } from './transcript.ts';
 
-interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean }
+interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean; supportsAutoMode?: boolean }
 interface SlashCommand { name: string; description: string; argumentHint?: string }
 interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; focusView?: boolean; updateCheck?: boolean; browserDefault?: boolean; skippedUpdate?: string }
 
@@ -57,6 +57,10 @@ const state = {
   styles: [] as string[],
   style: 'default',
   stylesDir: '',
+  planModel: '',
+  stopping: false,
+  fork: false,
+  titleAsked: 0,
 };
 let rewinding: { prompt: Prompt; conversation: boolean; edit: boolean; restoring?: boolean } | null = null;
 const preferences: Preferences = readPreferences();
@@ -101,7 +105,7 @@ function prefer(change: Preferences): void {
 function start(resume?: string): void {
   state.alive = true;
   state.run = -1;
-  post({ kind: 'start', ...preferences, ...(state.browser ? { browser: true } : {}), ...(resume ? { resume } : {}), ...(resume && state.rewindTo ? { rewindTo: state.rewindTo } : {}) });
+  post({ kind: 'start', ...preferences, ...(state.browser ? { browser: true } : {}), ...(resume ? { resume } : {}), ...(resume && state.fork ? { fork: true } : {}), ...(resume && state.rewindTo ? { rewindTo: state.rewindTo } : {}) });
 }
 
 function newSession(): void {
@@ -111,6 +115,7 @@ function newSession(): void {
   if (state.ready) start();
   else post({ kind: 'ready' });
   state.stale = false;
+  if (state.ready) post({ kind: 'listSessions' });
   render();
   input.focus();
 }
@@ -121,6 +126,8 @@ function resetConversation(): void {
   state.rewindTo = '';
   state.partial = false;
   state.flaggedEnd = '';
+  state.planModel = '';
+  state.fork = false;
   state.browser = !!preferences.browserDefault;
   state.context = null;
   requests.clear();
@@ -211,6 +218,7 @@ function deliver(message: { text: string; images: Image[] }): void {
   if (!state.title) state.title = message.text.split('\n')[0]!.slice(0, 80) || 'Image';
   post({ kind: 'send', id, ...message });
   state.busy = true;
+  state.stopping = false;
   state.since = Date.now();
   render();
   scrollDown();
@@ -252,6 +260,7 @@ function showRewind(data: CliEvent, error = ''): void {
     ...(code ? [{ label: 'Rewind code and conversation', run: () => restore(true) }] : []),
     { label: code ? 'Rewind conversation only' : 'Rewind conversation', run: talk },
     ...(code ? [{ label: 'Rewind code only', run: () => restore(false) }] : []),
+    { label: 'Fork session from here', run: () => (closeRewind(), rewindConversation(current.prompt, true)) },
     { label: 'Cancel', run: closeRewind },
   ];
   const reason = error || data.error || (data.canRewind ? 'No file changes to undo.' : 'File changes cannot be undone for this message.');
@@ -265,13 +274,14 @@ function showRewind(data: CliEvent, error = ''): void {
   card.focus();
 }
 
-function rewindConversation(prompt: Prompt): void {
+function rewindConversation(prompt: Prompt, fork = false): void {
   const draft = { text: [prompt.text, input.value].filter(Boolean).join('\n'), images: [...prompt.images, ...images] };
   if (prompt.first && !state.partial) newSession();
   else {
     transcript.cut(prompt);
     state.rewindTo = prompt.id;
     state.cacheEnds = 0;
+    state.fork = fork;
     start(state.sessionId);
   }
   input.value = draft.text;
@@ -308,6 +318,8 @@ function onCli(event: CliEvent): void {
   if (event.type === 'control_response') return onReply(event.response);
   if (event.type === 'control_request') {
     requests.set(event.request_id, event.request);
+    if (event.request.tool_name === 'ExitPlanMode') transcript.learn(event.request.tool_use_id, event.request.input ?? {});
+    askTitle();
     drawCards();
     render();
     return;
@@ -322,11 +334,19 @@ function onCli(event: CliEvent): void {
   if (event.type === 'rate_limit_event') drawLimit(findLimit(event.rate_limit_info));
   if (event.type === 'system') {
     trackTask(event);
+    if (event.session_id && state.fork && event.session_id !== state.sessionId) {
+      state.fork = false;
+      state.rewindTo = '';
+    }
     if (event.session_id) state.sessionId = event.session_id;
     if (event.permissionMode && event.permissionMode !== state.mode) state.mode = event.permissionMode;
   }
   if (event.type === 'assistant') state.rewindTo = '';
-  if (event.type === 'assistant' && !event.parent_tool_use_id) trackCache(event.message?.usage);
+  if (event.type === 'assistant' && !event.parent_tool_use_id) {
+    trackCache(event.message?.usage);
+    if (state.mode === 'plan') state.planModel = event.message?.model ?? '';
+    askTitle();
+  }
   transcript.handle(event);
   if (event.subtype === 'model_refusal_fallback' || event.subtype === 'model_refusal_no_fallback') onFlagged(event);
   if (event.type === 'result') onResult(event);
@@ -359,7 +379,8 @@ function onResult(event: CliEvent): void {
   state.flaggedEnd = '';
   settle();
   if (event.fast_mode_state) state.fast = event.fast_mode_state === 'on';
-  const stopped = String(event.terminal_reason ?? '').startsWith('aborted');
+  const stopped = state.stopping || String(event.terminal_reason ?? '').startsWith('aborted');
+  state.stopping = false;
   if (event.is_error && !stopped) transcript.note(String(event.result ?? event.errors?.join('\n') ?? 'The request failed.'), true);
   post({ kind: 'usage' });
   post({ kind: 'context' });
@@ -382,6 +403,7 @@ function onResult(event: CliEvent): void {
 function onReply(response: CliEvent): void {
   const kind = String(response.request_id).split('-')[0]!;
   const data = response.response ?? {};
+  if (kind === 'setModel' || kind === 'setEffort' || kind === 'setSwitchOnFlag' || kind === 'setOutputStyle') post({ kind: 'settings' });
   if (onPanelReply(kind, response)) return;
   if (kind === 'rewindPreview') {
     showRewind(data, response.subtype === 'error' ? String(response.error) : '');
@@ -393,12 +415,10 @@ function onReply(response: CliEvent): void {
   }
   if (response.subtype === 'error') {
     if (kind !== 'usage' && kind !== 'settings' && kind !== 'context') showNotice(String(response.error));
-    if (kind === 'setOutputStyle') post({ kind: 'settings' });
     if (kind === 'usage') {
       info.usage = { error: String(response.error) };
       redrawPanels();
     }
-    if (kind === 'setModel' || kind === 'setEffort' || kind === 'setMode') post({ kind: 'usage' });
     return;
   }
   if (kind === 'initialize') {
@@ -438,7 +458,11 @@ const short = (count: number): string => (count < 1000 ? String(count) : `${(cou
 function trackTask(event: CliEvent): void {
   if (event.subtype === 'task_started' && event.is_backgrounded) tasks.add(event.task_id);
   if (event.subtype === 'task_updated' && event.patch?.is_backgrounded) tasks.add(event.task_id);
-  if (event.subtype === 'task_notification') tasks.delete(event.task_id);
+  if (event.subtype === 'task_progress' && event.description) transcript.busyWith(event.tool_use_id, event.description);
+  if (event.subtype === 'task_notification') {
+    if (tasks.delete(event.task_id) && event.summary) transcript.aside(event.summary);
+    transcript.busyWith(event.tool_use_id, '');
+  }
   drawTasks();
 }
 
@@ -495,8 +519,8 @@ function drawLimit(limit: Limit | null): void {
   const close = h('button', { class: 'ghost', label: 'Dismiss', click: () => ((dismissedLimit = limit.resets), (box.hidden = true)) }, icon('close', 14));
   box.replaceChildren(
     icon('warning'),
-    h('div', { class: 'limit-text' }, h('div', {}, h('strong', {}, limit.text), ` · resets at ${limit.resetsText}`), usage('View usage', 'limit-link')),
-    h('div', { class: 'limit-side' }, close, usage('Get more usage', 'limit-more')),
+    h('div', { class: 'limit-text' }, h('div', {}, h('strong', {}, limit.text), ` · resets ${limit.resetsText}${limit.credits ? ' · continue with usage credits' : ''}`)),
+    h('div', { class: 'limit-side' }, close, usage(limit.credits ? 'View usage' : 'Get more usage', 'limit-more')),
   );
 }
 
@@ -534,6 +558,10 @@ function onHost(message: HostMessage): void {
     case 'sessions':
       onSessions(message.items);
       break;
+    case 'title':
+      if (message.id === state.sessionId) state.title = message.title;
+      render();
+      break;
     case 'files':
       onFiles(message.query, message.items);
       break;
@@ -570,7 +598,10 @@ function onState(message: Extract<HostMessage, { kind: 'state' }>): void {
   const moved = state.folder !== null && state.folder !== message.folder;
   state.folder = message.folder;
   const ready = message.installed && message.trusted && !!message.folder;
-  if (moved || !ready) closeDialog(false);
+  if (moved || !ready) {
+    closeDialog(false);
+    onSessions([]);
+  }
   if (!ready) {
     state.ready = false;
     resetConversation();
@@ -602,6 +633,7 @@ function onExit(code: number, error: string): void {
   const wasBusy = state.busy;
   tasks.clear();
   drawTasks();
+  transcript.idle();
   state.alive = false;
   state.flaggedEnd = '';
   settle();
@@ -627,7 +659,21 @@ function onSessions(items: Session[]): void {
   const current = items.find((s) => s.id === state.sessionId);
   if (current) state.title = current.title;
   if (panel.kind === 'sessions') panel.update(sessionGroups());
+  drawRecent();
   render();
+}
+
+function drawRecent(): void {
+  const items = sessions.filter((s) => s.id !== state.sessionId).slice(0, 5);
+  const recent = byId('recent');
+  recent.hidden = !items.length;
+  recent.replaceChildren(h('div', { class: 'recent-title' }, 'Recent sessions'), ...items.map((s) => h('button', { class: 'recent', click: () => leave(() => openSession(s)) }, h('span', {}, s.title), h('span', { class: 'muted' }, ago(s.modified)))));
+}
+
+function askTitle(): void {
+  if (!state.sessionId || transcript.rewindable.length !== 1 || Date.now() - state.titleAsked < 3000) return;
+  state.titleAsked = Date.now();
+  post({ kind: 'title', id: state.sessionId });
 }
 
 function setup(message: Extract<HostMessage, { kind: 'state' }>): void {
@@ -693,6 +739,8 @@ function drawUpdate(text: string, action: string, run: () => void, skip = ''): v
 const model = (): Model | undefined => state.models.find((m) => m.value === state.model);
 
 function modelName(): string {
+  const planning = state.mode === 'plan' && state.models.find((m) => m.value !== 'default' && m.resolvedModel === state.planModel);
+  if (planning) return planning.displayName;
   const current = model();
   if (!current) return state.model === 'default' ? 'Default' : state.model;
   return (state.models.find((m) => m.value !== 'default' && m.resolvedModel === current.resolvedModel) ?? current).displayName;
@@ -700,6 +748,7 @@ function modelName(): string {
 
 function setModel(value: string): void {
   state.model = value;
+  state.planModel = '';
   prefer({ model: value === 'default' ? undefined : value });
   if (state.alive) post({ kind: 'setModel', value });
   render();
@@ -957,7 +1006,7 @@ function sessionGroups(): Group[] {
   ];
   return groups.map(([name, match]) => ({
     title: name,
-    items: sessions.filter((s) => match(s.modified)).map((s): Item => ({ label: s.title, current: s.id === state.sessionId, right: ago(s.modified), run: () => s.id !== state.sessionId && leave(() => openSession(s)) })),
+    items: sessions.filter((s) => match(s.modified)).map((s): Item => ({ label: s.title, current: !state.fork && s.id === state.sessionId, right: ago(s.modified), run: () => (state.fork || s.id !== state.sessionId) && leave(() => openSession(s)) })),
   }));
 }
 
@@ -1072,7 +1121,7 @@ function drawCards(): void {
   cards.dataset.id = id;
   const card = isFlagged(request)
     ? flaggedCard(nameOf(request.payload?.originalModel), nameOf(request.payload?.fallbackModel), (choice) => answerFlagged(id, request, choice))
-    : requestCard(id, request, () => {
+    : requestCard(id, request, !!model()?.supportsAutoMode, () => {
         requests.delete(id);
         drawCards();
         render();
@@ -1080,6 +1129,11 @@ function drawCards(): void {
   cards.replaceChildren(card);
   if (!input.value && !dialogName()) card.focus();
   scrollDown();
+}
+
+function interrupt(): void {
+  state.stopping = true;
+  post({ kind: 'interrupt' });
 }
 
 const nearBottom = (): boolean => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
@@ -1164,7 +1218,7 @@ byId('dictate').addEventListener('click', () => {
 });
 pill.addEventListener('click', openModels);
 modeButton.addEventListener('click', openModes);
-send.addEventListener('click', () => (state.busy && !input.value.trim() && !images.length ? post({ kind: 'interrupt' }) : submit()));
+send.addEventListener('click', () => (state.busy && !input.value.trim() && !images.length ? interrupt() : submit()));
 input.addEventListener('input', () => {
   typed();
   render();
@@ -1183,7 +1237,7 @@ input.addEventListener('keydown', (event) => {
   } else if (event.key === 'ArrowUp' && !input.value && cards.firstChild) {
     event.preventDefault();
     cards.querySelector<HTMLElement>('.card')!.focus();
-  } else if (event.key === 'Escape' && state.busy) post({ kind: 'interrupt' });
+  } else if (event.key === 'Escape' && state.busy) interrupt();
 });
 input.addEventListener('focus', () => menu.kind && !menu.typed && menu.close());
 input.addEventListener('paste', (event) => {

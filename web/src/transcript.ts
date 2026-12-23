@@ -3,11 +3,11 @@ import { calm, h, timeText } from './dom.ts';
 import type { CliEvent, Image } from './host.ts';
 import { icon } from './icons.ts';
 import { copyText, openTarget, renderMarkdown } from './markdown.ts';
-import { block, changeCount, diff, hunksOf, resultText, summarize } from './tools.ts';
+import { activity, answersView, block, changeCount, diff, hunksOf, isPlanFile, resultText, summarize } from './tools.ts';
 
-interface ToolRow { el: HTMLElement; head: HTMLButtonElement; count: HTMLElement; detail: HTMLElement; name: string; input: CliEvent; output?: string; result?: CliEvent }
+interface ToolRow { el: HTMLElement; head: HTMLButtonElement; count: HTMLElement; detail: HTMLElement; name: string; input: CliEvent; output?: string; result?: CliEvent; doing?: string }
 export interface Prompt { id: string; text: string; images: Image[]; el: HTMLElement; first: boolean }
-interface TextRow { el: HTMLElement; text: string; id: string; breaks?: boolean }
+interface TextRow { el: HTMLElement; text: string; id: string }
 interface Stream { kind: string; text: string; row?: TextRow; step?: HTMLElement; started: number; tool?: string }
 
 const longestOpenDiff = 60;
@@ -122,11 +122,29 @@ export class Transcript {
   }
 
   handle(event: CliEvent): void {
-    if (event.parent_tool_use_id) return;
+    if (event.parent_tool_use_id) {
+      const used = event.type === 'assistant' && (event.message?.content as CliEvent[] | undefined)?.findLast((part) => part.type === 'tool_use');
+      if (used) this.busyWith(event.parent_tool_use_id, activity(used.name, used.input ?? {}));
+      return;
+    }
     if (event.type === 'stream_event') this.stream(event.event);
     else if (event.type === 'assistant') this.assistant(event);
     else if (event.type === 'user') this.results(event);
     else if (event.type === 'system' && event.subtype === 'compact_boundary') this.compacted();
+  }
+
+  busyWith(tool: string, doing: string): void {
+    const row = this.tools.get(tool);
+    if (!row || (row.doing ?? '') === doing) return;
+    row.doing = doing;
+    this.describe(row);
+  }
+
+  learn(tool: string, input: CliEvent): void {
+    const row = this.tools.get(tool);
+    if (!row) return;
+    row.input = { ...row.input, ...input };
+    this.describe(row);
   }
 
   finish(time = Date.now()): void {
@@ -139,6 +157,18 @@ export class Transcript {
 
   note(text: string, error = false): void {
     this.place(h('div', { class: error ? 'note error' : 'note' }, text));
+  }
+
+  aside(text: string): void {
+    this.place(h('div', { class: 'note aside' }, text));
+  }
+
+  idle(): void {
+    for (const id of this.tools.keys()) this.busyWith(id, '');
+  }
+
+  private interrupted(): void {
+    this.place(h('div', { class: 'note step hollow' }, 'Interrupted'));
   }
 
   asText(): string {
@@ -167,7 +197,7 @@ export class Transcript {
     const parts: CliEvent[] = typeof content === 'string' ? [{ type: 'text', text: content }] : (content ?? []);
     const raw = parts.filter((p) => p.type === 'text').map((p) => p.text as string).join('\n');
     if (interruptions.test(raw)) {
-      this.note('Stopped');
+      this.interrupted();
       return;
     }
     const text = cleanPrompt(raw);
@@ -179,18 +209,19 @@ export class Transcript {
     const content = event.message?.content;
     if (!Array.isArray(content)) return;
     for (const part of content) {
-      if (part.type === 'text' && interruptions.test(part.text)) this.note('Stopped');
+      if (part.type === 'text' && interruptions.test(part.text)) this.interrupted();
       if (part.type !== 'tool_result') continue;
       const row = this.tools.get(part.tool_use_id);
       if (!row) continue;
       row.output = resultText(part.content);
       row.result = event.tool_use_result ?? event.toolUseResult;
+      row.doing = '';
       row.el.classList.remove('running');
       const stopped = part.is_error && refusals.test(row.output);
       row.el.classList.add(stopped ? 'stopped' : part.is_error ? 'failed' : 'done');
       if (!this.loading) row.el.classList.add('landed');
       const changed = part.is_error ? 0 : hunksOf(row.name, row.input, row.result).reduce((sum, hunk) => sum + hunk.lines.length, 0);
-      if (changed && changed <= longestOpenDiff) row.el.classList.add('open');
+      if ((changed && changed <= longestOpenDiff && !isPlanFile(row.input.file_path)) || row.result?.answers) row.el.classList.add('open');
       this.describe(row);
     }
   }
@@ -200,7 +231,7 @@ export class Transcript {
     const id: string = event.uuid ?? event.message?.id ?? '';
     const time = event.timestamp ? Date.parse(event.timestamp) : undefined;
     for (const part of event.message?.content ?? []) {
-      if (part.type === 'text') this.completeText(part.text, id, time, event.message.model === '<synthetic>');
+      if (part.type === 'text') this.completeText(part.text, id, time);
       else if (part.type === 'tool_use') {
         this.tool(part.id, part.name, part.input ?? {});
         const row = this.tools.get(part.id);
@@ -212,7 +243,7 @@ export class Transcript {
     }
   }
 
-  private completeText(text: string, id: string, time?: number, breaks = false): void {
+  private completeText(text: string, id: string, time?: number): void {
     const open = [...this.streams.entries()].find(([, s]) => s.kind === 'text');
     if (open) {
       this.streams.delete(open[0]);
@@ -221,7 +252,6 @@ export class Transcript {
     if (!text.trim()) return;
     const row = open?.[1].row ?? this.textRow();
     row.text = text;
-    row.breaks = breaks;
     row.id = id;
     row.el.dataset.id = id;
     if (time) row.el.dataset.time = String(time);
@@ -318,16 +348,18 @@ export class Transcript {
     const label = summary.path
       ? h('a', { class: 'file', title: summary.path, click: (event) => (event.stopPropagation(), event.preventDefault(), openTarget(summary.path!)) }, summary.text)
       : h('strong', {}, summary.text);
-    row.head.replaceChildren(h('span', { class: 'step-title' }, h('span', { class: 'tool-name' }, summary.name), ' ', label), row.count);
+    row.head.replaceChildren(h('span', { class: 'step-title' }, summary.name && h('span', { class: 'tool-name' }, summary.name), ' ', label), row.count);
     const hunks = hunksOf(row.name, row.input, row.result);
     const parts: (string | Node)[] = [];
-    if (row.el.classList.contains('failed')) parts.push(h('span', { class: 'removed' }, 'Failed'));
+    if (row.doing) parts.push(h('span', { class: 'doing' }, row.doing));
+    else if (row.el.classList.contains('failed')) parts.push(h('span', { class: 'removed' }, 'Failed'));
     else if (row.el.classList.contains('stopped')) parts.push('Stopped');
     else if (hunks.length) {
       const { added, removed } = changeCount(hunks);
       if (added) parts.push(h('span', { class: 'added' }, `+${added}`));
       if (removed) parts.push(h('span', { class: 'removed' }, `−${removed}`));
-    } else if (row.output !== undefined) {
+    } else if (row.output !== undefined && summary.done) parts.push(summary.done);
+    else if (row.output !== undefined) {
       const lines = row.output ? row.output.replace(/\n$/, '').split('\n').length : 0;
       parts.push(lines === 1 ? '1 line' : `${lines} lines`);
     }
@@ -336,6 +368,7 @@ export class Transcript {
   }
 
   private fill(row: ToolRow): void {
+    if (row.result?.answers) return row.detail.replaceChildren(answersView(row.input, row.result.answers));
     const hunks = hunksOf(row.name, row.input, row.result);
     const command = typeof row.input.command === 'string' ? row.input.command : '';
     const failed = row.el.classList.contains('failed');
@@ -351,8 +384,8 @@ export class Transcript {
       this.turn = h('section', { class: 'turn' }, this.body);
       this.el.append(this.turn);
     }
-    if (this.lastText) this.lastText.el.classList.add('step');
-    this.lastText = null;
+    if (this.lastText && !el.classList.contains('note')) this.lastText.el.classList.add('step');
+    if (!el.classList.contains('aside')) this.lastText = null;
     if (!this.loading) el.classList.add('enter');
     this.body.append(el);
   }
@@ -386,7 +419,7 @@ function markLong(bubble: HTMLElement): void {
 
 function draw(row: TextRow, later = false): void {
   row.el.dataset.source = row.text;
-  row.el.replaceChildren(renderMarkdown(row.text, later, row.breaks));
+  row.el.replaceChildren(renderMarkdown(row.text, later));
 }
 
 export function picture(image: Image): HTMLImageElement {

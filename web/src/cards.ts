@@ -2,7 +2,7 @@ import { h, type Child } from './dom.ts';
 import { post, type CliEvent } from './host.ts';
 import { icon } from './icons.ts';
 import { renderMarkdown } from './markdown.ts';
-import { block, diff, hunksOf, summarize } from './tools.ts';
+import { block, changeCount, diff, hunksOf, summarize } from './tools.ts';
 
 export interface Choice { label: string; run: () => void }
 
@@ -13,14 +13,17 @@ const places: Record<string, string> = {
   projectSettings: 'in this project, for the whole team',
   userSettings: 'in every project',
 };
+const rulePlaces: Record<string, string> = { ...places, localSettings: 'for this project (just you)', projectSettings: 'for this project (the whole team)', userSettings: 'for every project' };
+
+const ruleText = (rule: CliEvent): string => (!rule.ruleContent ? rule.toolName : rule.toolName === 'Bash' || rule.toolName === 'PowerShell' ? rule.ruleContent : `${rule.toolName}(${rule.ruleContent})`);
 
 export function alwaysLabel(suggestions: CliEvent[] | undefined): string | null {
   if (!suggestions?.length) return null;
   const labels = suggestions.map((s) => {
     const place = places[s.destination];
     if (!place) return null;
-    if (s.type === 'setMode') return s.mode === 'acceptEdits' ? `allow all edits ${place}` : `switch to ${s.mode} mode ${place}`;
-    if (s.type === 'addRules' && s.behavior === 'allow') return `don't ask again for ${s.rules.map((r: CliEvent) => (r.ruleContent ? `${r.toolName}(${r.ruleContent})` : r.toolName)).join(', ')} ${place}`;
+    if (s.type === 'setMode') return s.mode === 'acceptEdits' ? `allow all edits and deletes ${place}` : `switch to ${s.mode} mode ${place}`;
+    if (s.type === 'addRules' && s.behavior === 'allow') return `allow ${s.rules.map(ruleText).join(', ')} ${rulePlaces[s.destination]}`;
     if (s.type === 'addDirectories') return `allow access to ${s.directories.join(', ')} ${place}`;
     return null;
   });
@@ -41,13 +44,13 @@ export function flaggedCard(from: string, to: string, choose: (choice?: 'retry_f
   );
 }
 
-export function requestCard(id: string, request: CliEvent, done: () => void): HTMLElement {
+export function requestCard(id: string, request: CliEvent, auto: boolean, done: () => void): HTMLElement {
   const answer = (allow: boolean, extra: { always?: boolean; mode?: string; message?: string; answers?: Record<string, string> } = {}): void => {
     post({ kind: 'answer', id, allow, ...extra });
     done();
   };
   if (request.tool_name === 'AskUserQuestion' && request.input?.questions?.length && Array.isArray(request.input.questions)) return questionCard(request.input.questions, answer);
-  if (request.tool_name === 'ExitPlanMode') return planCard(request.input ?? {}, answer);
+  if (request.tool_name === 'ExitPlanMode') return planCard(request.input ?? {}, auto, answer);
   return permissionCard(request, answer);
 }
 
@@ -59,7 +62,9 @@ function permissionCard(request: CliEvent, answer: Answer): HTMLElement {
   const hunks = hunksOf(request.tool_name, input);
   const shell = request.tool_name === 'Bash' || request.tool_name === 'PowerShell';
   const what = summary.text && h('code', {}, summary.text);
-  const title: Child[] = shell ? [`Allow this ${summary.name} command?`] : hunks.length ? [`Allow ${summary.name === 'Write' ? 'write' : 'edit'} to `, what, '?'] : [`Allow ${summary.name} `, what, '?'];
+  const { added, removed } = changeCount(hunks);
+  const changed = h('span', { class: 'card-count' }, added > 0 && h('span', { class: 'added' }, `+${added}`), removed > 0 && h('span', { class: 'removed' }, `−${removed}`));
+  const title: Child[] = shell ? [`Allow this ${summary.name === 'Bash' ? 'bash' : summary.name} command?`] : hunks.length ? [summary.name === 'Write' ? 'Write ' : 'Make this edit to ', what, '? ', changed] : [`Allow ${summary.name} `, what, '?'];
   const folder = summary.path?.replace(/[\\/]?[^\\/]*$/, '');
   const always = alwaysLabel(request.permission_suggestions);
   return choiceCard(
@@ -75,13 +80,13 @@ function permissionCard(request: CliEvent, answer: Answer): HTMLElement {
   );
 }
 
-function planCard(input: CliEvent, answer: Answer): HTMLElement {
+function planCard(input: CliEvent, auto: boolean, answer: Answer): HTMLElement {
   return choiceCard(
     'Accept this plan?',
     [h('div', { class: 'md plan-text' }, renderMarkdown(String(input.plan ?? '')))],
     [
-      { label: 'Yes, and accept edits automatically', run: () => answer(true, { mode: 'acceptEdits' }) },
-      { label: 'Yes, and ask before each edit', run: () => answer(true, { mode: 'default' }) },
+      auto ? { label: 'Yes, and use auto mode', run: () => answer(true, { mode: 'auto' }) } : { label: 'Yes, and accept edits automatically', run: () => answer(true, { mode: 'acceptEdits' }) },
+      { label: 'Yes, and manually approve edits', run: () => answer(true, { mode: 'default' }) },
       { label: 'No, keep planning', run: () => answer(false) },
     ],
     (message) => answer(false, { message }),
@@ -138,58 +143,110 @@ export function choiceCard(title: string | Child[], details: Child[], choices: C
 
 function questionCard(questions: CliEvent[], answer: Answer): HTMLElement {
   const answers: Record<string, string> = {};
-  const missing = (): number => questions.findIndex((q) => !answers[q.question]);
+  const answered = (): number => questions.filter((q) => answers[q.question]).length;
+  const skip = (): void => answer(false, { message: 'The user skipped the question.' });
   let current = 0;
-  const submit = h('button', { class: 'primary', click: () => (missing() < 0 ? answer(true, { answers }) : show((current + 1) % questions.length)) });
-  const tabs = questions.map((_, index) => h('button', { class: 'tab', role: 'tab', click: () => show(index) }));
+  const count = h('span', { class: 'question-count' });
+  const text = h('span', {});
+  const next = (): void => {
+    if (answered() === questions.length) answer(true, { answers });
+    else show(questions.findIndex((q, i) => i > current && !answers[q.question]) + 1 || questions.findIndex((q) => !answers[q.question]) + 1);
+  };
+  const submit = h('button', { class: 'choice first question-submit', click: next }, text, count);
+  const hint = h('div', { class: 'question-hint' });
+  const tabs = questions.map((_, index) => h('button', { class: 'tab', role: 'tab', click: () => show(index + 1) }));
   const refresh = (): void => {
-    submit.textContent = missing() < 0 || questions.length === 1 ? 'Submit' : 'Next';
-    submit.disabled = !answers[questions[current]!.question] && missing() >= 0;
+    const done = answered() === questions.length;
+    const last = questions.every((q, i) => i === current || answers[q.question]);
+    text.textContent = done || last ? (questions.length > 1 ? 'Submit answers' : 'Submit answer') : 'Next question';
+    submit.disabled = !done && (!answers[questions[current]!.question] || last);
+    count.textContent = !done && answered() ? `${answered()} of ${questions.length} answered` : '';
+    hint.textContent = done ? 'Enter to submit · Esc to cancel' : 'Esc to cancel';
     tabs.forEach((tab, index) => {
       const question = questions[index]!;
       tab.classList.toggle('current', index === current);
       tab.setAttribute('aria-selected', String(index === current));
-      tab.replaceChildren(question.header || `Question ${index + 1}`, ...(answers[question.question] ? [icon('check', 12)] : []));
+      tab.replaceChildren(answers[question.question] ? icon('check', 12) : h('i', { class: 'open-dot' }), question.header || `Question ${index + 1}`);
     });
   };
-  const show = (index: number): void => {
-    current = index;
-    sections.forEach((section, i) => (section.hidden = i !== index));
+  const show = (position: number): void => {
+    current = position - 1;
+    sections.forEach((section, i) => (section.hidden = i !== current));
     refresh();
-    const section = sections[index]!;
-    const other = section.querySelector<HTMLInputElement>('.card-reply');
-    (section.querySelector<HTMLInputElement>('input:checked') ?? (other?.value ? other : section.querySelector('input')))?.focus();
+    (sections[current]!.querySelector<HTMLInputElement>('input:checked') ?? sections[current]!.querySelector('input'))?.focus();
   };
   const sections = questions.map((question, index) => {
     const group = h('div', { class: 'question', role: 'group', label: question.question }, h('div', { class: 'card-title' }, question.question));
-    const other = h('input', { class: 'card-reply', label: 'Other answer' });
-    other.placeholder = 'Other';
-    const boxes = (question.options as CliEvent[]).map((option) => {
+    const typed = h('input', { class: 'card-reply', label: 'Other answer' });
+    typed.placeholder = 'Type your answer';
+    typed.hidden = true;
+    const boxes = [...(question.options as CliEvent[]), { label: 'Other' }].map((option, i) => {
       const box = h('input');
       box.type = question.multiSelect ? 'checkbox' : 'radio';
       box.name = `question-${index}`;
-      box.value = option.label;
-      group.append(h('label', { class: 'option' }, box, h('span', {}, h('span', { class: 'option-label' }, option.label), option.description && h('span', { class: 'muted' }, option.description))));
+      group.append(h('label', { class: 'option' }, h('kbd', {}, String(i + 1)), box, h('span', {}, h('span', { class: 'option-label' }, option.label), option.description && h('span', { class: 'muted' }, option.description))));
       return box;
     });
+    const other = boxes.at(-1)!;
     const update = (): void => {
-      const chosen = boxes.filter((b) => b.checked).map((b) => b.value);
-      const typed = other.value.trim();
-      answers[question.question] = [...(typed && !question.multiSelect ? [] : chosen), ...(typed ? [typed] : [])].join(', ');
+      typed.hidden = !other.checked;
+      answers[question.question] = boxes
+        .flatMap((box, i) => (!box.checked ? [] : box === other ? [typed.value.trim()] : [question.options[i].label as string]))
+        .filter(Boolean)
+        .join(', ');
       refresh();
     };
-    boxes.forEach((box) => box.addEventListener('change', () => (question.multiSelect || (other.value = ''), update())));
-    other.addEventListener('input', update);
-    group.append(other);
-    return group;
+    boxes.forEach((box) =>
+      box.addEventListener('change', () => {
+        update();
+        if (box === other && box.checked) typed.focus();
+      }),
+    );
+    boxes.forEach((box) => box.addEventListener('click', (event) => event.detail && picked(box)));
+    const picked = (box: HTMLInputElement): void => {
+      if (!question.multiSelect && box !== other && answered() < questions.length) next();
+    };
+    typed.addEventListener('input', update);
+    group.append(typed);
+    return Object.assign(group, {
+      pick: (number: number): void => {
+        const box = boxes[number - 1];
+        if (!box) return;
+        box.focus();
+        box.click();
+        picked(box);
+      },
+    });
   });
   sections.forEach((section, i) => (section.hidden = i > 0));
   refresh();
-  const card = h('div', { class: 'card', role: 'alertdialog', label: 'Question' }, questions.length > 1 && h('div', { class: 'tabs', role: 'tablist' }, ...tabs), h('div', { class: 'card-body' }, ...sections), h('div', { class: 'card-buttons' }, h('button', { class: 'secondary', click: () => answer(false, { message: 'The user skipped the question.' }) }, 'Skip'), submit));
+  const fold = h('button', { class: 'ghost fold', label: 'Collapse', title: 'Collapse', click: () => fold.setAttribute('aria-expanded', String(!card.classList.toggle('folded'))) }, icon('down'));
+  fold.ariaExpanded = 'true';
+  const card = h(
+    'div',
+    { class: 'card question-card', role: 'alertdialog', label: 'Question' },
+    questions.length > 1 && h('div', { class: 'tabs', role: 'tablist' }, ...tabs),
+    fold,
+    h('button', { class: 'ghost fold cancel', label: 'Cancel', title: 'Cancel', click: skip }, icon('close', 14)),
+    h('div', { class: 'card-body' }, ...sections),
+    h('div', { class: 'card-choices' }, submit),
+    hint,
+  );
   card.tabIndex = -1;
+  const shown = performance.now();
   card.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') answer(false, { message: 'The user skipped the question.' });
-    if (event.key === 'Enter' && !event.isComposing && !submit.disabled && event.target instanceof HTMLInputElement) submit.click();
+    const typing = event.target instanceof HTMLInputElement && event.target.classList.contains('card-reply');
+    if (!typing && (event.repeat || performance.now() - shown < settle)) return event.preventDefault();
+    if (card.classList.contains('folded')) return;
+    if (event.key === 'Escape') skip();
+    else if (event.key === 'Enter' && !event.isComposing && !submit.disabled && event.target instanceof HTMLInputElement) {
+      event.preventDefault();
+      next();
+    }
+    else if (!typing && !event.ctrlKey && !event.altKey && /^[1-9]$/.test(event.key)) {
+      event.preventDefault();
+      sections[current]!.pick(Number(event.key));
+    }
   });
   return card;
 }

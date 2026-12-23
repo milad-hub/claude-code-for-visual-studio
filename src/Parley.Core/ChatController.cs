@@ -76,7 +76,7 @@ namespace Parley.Core
                         FailStart("That message was not found in the session, so the conversation was not rewound.");
                         return true;
                     }
-                    Start(new StartOptions { ResumeAt = resumeAt, ResumeId = resume, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode"), Browser = Flag(command, "browser") == true }, Flag(command, "switchOnFlag"));
+                    Start(new StartOptions { ResumeAt = resumeAt, ResumeId = resume, Fork = Flag(command, "fork") == true, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode"), Browser = Flag(command, "browser") == true }, Flag(command, "switchOnFlag"));
                     return true;
                 case "send":
                     process?.Send(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id")));
@@ -95,11 +95,9 @@ namespace Parley.Core
                 case "setModel":
                     var model = Text(command, "value");
                     Ask("setModel", id => ClaudeProtocol.SetModel(id, model == "default" ? null : model));
-                    Ask("settings", ClaudeProtocol.Settings);
                     return true;
                 case "setEffort":
                     Ask("setEffort", id => ClaudeProtocol.SetEffort(id, Text(command, "value") ?? ""));
-                    Ask("settings", ClaudeProtocol.Settings);
                     return true;
                 case "setMode":
                     Ask("setMode", id => ClaudeProtocol.SetMode(id, Text(command, "value") ?? ""));
@@ -109,7 +107,6 @@ namespace Parley.Core
                     return true;
                 case "setSwitchOnFlag":
                     Ask("setSwitchOnFlag", id => ClaudeProtocol.SetSwitchOnFlag(id, Flag(command, "on") == true));
-                    Ask("settings", ClaudeProtocol.Settings);
                     return true;
                 case "settings":
                     Ask("settings", ClaudeProtocol.Settings);
@@ -135,7 +132,6 @@ namespace Parley.Core
                 case "setOutputStyle":
                     var style = Text(command, "value") ?? "";
                     Ask("setOutputStyle", id => ClaudeProtocol.SetOutputStyle(id, style));
-                    Ask("settings", ClaudeProtocol.Settings);
                     return true;
                 case "plugins":
                     Plugins();
@@ -219,6 +215,10 @@ namespace Parley.Core
                     return true;
                 case "listSessions":
                     Background(folder => new JsonObject { ["kind"] = "sessions", ["items"] = new JsonArray(store.List(folder).Select(Item).ToArray<JsonNode?>()) }.ToJsonString());
+                    return true;
+                case "title":
+                    var titled = Text(command, "id") ?? "";
+                    Background(folder => store.Title(folder, titled) is { } name ? new JsonObject { ["kind"] = "title", ["id"] = titled, ["title"] = name }.ToJsonString() : null);
                     return true;
                 case "history":
                     var session = Text(command, "id") ?? "";

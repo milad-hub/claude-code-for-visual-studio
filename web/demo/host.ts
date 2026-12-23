@@ -65,6 +65,9 @@ var total = (price - discount) * (1 + taxRate);
 \`\`\`
 `;
 
+const options = (...labels: string[]): CliEvent[] => labels.map((label) => ({ label, description: `Use ${label.toLowerCase()}` }));
+const questions = { questions: [{ header: 'Storage', question: 'Where should orders be saved?', options: options('Database', 'File') }, { header: 'Tests', question: 'Which tests should I add?', multiSelect: true, options: options('Unit', 'Integration') }] };
+
 let run = 0;
 let busy = 0;
 let switchOnFlag = false;
@@ -148,8 +151,14 @@ function handle(command: Command): void {
       if (flagged) pause();
       else if (command.text.startsWith('ask')) {
         busy = 1;
-        const options = (...labels: string[]) => labels.map((label) => ({ label, description: `Use ${label.toLowerCase()}` }));
-        cli({ type: 'control_request', request_id: 'q1', request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions: [{ header: 'Storage', question: 'Where should orders be saved?', options: options('Database', 'File') }, { header: 'Tests', question: 'Which tests should I add?', multiSelect: true, options: options('Unit', 'Integration') }] } } });
+        tool('t9', 'AskUserQuestion', questions);
+        cli({ type: 'control_request', request_id: 'q1', request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', tool_use_id: 't9', input: questions } });
+      } else if (command.text.startsWith('plan')) {
+        busy = 1;
+        tool('t7', 'EnterPlanMode', {});
+        output('t7', 'Entered plan mode');
+        tool('t8', 'ExitPlanMode', {});
+        cli({ type: 'control_request', request_id: 'q2', request: { subtype: 'can_use_tool', tool_name: 'ExitPlanMode', tool_use_id: 't8', input: { plan: '# Add tax once\n\n1. Fix the total\n2. Add a test' } } });
       } else work();
       break;
     case 'answer':
@@ -159,7 +168,9 @@ function handle(command: Command): void {
         else cli({ type: 'result', subtype: 'success', terminal_reason: 'completed' });
         break;
       }
-      if (command.allow) output('t2', 'Updated', { structuredPatch: [{ oldStart: 11, newStart: 11, lines: [' {', '-    var total = price * (1 + taxRate) - discount;', '-    return total * (1 + taxRate);', '+    return (price - discount) * (1 + taxRate);', ' }'] }] });
+      if (command.id === 'q1') output('t9', command.allow ? 'Answered' : 'Skipped', { ...questions, answers: command.answers });
+      else if (command.id === 'q2') output('t8', 'Approved');
+      else if (command.allow) output('t2', 'Updated', { structuredPatch: [{ oldStart: 11, newStart: 11, lines: [' {', '-    var total = price * (1 + taxRate) - discount;', '-    return total * (1 + taxRate);', '+    return (price - discount) * (1 + taxRate);', ' }'] }] });
       finish();
       break;
     case 'interrupt':
@@ -272,6 +283,12 @@ function handle(command: Command): void {
       break;
     case 'listSessions':
       emit({ kind: 'sessions', items: [{ id: session, title: 'Fix the order total', modified: Date.now() - 120_000 }, { id: '4f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f', title: 'Add a checkout page', modified: Date.now() - 90_000_000 }] });
+      break;
+    case 'title':
+      emit({ kind: 'title', id: command.id, title: 'Fix the order total' });
+      break;
+    case 'setModel':
+      reply('setModel-1', {});
       break;
     case 'history':
       emit({ kind: 'history', id: command.id, records: [{ type: 'user', message: { content: 'Fix the order total' } }, { type: 'assistant', uuid: 'h1', timestamp: new Date().toISOString(), message: { content: [{ type: 'text', text: answer }] } }] });

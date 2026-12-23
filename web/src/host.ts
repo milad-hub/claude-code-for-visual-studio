@@ -1,6 +1,6 @@
 export interface Image { mediaType: string; data: string }
 export interface Session { id: string; title: string; modified: number }
-export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; rewindTo?: string; browser?: boolean }
+export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; rewindTo?: string; fork?: boolean; browser?: boolean }
 
 export type PluginAction = 'enable' | 'disable' | 'install' | 'uninstall' | 'update' | 'addMarket' | 'removeMarket' | 'refreshMarket';
 
@@ -25,7 +25,7 @@ export type Command =
   | { kind: 'openClaudeFile'; which: 'user' | 'project' | 'settings' }
   | { kind: 'openFolder'; path: string }
   | ({ kind: 'start' } & StartOptions)
-  | { kind: 'history'; id: string }
+  | { kind: 'history' | 'title'; id: string }
   | { kind: 'send'; id: string; text: string; images: Image[] }
   | { kind: 'answer'; id: string; allow: boolean; choice?: string; always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
   | { kind: 'setModel' | 'setEffort' | 'setMode'; value: string }
@@ -48,6 +48,7 @@ export type HostMessage =
   | { kind: 'started'; run: number }
   | { kind: 'history'; id: string; records: CliEvent[]; partial?: boolean }
   | { kind: 'sessions'; items: Session[] }
+  | { kind: 'title'; id: string; title: string }
   | { kind: 'files'; query: string; items: string[] }
   | { kind: 'plugins'; items: CliEvent[]; markets: CliEvent[] }
   | { kind: 'pluginResults'; query: string; total: number; items: CliEvent[] }

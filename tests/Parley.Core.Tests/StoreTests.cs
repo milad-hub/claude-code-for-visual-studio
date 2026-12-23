@@ -25,6 +25,9 @@ public sealed class StoreTests : IDisposable
         File.WriteAllText(Path.Combine(project, "notes.jsonl"), "{\"type\":\"ai-title\",\"aiTitle\":\"x\"}");
         File.SetLastWriteTimeUtc(Path.Combine(project, older + ".jsonl"), DateTime.UtcNow.AddDays(-1));
         Assert.Equal(new[] { "Mine", "fix it" }, new SessionStore(root).List(@"C:\work\app\").Select(s => s.Title));
+        Assert.Equal("Mine", new SessionStore(root).Title(@"C:\work\app", Id));
+        Assert.Null(new SessionStore(root).Title(@"C:\work\app", "22222222-2222-2222-2222-222222222222"));
+        Assert.Null(new SessionStore(root).Title(@"C:\work\app", "../notes"));
     }
 
     [Fact]
