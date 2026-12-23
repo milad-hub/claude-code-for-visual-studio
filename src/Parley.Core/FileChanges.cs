@@ -34,7 +34,7 @@ namespace Parley.Core
 
         public static FileChange? Proposed(string tool, JsonObject input)
         {
-            var path = LocalPath(Text(input["file_path"]));
+            var path = ProjectFiles.OnDrive(Text(input["file_path"]));
             if (path == null) return null;
             var current = Read(path);
             if (current == null && File.Exists(path)) return null;
@@ -51,7 +51,7 @@ namespace Parley.Core
             foreach (var line in edits)
             {
                 if (!(line["toolUseResult"] is JsonObject result)) continue;
-                var path = LocalPath(Text(result["filePath"]));
+                var path = ProjectFiles.OnDrive(Text(result["filePath"]));
                 var original = Text(result["originalFile"]) ?? (Text(result["type"]) == "create" ? "" : null);
                 if (path == null || PlanFile.IsMatch(path)) continue;
                 if (!found.TryGetValue(path, out var change))
@@ -104,19 +104,6 @@ namespace Parley.Core
             }
             var content = Text(result["type"]) == "create" ? Lines(Text(result["content"]) ?? "").TrimEnd('\n') : "";
             return (content.Length == 0 ? 0 : content.Split('\n').Length, 0);
-        }
-
-        private static string? LocalPath(string? path)
-        {
-            try
-            {
-                var local = path?.Replace('/', '\\');
-                return local == null || local.StartsWith(@"\\", StringComparison.Ordinal) || !Path.IsPathRooted(local) ? null : Path.GetFullPath(local);
-            }
-            catch (Exception error) when (error is ArgumentException || error is NotSupportedException || error is PathTooLongException)
-            {
-                return null;
-            }
         }
 
         private static string? Read(string path)

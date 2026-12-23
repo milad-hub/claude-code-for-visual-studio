@@ -41,6 +41,31 @@ public sealed class ChangesTests : IDisposable
         Assert.Null(FileChanges.Proposed("Bash", Input(new { file_path = Save("b.txt", ""), command = "x" })));
     }
 
+    [Theory]
+    [InlineData(@"\\server\share\a.txt")]
+    [InlineData("//server/share/a.txt")]
+    [InlineData(@"\??\UNC\server\share\a.txt")]
+    [InlineData("/??/UNC/server/share/a.txt")]
+    [InlineData(@"\\?\UNC\server\share\a.txt")]
+    [InlineData(@"\\.\C:\a.txt")]
+    [InlineData(@"\a.txt")]
+    [InlineData("C:a.txt")]
+    [InlineData("a.txt")]
+    public void NeverReadsPathsWithoutADrive(string path)
+    {
+        Assert.Null(ProjectFiles.OnDrive(path));
+        Assert.Null(FileChanges.Proposed("Write", Input(new { file_path = path, content = "hi" })));
+        Assert.Null(ProjectFiles.Resolve(null, path));
+    }
+
+    [Fact]
+    public void ResolvesDriveAndProjectPaths()
+    {
+        var file = Save("a.txt", "");
+        Assert.Equal(file, ProjectFiles.Resolve(null, file.Replace('\\', '/')));
+        Assert.Equal(file, ProjectFiles.Resolve(root, "a.txt"));
+    }
+
     [Fact]
     public void ReviewsEachFileAgainstItsFirstVersion()
     {

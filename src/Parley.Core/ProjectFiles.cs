@@ -27,13 +27,30 @@ namespace Parley.Core
                 .ToList();
         }
 
+        public static string? OnDrive(string? path)
+        {
+            try
+            {
+                var local = path?.Replace('/', '\\');
+                if (local == null || !HasDrive(local)) return null;
+                var full = Path.GetFullPath(local);
+                return HasDrive(full) ? full : null;
+            }
+            catch (Exception error) when (error is ArgumentException || error is NotSupportedException || error is PathTooLongException)
+            {
+                return null;
+            }
+        }
+
+        private static bool HasDrive(string path) =>
+            path.Length > 2 && ((path[0] | 32) >= 'a' && (path[0] | 32) <= 'z') && path[1] == ':' && path[2] == '\\';
+
         public static string? Resolve(string? root, string path)
         {
             try
             {
                 var local = path.Replace('/', '\\');
-                if (local.StartsWith(@"\\", StringComparison.Ordinal)) return null;
-                var full = Path.IsPathRooted(local) ? Path.GetFullPath(local) : root == null ? null : Path.GetFullPath(Path.Combine(root, local));
+                var full = Path.IsPathRooted(local) ? OnDrive(local) : root == null ? null : Path.GetFullPath(Path.Combine(root, local));
                 return full != null && File.Exists(full) ? full : null;
             }
             catch (Exception error) when (error is ArgumentException || error is NotSupportedException || error is PathTooLongException)
