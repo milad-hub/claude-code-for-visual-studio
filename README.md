@@ -1,8 +1,8 @@
-# Parley
+# Claude Code (Unofficial)
 
-> **Parley is not the official Claude Code extension.** It is an independent project, not made, endorsed or supported by Anthropic. “Claude” and “Claude Code”, their logos and the Claude Code character belong to Anthropic; Parley shows them because the chat you use here is Claude Code itself.
+> **This is not the official Claude Code extension.** It is an independent project, not made, endorsed or supported by Anthropic. “Claude” and “Claude Code”, their logos and the Claude Code character belong to Anthropic; this extension shows them because the chat you use here is Claude Code itself.
 
-AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual Studio, using the `claude` command line tool you already have installed and signed in to.
+The Claude Code chat panel, inside Visual Studio. It uses the `claude` command line tool you already have installed and signed in to.
 
 **Status: prototype.** Not published.
 
@@ -40,14 +40,14 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - Manage sessions in the session list:
   - Right-click a session (or select it and press Shift+F10; F2 renames) to open, resume in a terminal, pin, lock, hide, rename, copy its ID or resume command, show its file, export, archive or delete it
   - Icons beside the search: archived sessions, hidden sessions, import, refresh, delete unlocked sessions older than a chosen age, delete all unlocked sessions
-  - The bulk deletes keep locked, pinned and hidden sessions, the open one and those used in the last 10 minutes. A session that is open in any Parley chat, or changed since the list was loaded, is never deleted
-  - The archive is `~/.claude/agent-session-archive`, the same folder the Agent Session extension for VS Code uses. Import and export never replace a file. Pins, locks and hidden sessions are kept by Parley only
-- Switch models when a message is flagged. When off, the chat pauses and asks. The choice is kept by Parley; your `claude` settings file is not changed
+  - The bulk deletes keep locked, pinned and hidden sessions, the open one and those used in the last 10 minutes. A session that is open in any chat of this extension, or changed since the list was loaded, is never deleted
+  - The archive is `~/.claude/agent-session-archive`, the same folder the Agent Session extension for VS Code uses. Import and export never replace a file. Pins, locks and hidden sessions are kept by this extension only
+- Switch models when a message is flagged. When off, the chat pauses and asks. The choice is kept by the extension; your `claude` settings file is not changed
 - Command menu groups like the VS Code panel:
   - Customize: MCP servers (add, remove, sign in, reconnect, turn off for this project), plugins (search, install, update, configure, turn on or off and uninstall, plus Built-in and Marketplaces tabs, all through `claude plugin`), slash commands (On, Name only, User only or Off, saved as `skillOverrides` in `.claude/settings.local.json`), hooks (add, edit and remove in user, project or local settings; others are read only), instructions (opens or creates `CLAUDE.md`), memory with the auto-memory switch (user settings), output style (saved for this project; Build a custom style writes the Markdown file and restarts the session to load it), permission rules (add and remove in user, project or local settings), sandbox, and Open Claude in Terminal (Windows Terminal, else `cmd`)
-  - Parley never rewrites a settings file it cannot read, such as one with comments, or one that is a link
+  - The extension never rewrites a settings file it cannot read, such as one with comments, or one that is a link
   - New MCP servers go to `claude mcp add-json` through standard input, so keys do not appear in the command line. A removed server stays in sessions that are already open
-  - Settings: `~/.claude/settings.json`, Focus view (hides tool steps), Claude in Chrome with an Enabled by default switch for Parley sessions only (`claude` has no supported way to change its own `claudeInChromeDefaultEnabled` from outside a terminal)
+  - Settings: `~/.claude/settings.json`, Focus view (hides tool steps), Claude in Chrome with an Enabled by default switch for sessions of this extension only (`claude` has no supported way to change its own `claudeInChromeDefaultEnabled` from outside a terminal)
   - Account: account, usage limits and what is using them (day or week, with a Fix button that drafts the suggested message), Switch account and Sign out (both run `claude auth` in a terminal; Sign out asks first)
   - Support: status, help docs and the CLI version
   - Typing `/usage`, `/mcp`, `/plugins`, `/skills`, `/hooks`, `/memory`, `/permissions`, `/sandbox`, `/chrome`, `/status`, `/output-style`, `/context`, `/login` or `/logout` opens the same card instead of sending the command
@@ -64,6 +64,8 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 
 ## Code map
 
+`Parley` is the working name in folders, code, the extension ID and saved data. Keep it there: a changed ID installs as a second extension.
+
 | Folder | Content |
 |---|---|
 | `src/Parley.Core` | CLI process, protocol, sessions, folder trust. No Visual Studio dependency |
@@ -73,9 +75,9 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 
 Each chat keeps one `claude -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio` process. The host passes its JSON lines to the page. The page sends back a fixed set of commands, which the host validates. Permission answers always use the request the CLI sent, never input from the page.
 
-Parley reads sessions from `~/.claude/projects`. The CLI writes them; Parley changes them only when you rename, archive, import or delete one. It keeps trusted folders, web view data and the last update check in `%LOCALAPPDATA%\Parley`.
+The extension reads sessions from `~/.claude/projects`. The CLI writes them; the extension changes them only when you rename, archive, import or delete one. It keeps trusted folders, web view data and the last update check in `%LOCALAPPDATA%\Parley`.
 
-The update check is the only request Parley itself makes to the internet. At most once a day it reads the public version list of `@anthropic-ai/claude-code` from `registry.npmjs.org` and sends nothing about you or the project. It follows `autoUpdatesChannel` in your user settings and does not run when `DISABLE_UPDATES` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set.
+The update check is the only request the extension itself makes to the internet. At most once a day it reads the public version list of `@anthropic-ai/claude-code` from `registry.npmjs.org` and sends nothing about you or the project. It follows `autoUpdatesChannel` in your user settings and does not run when `DISABLE_UPDATES` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set.
 
 ## Build
 
@@ -93,6 +95,7 @@ To test apart from your normal profile, install with `VSIXInstaller.exe /rootSuf
 
 ## Before publishing
 
-- Change `TabTitle` in `src/Parley.VisualStudio/ChatWindow.cs`. It says "Claude Code", which Anthropic does not allow as a product or feature name.
+- Clear the name with Anthropic or change it. The store name "Claude Code (Unofficial)" and the tab title (`TabTitle` in `src/Parley.VisualStudio/ChatWindow.cs`) use "Claude Code", which Anthropic does not allow as a product or feature name.
+- Replace the Claude logo and character, or get permission for them.
 - The layout, sizes and mode colours follow the Claude Code panel in VS Code closely. Anthropic does not want other products to look like Claude Code, so restyle it or get permission first.
 - Ask Anthropic whether its Commercial Terms cover an extension that runs each person's own installed CLI.

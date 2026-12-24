@@ -15,8 +15,8 @@
         <CommandFlag>IconIsMoniker</CommandFlag>
         <Strings>
           <ButtonText>Claude Code</ButtonText>
-          <CommandName>Parley.Open</CommandName>
-          <LocCanonicalName>Parley.Open</LocCanonicalName>
+          <CommandName>ClaudeCode.Open</CommandName>
+          <LocCanonicalName>ClaudeCode.Open</LocCanonicalName>
         </Strings>
       </Button>
       <Button guid="guidCommands" id="NewChat" priority="0x0101" type="Button">
@@ -25,8 +25,8 @@
         <CommandFlag>IconIsMoniker</CommandFlag>
         <Strings>
           <ButtonText>New Claude Code Chat</ButtonText>
-          <CommandName>Parley.NewChat</CommandName>
-          <LocCanonicalName>Parley.NewChat</LocCanonicalName>
+          <CommandName>ClaudeCode.NewChat</CommandName>
+          <LocCanonicalName>ClaudeCode.NewChat</LocCanonicalName>
         </Strings>
       </Button>
     </Buttons>
