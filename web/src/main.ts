@@ -1207,7 +1207,7 @@ function setStyle(name: string): void {
 }
 function drawUsage(): void {
   const usage = info.usage;
-  drawUsageBar(usageBar, usage && !usage.error && usage.rate_limits_available !== false ? usageLimits(usage) : [], String(info.account?.subscriptionType ?? 'Claude'), usageAt);
+  drawUsageBar(usageBar, usage && !usage.error && usage.rate_limits_available !== false ? usageLimits(usage) : [], info.account ?? null, usageAt);
 }
 usageBar.addEventListener('click', () => openPanel('account'));
 for (const type of ['pointerenter', 'focus']) usageBar.addEventListener(type, drawUsage);

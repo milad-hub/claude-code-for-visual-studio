@@ -32,7 +32,7 @@ function describe(limit: CliEvent, now: number): string {
   return `${text}, ${gone}% of the window gone: ${pace}`;
 }
 
-export function drawUsageBar(button: HTMLElement, limits: CliEvent[], plan: string, at: number): void {
+export function drawUsageBar(button: HTMLElement, limits: CliEvent[], account: CliEvent | null, at: number): void {
   const now = Date.now();
   const current = limits.filter((limit) => !(Date.parse(limit.resets_at) <= now));
   const fullest = current.toSorted((a, b) => b.percent - a.percent)[0];
@@ -46,6 +46,6 @@ export function drawUsageBar(button: HTMLElement, limits: CliEvent[], plan: stri
     button.replaceChildren(h('span', { class: 'usage-track' }, fill), `${percent}%`);
   }
   button.ariaLabel = `${percent}% of a usage limit used, open account and usage`;
-  button.dataset.tip = [plan, ...limits.map((limit) => describe(limit, now))].filter(Boolean).join('\n');
+  button.dataset.tip = [String(account?.subscriptionType ?? 'Claude'), ...limits.map((limit) => describe(limit, now)), account?.email && String(account.email)].filter(Boolean).join('\n');
   button.dataset.hint = `Updated ${now - at < 60_000 ? 'just now' : `${spanText(Math.floor((now - at) / 60_000) * 60_000).replace(/ 0s$/, '')} ago`} · click for details`;
 }
