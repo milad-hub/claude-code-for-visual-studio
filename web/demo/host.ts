@@ -374,7 +374,7 @@ function handle(command: Command): void {
       reply('setOutputStyle-1', {});
       break;
     case 'context':
-      reply('context-1', { percentage: 14, totalTokens: 143_000, rawMaxTokens: 1_000_000, categories: [['System prompt', 3094], ['System tools', 28_241], ['Memory files', 3420], ['Skills', 9949], ['Messages', 98_296], ['Autocompact buffer', 33_000, 'buffer'], ['Free space', 824_000, 'free']].map(([name, tokens, kind = 'used']) => ({ name, tokens, kind })) });
+      reply('context-1', { percentage: 14, totalTokens: 143_000, rawMaxTokens: 1_000_000, categories: [['System prompt', 3094], ['System tools', 28_241], ['MCP tools (deferred)', 5000, 'deferred'], ['Custom agents', 2700], ['Memory files', 3420], ['Skills', 9949], ['Messages', 98_296], ['Autocompact buffer', 33_000, 'buffer'], ['Free space', 821_300, 'free']].map(([name, tokens, kind = 'used']) => ({ id: String(name).toLowerCase().replace(/ /g, '_'), name, tokens, kind })), memoryFiles: [{ path: 'C:\\Users\\you\\.claude\\CLAUDE.md', type: 'User', tokens: 3400 }], agents: ['reviewer', 'planner', 'tester', 'explorer', 'writer', 'fixer', 'linter'].map((agentType, i) => ({ agentType, tokens: 100 + i * 10 })) });
       break;
     case 'listSessions':
       emit({ kind: 'sessions', items: [{ id: session, title: 'Fix the order total', modified: Date.now() - 120_000 }, { id: '4f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f', title: 'Add a checkout page', modified: Date.now() - 90_000_000 }] });

@@ -18,7 +18,7 @@ export interface Item {
 export interface Group { title?: string; hint?: () => Node; items: Item[] }
 
 interface Options {
-  kind: 'model' | 'commands' | 'files' | 'modes' | 'sessions' | 'attach' | 'context' | 'styles' | 'changes';
+  kind: 'model' | 'commands' | 'files' | 'modes' | 'sessions' | 'attach' | 'styles' | 'changes';
   label: string;
   groups: Group[];
   filter?: string;

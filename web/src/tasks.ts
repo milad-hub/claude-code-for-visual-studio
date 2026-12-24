@@ -1,3 +1,4 @@
+import { tokensText } from './context.ts';
 import { dialogName, redrawDialog, row, showDialog } from './dialog.ts';
 import { h, spanText, type Child } from './dom.ts';
 import { post, type CliEvent } from './host.ts';
@@ -107,7 +108,6 @@ function redraw(): void {
 const dot = (running: boolean): HTMLElement => h('span', { class: running ? 'task-dot live' : 'task-dot' }, running && icon('task', 14));
 const kind = (task: Task): string => (task.type === 'local_agent' ? task.agent || 'agent' : task.type.replace(/^local_/, '').replace(/^bash$|^$/, 'shell').replace(/_/g, ' '));
 const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
-export const tokensText = (n: number): string => (n < 1000 ? String(n) : `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`);
 
 function elapsed(task: Task): HTMLElement {
   const el = h('span', {}, spanText((task.ended || Date.now()) - task.started));

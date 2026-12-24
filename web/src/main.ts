@@ -5,7 +5,8 @@ import { listen, post, type CliEvent, type HostMessage, type Image, type Session
 import { icon, type IconName } from './icons.ts';
 import { openTarget } from './markdown.ts';
 import { closeDialog, dialogName } from './dialog.ts';
-import { activeTasks, backgroundTasks, clearTasks, endForeground, map, onStopFailed, onTaskOutput, openMap, tokensText, trackTask } from './tasks.ts';
+import { openUsage, redrawUsage, tokensText, usage } from './context.ts';
+import { activeTasks, backgroundTasks, clearTasks, endForeground, map, onStopFailed, onTaskOutput, openMap, trackTask } from './tasks.ts';
 import { Menu, type Group, type Item } from './menu.ts';
 import { info, onHostError, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openRemote, openStyleForm, redrawPanels } from './panels.ts';
 import { findLimit, type Limit } from './limits.ts';
@@ -200,7 +201,7 @@ const commandPanels: Record<string, (() => void) | undefined> = {
   chrome: () => openPanel('chrome'),
   status: () => openPanel('status'),
   'output-style': () => openStyles(),
-  context: () => openContext(),
+  context: openUsage,
   login: () => post({ kind: 'openTerminal', account: 'login' }),
   logout: () => openPanel('signout'),
   'remote-control': startRemote,
@@ -659,32 +660,8 @@ function drawContext(data: CliEvent): void {
   ring.dataset.tip = `${100 - used}% of context remaining${buffer ? ' until auto-compact' : ''}.`;
   ring.dataset.hint = 'Click to see usage or compact.';
   ring.ariaLabel = `${used}% of context used, see usage or compact`;
-  if (menu.kind === 'context') openContext(true);
-}
-
-const tokens = (count: number): string => (count < 1_000_000 ? short(count) : `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`);
-
-function openContext(refresh = false): void {
-  const data = state.context;
-  if (!data || (menu.kind === 'context' && !refresh)) return menu.close();
-  const max = data.rawMaxTokens || 1;
-  const parts = ((data.categories ?? []) as CliEvent[]).filter((c) => c.kind !== 'deferred' && c.tokens > 0);
-  const share = (count: number): string => `${count / max < 0.01 ? '<1' : Math.round((count / max) * 100)}%`;
-  const used = parts.filter((c) => c.kind === 'used');
-  const bar = h('div', { class: 'usage-bar', role: 'img', label: `${data.percentage}% used` }, ...used.map((c) => {
-    const part = h('i');
-    part.style.width = `${(c.tokens / max) * 100}%`;
-    return part;
-  }));
-  const top = h(
-    'div',
-    { class: 'usage' },
-    h('div', { class: 'menu-title' }, h('span', {}, 'Context'), h('span', {}, `${tokens(data.totalTokens ?? 0)} / ${tokens(max)} (${data.percentage}%)`)),
-    bar,
-    ...parts.map((c) => h('div', { class: `usage-row ${c.kind}` }, h('i'), h('span', { class: 'usage-name' }, c.name), h('span', {}, tokens(c.tokens)), h('span', {}, share(c.tokens)))),
-  );
-  const off = state.away ? 'Continue the session here first' : state.busy ? 'Stop the reply first' : transcript.empty ? 'No messages yet' : undefined;
-  menu.open({ kind: 'context', label: 'Context usage', top, groups: [{ items: [{ label: 'Compact now', detail: 'Summarize to free up space', off, run: () => leftRewind() && deliver({ text: '/compact', images: [] }) }] }], closed: () => input.focus() }, byId('context'));
+  usage.data = data;
+  redrawUsage();
 }
 
 function drawLimit(limit: Limit | null): void {
@@ -1465,7 +1442,7 @@ byId('bookmarks').addEventListener('click', () => (panel.kind ? panel.close() : 
 byId('attach').addEventListener('click', () => (menu.kind === 'attach' ? menu.close() : menu.open({ kind: 'attach', label: 'Add context', groups: [{ items: contextItems() }] }, byId('attach'))));
 byId('commands').addEventListener('click', openCommands);
 byId('tasks').addEventListener('click', openMap);
-byId('context').addEventListener('click', () => openContext());
+byId('context').addEventListener('click', openUsage);
 byId('dictate').addEventListener('click', () => {
   input.focus();
   post({ kind: 'dictate' });
@@ -1550,6 +1527,10 @@ info.draft = (text) => {
 info.browser = () => state.browser;
 map.main = () => ({ title: state.title || 'New session', detail: `${modelName()}${state.context?.totalTokens ? ` · ${tokensText(state.context.totalTokens)} tokens in context` : ''}`, busy: state.busy });
 map.command = (tool) => String(transcript.inputOf(tool)?.command ?? '');
+usage.model = modelName;
+usage.blocked = () => (state.away ? 'Continue the session here first' : state.busy ? 'Stop the reply first' : transcript.empty ? 'No messages yet' : undefined);
+usage.compact = () => void (leftRewind() && deliver({ text: '/compact', images: [] }));
+usage.memory = () => openPanel('memory');
 info.browserDefault = (on) => {
   if (on !== undefined) prefer({ browserDefault: on });
   return !!preferences.browserDefault;
