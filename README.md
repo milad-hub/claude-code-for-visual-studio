@@ -59,7 +59,7 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 
 1. Install `claude` and sign in once in a terminal.
 2. Open a solution or folder in Visual Studio 2022 17.14 or later. Only Visual Studio 2026 Community has been tested.
-3. Press Ctrl+Alt+K, Ctrl+Alt+P, or find Parley under View > Other Windows.
+3. Press Ctrl+Alt+K, Ctrl+Alt+P, or choose **Claude Code** at the top of the **View** menu.
 
 ## Code map
 
