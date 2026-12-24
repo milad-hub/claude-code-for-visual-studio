@@ -5,6 +5,8 @@ export interface Dialog {
   name: string;
   title: string;
   action?: HTMLElement;
+  back?: () => void;
+  mark?: () => HTMLElement;
   filter?: string;
   top?: HTMLElement;
   draw: (query: string) => Child[];
@@ -20,7 +22,7 @@ export function showDialog(dialog: Dialog): void {
   closeDialog(false);
   const body = h('div', { class: 'dialog-body' });
   const close = h('button', { class: 'ghost dialog-close', label: 'Close', click: () => closeDialog() }, icon('close'));
-  const card = h('section', { class: 'dialog', role: 'dialog', label: dialog.title }, h('div', { class: 'dialog-head' }, h('h2', {}, dialog.title), dialog.action ?? null, close));
+  const card = h('section', { class: 'dialog', role: 'dialog', label: dialog.title }, h('div', { class: 'dialog-head' }, dialog.back && h('button', { class: 'ghost dialog-back', label: 'Back', click: dialog.back }, icon('right')), dialog.mark && h('span', { class: 'dialog-mark' }), h('h2', {}, dialog.title), dialog.action ?? null, close));
   card.setAttribute('aria-modal', 'true');
   open = { ...dialog, body, query: '', opener };
   if (dialog.top) card.append(dialog.top);
@@ -49,6 +51,7 @@ export function redrawDialog(name: string, top = false): void {
   const focused = open.body.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.key : undefined;
   open.body.replaceChildren(...open.draw(open.query).filter((c): c is Node | string => c !== null && c !== undefined && c !== false));
   open.body.scrollTop = scroll;
+  if (open.mark) place.querySelector('.dialog-mark')?.replaceChildren(open.mark());
   if (!focused) return;
   const again = open.body.querySelector<HTMLElement>(`[data-key="${CSS.escape(focused)}"]`);
   if (again && !(again as HTMLButtonElement).disabled) again.focus();

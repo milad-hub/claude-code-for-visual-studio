@@ -14,6 +14,15 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void TaskRequestsNameTheTask()
+    {
+        Assert.Contains("\"subtype\":\"get_task_output\",\"task_id\":\"b12\"", ClaudeProtocol.TaskOutput("taskOutput-1", "b12"));
+        Assert.Contains("\"subtype\":\"stop_task\",\"task_id\":\"b12\"", ClaudeProtocol.StopTask("stopTask-1", "b12"));
+        Assert.Contains("\"subtype\":\"background_tasks\",\"tool_use_id\":\"t1\"", ClaudeProtocol.MoveToBackground("moveToBackground-1", "t1"));
+        Assert.Throws<ArgumentException>(() => ClaudeProtocol.StopTask("stopTask-1", ""));
+    }
+
+    [Fact]
     public void SuggestionsCanBeSwitchedOff()
     {
         Assert.Contains(" --prompt-suggestions", ClaudeProtocol.Arguments(new StartOptions { Suggestions = true }));

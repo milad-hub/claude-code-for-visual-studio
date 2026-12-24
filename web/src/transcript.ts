@@ -145,6 +145,10 @@ export class Transcript {
     this.describe(row);
   }
 
+  inputOf(tool: string): CliEvent | undefined {
+    return this.tools.get(tool)?.input;
+  }
+
   learn(tool: string, input: CliEvent): void {
     const row = this.tools.get(tool);
     if (!row) return;

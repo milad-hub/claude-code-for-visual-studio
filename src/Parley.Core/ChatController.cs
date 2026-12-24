@@ -99,6 +99,15 @@ namespace Parley.Core
                     process?.Send(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id"), now));
                     if (now) Ask("sendNow", id => ClaudeProtocol.Interrupt(id, false));
                     return true;
+                case "taskOutput":
+                    Ask("taskOutput", id => ClaudeProtocol.TaskOutput(id, Text(command, "id") ?? ""));
+                    return true;
+                case "stopTask":
+                    Ask("stopTask", id => ClaudeProtocol.StopTask(id, Text(command, "id") ?? ""));
+                    return true;
+                case "moveToBackground":
+                    Ask("moveToBackground", id => ClaudeProtocol.MoveToBackground(id, Text(command, "id") ?? ""));
+                    return true;
                 case "cancelQueued":
                     Ask("cancelQueued", id => ClaudeProtocol.CancelQueued(id, Text(command, "id") ?? ""));
                     return true;

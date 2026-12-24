@@ -140,6 +140,30 @@ function work(): void {
   );
 }
 
+let lines = 0;
+const event = (subtype: string, more: CliEvent): void => cli({ type: 'system', subtype, ...more });
+const live = (...ids: string[]): void => event('background_tasks_changed', { tasks: ids.map((id) => ({ task_id: id, task_type: id === 'a1' ? 'local_agent' : 'local_bash', description: id, ambient: id === 'w1' })) });
+function runTasks(): void {
+  busy = 1;
+  lines = 0;
+  cli({ type: 'system', subtype: 'init', session_id: session });
+  tool('b1', 'Bash', { command: 'dotnet watch test --project tests/Shop.Tests', description: 'Watch the tests', run_in_background: true });
+  event('task_started', { task_id: 'b1', tool_use_id: 'b1', task_type: 'local_bash', description: 'Watch the tests', is_backgrounded: true });
+  event('task_started', { task_id: 'w1', task_type: 'monitor', description: 'Watcher', is_backgrounded: true, ambient: true });
+  live('b1', 'w1');
+  output('b1', 'Command running in background with ID: b1');
+  tool('g1', 'Agent', { description: 'Find every tax rule', prompt: 'List every place that adds tax.', subagent_type: 'Explore' });
+  event('task_started', { task_id: 'a1', tool_use_id: 'g1', task_type: 'local_agent', subagent_type: 'Explore', description: 'Find every tax rule', prompt: 'List every place that adds tax.', is_backgrounded: false });
+  timers.push(
+    later(600, () => event('task_progress', { task_id: 'a1', tool_use_id: 'g1', description: 'Reading OrderTotal.cs', usage: { total_tokens: 12_400, tool_uses: 3, duration_ms: 600 } })),
+    later(6000, () => {
+      output('g1', 'Two places add tax.');
+      event('task_notification', { task_id: 'a1', tool_use_id: 'g1', status: 'completed', summary: 'Two places add tax.', usage: { total_tokens: 15_000, tool_uses: 5, duration_ms: 6000 } });
+      finish();
+    }),
+  );
+}
+
 function pause(): void {
   busy = 1;
   cli({ type: 'system', subtype: 'init', session_id: session });
@@ -176,6 +200,18 @@ function handle(command: Command): void {
       switchOnFlag = command.on;
       reply('setSwitchOnFlag-1', {});
       break;
+    case 'taskOutput':
+      lines++;
+      reply('taskOutput-1', { task_id: command.id, output: lines < 3 ? '' : Array.from({ length: lines * 12 }, (_, i) => `Passed test ${i + 1}`).join('\n'), total_bytes: 9000, truncated: lines > 4 });
+      break;
+    case 'stopTask':
+      reply('stopTask-1', {});
+      later(500, () => {
+        event('task_updated', { task_id: command.id, patch: { status: 'killed' } });
+        live('w1');
+        event('task_notification', { task_id: command.id, tool_use_id: command.id, status: 'stopped', summary: 'Background command "Watch the tests" was stopped', duration_ms: 9000 });
+      });
+      break;
     case 'cancelQueued': {
       const kept = waiting.filter((m) => m.id !== command.id);
       const cancelled = kept.length < waiting.length;
@@ -201,6 +237,7 @@ function handle(command: Command): void {
       }
       flagged = command.text.startsWith('flag');
       if (flagged) pause();
+      else if (command.text.startsWith('tasks')) runTasks();
       else if (command.text.startsWith('ask')) {
         busy = 1;
         tool('t9', 'AskUserQuestion', questions);

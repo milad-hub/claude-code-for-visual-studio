@@ -94,6 +94,12 @@ namespace Parley.Core
             return message.ToJsonString();
         }
 
+        public static string TaskOutput(string id, string task) => Control(id, "get_task_output", "task_id", Checked(task, IsServerName));
+
+        public static string StopTask(string id, string task) => Control(id, "stop_task", "task_id", Checked(task, IsServerName));
+
+        public static string MoveToBackground(string id, string tool) => Control(id, "background_tasks", "tool_use_id", Checked(tool, IsServerName));
+
         public const string FlaggedDialog = "refusal_fallback_prompt";
         public static readonly IReadOnlyCollection<string> FlaggedChoices = new[] { "retry_fallback", "edit_prompt" };
 

@@ -1,10 +1,11 @@
 import { bookmarks } from './bookmarks.ts';
 import { choiceCard, flaggedCard, isEdit, isFlagged, requestCard, type Choice } from './cards.ts';
-import { byId, calm, h } from './dom.ts';
+import { byId, calm, h, spanText } from './dom.ts';
 import { listen, post, type CliEvent, type HostMessage, type Image, type Session } from './host.ts';
 import { icon, type IconName } from './icons.ts';
 import { openTarget } from './markdown.ts';
 import { closeDialog, dialogName } from './dialog.ts';
+import { activeTasks, backgroundTasks, clearTasks, endForeground, map, onStopFailed, onTaskOutput, openMap, tokensText, trackTask } from './tasks.ts';
 import { Menu, type Group, type Item } from './menu.ts';
 import { info, onHostError, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openRemote, openStyleForm, redrawPanels } from './panels.ts';
 import { findLimit, type Limit } from './limits.ts';
@@ -71,7 +72,6 @@ const preferences: Preferences = readPreferences();
 const images: Image[] = [];
 interface Queued { id: string; text: string; images: Image[]; sent: boolean; recalled?: () => void }
 const queue: Queued[] = [];
-const tasks = new Set<string>();
 let dismissedLimit = 0;
 const requests = new Map<string, CliEvent>();
 
@@ -141,7 +141,7 @@ function resetConversation(): void {
   queue.length = 0;
   state.between = state.askedStop = false;
   state.suggestion = '';
-  tasks.clear();
+  clearTasks();
   drawTasks();
   byId('context').hidden = true;
   state.sessionId = '';
@@ -209,7 +209,7 @@ const commandPanels: Record<string, (() => void) | undefined> = {
 };
 
 const forkBlock = (): string | undefined =>
-  state.away ? 'Continue the session here first' : state.busy ? 'Stop the reply first' : tasks.size ? 'Wait until the running tasks finish' : !state.sessionId || transcript.empty ? 'No messages yet' : state.rewindTo || rewinding || state.fork ? 'Send a message first' : undefined;
+  state.away ? 'Continue the session here first' : state.busy ? 'Stop the reply first' : backgroundTasks().length ? 'Wait until the running tasks finish' : !state.sessionId || transcript.empty ? 'No messages yet' : state.rewindTo || rewinding || state.fork ? 'Send a message first' : undefined;
 
 function forkSession(): void {
   const block = forkBlock();
@@ -224,7 +224,7 @@ function forkSession(): void {
 }
 
 const remoteBlock = (): string | undefined =>
-  state.away ? 'This session is already open in a terminal' : state.busy ? 'Stop the reply first' : tasks.size ? 'Wait until the running tasks finish' : !state.sessionId || transcript.empty ? 'No messages yet' : state.rewindTo || rewinding ? 'Send a message first' : undefined;
+  state.away ? 'This session is already open in a terminal' : state.busy ? 'Stop the reply first' : backgroundTasks().length ? 'Wait until the running tasks finish' : !state.sessionId || transcript.empty ? 'No messages yet' : state.rewindTo || rewinding ? 'Send a message first' : undefined;
 
 function startRemote(): void {
   const block = remoteBlock();
@@ -364,7 +364,7 @@ function onInterrupted(data: CliEvent): void {
 
 function deliver(message: { text: string; images: Image[] }): void {
   const browse = needsBrowser(message.text);
-  if (browse && tasks.size) {
+  if (browse && backgroundTasks().length) {
     input.value = [message.text, input.value].filter(Boolean).join('\n');
     images.unshift(...message.images);
     drawChips();
@@ -471,6 +471,8 @@ function openRewind(): void {
 
 function settle(): void {
   state.busy = false;
+  endForeground();
+  drawTasks();
   transcript.finish();
   requests.clear();
   drawCards();
@@ -501,7 +503,7 @@ function onCli(event: CliEvent): void {
   const follow = nearBottom();
   if (event.type === 'rate_limit_event') drawLimit(findLimit(event.rate_limit_info));
   if (event.type === 'system') {
-    trackTask(event);
+    if (String(event.subtype).includes('task')) onTask(event);
     if (event.session_id && state.fork && event.session_id !== state.sessionId) {
       state.fork = false;
       state.rewindTo = '';
@@ -565,6 +567,8 @@ function onReply(response: CliEvent): void {
   if (kind === 'setModel' || kind === 'setEffort' || kind === 'setSwitchOnFlag' || kind === 'setOutputStyle') post({ kind: 'settings' });
   if (onPanelReply(kind, response)) return;
   if (kind === 'interrupt') onInterrupted(data);
+  if (kind === 'taskOutput') return onTaskOutput(data, response.subtype === 'error' ? String(response.error) : undefined);
+  if (kind === 'stopTask' && response.subtype === 'error') onStopFailed();
   if (kind === 'cancelQueued') {
     if (response.subtype === 'error') queue.forEach((m) => delete m.recalled);
     else onRecalled(data);
@@ -625,21 +629,23 @@ function drawChanges(added = 0, removed = 0): void {
 const counts = (added: number, removed: number): HTMLElement => h('span', {}, added > 0 && h('span', { class: 'added' }, `+${short(added)}`), added > 0 && removed > 0 && ' ', removed > 0 && h('span', { class: 'removed' }, `−${short(removed)}`));
 const short = (count: number): string => (count < 1000 ? String(count) : `${(count / 1000).toFixed(count < 10_000 ? 1 : 0).replace(/\.0$/, '')}k`);
 
-function trackTask(event: CliEvent): void {
-  if (event.subtype === 'task_started' && event.is_backgrounded) tasks.add(event.task_id);
-  if (event.subtype === 'task_updated' && event.patch?.is_backgrounded) tasks.add(event.task_id);
+function onTask(event: CliEvent): void {
+  const task = trackTask(event);
   if (event.subtype === 'task_progress' && event.description) transcript.busyWith(event.tool_use_id, event.description);
   if (event.subtype === 'task_notification') {
-    if (tasks.delete(event.task_id) && event.summary) transcript.aside(event.summary);
+    if (task?.background && !task.ambient && event.summary) transcript.aside(event.summary);
     transcript.busyWith(event.tool_use_id, '');
   }
   drawTasks();
 }
 
 function drawTasks(): void {
-  const tasksEl = byId('tasks');
-  tasksEl.hidden = !tasks.size;
-  tasksEl.replaceChildren(h('span', { class: 'task-dot' }), tasks.size === 1 ? '1 task' : `${tasks.size} tasks`);
+  const chip = byId('tasks');
+  const count = activeTasks().length;
+  const away = backgroundTasks().length === count;
+  chip.hidden = !count;
+  chip.dataset.tip = `${count === 1 ? `A ${away ? 'background ' : ''}task is` : `${count} ${away ? 'background ' : ''}tasks are`} running · Click to open the agent map`;
+  chip.replaceChildren(h('span', { class: 'task-dot live' }, icon('task', 14)), count === 1 ? '1 task' : `${count} tasks`);
 }
 
 function drawContext(data: CliEvent): void {
@@ -807,7 +813,7 @@ function onFolderChanged(folder: string | null): void {
 function onExit(code: number, error: string): void {
   rewinding = null;
   const wasBusy = state.busy;
-  tasks.clear();
+  clearTasks();
   drawTasks();
   transcript.idle();
   state.alive = false;
@@ -1430,7 +1436,7 @@ function render(): void {
 function drawTime(): void {
   if (state.busy) {
     const seconds = Math.floor((Date.now() - state.since) / 1000);
-    working.querySelector('.seconds')!.textContent = seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+    working.querySelector('.seconds')!.textContent = spanText(seconds * 1000);
     const next = words[Math.floor(state.since / 1000 + seconds / 5) % words.length]!;
     if (next !== state.word) {
       state.word = next;
@@ -1458,6 +1464,7 @@ changes.addEventListener('click', () => (panel.kind ? panel.close() : post({ kin
 byId('bookmarks').addEventListener('click', () => (panel.kind ? panel.close() : openBookmarks()));
 byId('attach').addEventListener('click', () => (menu.kind === 'attach' ? menu.close() : menu.open({ kind: 'attach', label: 'Add context', groups: [{ items: contextItems() }] }, byId('attach'))));
 byId('commands').addEventListener('click', openCommands);
+byId('tasks').addEventListener('click', openMap);
 byId('context').addEventListener('click', () => openContext());
 byId('dictate').addEventListener('click', () => {
   input.focus();
@@ -1541,13 +1548,15 @@ info.draft = (text) => {
   input.focus();
 };
 info.browser = () => state.browser;
+map.main = () => ({ title: state.title || 'New session', detail: `${modelName()}${state.context?.totalTokens ? ` · ${tokensText(state.context.totalTokens)} tokens in context` : ''}`, busy: state.busy });
+map.command = (tool) => String(transcript.inputOf(tool)?.command ?? '');
 info.browserDefault = (on) => {
   if (on !== undefined) prefer({ browserDefault: on });
   return !!preferences.browserDefault;
 };
 info.stylesFolder = () => state.stylesDir;
 info.styled = (name) => {
-  if (state.busy || tasks.size) return showNotice(`${name} is saved. New sessions in this project use it.`);
+  if (state.busy || backgroundTasks().length) return showNotice(`${name} is saved. New sessions in this project use it.`);
   if (state.ready && !state.away) start(transcript.empty ? undefined : state.sessionId || undefined);
   showNotice(`Now using the ${name} style.`);
 };
