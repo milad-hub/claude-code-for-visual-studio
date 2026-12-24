@@ -2,7 +2,8 @@ import { h, type Child } from './dom.ts';
 import { post, type CliEvent } from './host.ts';
 import { icon } from './icons.ts';
 import { renderMarkdown } from './markdown.ts';
-import { block, changeCount, diff, hunksOf, summarize } from './tools.ts';
+import { changeCount, diff, hunksOf } from './diff.ts';
+import { block, summarize } from './tools.ts';
 
 export interface Choice { label: string; run: () => void }
 

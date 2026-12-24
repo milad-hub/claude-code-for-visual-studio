@@ -20,6 +20,7 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - `/` commands, `@` file mentions, pasted and attached images, bookmarks
 - Browse the web: the first message with `@browser` restarts the CLI with `--chrome` and resumes the session. Needs the Claude in Chrome extension
 - Usage limit warning, prompt cache time
+- Changes show side by side in wide windows, with the changed words marked and the folder next to the file name
 - Command steps show the folder, live output, the exit code of a failed command and **Run in background**. Long commands and output fold in the middle
 - Agent map: click the running tasks to see the main agent, subagents and background commands. A task page shows its command, live output and Stop
 - Context ring: hover for the space left, click for what uses it, the memory files, the custom agents and Compact

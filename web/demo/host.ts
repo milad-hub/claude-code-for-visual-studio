@@ -190,6 +190,20 @@ function runSteps(): void {
   );
 }
 
+function runDiffs(): void {
+  cli({ type: 'system', subtype: 'init', session_id: session });
+  const edited = (id: string, path: string, patch: unknown[]): void => {
+    tool(id, 'Edit', { file_path: path, old_string: 'a', new_string: 'b' });
+    output(id, 'Updated', { structuredPatch: patch });
+  };
+  edited('d1', 'C:\\Work\\Shop\\docs\\guide\\plan.md', [{ oldStart: 437, newStart: 437, lines: [' for a changed project only when its `<W>/artifacts/obj/<test project>/project.assets.json` lists the package as a project and not as a copy', '-`"type": "project"`; `"type": "package"` is a published copy, not the branch: the cases it would cover are NOT RUN', '+`"type": "project"`: searched, never read whole (it runs to megabytes): `rg -A3 "<project name>/" "<file>"`, or', '+the Grep tool with that pattern; `"type": "package"` is a published copy, not the branch: the cases it would cover are NOT RUN', ' with that reason'] }]);
+  edited('d2', 'C:\\Users\\Sam\\tools\\selftest.js', [{ oldStart: 48, newStart: 48, lines: [" same('report.js', (t) => t.replace(/x/, ''));", "+same('items.mjs');", "+ok('same in both', read(first) === read(second));", ' const contrast = "rules";'] }]);
+  edited('d3', 'C:\\Work\\Shop\\OrderTotal.cs', [{ oldStart: 11, newStart: 11, lines: [' {', '-    var total = price * (1 + taxRate) - discount;', '+    var total = (price - discount) * (1 + taxRate);', ...Array.from({ length: 12 }, (_, i) => `+    Log("step ${i + 1}");`), '     return total;', ' }'] }]);
+  tool('d4', 'Write', { file_path: 'C:\\Work\\Shop\\notes\\todo.md', content: Array.from({ length: 30 }, (_, i) => `Note ${i + 1}`).join('\n') });
+  output('d4', 'Created');
+  cli({ type: 'result', subtype: 'success', terminal_reason: 'completed' });
+}
+
 function pause(): void {
   busy = 1;
   cli({ type: 'system', subtype: 'init', session_id: session });
@@ -285,6 +299,7 @@ function handle(command: Command): void {
       if (flagged) pause();
       else if (command.text.startsWith('tasks')) runTasks();
       else if (command.text.startsWith('steps')) runSteps();
+      else if (command.text.startsWith('diffs')) runDiffs();
       else if (command.text.startsWith('ask')) {
         busy = 1;
         tool('t9', 'AskUserQuestion', questions);

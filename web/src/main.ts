@@ -94,7 +94,7 @@ const send = byId<HTMLButtonElement>('send');
 const working = byId('working');
 const menu = new Menu(byId('menu-place'));
 const panel = new Menu(byId('panel-place'));
-const transcript = new Transcript(() => ({ id: state.sessionId, title: state.title }), previewRewind, () => (state.folder ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '', (tool) => post({ kind: 'moveToBackground', id: tool }));
+const transcript = new Transcript(() => ({ id: state.sessionId, title: state.title }), previewRewind, () => state.folder ?? '', (tool) => post({ kind: 'moveToBackground', id: tool }));
 byId('content').prepend(transcript.el);
 
 function readPreferences(): Preferences {

@@ -5,7 +5,10 @@ import { icon } from './icons.ts';
 import { copyText, openTarget, renderMarkdown } from './markdown.ts';
 import { backgroundId, commandBox, exitCode } from './command.ts';
 import { openTask, type Task } from './tasks.ts';
-import { activity, answersView, block, changeCount, diff, hunksOf, isPlanFile, resultText, summarize } from './tools.ts';
+import { changeCount, diff, folderOf, hunksOf } from './diff.ts';
+import { activity, answersView, block, isPlanFile, resultText, summarize } from './tools.ts';
+
+const wideWidth = 800;
 
 interface ToolRow { el: HTMLElement; head: HTMLButtonElement; count: HTMLElement; detail: HTMLElement; name: string; input: CliEvent; output?: string; result?: CliEvent; doing?: string; live: HTMLElement; action: HTMLButtonElement; writing?: number; task?: Task }
 export interface Prompt { id: string; text: string; images: Image[]; el: HTMLElement; first: boolean }
@@ -32,13 +35,21 @@ export class Transcript {
   private redraw = 0;
   private dirty = new Set<Stream>();
   private loading = false;
+  private wide = false;
 
   constructor(
     private readonly session: () => { id: string; title: string },
     private readonly rewind: (prompt: Prompt) => void,
     private readonly folder: () => string,
     private readonly toBackground: (tool: string) => void,
-  ) {}
+  ) {
+    new ResizeObserver(() => {
+      const wide = this.el.clientWidth >= wideWidth;
+      if (!this.el.clientWidth || wide === this.wide) return;
+      this.wide = wide;
+      for (const row of this.tools.values()) if (row.el.classList.contains('open') && row.detail.querySelector('.diff')) this.fill(row);
+    }).observe(this.el);
+  }
 
   get rewindable(): Prompt[] {
     return this.prompts.filter((p) => p.id);
@@ -459,7 +470,7 @@ export class Transcript {
       : summary.path
       ? h('a', { class: 'file', title: summary.path, click: (event) => (event.stopPropagation(), event.preventDefault(), openTarget(summary.path!)) }, summary.text)
       : h('strong', {}, summary.text);
-    row.head.replaceChildren(h('span', { class: 'step-title' }, summary.name && h('span', { class: 'tool-name' }, summary.name), ' ', label), row.count);
+    row.head.replaceChildren(h('span', { class: 'step-title' }, summary.name && h('span', { class: 'tool-name' }, summary.name), ' ', label, summary.path && !waiting && h('span', { class: 'folder' }, folderOf(summary.path, this.folder()))), row.count);
     const hunks = hunksOf(row.name, row.input, row.result);
     const parts: (string | Node)[] = [];
     const code = row.output === undefined || !row.el.classList.contains('failed') ? undefined : exitCode(row.output);
@@ -492,10 +503,10 @@ export class Transcript {
     const failed = row.el.classList.contains('failed');
     if (command && isCommand(row)) {
       const task = row.task;
-      return row.detail.replaceChildren(...commandBox({ command, power: row.name === 'PowerShell', folder: this.folder(), output: row.output, failed, moved: !!row.result?.backgroundedByUser, running: task?.status === 'running', open: task && (() => openTask(task.id)) }));
+      return row.detail.replaceChildren(...commandBox({ command, power: row.name === 'PowerShell', folder: this.folder().split(/[\\/]/).filter(Boolean).pop() ?? '', output: row.output, failed, moved: !!row.result?.backgroundedByUser, running: task?.status === 'running', open: task && (() => openTask(task.id)) }));
     }
     row.detail.replaceChildren(
-      ...(hunks.length ? [diff(hunks, summarize(row.name, row.input).path, this.loading)] : [block('IN', command || JSON.stringify(row.input, null, 2))]),
+      ...(hunks.length ? [diff(hunks, summarize(row.name, row.input).path, { later: this.loading, width: this.el.clientWidth || 400, split: this.wide })] : [block('IN', command || JSON.stringify(row.input, null, 2))]),
       ...(row.output !== undefined && (!hunks.length || failed) ? [block('OUT', row.output || '(no output)')] : []),
     );
   }
