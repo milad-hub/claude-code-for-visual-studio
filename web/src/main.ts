@@ -7,13 +7,14 @@ import { openTarget } from './markdown.ts';
 import { closeDialog, dialogName } from './dialog.ts';
 import { openUsage, redrawUsage, tokensText, usage } from './context.ts';
 import { activeTasks, backgroundTasks, clearTasks, endForeground, map, onLiveOutput, onStopFailed, onTaskOutput, openMap, trackTask } from './tasks.ts';
-import { parrot } from './parrot.ts';
+import { parrot, perch } from './parrot.ts';
 import { drawUsageBar } from './usagebar.ts';
 import { Menu, type Group, type Item } from './menu.ts';
 import { info, onHostError, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openRemote, openStyleForm, redrawPanels, usageLimits } from './panels.ts';
 import { findLimit, type Limit } from './limits.ts';
 import { ago, SessionList } from './sessions.ts';
 import { startTips } from './tips.ts';
+import { drawModelNews, drawTip } from './welcome.ts';
 import { picture, Transcript, type Prompt } from './transcript.ts';
 
 interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean; supportsAutoMode?: boolean }
@@ -625,6 +626,7 @@ function onReply(response: CliEvent): void {
   }
   if (kind === 'initialize') {
     state.models = data.models ?? [];
+    drawModelNews(state.models);
     state.commands = (data.commands ?? []).filter((c: SlashCommand) => !c.name.startsWith('__') && c.name !== 'clear');
     if (data.current_permission_mode) state.mode = data.current_permission_mode === 'manual' ? 'default' : data.current_permission_mode;
     state.fast = data.fast_mode_state === 'on';
@@ -801,6 +803,7 @@ function onState(message: Extract<HostMessage, { kind: 'state' }>): void {
     closeDialog(false);
     sessions.reset();
     drawRecent();
+    drawTip(false);
   }
   if (!ready) {
     state.ready = false;
@@ -870,6 +873,7 @@ function onSessions(items: Session[], archived = false): void {
   const current = sessions.find(state.sessionId);
   if (current) state.title = current.title;
   drawRecent();
+  drawTip(!archived && !sessions.recent.length);
   render();
 }
 
@@ -1210,6 +1214,7 @@ function drawUsage(): void {
   drawUsageBar(usageBar, usage && !usage.error && usage.rate_limits_available !== false ? usageLimits(usage) : [], info.account ?? null, usageAt);
 }
 usageBar.addEventListener('click', () => openPanel('account'));
+perch(byId('perch'));
 for (const type of ['pointerenter', 'focus']) usageBar.addEventListener(type, drawUsage);
 setInterval(() => state.alive && document.visibilityState === 'visible' && post({ kind: 'usage' }), usageEvery);
 
@@ -1413,7 +1418,8 @@ const suggestion = (): string => (preferences.suggestions === false || state.bus
 function render(): void {
   title.textContent = state.title || 'New session';
   byId('welcome').hidden = !transcript.empty || !state.ready;
-  byId('welcome-folder').textContent = state.folder ?? '';
+  byId('wordmark').dataset.tip = state.folder ?? '';
+  byId('perch').hidden = byId('welcome').hidden || !!cards.firstChild;
   const showEffort = !!model()?.supportedEffortLevels && !!state.effort;
   pill.replaceChildren(h('span', {}, modelName()), ...(showEffort ? [h('span', { class: 'effort' }, effortNames[state.effort] ?? state.effort)] : []));
   const mode = modes.find((m) => m.value === state.mode) ?? modes[0]!;

@@ -38,6 +38,7 @@ function readFlags(): Flags {
 
 export function ago(time: number): string {
   const minutes = Math.max(0, Math.round((Date.now() - time) / 60_000));
+  if (minutes < 1) return 'now';
   if (minutes < 60) return `${minutes}m`;
   return minutes < 1440 ? `${Math.round(minutes / 60)}h` : `${Math.round(minutes / 1440)}d`;
 }

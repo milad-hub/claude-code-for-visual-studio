@@ -80,7 +80,7 @@ const chats = [
   { id: session, title: 'Fix the order total', modified: Date.now() - 120_000, version: '1:1', archived: false },
   ...['Add a checkout page', 'Faster product search', 'Upgrade the build', 'Remove old styles'].map((title, i) => ({ id: `${i + 4}f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f`, title, modified: Date.now() - 90_000_000 * (i * i * 3 + 1), version: `${i + 2}:1`, archived: false })),
 ];
-const listed = (archived: boolean): void => emit({ kind: 'sessions', archived, items: chats.filter((s) => s.archived === archived).map(({ id, title, modified, version }) => ({ id, title, modified, version })) });
+const listed = (archived: boolean): void => emit({ kind: 'sessions', archived, items: (location.hash.includes('fresh') ? [] : chats).filter((s) => s.archived === archived).map(({ id, title, modified, version }) => ({ id, title, modified, version })) });
 const cli = (event: CliEvent): void => emit({ kind: 'cli', run, event });
 const reply = (id: string, response: unknown): void => cli({ type: 'control_response', response: { subtype: 'success', request_id: id, response } });
 const tool = (id: string, name: string, input: unknown): void => cli({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } });
