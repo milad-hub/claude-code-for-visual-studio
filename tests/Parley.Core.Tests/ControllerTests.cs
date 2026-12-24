@@ -137,6 +137,25 @@ public sealed class ControllerTests : IDisposable
         Assert.Equal(behavior == "completed" ? choice : null, (string?)answer["result"]);
     }
 
+    [Fact]
+    public void SessionActionsReportEachSessionAndSpareTheOpenOne()
+    {
+        const string open = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f", other = "4f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";
+        var project = Directory.CreateDirectory(Path.Combine(root, "projects", SessionStore.EncodeFolder(root))).FullName;
+        foreach (var id in new[] { open, other }) File.WriteAllText(Path.Combine(project, id + ".jsonl"), "{\"type\":\"ai-title\",\"aiTitle\":\"T\"}\n");
+        Do($$"""{"kind":"start","resume":"{{open}}"}""");
+        Do("""{"kind":"listSessions"}""");
+        var versions = Next(m => (string?)m["kind"] == "sessions")["items"]!.AsArray().ToDictionary(i => (string)i!["id"]!, i => (string)i!["version"]!);
+        Do($$"""{"kind":"sessionAction","action":"rename","title":"New","items":[{"id":"{{open}}"}]}""");
+        Assert.Equal("New", (string?)Request("rename_session")["title"]);
+        Do($$"""{"kind":"sessionAction","action":"delete","items":[{"id":"{{open}}","version":"{{versions[open]}}"},{"id":"{{other}}","version":"{{versions[other]}}"}]}""");
+        var done = Next(m => (string?)m["kind"] == "sessionDone" && (string?)m["action"] == "delete");
+        Assert.Equal(other, (string?)done["done"]!.AsArray().Single());
+        Assert.Contains("open in a chat", (string?)done["failed"]!.AsArray().Single()!["text"]);
+        Assert.True(File.Exists(Path.Combine(project, open + ".jsonl")));
+        Assert.False(File.Exists(Path.Combine(project, other + ".jsonl")));
+    }
+
     [Theory]
     [InlineData("true", true)]
     [InlineData("false", false)]

@@ -12,6 +12,7 @@ import { drawUsageBar } from './usagebar.ts';
 import { Menu, type Group, type Item } from './menu.ts';
 import { info, onHostError, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openRemote, openStyleForm, redrawPanels, usageLimits } from './panels.ts';
 import { findLimit, type Limit } from './limits.ts';
+import { ago, SessionList } from './sessions.ts';
 import { startTips } from './tips.ts';
 import { picture, Transcript, type Prompt } from './transcript.ts';
 
@@ -162,7 +163,7 @@ function resetConversation(): void {
   drawQueue();
 }
 
-function openSession(session: Session, reveal = ''): void {
+function openSession(session: Pick<Session, 'id' | 'title'>, reveal = ''): void {
   resetConversation();
   state.title = session.title;
   state.sessionId = state.restoring = session.id;
@@ -263,7 +264,7 @@ function drawAway(): void {
   if (!state.away) return;
   bar.replaceChildren(
     h('span', { class: 'update-text' }, 'This session is open in a terminal with Remote Control. Close it there, then continue here.'),
-    h('button', { class: 'secondary', click: () => openSession({ id: state.sessionId, title: state.title, modified: 0 }) }, 'Continue here'),
+    h('button', { class: 'secondary', click: () => openSession({ id: state.sessionId, title: state.title }) }, 'Continue here'),
   );
 }
 
@@ -591,6 +592,10 @@ function onReply(response: CliEvent): void {
   const kind = String(response.request_id).split('-')[0]!;
   const data = response.response ?? {};
   if (kind === 'setModel' || kind === 'setEffort' || kind === 'setSwitchOnFlag' || kind === 'setUltracode' || kind === 'setOutputStyle') post({ kind: 'settings' });
+  if (kind === 'renameSession') {
+    if (response.subtype === 'error') showNotice(`The session was not renamed. ${response.error}`);
+    return post({ kind: 'listSessions' });
+  }
   if (onPanelReply(kind, response)) return;
   if (kind === 'interrupt') onInterrupted(data);
   if (kind === 'taskOutput') return onTaskOutput(data, response.subtype === 'error' ? String(response.error) : undefined);
@@ -741,7 +746,10 @@ function onHost(message: HostMessage): void {
       if (message.id === state.restoring) onHistory(message.records, !!message.partial);
       break;
     case 'sessions':
-      onSessions(message.items);
+      onSessions(message.items, message.archived);
+      break;
+    case 'sessionDone':
+      sessions.done(message);
       break;
     case 'changes':
       if (message.id === state.sessionId) onChanges(message.items);
@@ -791,7 +799,8 @@ function onState(message: Extract<HostMessage, { kind: 'state' }>): void {
   const ready = message.installed && message.trusted && !!message.folder;
   if (moved || !ready) {
     closeDialog(false);
-    onSessions([]);
+    sessions.reset();
+    drawRecent();
   }
   if (!ready) {
     state.ready = false;
@@ -847,18 +856,25 @@ function onHistory(records: CliEvent[], partial: boolean): void {
   state.reveal = '';
 }
 
-let sessions: Session[] = [];
-function onSessions(items: Session[]): void {
-  sessions = items;
-  const current = items.find((s) => s.id === state.sessionId);
+const sessions = new SessionList({
+  panel,
+  opener: byId('history'),
+  post,
+  notice: showNotice,
+  current: () => state.sessionId,
+  isCurrent: (id) => !state.fork && id === state.sessionId,
+  open: (session) => leave(() => openSession(session)),
+});
+function onSessions(items: Session[], archived = false): void {
+  sessions.receive(items, archived);
+  const current = sessions.find(state.sessionId);
   if (current) state.title = current.title;
-  if (panel.kind === 'sessions') panel.update(sessionGroups());
   drawRecent();
   render();
 }
 
 function drawRecent(): void {
-  const items = sessions.filter((s) => s.id !== state.sessionId).slice(0, 5);
+  const items = sessions.recent;
   const recent = byId('recent');
   recent.hidden = !items.length;
   recent.replaceChildren(h('div', { class: 'recent-title' }, 'Recent sessions'), ...items.map((s) => h('button', { class: 'recent', click: () => leave(() => openSession(s)) }, h('span', {}, s.title), h('span', { class: 'muted' }, ago(s.modified)))));
@@ -1216,33 +1232,6 @@ function exportSession(): void {
   void navigator.clipboard.writeText(transcript.asText()).then(() => showNotice('Session copied to the clipboard.'));
 }
 
-function sessionGroups(): Group[] {
-  const today = new Date().setHours(0, 0, 0, 0);
-  const day = 86_400_000;
-  const groups: [string, (time: number) => boolean][] = [
-    ['Today', (t) => t >= today],
-    ['Yesterday', (t) => t >= today - day && t < today],
-    ['Past week', (t) => t >= today - 7 * day && t < today - day],
-    ['Older', (t) => t < today - 7 * day],
-  ];
-  return groups.map(([name, match]) => ({
-    title: name,
-    items: sessions.filter((s) => match(s.modified)).map((s): Item => ({ label: s.title, current: !state.fork && s.id === state.sessionId, right: ago(s.modified), run: () => (state.fork || s.id !== state.sessionId) && leave(() => openSession(s)) })),
-  }));
-}
-
-function ago(time: number): string {
-  const minutes = Math.max(0, Math.round((Date.now() - time) / 60_000));
-  if (minutes < 60) return `${minutes}m`;
-  return minutes < 1440 ? `${Math.round(minutes / 60)}h` : `${Math.round(minutes / 1440)}d`;
-}
-
-function openSessions(): void {
-  if (panel.kind) return panel.close();
-  post({ kind: 'listSessions' });
-  panel.open({ kind: 'sessions', label: 'Sessions', groups: sessionGroups(), tab: 'Local', filter: 'Search sessions…', empty: 'No sessions in this folder' }, byId('history'));
-}
-
 function onChanges(items: { path: string; added: number; removed: number }[]): void {
   const id = state.sessionId;
   const show = (path: string): void => post({ kind: 'openChange', id, path });
@@ -1258,7 +1247,7 @@ function openBookmarks(): void {
     detail: b.title,
     run: () => {
       if (b.session === state.sessionId) transcript.reveal(b.id);
-      else leave(() => openSession({ id: b.session, title: b.title, modified: 0 }, b.id));
+      else leave(() => openSession({ id: b.session, title: b.title }, b.id));
     },
   }));
   panel.open({ kind: 'sessions', label: 'Bookmarks', groups: [{ items }], tab: 'Bookmarks', filter: 'Search bookmarks…', empty: 'No saved responses yet' }, byId('bookmarks'));
@@ -1484,7 +1473,7 @@ byId('commands').append(icon('slash'));
 byId('dictate').append(icon('mic'));
 
 byId('new').addEventListener('click', () => leave(newSession));
-byId('history').addEventListener('click', openSessions);
+byId('history').addEventListener('click', () => sessions.toggle());
 changes.addEventListener('click', () => (panel.kind ? panel.close() : post({ kind: 'changes', id: state.sessionId })));
 byId('bookmarks').addEventListener('click', () => (panel.kind ? panel.close() : openBookmarks()));
 byId('attach').addEventListener('click', () => (menu.kind === 'attach' ? menu.close() : menu.open({ kind: 'attach', label: 'Add context', groups: [{ items: contextItems() }] }, byId('attach'))));

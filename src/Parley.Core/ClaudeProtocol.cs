@@ -116,6 +116,9 @@ namespace Parley.Core
         public static string SetUltracode(string id, bool on) =>
             Control(id, "apply_flag_settings", "settings", new JsonObject { ["ultracode"] = on });
 
+        public static string RenameSession(string id, string title) =>
+            Request(id, new JsonObject { ["subtype"] = "rename_session", ["title"] = SessionFiles.CleanTitle(title), ["source"] = "host" });
+
         public static string Settings(string id) => Control(id, "get_settings");
 
         public static string Context(string id) => Control(id, "get_context_usage");

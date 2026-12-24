@@ -10,8 +10,9 @@ namespace Parley.Core
 {
     public sealed class SessionInfo
     {
-        public SessionInfo(string id, string title, DateTime modified)
+        public SessionInfo(string id, string title, DateTime modified, string version = "")
         {
+            Version = version;
             Id = id;
             Title = title;
             Modified = modified;
@@ -20,6 +21,7 @@ namespace Parley.Core
         public string Id { get; }
         public string Title { get; }
         public DateTime Modified { get; }
+        public string Version { get; }
     }
 
     public sealed class SessionStore
@@ -50,8 +52,18 @@ namespace Parley.Core
         private static readonly Regex Uuid = new Regex(@"\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private readonly string projects;
 
-        public SessionStore(string? configFolder = null) =>
-            projects = Path.Combine(configFolder ?? DefaultConfigFolder(), "projects");
+        public SessionStore(string? configFolder = null)
+        {
+            Config = configFolder ?? DefaultConfigFolder();
+            projects = Path.Combine(Config, "projects");
+            Archive = Path.Combine(Config, "agent-session-archive");
+        }
+
+        internal string Config { get; }
+        internal string Archive { get; }
+        internal string Projects => projects;
+
+        internal static string Version(FileInfo file) => $"{file.LastWriteTimeUtc.Ticks}:{file.Length}";
 
         public static string DefaultConfigFolder()
         {
@@ -63,9 +75,9 @@ namespace Parley.Core
 
         public static string EncodeFolder(string folder) => Regex.Replace(folder, "[^a-zA-Z0-9]", "-");
 
-        public IReadOnlyList<SessionInfo> List(string folder)
+        public IReadOnlyList<SessionInfo> List(string folder, bool archived = false)
         {
-            var project = ProjectFolder(folder);
+            var project = ProjectFolder(folder, archived);
             if (project == null) return Array.Empty<SessionInfo>();
             return new DirectoryInfo(project).EnumerateFiles("*.jsonl")
                 .Where(f => IsSessionId(Path.GetFileNameWithoutExtension(f.Name)))
@@ -151,8 +163,15 @@ namespace Parley.Core
             return records;
         }
 
-        private string? ProjectFolder(string folder)
+        internal string NewProjectFolder(string folder)
         {
+            var name = EncodeFolder(Path.GetFullPath(folder).TrimEnd('\\', '/'));
+            return name.Length <= MaxEncodedName ? Path.Combine(projects, name) : throw new InvalidOperationException("Start one session in this folder first.");
+        }
+
+        internal string? ProjectFolder(string folder, bool archived = false)
+        {
+            var projects = archived ? Archive : this.projects;
             if (!Directory.Exists(projects)) return null;
             var name = EncodeFolder(Path.GetFullPath(folder).TrimEnd('\\', '/'));
             if (name.Length <= MaxEncodedName)
@@ -170,7 +189,7 @@ namespace Parley.Core
             {
                 var lines = Edges(file);
                 var title = LastText(lines, "custom-title", "customTitle") ?? LastText(lines, "ai-title", "aiTitle") ?? LastText(lines, "last-prompt", "lastPrompt");
-                return title == null ? null : new SessionInfo(Path.GetFileNameWithoutExtension(file.Name), title, file.LastWriteTimeUtc);
+                return title == null ? null : new SessionInfo(Path.GetFileNameWithoutExtension(file.Name), title, file.LastWriteTimeUtc, Version(file));
             }
             catch (IOException)
             {
@@ -213,7 +232,7 @@ namespace Parley.Core
             return null;
         }
 
-        private static bool TryParse(string line, out JsonElement record)
+        internal static bool TryParse(string line, out JsonElement record)
         {
             record = default;
             try

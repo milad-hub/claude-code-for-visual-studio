@@ -457,6 +457,15 @@ footer .column { display: flex; flex-direction: column; }
 #panel-place .menu-row { min-height: 28px; padding: 0 8px; border-radius: 6px; }
 #panel-place .menu-list { padding: 5px 8px 8px; }
 #panel-place .menu-title { padding-left: 8px; }
+.menu-tools { display: flex; align-items: center; gap: 1px; padding: 0 6px 0 4px; }
+.menu-tools .ghost { min-width: 24px; height: 24px; color: var(--soft); }
+.session-side { display: flex; align-items: center; gap: 6px; }
+.popup { position: fixed; z-index: 15; min-width: 220px; max-width: calc(100vw - 8px); max-height: calc(100vh - 8px); overflow-y: auto; padding: 4px; border: 1px solid color-mix(in srgb, var(--text) 16%, var(--background)); border-radius: 8px; background: var(--raised); box-shadow: var(--shadow); animation: drop .12s var(--ease); }
+.popup-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; width: 100%; min-height: 24px; padding: 0 12px; border-radius: 4px; outline: 0; text-align: left; }
+.popup-row:focus { background: var(--selected); }
+.popup-row[aria-disabled] { opacity: .45; cursor: default; }
+.popup-keys { color: var(--soft); font-size: 11.05px; }
+.popup-line { height: 1px; margin: 4px 0; background: var(--line); }
 .menu-row.current { background: color-mix(in srgb, var(--text) 16%, transparent); }
 .menu-list { max-height: min(362px, calc(100vh - 200px)); overflow-y: auto; padding: 5px; }
 .menu-list::-webkit-scrollbar { width: 10px; }

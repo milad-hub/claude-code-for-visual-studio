@@ -11,6 +11,10 @@ export function bookmarks(): Bookmark[] {
   }
 }
 
+export function dropBookmarks(sessions: string[]): void {
+  localStorage.setItem(key, JSON.stringify(bookmarks().filter((b) => !sessions.includes(b.session))));
+}
+
 export const isBookmarked = (id: string): boolean => bookmarks().some((b) => b.id === id);
 
 export function toggleBookmark(bookmark: Bookmark): boolean {

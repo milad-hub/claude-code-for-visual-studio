@@ -1,11 +1,15 @@
 export interface Image { mediaType: string; data: string }
-export interface Session { id: string; title: string; modified: number }
+export interface Session { id: string; title: string; modified: number; version: string }
 export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; rewindTo?: string; fork?: boolean; browser?: boolean }
 
 export type PluginAction = 'enable' | 'disable' | 'install' | 'uninstall' | 'update' | 'addMarket' | 'removeMarket' | 'refreshMarket';
 
 export type Command =
-  | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'listSessions' | 'context' | 'settings' | 'attach' | 'dictate' | 'plugins' | 'checkUpdate' }
+  | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'importSessions' | 'context' | 'settings' | 'attach' | 'dictate' | 'plugins' | 'checkUpdate' }
+  | { kind: 'listSessions'; archived?: boolean }
+  | { kind: 'sessionAction'; action: 'archive' | 'unarchive' | 'delete' | 'rename'; archived: boolean; title?: string; items: { id: string; version: string }[] }
+  | { kind: 'revealSession' | 'exportSession'; id: string; archived: boolean }
+  | { kind: 'resumeTerminal'; id: string }
   | { kind: 'panel' | 'mcpReconnect'; name: string }
   | { kind: 'mcpToggle'; name: string; on: boolean }
   | { kind: 'setOutputStyle'; value: string }
@@ -50,7 +54,8 @@ export type HostMessage =
   | { kind: 'exit'; run: number; code: number; error: string }
   | { kind: 'started'; run: number }
   | { kind: 'history'; id: string; records: CliEvent[]; partial?: boolean }
-  | { kind: 'sessions'; items: Session[] }
+  | { kind: 'sessions'; items: Session[]; archived?: boolean }
+  | { kind: 'sessionDone'; action: string; done: string[]; failed: { id: string; text: string }[] }
   | { kind: 'title'; id: string; title: string }
   | { kind: 'handedOff'; id: string }
   | { kind: 'changes'; id: string; items: { path: string; added: number; removed: number }[] }

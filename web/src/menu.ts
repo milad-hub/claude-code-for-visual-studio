@@ -13,7 +13,8 @@ export interface Item {
   tip?: string;
   keepOpen?: boolean;
   run?: () => void;
-  key?: (event: KeyboardEvent) => boolean;
+  key?: (event: KeyboardEvent, at: DOMRect) => boolean;
+  menu?: (x: number, y: number) => void;
 }
 
 export interface Group { title?: string; hint?: () => Node; items: Item[] }
@@ -25,7 +26,8 @@ interface Options {
   filter?: string;
   empty?: string;
   typed?: boolean;
-  tab?: string;
+  tab?: string | Node;
+  tools?: Node;
   top?: Node;
   closed?: () => void;
 }
@@ -46,6 +48,7 @@ export class Menu {
   constructor(private readonly place: HTMLElement) {
     document.addEventListener('mousedown', (event) => {
       const target = event.target as Node;
+      if (target instanceof Element && target.closest('#dialog-place')) return;
       if (this.el && !this.el.contains(target) && !this.opener?.contains(target) && !(this.options?.typed && target instanceof HTMLTextAreaElement)) this.close();
     });
   }
@@ -74,7 +77,7 @@ export class Menu {
       const input = h('input', { class: 'menu-filter', label: options.filter });
       input.placeholder = options.filter;
       input.addEventListener('input', () => this.search(input.value));
-      this.el.append(options.tab ? h('div', { class: 'menu-head' }, h('span', { class: 'menu-tab' }, options.tab), h('label', { class: 'menu-search' }, icon('search'), input)) : input);
+      this.el.append(options.tab ? h('div', { class: 'menu-head' }, h('span', { class: 'menu-tab' }, options.tab), h('label', { class: 'menu-search' }, icon('search'), input), options.tools) : input);
     }
     if (options.top) this.el.append(options.top);
     this.el.append(this.list);
@@ -121,8 +124,9 @@ export class Menu {
   }
 
   key(event: KeyboardEvent): boolean {
-    const item = this.rows[this.current]?.item;
-    if (item?.key?.(event)) {
+    if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof HTMLButtonElement) return false;
+    const { item, el } = this.rows[this.current] ?? {};
+    if (el && item?.key?.(event, el.getBoundingClientRect())) {
       event.preventDefault();
       return true;
     }
@@ -162,6 +166,12 @@ export class Menu {
           (item.right || item.checked) && h('span', { class: 'menu-right' }, item.checked ? icon('check') : item.right),
         );
         if (item.off) el.setAttribute('aria-disabled', 'true');
+        if (item.menu)
+          el.addEventListener('contextmenu', (event) => {
+            event.preventDefault();
+            this.select(index, false);
+            item.menu?.(event.clientX, event.clientY);
+          });
         el.addEventListener('mousemove', (event) => (event.movementX || event.movementY) && (this.current !== index || this.keys) && this.select(index, false));
         this.rows.push({ item, el });
         box.append(el);

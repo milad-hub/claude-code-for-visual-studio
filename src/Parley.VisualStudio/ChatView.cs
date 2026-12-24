@@ -150,6 +150,19 @@ namespace Parley.VisualStudio
                     case "remoteControl":
                         HandOff(command);
                         break;
+                    case "resumeTerminal":
+                        if (chat.SessionFile(Text(command, "id") ?? "", false) != null && TerminalStart(" --resume " + Text(command, "id"), true) is { } resume) Launch(resume);
+                        break;
+                    case "revealSession":
+                        if (chat.SessionFile(Text(command, "id") ?? "", Archived(command)) is { } shown) Launch(new ProcessStartInfo("explorer.exe", $"/select,\"{shown}\""));
+                        break;
+                    case "exportSession":
+                        ExportSession(Text(command, "id") ?? "", Archived(command));
+                        break;
+                    case "importSessions":
+                        var chosenFiles = new OpenFileDialog { Multiselect = true, Title = "Import Claude Code sessions", Filter = "Claude Code sessions (*.jsonl)|*.jsonl" };
+                        if (chosenFiles.ShowDialog() == true) chat.Import(chosenFiles.FileNames);
+                        break;
                     case "openClaudeFile":
                         OpenClaudeFile(Text(command, "which"));
                         break;
@@ -339,9 +352,19 @@ namespace Parley.VisualStudio
             }
         }
 
-        private static bool NeedsTrust(string? kind) => new[] { "plugins", "pluginChange", "pluginOptions", "setPluginOptions", "pluginSearch", "openTerminal", "remoteControl", "addRule", "removeRule", "saveHook", "removeHook", "addStyle", "setSkill", "setAutoMemory", "addMcp", "removeMcp" }.Contains(kind);
+        private static bool NeedsTrust(string? kind) => new[] { "plugins", "pluginChange", "pluginOptions", "setPluginOptions", "pluginSearch", "openTerminal", "remoteControl", "resumeTerminal", "addRule", "removeRule", "saveHook", "removeHook", "addStyle", "setSkill", "setAutoMemory", "addMcp", "removeMcp" }.Contains(kind);
 
         private static string Config => SessionStore.DefaultConfigFolder();
+
+        private static bool Archived(JsonElement command) =>
+            command.TryGetProperty("archived", out var archived) && archived.ValueKind == JsonValueKind.True;
+
+        private void ExportSession(string id, bool archived)
+        {
+            if (chat.SessionFile(id, archived) == null) return;
+            var dialog = new SaveFileDialog { Title = "Export Claude Code session", FileName = id + ".jsonl", Filter = "Claude Code sessions (*.jsonl)|*.jsonl", OverwritePrompt = false };
+            if (dialog.ShowDialog() == true) chat.Export(id, archived, dialog.FileName);
+        }
 
         private void HandOff(JsonElement command)
         {

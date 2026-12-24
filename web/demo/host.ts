@@ -76,6 +76,11 @@ let flagged = false;
 let timers: number[] = [];
 let waiting: { id: string; text: string }[] = [];
 const session = '3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f';
+const chats = [
+  { id: session, title: 'Fix the order total', modified: Date.now() - 120_000, version: '1:1', archived: false },
+  ...['Add a checkout page', 'Faster product search', 'Upgrade the build', 'Remove old styles'].map((title, i) => ({ id: `${i + 4}f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f`, title, modified: Date.now() - 90_000_000 * (i * i * 3 + 1), version: `${i + 2}:1`, archived: false })),
+];
+const listed = (archived: boolean): void => emit({ kind: 'sessions', archived, items: chats.filter((s) => s.archived === archived).map(({ id, title, modified, version }) => ({ id, title, modified, version })) });
 const cli = (event: CliEvent): void => emit({ kind: 'cli', run, event });
 const reply = (id: string, response: unknown): void => cli({ type: 'control_response', response: { subtype: 'success', request_id: id, response } });
 const tool = (id: string, name: string, input: unknown): void => cli({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } });
@@ -472,7 +477,25 @@ function handle(command: Command): void {
       reply('context-1', { percentage: 14, totalTokens: 143_000, rawMaxTokens: 1_000_000, categories: [['System prompt', 3094], ['System tools', 28_241], ['MCP tools (deferred)', 5000, 'deferred'], ['Custom agents', 2700], ['Memory files', 3420], ['Skills', 9949], ['Messages', 98_296], ['Autocompact buffer', 33_000, 'buffer'], ['Free space', 821_300, 'free']].map(([name, tokens, kind = 'used']) => ({ id: String(name).toLowerCase().replace(/ /g, '_'), name, tokens, kind })), memoryFiles: [{ path: 'C:\\Users\\you\\.claude\\CLAUDE.md', type: 'User', tokens: 3400 }], agents: ['reviewer', 'planner', 'tester', 'explorer', 'writer', 'fixer', 'linter'].map((agentType, i) => ({ agentType, tokens: 100 + i * 10 })) });
       break;
     case 'listSessions':
-      emit({ kind: 'sessions', items: [{ id: session, title: 'Fix the order total', modified: Date.now() - 120_000 }, { id: '4f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f', title: 'Add a checkout page', modified: Date.now() - 90_000_000 }] });
+      listed(!!command.archived);
+      break;
+    case 'sessionAction': {
+      const failed = command.items.filter((i) => i.id === session && command.action !== 'rename').map((i) => ({ id: i.id, text: 'This session is open in a chat. Close it there first.' }));
+      const done = command.items.map((i) => i.id).filter((id) => !failed.some((f) => f.id === id));
+      for (const item of chats.filter((s) => done.includes(s.id)))
+        if (command.action === 'rename') item.title = command.title ?? '';
+        else if (command.action === 'delete') chats.splice(chats.indexOf(item), 1);
+        else item.archived = command.action === 'archive';
+      listed(command.archived);
+      emit({ kind: 'sessionDone', action: command.action, done, failed });
+      break;
+    }
+    case 'importSessions':
+      listed(false);
+      emit({ kind: 'sessionDone', action: 'import', done: ['a'], failed: [{ id: 'notes.jsonl', text: 'its name is not a session ID' }] });
+      break;
+    case 'exportSession':
+      emit({ kind: 'sessionDone', action: 'export', done: [command.id], failed: [] });
       break;
     case 'changes': {
       const one = [{ path: 'C:\\Work\\Shop\\src\\OrderTotal.cs', added: 1, removed: 2 }];
