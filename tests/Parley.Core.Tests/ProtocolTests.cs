@@ -14,6 +14,13 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void SuggestionsCanBeSwitchedOff()
+    {
+        Assert.Contains(" --prompt-suggestions", ClaudeProtocol.Arguments(new StartOptions { Suggestions = true }));
+        Assert.DoesNotContain("suggestions", ClaudeProtocol.Arguments(new StartOptions()));
+    }
+
+    [Fact]
     public void ForksOnlyAResumedSession()
     {
         var id = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";

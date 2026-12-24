@@ -23,6 +23,7 @@ export class Transcript {
   private tools = new Map<string, ToolRow>();
   private streams = new Map<number, Stream>();
   private lastText: TextRow | null = null;
+  lastFailure = '';
   private streamMessage = '';
   private redraw = 0;
   private dirty = new Set<Stream>();
@@ -163,6 +164,12 @@ export class Transcript {
     this.place(h('div', { class: error ? 'note error' : 'note' }, text));
   }
 
+  failure(text: string): void {
+    const [, what, rest] = /^([^:\n]{1,60})(: [\s\S]+)$/.exec(text) ?? [];
+    this.lastFailure = text;
+    this.place(h('div', { class: 'step failed failure' }, what ? h('strong', {}, what) : text, rest));
+  }
+
   aside(text: string): void {
     this.place(h('div', { class: 'note aside' }, text));
   }
@@ -234,8 +241,10 @@ export class Transcript {
     this.retract(event.supersedes);
     const id: string = event.uuid ?? event.message?.id ?? '';
     const time = event.timestamp ? Date.parse(event.timestamp) : undefined;
+    const failed = !!(event.error || event.isApiErrorMessage);
     for (const part of event.message?.content ?? []) {
-      if (part.type === 'text') this.completeText(part.text, id, time);
+      if (part.type === 'text' && failed) this.failure(part.text);
+      else if (part.type === 'text') this.completeText(part.text, id, time);
       else if (part.type === 'tool_use') {
         this.tool(part.id, part.name, part.input ?? {});
         const row = this.tools.get(part.id);

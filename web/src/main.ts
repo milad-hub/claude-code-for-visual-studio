@@ -13,7 +13,7 @@ import { picture, Transcript, type Prompt } from './transcript.ts';
 
 interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean; supportsAutoMode?: boolean }
 interface SlashCommand { name: string; description: string; argumentHint?: string }
-interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; focusView?: boolean; updateCheck?: boolean; browserDefault?: boolean; skippedUpdate?: string }
+interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; focusView?: boolean; updateCheck?: boolean; browserDefault?: boolean; skippedUpdate?: string }
 
 const modes: { value: string; label: string; detail: string; icon: IconName }[] = [
   { value: 'default', label: 'Manual', detail: 'Asks before edits and most commands', icon: 'hand' },
@@ -61,6 +61,7 @@ const state = {
   stopping: false,
   askedStop: false,
   between: false,
+  suggestion: '',
   fork: false,
   away: false,
   titleAsked: 0,
@@ -139,6 +140,7 @@ function resetConversation(): void {
   requests.clear();
   queue.length = 0;
   state.between = state.askedStop = false;
+  state.suggestion = '';
   tasks.clear();
   drawTasks();
   byId('context').hidden = true;
@@ -203,7 +205,23 @@ const commandPanels: Record<string, (() => void) | undefined> = {
   logout: () => openPanel('signout'),
   'remote-control': startRemote,
   rc: startRemote,
+  fork: forkSession,
 };
+
+const forkBlock = (): string | undefined =>
+  state.away ? 'Continue the session here first' : state.busy ? 'Stop the reply first' : tasks.size ? 'Wait until the running tasks finish' : !state.sessionId || transcript.empty ? 'No messages yet' : state.rewindTo || rewinding || state.fork ? 'Send a message first' : undefined;
+
+function forkSession(): void {
+  const block = forkBlock();
+  if (block) return showNotice(`${block}.`);
+  state.fork = true;
+  state.cacheEnds = 0;
+  state.suggestion = '';
+  start(state.sessionId);
+  transcript.aside('Your next message continues in a copy. The original session stays as it was.');
+  render();
+  scrollDown();
+}
 
 const remoteBlock = (): string | undefined =>
   state.away ? 'This session is already open in a terminal' : state.busy ? 'Stop the reply first' : tasks.size ? 'Wait until the running tasks finish' : !state.sessionId || transcript.empty ? 'No messages yet' : state.rewindTo || rewinding ? 'Send a message first' : undefined;
@@ -360,6 +378,7 @@ function deliver(message: { text: string; images: Image[] }): void {
   if (!state.title) state.title = message.text.split('\n')[0]!.slice(0, 80) || 'Image';
   post({ kind: 'send', id, ...message });
   state.busy = true;
+  state.suggestion = transcript.lastFailure = '';
   state.stopping = state.askedStop = state.between = false;
   state.since = Date.now();
   render();
@@ -475,6 +494,10 @@ function onCli(event: CliEvent): void {
   }
   if (event.type === 'user' && event.isReplay) return onRead(event.uuid);
   if (state.between && !event.parent_tool_use_id && (/^(?:stream_event|assistant|result)$/.test(event.type) || event.subtype === 'compact_boundary')) onTurnStarted();
+  if (event.type === 'prompt_suggestion') {
+    state.suggestion = state.busy || typeof event.suggestion !== 'string' ? '' : event.suggestion.trim();
+    return render();
+  }
   const follow = nearBottom();
   if (event.type === 'rate_limit_event') drawLimit(findLimit(event.rate_limit_info));
   if (event.type === 'system') {
@@ -526,7 +549,8 @@ function onResult(event: CliEvent): void {
   settle();
   if (event.fast_mode_state) state.fast = event.fast_mode_state === 'on';
   const stopped = state.stopping || String(event.terminal_reason ?? '').startsWith('aborted');
-  if (event.is_error && !stopped) transcript.note(String(event.result ?? event.errors?.join('\n') ?? 'The request failed.'), true);
+  const failure = String(event.result ?? event.errors?.join('\n') ?? 'The request failed.');
+  if (event.is_error && !stopped && failure !== transcript.lastFailure) transcript.failure(failure);
   post({ kind: 'usage' });
   post({ kind: 'context' });
   post({ kind: 'listSessions' });
@@ -1008,6 +1032,7 @@ function commandGroups(): Group[] {
       title: 'Session',
       items: [
         { label: 'Rewind', detail: 'Code and conversation', off: state.busy ? 'Stop the reply first' : transcript.rewindable.length ? undefined : 'No messages yet', run: openRewind },
+        { label: 'Fork session', detail: '/fork', off: forkBlock(), run: forkSession },
         { label: 'Remote Control', detail: '/remote-control, /rc', off: remoteBlock(), run: startRemote },
         { label: 'Bookmarks', detail: 'Saved responses', run: openBookmarks },
         { label: 'Export session', detail: 'Copy as text', run: exportSession },
@@ -1043,6 +1068,7 @@ function commandGroups(): Group[] {
       items: [
         { label: 'Claude settings', detail: 'settings.json', run: () => post({ kind: 'openClaudeFile', which: 'settings' }) },
         { label: 'Focus view', detail: 'Hide tool calls', right: knob(!!preferences.focusView), keepOpen: true, run: toggleFocusView },
+        { label: 'Suggest the next message', detail: 'Tab accepts it', right: knob(preferences.suggestions !== false), keepOpen: true, run: toggleSuggestions },
         { label: 'Check for Claude updates', right: knob(preferences.updateCheck !== false), keepOpen: true, run: toggleUpdateCheck },
         { label: 'Claude in Chrome', run: () => openPanel('chrome') },
       ],
@@ -1108,6 +1134,14 @@ function flip(change: () => void): void {
   flipped = false;
   const moved = document.querySelector('.switch.flipped');
   moved?.addEventListener('animationend', () => moved.classList.remove('flipped'), { once: true });
+}
+
+function toggleSuggestions(): void {
+  flip(() => {
+    prefer({ suggestions: preferences.suggestions === false });
+    state.suggestion = '';
+    render();
+  });
 }
 
 function toggleUpdateCheck(): void {
@@ -1354,6 +1388,8 @@ function drawJump(): void {
   jump.dataset.tip = jump.ariaLabel = unseen ? 'Jump to bottom: new messages' : 'Jump to bottom';
 }
 
+const suggestion = (): string => (preferences.suggestions === false || state.busy || state.away || !state.ready || input.value || images.length || cards.firstChild ? '' : state.suggestion);
+
 function render(): void {
   title.textContent = state.title || 'New session';
   byId('welcome').hidden = !transcript.empty || !state.ready;
@@ -1369,7 +1405,12 @@ function render(): void {
     modeButton.dataset.shown = mode.value;
     modeButton.replaceChildren(symbol, mode.label);
   }
-  input.placeholder = state.away ? 'Open in a terminal' : state.busy ? 'Queue another message…' : 'Ask Claude';
+  const suggested = suggestion();
+  const ghost = byId('suggestion');
+  ghost.hidden = !suggested;
+  ghost.querySelector('span')!.textContent = suggested;
+  input.ariaDescription = suggested ? `Suggestion: ${suggested}. Press Tab to use it.` : null;
+  input.placeholder = suggested ? '' : state.away ? 'Open in a terminal' : state.busy ? 'Queue another message…' : 'Ask Claude';
   input.disabled = !state.ready || state.away;
   const stop = state.busy && !input.value.trim() && !images.length;
   const symbol = stop ? 'stop' : 'send';
@@ -1437,6 +1478,10 @@ input.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey) {
     event.preventDefault();
     if (!event.repeat) submit();
+  } else if (event.key === 'Tab' && !event.shiftKey && !event.ctrlKey && !event.altKey && suggestion()) {
+    event.preventDefault();
+    insert(state.suggestion.replace(/\s+/g, ' '));
+    render();
   } else if (event.key === 'Tab' && event.shiftKey && !cards.firstChild) {
     event.preventDefault();
     setMode(modes[(modes.findIndex((m) => m.value === state.mode) + 1) % modes.length]!.value);

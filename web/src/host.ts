@@ -1,6 +1,6 @@
 export interface Image { mediaType: string; data: string }
 export interface Session { id: string; title: string; modified: number }
-export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; rewindTo?: string; fork?: boolean; browser?: boolean }
+export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; rewindTo?: string; fork?: boolean; browser?: boolean }
 
 export type PluginAction = 'enable' | 'disable' | 'install' | 'uninstall' | 'update' | 'addMarket' | 'removeMarket' | 'refreshMarket';
 

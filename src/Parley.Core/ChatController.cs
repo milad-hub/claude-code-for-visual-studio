@@ -92,7 +92,7 @@ namespace Parley.Core
                         FailStart("That message was not found in the session, so the conversation was not rewound.");
                         return true;
                     }
-                    Start(new StartOptions { ResumeAt = resumeAt, ResumeId = resume, Fork = Flag(command, "fork") == true, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode"), Browser = Flag(command, "browser") == true }, Flag(command, "switchOnFlag"));
+                    Start(new StartOptions { Suggestions = Flag(command, "suggestions") != false, ResumeAt = resumeAt, ResumeId = resume, Fork = Flag(command, "fork") == true, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode"), Browser = Flag(command, "browser") == true }, Flag(command, "switchOnFlag"));
                     return true;
                 case "send":
                     var now = Flag(command, "now") == true;

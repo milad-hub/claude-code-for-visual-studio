@@ -116,7 +116,8 @@ function finish(): void {
       cli({ type: 'assistant', uuid: `a${started}`, message: { content: [{ type: 'text', text: answer }], usage: { cache_creation: { ephemeral_1h_input_tokens: 10 } } } });
       cli({ type: 'result', subtype: 'success', terminal_reason: 'completed' });
       busy = 0;
-      runWaiting();
+      if (waiting.length) runWaiting();
+      else later(400, () => busy || cli({ type: 'prompt_suggestion', suggestion: 'run the tests again' }));
     }),
   );
 }
@@ -151,6 +152,7 @@ function switched(): void {
   finish();
 }
 
+const refused = "Nothing was sent: this session can't continue on your current sign-in. To keep your current sign-in, start a new session, or run /fork to continue in a copy.";
 let updated = false;
 function handle(command: Command): void {
   switch (command.kind) {
@@ -189,6 +191,12 @@ function handle(command: Command): void {
           cli({ type: 'result', subtype: 'success', terminal_reason: 'aborted_tools' });
           later(200, runWaiting);
         } else waiting.push(command);
+        break;
+      }
+      if (command.text.startsWith('refuse')) {
+        cli({ type: 'system', subtype: 'init', session_id: session });
+        cli({ type: 'assistant', uuid: 'refused', error: 'invalid_request', message: { model: '<synthetic>', content: [{ type: 'text', text: refused }] } });
+        cli({ type: 'result', subtype: 'success', is_error: true, result: refused });
         break;
       }
       flagged = command.text.startsWith('flag');
