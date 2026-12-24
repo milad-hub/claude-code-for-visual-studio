@@ -71,6 +71,7 @@ const questions = { questions: [{ header: 'Storage', question: 'Where should ord
 let run = 0;
 let busy = 0;
 let switchOnFlag = false;
+let ultracode = false;
 let flagged = false;
 let timers: number[] = [];
 let waiting: { id: string; text: string }[] = [];
@@ -257,7 +258,11 @@ function handle(command: Command): void {
       busy = 0;
       emit({ kind: 'started', run });
       reply('initialize-1', initialize);
-      reply('settings-1', { applied: { model: 'claude-opus-5-5', effort: command.effort ?? 'high' }, switchOnFlag: command.switchOnFlag ?? switchOnFlag });
+      reply('settings-1', { applied: { model: 'claude-opus-5-5', effort: command.effort ?? 'high', ultracode, ultracodeAvailable: true }, switchOnFlag: command.switchOnFlag ?? switchOnFlag });
+      break;
+    case 'setUltracode':
+      ultracode = command.on;
+      reply('setUltracode-1', {});
       break;
     case 'setSwitchOnFlag':
       switchOnFlag = command.on;
@@ -364,9 +369,14 @@ function handle(command: Command): void {
       reply('rewindFiles-1', { canRewind: true, skippedLinks: 0 });
       break;
     case 'settings':
-      reply('settings-2', { applied: { model: 'claude-opus-5' }, switchOnFlag, outputStyle: initialize.output_style });
+      reply('settings-2', { applied: { model: 'claude-opus-5', ultracode, ultracodeAvailable: true }, switchOnFlag, outputStyle: initialize.output_style });
       break;
     case 'usage':
+      if (location.hash.includes('credits')) {
+        const share = (name: string, pct: number): object => ({ name, pct });
+        reply('usage-3', { session: {}, rate_limits_available: true, rate_limits: { limits: [{ kind: 'session', percent: 23, resets_at: at(3.6 * hour), severity: 'normal' }, { kind: 'weekly_all', percent: 16, resets_at: at(109 * hour), severity: 'normal' }], extra_usage: { is_enabled: true, shows_credits: true, monthly_limit: 1500, used_credits: 23, utilization: 1.5, currency: 'GBP' } }, behaviors: command.full ? { day: { recommendations: [], skills: ['a', 'b', 'c', 'd', 'e'].map((n, i) => share(n, 11 - i)), mcp_servers: ['x', 'y', 'z'].map((n, i) => share(n, 3 - i)) }, week: {} } : null });
+        break;
+      }
       reply('usage-1', { session: { total_lines_added: 14_000, total_lines_removed: 463 }, rate_limits_available: true, rate_limits: { limits: [{ kind: 'session', percent: 10, resets_at: at(2.4 * hour), severity: 'normal' }, { kind: 'weekly_all', percent: 79, resets_at: at(26 * hour), severity: 'warning' }], extra_usage: { shows_credits: true, disabled_reason: 'out_of_credits', decimal_places: 2, currency: 'USD' } }, behaviors: { day: { recommendations: [{ key: 'long_context', pct: 83, title: 'Start fresh when you switch tasks', detail: 'run /clear' }, { key: 'always_on_context', pct: 22, title: "Turn off skills you don't use", detail: '24k tokens per request' }], fix: { keys: ['always_on_context'], messages: ['Find the skills I have not used in the last month and turn them off in my settings.'] }, skills: [{ name: 'review', pct: 2 }], mcp_servers: [{ name: 'playwright', pct: 3 }] }, week: { recommendations: [{ key: 'long_context', pct: 84, title: 'Start fresh when you switch tasks', detail: 'run /clear' }], skills: [], mcp_servers: [{ name: 'github', pct: 3 }] } } });
       break;
     case 'panel':

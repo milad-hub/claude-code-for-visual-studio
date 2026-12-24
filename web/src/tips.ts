@@ -17,11 +17,17 @@ export function startTips(): void {
     tip.replaceChildren(h('div', {}, owner.dataset.tip), ...(owner.dataset.hint ? [h('div', { class: 'muted' }, owner.dataset.hint)] : []));
     document.body.append(tip);
     const at = owner.getBoundingClientRect();
+    const beside = owner.closest('.menu')?.getBoundingClientRect();
     const box = owner.closest('.bar')?.parentElement!.getBoundingClientRect();
     const { offsetWidth: width, offsetHeight: height } = tip;
     const left = box ? Math.min(at.left, box.right - width) : (at.left + at.right - width) / 2;
     const above = (box ?? at).top - gap - height;
     const below = at.bottom + gap - 1;
+    if (beside && beside.right + gap + width < innerWidth) {
+      tip.style.left = `${beside.right + gap}px`;
+      tip.style.top = `${Math.max(8, Math.min(at.top, innerHeight - 8 - height))}px`;
+      return;
+    }
     tip.style.left = `${Math.max(8, Math.min(left, innerWidth - 8 - width))}px`;
     tip.style.top = `${above < 8 || owner.closest('header') ? below : above}px`;
   };

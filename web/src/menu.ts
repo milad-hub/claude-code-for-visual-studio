@@ -10,6 +10,7 @@ export interface Item {
   current?: boolean;
   quiet?: boolean;
   off?: string;
+  tip?: string;
   keepOpen?: boolean;
   run?: () => void;
   key?: (event: KeyboardEvent) => boolean;
@@ -154,7 +155,7 @@ export class Menu {
         const index = this.rows.length;
         const el = h(
           'div',
-          { class: ['menu-row', item.off && 'off', item.current && 'current', item.quiet && 'quiet'].filter(Boolean).join(' '), role: 'option', title: item.off, click: () => this.run(index) },
+          { class: ['menu-row', item.off && 'off', item.current && 'current', item.quiet && 'quiet'].filter(Boolean).join(' '), role: 'option', title: item.off ?? item.tip, click: () => this.run(index) },
           item.icon && h('span', { class: 'menu-icon' }, icon(item.icon)),
           h('span', { class: 'menu-label' }, item.label),
           item.detail && h('span', { class: 'menu-detail' }, ...this.detail(item.detail)),

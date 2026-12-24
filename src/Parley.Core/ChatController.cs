@@ -142,8 +142,11 @@ namespace Parley.Core
                 case "settings":
                     Ask("settings", ClaudeProtocol.Settings);
                     return true;
+                case "setUltracode":
+                    Ask("setUltracode", id => ClaudeProtocol.SetUltracode(id, Flag(command, "on") == true));
+                    return true;
                 case "usage":
-                    Ask("usage", ClaudeProtocol.Usage);
+                    Ask("usage", id => ClaudeProtocol.Usage(id, Flag(command, "full") == true));
                     return true;
                 case "context":
                     Ask("context", ClaudeProtocol.Context);

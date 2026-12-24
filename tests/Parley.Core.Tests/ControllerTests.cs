@@ -138,6 +138,29 @@ public sealed class ControllerTests : IDisposable
     }
 
     [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public void UltracodeIsSwitchedForTheSession(string on, bool expected)
+    {
+        Do("""{"kind":"start"}""");
+        Do($$"""{"kind":"setUltracode","on":{{on}}}""");
+        var applied = Next(m => m["event"]?["message"]?["request"]?["settings"]?["ultracode"] != null);
+        Assert.Equal("apply_flag_settings", (string?)applied["event"]!["message"]!["request"]!["subtype"]);
+        Assert.Equal(expected, (bool?)applied["event"]!["message"]!["request"]!["settings"]!["ultracode"]);
+    }
+
+    [Theory]
+    [InlineData("""{"kind":"usage"}""", true)]
+    [InlineData("""{"kind":"usage","full":true}""", false)]
+    public void UsageScansTranscriptsOnlyWhenAsked(string ask, bool skips)
+    {
+        Do("""{"kind":"start"}""");
+        Do(ask);
+        var asked = Next(m => (string?)m["event"]?["message"]?["request"]?["subtype"] == "get_usage");
+        Assert.Equal(skips, (bool?)asked["event"]!["message"]!["request"]!["skip_behaviors"] == true);
+    }
+
+    [Theory]
     [InlineData("""{"kind":"start","switchOnFlag":true}""", true)]
     [InlineData("""{"kind":"start","switchOnFlag":false}""", false)]
     public void StartAppliesTheFlaggedMessageSetting(string start, bool expected)

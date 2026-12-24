@@ -88,6 +88,13 @@ header { flex: none; border-bottom: 1px solid var(--line); }
 header .column { display: flex; align-items: center; height: 35px; gap: 2px; padding-right: 9px; }
 h1 { flex: 1; margin: 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 header .ghost { width: 28px; height: 28px; }
+.usage-bar { display: inline-flex; align-items: center; gap: 6px; height: 24px; margin-right: 4px; padding: 0 6px; border-radius: 6px; color: var(--accent); font-size: 12px; white-space: nowrap; }
+.usage-bar[hidden] { display: none; }
+.usage-bar:hover { background: var(--pressed); }
+.usage-track { width: 54px; height: 6px; border: 1px solid currentColor; border-radius: 3px; overflow: hidden; }
+.usage-track i { display: block; height: 100%; background: currentColor; transition: width .3s var(--ease); }
+.usage-bar.warning { color: var(--amber); }
+.usage-bar.critical { color: var(--red); }
 #changes { margin-right: 2px; padding: 0 5px; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; line-height: 22px; white-space: nowrap; }
 #changes:hover { background: var(--pressed); }
 #panel-place { position: absolute; top: 34px; right: 16px; z-index: 5; }
@@ -505,7 +512,7 @@ footer .column { display: flex; flex-direction: column; }
 .switch.on.flipped::after { animation-name: switch-on; }
 
 
-.tip { position: fixed; z-index: 20; max-width: min(312px, calc(100vw - 16px)); padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--muted) 75%, transparent); border-radius: 8px; background: var(--raised); box-shadow: var(--shadow); font-size: 12px; line-height: 16.8px; overflow-wrap: anywhere; pointer-events: none; animation: appear .12s var(--ease); }
+.tip { position: fixed; z-index: 20; max-width: min(312px, calc(100vw - 16px)); padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--muted) 75%, transparent); border-radius: 8px; background: var(--raised); box-shadow: var(--shadow); font-size: 12px; line-height: 16.8px; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; animation: appear .12s var(--ease); }
 
 .card { position: relative; max-height: max(170px, min(70vh, 100vh - 210px)); overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 7px; padding: 11px 8px 10px; border: 1px solid var(--edge); border-radius: 12px; background: var(--raised); box-shadow: 0 1px 2px #00000029, 0 6px 20px #0003; outline: 0; animation: rise .22s var(--ease); }
 
@@ -662,6 +669,9 @@ button.dialog-row:hover { background: var(--selected); }
 .usage-pct { flex: none; width: 30px; font-weight: 500; }
 .usage-fix { padding: 4px 8px; }
 .usage-shares { margin-top: 10px; }
+.usage-more { display: inline-flex; align-items: center; gap: 5px; margin: 4px 8px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; }
+.usage-more:hover { color: var(--text); }
+.usage-more.on .icon { transform: rotate(180deg); }
 .dialog-add { display: inline-flex; align-items: center; gap: 4px; flex: none; height: 26px; padding: 0 6px; border-radius: 4px; font-size: 13px; font-weight: 500; }
 .dialog-add:hover { background: var(--selected); }
 .dialog-heading { display: flex; align-items: center; justify-content: space-between; }

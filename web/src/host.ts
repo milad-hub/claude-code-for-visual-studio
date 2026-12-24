@@ -5,7 +5,7 @@ export interface StartOptions { resume?: string; model?: string; effort?: string
 export type PluginAction = 'enable' | 'disable' | 'install' | 'uninstall' | 'update' | 'addMarket' | 'removeMarket' | 'refreshMarket';
 
 export type Command =
-  | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'listSessions' | 'usage' | 'context' | 'settings' | 'attach' | 'dictate' | 'plugins' | 'checkUpdate' }
+  | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'listSessions' | 'context' | 'settings' | 'attach' | 'dictate' | 'plugins' | 'checkUpdate' }
   | { kind: 'panel' | 'mcpReconnect'; name: string }
   | { kind: 'mcpToggle'; name: string; on: boolean }
   | { kind: 'setOutputStyle'; value: string }
@@ -31,7 +31,8 @@ export type Command =
   | { kind: 'send'; id: string; text: string; images: Image[]; now?: boolean }
   | { kind: 'answer'; id: string; allow: boolean; choice?: string; always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
   | { kind: 'setModel' | 'setEffort' | 'setMode'; value: string }
-  | { kind: 'setFastMode' | 'setSwitchOnFlag'; on: boolean }
+  | { kind: 'usage'; full?: boolean }
+  | { kind: 'setFastMode' | 'setSwitchOnFlag' | 'setUltracode'; on: boolean }
   | { kind: 'files'; query: string }
   | { kind: 'openFile'; path: string; line?: number }
   | { kind: 'openLink'; url: string }

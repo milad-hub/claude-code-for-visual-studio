@@ -843,7 +843,7 @@ const limitNames: Record<string, string> = { session: '5-hour limit', weekly_all
 
 const limitWindows: [string, string][] = [['five_hour', 'session'], ['seven_day', 'weekly_all'], ['seven_day_opus', 'weekly_opus'], ['seven_day_sonnet', 'weekly_sonnet']];
 
-function usageLimits(usage: CliEvent | null | undefined): CliEvent[] {
+export function usageLimits(usage: CliEvent | null | undefined): CliEvent[] {
   const all = usage?.rate_limits;
   const ready = all?.limits ?? usage?.limits;
   if (Array.isArray(ready) && ready.length) return ready;
@@ -869,31 +869,38 @@ function drawAccount(): Child[] {
   const usage = info.usage;
   const limits = usageLimits(usage);
   const extra = usage?.rate_limits?.extra_usage;
-  const money = (value: number): string => `${(value / 10 ** (extra?.decimal_places ?? 2)).toFixed(extra?.decimal_places ?? 2)} ${extra?.currency ?? ''}`.trim();
+  const money = (value: number): string => moneyText(value, extra?.decimal_places ?? 2, extra?.currency);
+  const spent = Number(extra?.used_credits) || 0;
+  const most = Number(extra?.monthly_limit) || 0;
+  const share = Math.max(0, Math.min(100, Math.round(typeof extra?.utilization === 'number' ? extra.utilization : most ? (spent / most) * 100 : 0)));
+  const bar = (percent: number): HTMLElement => {
+    const fill = h('i');
+    fill.style.width = `${percent}%`;
+    return h('div', { class: 'limit-track', role: 'img', label: `${percent}% used` }, fill);
+  };
   return [
-    h('div', { class: 'dialog-account' }, h('strong', {}, String(account.email ?? 'Not signed in')), account.subscriptionType ? h('span', {}, String(account.subscriptionType)) : null),
+    h('div', { class: 'dialog-account' }, h('strong', {}, String(account.email ?? 'Not signed in')), h('span', {}, [account.subscriptionType, account.organization].filter(Boolean).join(' · '))),
     h(
       'div',
       { class: 'dialog-section' },
       !info.alive() ? note('Start a session to see usage.', 'quiet') : !usage ? note('Loading…', 'quiet') : usage.error ? note(`Could not load usage. ${usage.error}`, 'bad') : usage.rate_limits_available === false ? note('Usage limits are not available for this account.', 'quiet') : null,
       ...limits.map((limit) => {
         const percent = Math.max(0, Math.min(100, Number(limit.percent) || 0));
-        const fill = h('i');
-        fill.style.width = `${percent}%`;
         return h(
           'div',
           { class: `limit-usage ${limit.severity ?? ''}` },
           h('div', { class: 'limit-head' }, h('span', {}, limitNames[limit.kind] ?? String(limit.kind).replace(/_/g, ' ')), h('span', { class: 'limit-percent' }, `${percent}%`)),
           h('div', { class: 'dialog-detail' }, resetText(String(limit.resets_at))),
-          h('div', { class: 'limit-track', role: 'img', label: `${percent}% used` }, fill),
+          bar(percent),
         );
       }),
-      extra?.shows_credits
+      extra && (extra.shows_credits || extra.is_enabled)
         ? h(
             'div',
             { class: 'limit-usage' },
-            h('div', { class: 'limit-head' }, h('span', {}, 'Usage credits')),
-            extra.disabled_reason === 'out_of_credits' ? h('div', { class: 'dialog-warn credits' }, icon('warning', 16), 'You’re out of usage credits') : h('div', { class: 'dialog-detail' }, extra.is_enabled ? `${money(extra.used_credits ?? 0)} of ${money(extra.monthly_limit ?? 0)} used` : 'Off'),
+            h('div', { class: 'limit-head' }, h('span', {}, 'Usage credits'), extra.is_enabled && most > 0 && h('span', { class: 'limit-percent' }, `${share}%`)),
+            extra.disabled_reason === 'out_of_credits' ? h('div', { class: 'dialog-warn credits' }, icon('warning', 16), 'You’re out of usage credits') : h('div', { class: 'dialog-detail' }, extra.is_enabled ? `${money(spent)}${most ? ` / ${money(most)}` : ''} spent` : 'Off'),
+            extra.is_enabled && most > 0 && bar(share),
           )
         : null,
       link('Manage usage on claude.ai', () => https('https://claude.ai/settings/usage')),
@@ -901,6 +908,29 @@ function drawAccount(): Child[] {
     usage?.behaviors ? contributing(usage.behaviors) : null,
   ];
 }
+
+function moreShares(rest: number): HTMLElement {
+  const more = button('', () => {
+    allShares = !allShares;
+    redraw();
+  }, `usage-more${allShares ? ' on' : ''}`);
+  more.append(allShares ? 'Show fewer' : `Show ${rest} more`, icon('down', 11));
+  more.ariaExpanded = String(allShares);
+  more.dataset.key = 'shares';
+  return more;
+}
+
+const moneyText = (value: number, places: number, currency?: string): string => {
+  const amount = value / 10 ** places;
+  try {
+    return new Intl.NumberFormat([], { style: 'currency', currency, minimumFractionDigits: places, maximumFractionDigits: places }).format(amount);
+  } catch {
+    return `${amount.toFixed(places)} ${currency ?? ''}`.trim();
+  }
+};
+
+const sharesShown = 5;
+let allShares = false;
 
 function contributing(behaviors: CliEvent): HTMLElement {
   const data = behaviors[period] as CliEvent | undefined;
@@ -918,8 +948,8 @@ function contributing(behaviors: CliEvent): HTMLElement {
   const kinds: [string, string, string][] = [['skills', 'Skill', '/'], ['mcp_servers', 'MCP', ''], ['plugins', 'Plugin', ''], ['agents', 'Agent', '']];
   const shares = kinds
     .flatMap(([field, kind, prefix]) => ((data?.[field] ?? []) as CliEvent[]).map((item) => ({ name: `${prefix}${item.name}`, kind, pct: Number(item.pct) || 0 })))
-    .sort((a, b) => b.pct - a.pct)
-    .slice(0, 8);
+    .sort((a, b) => b.pct - a.pct);
+  const rest = shares.length - sharesShown;
   const line = (pct: number, ...text: Child[]): HTMLElement => h('div', { class: 'usage-line' }, h('span', { class: 'usage-pct' }, `${pct}%`), h('span', { class: 'dialog-text' }, ...text));
   return h(
     'div',
@@ -936,7 +966,8 @@ function contributing(behaviors: CliEvent): HTMLElement {
         }))
       : null,
     shares.length ? h('div', { class: 'dialog-sub usage-shares' }, '% of usage') : null,
-    ...shares.map((s) => line(s.pct, h('span', {}, s.name, ' ', h('span', { class: 'dialog-detail' }, s.kind)))),
+    ...shares.slice(0, allShares ? shares.length : sharesShown).map((s) => line(s.pct, h('span', {}, s.name, ' ', h('span', { class: 'dialog-detail' }, s.kind)))),
+    rest > 0 ? moreShares(rest) : null,
   );
 }
 
@@ -1015,7 +1046,7 @@ export function openPanel(panel: Panel): void {
       ask('get_chrome_dialog');
       return show({ name: panel, title: 'Claude in Chrome', draw: drawChrome });
     case 'account':
-      if (info.alive()) post({ kind: 'usage' });
+      if (info.alive()) post({ kind: 'usage', full: true });
       return show({ name: panel, title: 'Account and usage', draw: drawAccount });
     case 'status':
       ask('get_status');

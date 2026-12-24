@@ -8,8 +8,9 @@ import { closeDialog, dialogName } from './dialog.ts';
 import { openUsage, redrawUsage, tokensText, usage } from './context.ts';
 import { activeTasks, backgroundTasks, clearTasks, endForeground, map, onLiveOutput, onStopFailed, onTaskOutput, openMap, trackTask } from './tasks.ts';
 import { parrot } from './parrot.ts';
+import { drawUsageBar } from './usagebar.ts';
 import { Menu, type Group, type Item } from './menu.ts';
-import { info, onHostError, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openRemote, openStyleForm, redrawPanels } from './panels.ts';
+import { info, onHostError, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openRemote, openStyleForm, redrawPanels, usageLimits } from './panels.ts';
 import { findLimit, type Limit } from './limits.ts';
 import { startTips } from './tips.ts';
 import { picture, Transcript, type Prompt } from './transcript.ts';
@@ -44,6 +45,8 @@ const state = {
   mode: 'default',
   fast: false,
   switchOnFlag: true,
+  ultracode: false,
+  ultracodeAvailable: false,
   flaggedEnd: '' as '' | 'edit' | 'stop',
   since: 0,
   cacheEnds: 0,
@@ -82,6 +85,9 @@ const requests = new Map<string, CliEvent>();
 const scroller = byId('scroller');
 const title = byId('title');
 const changes = byId('changes');
+const usageBar = byId('usage');
+const usageEvery = 300_000;
+let usageAt = 0;
 const notice = byId('notice');
 const cards = byId('cards');
 const queued = byId('queue');
@@ -584,7 +590,7 @@ function onResult(event: CliEvent): void {
 function onReply(response: CliEvent): void {
   const kind = String(response.request_id).split('-')[0]!;
   const data = response.response ?? {};
-  if (kind === 'setModel' || kind === 'setEffort' || kind === 'setSwitchOnFlag' || kind === 'setOutputStyle') post({ kind: 'settings' });
+  if (kind === 'setModel' || kind === 'setEffort' || kind === 'setSwitchOnFlag' || kind === 'setUltracode' || kind === 'setOutputStyle') post({ kind: 'settings' });
   if (onPanelReply(kind, response)) return;
   if (kind === 'interrupt') onInterrupted(data);
   if (kind === 'taskOutput') return onTaskOutput(data, response.subtype === 'error' ? String(response.error) : undefined);
@@ -623,10 +629,13 @@ function onReply(response: CliEvent): void {
     state.style = data.output_style ?? 'default';
     state.stylesDir = data.user_output_styles_dir ?? '';
     state.model = preferences.model ?? 'default';
+    post({ kind: 'usage' });
     if (state.sessionId) post({ kind: 'context' });
   } else if (kind === 'settings') {
     const applied = data.applied ?? {};
     state.switchOnFlag = data.switchOnFlag ?? true;
+    state.ultracode = applied.ultracode === true;
+    state.ultracodeAvailable = applied.ultracodeAvailable === true;
     if (typeof data.outputStyle === 'string') state.style = data.outputStyle;
     if (menu.kind === 'commands') updateCommands();
     if (applied.effort) state.effort = applied.effort;
@@ -634,7 +643,9 @@ function onReply(response: CliEvent): void {
   } else if (kind === 'context') {
     if (typeof data.percentage === 'number') drawContext(data);
   } else if (kind === 'usage') {
-    info.usage = data;
+    usageAt = Date.now();
+    info.usage = { ...data, behaviors: data.behaviors ?? info.usage?.behaviors };
+    drawUsage();
     redrawPanels();
     const added = data.session?.total_lines_added ?? 0;
     const removed = data.session?.total_lines_removed ?? 0;
@@ -1049,7 +1060,8 @@ function commandGroups(): Group[] {
         { label: 'Switch model', right: model()?.displayName ?? modelName(), run: openModels },
         ...effortItem(),
         { label: 'Toggle fast mode', right: state.fast ? 'On' : '', off: model()?.supportsFastMode ? undefined : 'This model has no fast mode', run: toggleFast },
-        { label: 'Switch models when a message is flagged', right: knob(state.switchOnFlag), keepOpen: true, run: toggleSwitchOnFlag },
+        ...(state.ultracodeAvailable ? [{ label: 'Ultracode', detail: 'Run workflows', tip: 'Run dynamic workflows on every task (this session only)', right: knob(state.ultracode), keepOpen: true, run: toggleUltracode }] : []),
+        { label: 'Switch models when a message is flagged', tip: 'Continue with another model instead of stopping', right: knob(state.switchOnFlag), keepOpen: true, run: toggleSwitchOnFlag },
       ],
     },
     {
@@ -1071,8 +1083,8 @@ function commandGroups(): Group[] {
       title: 'Settings',
       items: [
         { label: 'Claude settings', detail: 'settings.json', run: () => post({ kind: 'openClaudeFile', which: 'settings' }) },
-        { label: 'Focus view', detail: 'Hide tool calls', right: knob(!!preferences.focusView), keepOpen: true, run: toggleFocusView },
-        { label: 'Suggest the next message', detail: 'Tab accepts it', right: knob(preferences.suggestions !== false), keepOpen: true, run: toggleSuggestions },
+        { label: 'Focus view', detail: 'Hide tool calls', tip: 'Show only messages and results', right: knob(!!preferences.focusView), keepOpen: true, run: toggleFocusView },
+        { label: 'Suggest the next message', detail: 'Tab accepts it', tip: 'Show a likely next message in the empty box', right: knob(preferences.suggestions !== false), keepOpen: true, run: toggleSuggestions },
         { label: 'Check for Claude updates', right: knob(preferences.updateCheck !== false), keepOpen: true, run: toggleUpdateCheck },
         { label: 'Claude in Chrome', run: () => openPanel('chrome') },
       ],
@@ -1177,6 +1189,21 @@ function setStyle(name: string): void {
   state.style = name;
   post({ kind: 'setOutputStyle', value: name });
 }
+function drawUsage(): void {
+  const usage = info.usage;
+  drawUsageBar(usageBar, usage && !usage.error && usage.rate_limits_available !== false ? usageLimits(usage) : [], String(info.account?.subscriptionType ?? 'Claude'), usageAt);
+}
+usageBar.addEventListener('click', () => openPanel('account'));
+for (const type of ['pointerenter', 'focus']) usageBar.addEventListener(type, drawUsage);
+setInterval(() => state.alive && document.visibilityState === 'visible' && post({ kind: 'usage' }), usageEvery);
+
+function toggleUltracode(): void {
+  flip(() => {
+    state.ultracode = !state.ultracode;
+    post({ kind: 'setUltracode', on: state.ultracode });
+  });
+}
+
 function toggleSwitchOnFlag(): void {
   flip(() => {
     state.switchOnFlag = !state.switchOnFlag;

@@ -111,7 +111,10 @@ namespace Parley.Core
         public static string CancelQueued(string id, string message) =>
             Control(id, "cancel_async_message", "message_uuid", Checked(message, SessionStore.IsSessionId));
 
-        public static string Usage(string id) => Control(id, "get_usage");
+        public static string Usage(string id, bool full) => full ? Control(id, "get_usage") : Control(id, "get_usage", "skip_behaviors", true);
+
+        public static string SetUltracode(string id, bool on) =>
+            Control(id, "apply_flag_settings", "settings", new JsonObject { ["ultracode"] = on });
 
         public static string Settings(string id) => Control(id, "get_settings");
 
