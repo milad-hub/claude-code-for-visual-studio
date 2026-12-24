@@ -1,0 +1,235 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using ClaudeCode.Core;
+using Xunit;
+
+public sealed class ControllerTests : IDisposable
+{
+    private const string FakeCli = """
+        @echo off
+        node "%~dp0fake.js" %*
+        """;
+
+    private const string FakeScript = """
+        const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
+        out({ type: 'args', args: process.argv.slice(2) });
+        require('readline').createInterface({ input: process.stdin }).on('line', (line) => {
+          const m = JSON.parse(line);
+          out({ type: 'echo', message: m });
+          if (m.type === 'control_request' && m.request.subtype === 'get_settings') out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { applied: { effort: 'high' }, effective: { switchModelsOnFlag: false, env: { TOKEN: 'secret' } } } } });
+          const text = m.type === 'user' ? m.message.content.at(-1).text : '';
+          if (text === 'ask') out({ type: 'control_request', request_id: 'p1', request: { subtype: 'can_use_tool', tool_name: 'Write', input: { file_path: 'a' }, permission_suggestions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] } });
+          if (text === 'hook') out({ type: 'control_request', request_id: 'h1', request: { subtype: 'hook_callback' } });
+          if (text === 'flag') out({ type: 'control_request', request_id: 'd1', request: { subtype: 'request_user_dialog', dialog_kind: 'refusal_fallback_prompt', payload: {} } });
+          if (text === 'crash') { console.error('boom'); process.exit(2); }
+        });
+        """;
+
+    private readonly string root = Directory.CreateTempSubdirectory("claude-code-").FullName;
+    private readonly BlockingCollection<JsonNode> messages = [];
+    private readonly ChatController chat;
+
+    public ControllerTests()
+    {
+        File.WriteAllText(Path.Combine(root, "claude.cmd"), FakeCli);
+        File.WriteAllText(Path.Combine(root, "fake.js"), FakeScript);
+        chat = new ChatController(m => messages.Add(JsonNode.Parse(m)!), () => Path.Combine(root, "claude.cmd"), new SessionStore(root)) { Folder = root };
+    }
+
+    public void Dispose()
+    {
+        chat.Dispose();
+        for (var i = 0; i < 40; i++)
+            try
+            {
+                Directory.Delete(root, true);
+                return;
+            }
+            catch (IOException)
+            {
+                Thread.Sleep(100);
+            }
+    }
+
+    private bool Do(string json) => chat.Handle(JsonDocument.Parse(json).RootElement);
+
+    private JsonNode Next(Func<JsonNode, bool> match)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        while (true)
+        {
+            var message = messages.Take(limit.Token);
+            if (match(message)) return message;
+        }
+    }
+
+    [Fact]
+    public void SendNowStopsTheStepAndKeepsTheQueue()
+    {
+        const string id = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";
+        Do("""{"kind":"start"}""");
+        Do($$"""{"kind":"send","id":"{{id}}","text":"now","now":true}""");
+        Assert.Equal("now", (string?)Echo("user")["priority"]);
+        Assert.False((bool?)Request("interrupt")["cancel_queued"]);
+        Do($$"""{"kind":"cancelQueued","id":"{{id}}"}""");
+        Assert.Equal(id, (string?)Request("cancel_async_message")["message_uuid"]);
+        Do("""{"kind":"interrupt"}""");
+        Assert.True((bool?)Request("interrupt")["cancel_queued"]);
+    }
+
+    private JsonNode Request(string subtype) => Next(m => (string?)m["event"]?["message"]?["request"]?["subtype"] == subtype)["event"]!["message"]!["request"]!;
+
+    private JsonNode Echo(string type) => Next(m => (string?)m["event"]?["type"] == "echo" && (string?)m["event"]!["message"]!["type"] == type)["event"]!["message"]!;
+
+    [Fact]
+    public void StartsWithOptionsAndHidesOtherSettings()
+    {
+        Do("""{"kind":"start","model":"opus","effort":"high","mode":"plan"}""");
+        var args = Next(m => (string?)m["event"]?["type"] == "args")["event"]!["args"]!.ToJsonString();
+        Assert.Contains("\"--model\",\"opus\",\"--effort\",\"high\",\"--permission-mode\",\"plan\"", args);
+        var settings = Next(m => (string?)m["event"]?["type"] == "control_response").ToJsonString();
+        Assert.Contains("\"effort\":\"high\"", settings);
+        Assert.Contains("\"switchOnFlag\":false", settings);
+        Assert.DoesNotContain("secret", settings);
+    }
+
+    [Fact]
+    public void AnswersUseTheRequestTheCliSent()
+    {
+        Do("""{"kind":"start"}""");
+        Do("""{"kind":"send","text":"ask"}""");
+        Next(m => (string?)m["event"]?["type"] == "control_request");
+        Do("""{"kind":"answer","id":"forged","allow":true}""");
+        Do("""{"kind":"answer","id":"p1","allow":true,"always":true,"answers":{"x":"y"},"mode":"auto"}""");
+        var answer = Echo("control_response")["response"]!;
+        Assert.Equal("p1", (string?)answer["request_id"]);
+        Assert.Equal("""{"file_path":"a"}""", answer["response"]!["updatedInput"]!.ToJsonString());
+        Assert.Equal("acceptEdits", (string?)answer["response"]!["updatedPermissions"]![0]!["mode"]);
+    }
+
+    [Fact]
+    public void PlainNoStopsTheTurnAndUnknownRequestsAreRefused()
+    {
+        Do("""{"kind":"start"}""");
+        Do("""{"kind":"send","text":"ask"}""");
+        Next(m => (string?)m["event"]?["type"] == "control_request");
+        Do("""{"kind":"answer","id":"p1","allow":false}""");
+        var answer = Echo("control_response")["response"]!["response"]!;
+        Assert.Equal("deny", (string?)answer["behavior"]);
+        Assert.True((bool?)answer["interrupt"]);
+        Do("""{"kind":"send","text":"hook"}""");
+        Assert.Equal("error", (string?)Echo("control_response")["response"]!["subtype"]);
+    }
+
+    [Theory]
+    [InlineData("retry_fallback", "completed")]
+    [InlineData("edit_prompt", "completed")]
+    [InlineData("something_else", "cancelled")]
+    public void FlaggedMessagesAcceptOnlyKnownChoices(string choice, string behavior)
+    {
+        Do("""{"kind":"start"}""");
+        Do("""{"kind":"send","text":"flag"}""");
+        Next(m => (string?)m["event"]?["type"] == "control_request");
+        Do($$"""{"kind":"answer","id":"d1","allow":true,"choice":"{{choice}}"}""");
+        var answer = Echo("control_response")["response"]!["response"]!;
+        Assert.Equal(behavior, (string?)answer["behavior"]);
+        Assert.Equal(behavior == "completed" ? choice : null, (string?)answer["result"]);
+    }
+
+    [Fact]
+    public void SessionActionsReportEachSessionAndSpareTheOpenOne()
+    {
+        const string open = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f", other = "4f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";
+        var project = Directory.CreateDirectory(Path.Combine(root, "projects", SessionStore.EncodeFolder(root))).FullName;
+        foreach (var id in new[] { open, other }) File.WriteAllText(Path.Combine(project, id + ".jsonl"), "{\"type\":\"ai-title\",\"aiTitle\":\"T\"}\n");
+        Do($$"""{"kind":"start","resume":"{{open}}"}""");
+        Do("""{"kind":"listSessions"}""");
+        var versions = Next(m => (string?)m["kind"] == "sessions")["items"]!.AsArray().ToDictionary(i => (string)i!["id"]!, i => (string)i!["version"]!);
+        Do($$"""{"kind":"sessionAction","action":"rename","title":"New","items":[{"id":"{{open}}"}]}""");
+        Assert.Equal("New", (string?)Request("rename_session")["title"]);
+        Do($$"""{"kind":"sessionAction","action":"delete","items":[{"id":"{{open}}","version":"{{versions[open]}}"},{"id":"{{other}}","version":"{{versions[other]}}"}]}""");
+        var done = Next(m => (string?)m["kind"] == "sessionDone" && (string?)m["action"] == "delete");
+        Assert.Equal(other, (string?)done["done"]!.AsArray().Single());
+        Assert.Contains("open in a chat", (string?)done["failed"]!.AsArray().Single()!["text"]);
+        Assert.True(File.Exists(Path.Combine(project, open + ".jsonl")));
+        Assert.False(File.Exists(Path.Combine(project, other + ".jsonl")));
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public void UltracodeIsSwitchedForTheSession(string on, bool expected)
+    {
+        Do("""{"kind":"start"}""");
+        Do($$"""{"kind":"setUltracode","on":{{on}}}""");
+        var applied = Next(m => m["event"]?["message"]?["request"]?["settings"]?["ultracode"] != null);
+        Assert.Equal("apply_flag_settings", (string?)applied["event"]!["message"]!["request"]!["subtype"]);
+        Assert.Equal(expected, (bool?)applied["event"]!["message"]!["request"]!["settings"]!["ultracode"]);
+    }
+
+    [Theory]
+    [InlineData("""{"kind":"usage"}""", true)]
+    [InlineData("""{"kind":"usage","full":true}""", false)]
+    public void UsageScansTranscriptsOnlyWhenAsked(string ask, bool skips)
+    {
+        Do("""{"kind":"start"}""");
+        Do(ask);
+        var asked = Next(m => (string?)m["event"]?["message"]?["request"]?["subtype"] == "get_usage");
+        Assert.Equal(skips, (bool?)asked["event"]!["message"]!["request"]!["skip_behaviors"] == true);
+    }
+
+    [Theory]
+    [InlineData("""{"kind":"start","switchOnFlag":true}""", true)]
+    [InlineData("""{"kind":"start","switchOnFlag":false}""", false)]
+    public void StartAppliesTheFlaggedMessageSetting(string start, bool expected)
+    {
+        Do(start);
+        var applied = Next(m => (string?)m["event"]?["message"]?["request"]?["subtype"] == "apply_flag_settings");
+        Assert.Equal(expected, (bool?)applied["event"]!["message"]!["request"]!["settings"]!["switchModelsOnFlag"]);
+    }
+
+    [Fact]
+    public void ReportsACrashOnceAndCanStartAgain()
+    {
+        Do("""{"kind":"start"}""");
+        Do("""{"kind":"send","text":"crash"}""");
+        Assert.Equal("boom", (string?)Next(m => (string?)m["kind"] == "exit")["error"]);
+        Do("""{"kind":"start"}""");
+        Next(m => (string?)m["event"]?["type"] == "args");
+        Assert.DoesNotContain(messages, m => (string?)m["kind"] == "exit");
+    }
+
+    [Fact]
+    public async Task ReleaseEndsTheProcessWithoutReportingAnExit()
+    {
+        Assert.True(await chat.Release(TimeSpan.FromSeconds(1)));
+        Do("""{"kind":"start"}""");
+        Next(m => (string?)m["event"]?["type"] == "args");
+        Assert.True(await chat.Release(TimeSpan.FromSeconds(10)));
+        Assert.DoesNotContain(messages, m => (string?)m["kind"] == "exit");
+    }
+
+    [Fact]
+    public void RejectsBadValuesAndUnknownCommands()
+    {
+        Assert.True(Do("""{"kind":"start","model":"x & calc"}"""));
+        Assert.Equal("error", (string?)Next(_ => true)["kind"]);
+        Assert.False(Do("""{"kind":"deleteEverything"}"""));
+        Assert.False(Do("[]"));
+    }
+
+    [Fact]
+    public void FindsFilesAndResolvesOnlyLocalOnes()
+    {
+        Directory.CreateDirectory(Path.Combine(root, "src"));
+        Directory.CreateDirectory(Path.Combine(root, "bin"));
+        File.WriteAllText(Path.Combine(root, "src", "Order.cs"), "");
+        File.WriteAllText(Path.Combine(root, "bin", "Order.dll"), "");
+        Assert.Equal(["src/Order.cs"], new ProjectFiles().Find(root, "order"));
+        Assert.Equal(Path.Combine(root, "src", "Order.cs"), ProjectFiles.Resolve(root, "src/Order.cs"));
+        Assert.Null(ProjectFiles.Resolve(root, "src/Missing.cs"));
+        Assert.Null(ProjectFiles.Resolve(root, @"\\server\share\file.txt"));
+        Assert.Null(ProjectFiles.Resolve(root, "//server/share/file.txt"));
+    }
+}

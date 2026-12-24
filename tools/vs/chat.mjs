@@ -1,0 +1,55 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const port = Number(process.env.PORT ?? 9333);
+const origin = 'https://claude-code.invalid/';
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export function script(name, ...args) {
+  return execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL(`./${name}.ps1`, import.meta.url)), ...args], { encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+
+const pages = async () => {
+  try {
+    return (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((page) => page.url.startsWith(origin));
+  } catch {
+    return [];
+  }
+};
+
+export async function openChat() {
+  for (let i = 0; i < 12; i++) {
+    if ((await pages()).length) return;
+    try {
+      script('command', '-Command', 'ClaudeCode.Open');
+    } catch {}
+    await sleep(2500);
+  }
+  throw new Error('The chat did not open.');
+}
+
+export async function connect(index = 0) {
+  const found = await pages();
+  if (!found[index]) throw new Error('No chat is open in the test Visual Studio.');
+  const socket = new WebSocket(found[index].webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  const waiting = new Map();
+  let id = 0;
+  socket.onmessage = (message) => {
+    const data = JSON.parse(message.data);
+    waiting.get(data.id)?.(data);
+    waiting.delete(data.id);
+  };
+  const send = (method, params = {}) => new Promise((resolve) => { waiting.set(++id, resolve); socket.send(JSON.stringify({ id, method, params })); });
+  const run = async (expression) => {
+    const { result } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    return result.result.value;
+  };
+  const until = async (expression, seconds = 40) => {
+    for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(150)) if (await run(expression)) return true;
+    return false;
+  };
+  const say = (text) => run(`(()=>{const i=document.getElementById('input');i.value=${JSON.stringify(text)};i.dispatchEvent(new Event('input'));document.getElementById('send').click()})()`);
+  return { send, run, until, say, count: found.length, close: () => socket.close() };
+}

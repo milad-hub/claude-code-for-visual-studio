@@ -78,12 +78,12 @@ export interface Bridge {
 declare global {
   interface Window {
     chrome?: { webview?: Bridge };
-    parleyDemo?: Bridge;
+    demoHost?: Bridge;
   }
 }
 
 function connect(): Bridge {
-  const bridge = window.parleyDemo ?? window.chrome?.webview;
+  const bridge = window.demoHost ?? window.chrome?.webview;
   if (!bridge) throw new Error('No host');
   return bridge;
 }

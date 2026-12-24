@@ -2,7 +2,7 @@ import { build } from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 
 const demo = process.argv.includes('--demo');
-const out = demo ? 'tmp/demo' : '../src/Parley.VisualStudio/web';
+const out = demo ? 'tmp/demo' : '../src/ClaudeCode.VisualStudio/web';
 if (!demo) await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 await build({ entryPoints: ['src/main.ts'], outfile: `${out}/main.js`, bundle: true, minify: !demo, target: 'chrome120', format: 'iife', charset: 'utf8', legalComments: 'none', sourcemap: demo });

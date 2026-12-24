@@ -5,4 +5,4 @@ node_modules/
 artifacts/
 tmp/
 *.user
-src/Parley.VisualStudio/web/
+src/ClaudeCode.VisualStudio/web/

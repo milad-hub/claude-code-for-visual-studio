@@ -64,18 +64,16 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 
 ## Code map
 
-`Parley` is the working name in folders, code, the extension ID and saved data. Keep it there: a changed ID installs as a second extension.
-
 | Folder | Content |
 |---|---|
-| `src/Parley.Core` | CLI process, protocol, sessions, folder trust. No Visual Studio dependency |
-| `src/Parley.VisualStudio` | Tool window, web view, shortcuts, theme, file opening |
+| `src/ClaudeCode.Core` | CLI process, protocol, sessions, folder trust. No Visual Studio dependency |
+| `src/ClaudeCode.VisualStudio` | Tool window, web view, shortcuts, theme, file opening |
 | `web` | Chat page in TypeScript, plus a demo host in `web/demo` |
-| `tests/Parley.Core.Tests` | xunit tests, some with a fake CLI. They need Node.js |
+| `tests/ClaudeCode.Core.Tests` | xunit tests, some with a fake CLI. They need Node.js |
 
 Each chat keeps one `claude -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio` process. The host passes its JSON lines to the page. The page sends back a fixed set of commands, which the host validates. Permission answers always use the request the CLI sent, never input from the page.
 
-The extension reads sessions from `~/.claude/projects`. The CLI writes them; the extension changes them only when you rename, archive, import or delete one. It keeps trusted folders, web view data and the last update check in `%LOCALAPPDATA%\Parley`.
+The extension reads sessions from `~/.claude/projects`. The CLI writes them; the extension changes them only when you rename, archive, import or delete one. It keeps trusted folders, web view data and the last update check in `%LOCALAPPDATA%\ClaudeCodeUnofficial`.
 
 The update check is the only request the extension itself makes to the internet. At most once a day it reads the public version list of `@anthropic-ai/claude-code` from `registry.npmjs.org` and sends nothing about you or the project. It follows `autoUpdatesChannel` in your user settings and does not run when `DISABLE_UPDATES` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set.
 
@@ -83,19 +81,38 @@ The update check is the only request the extension itself makes to the internet.
 
 ```powershell
 cd web; npm ci; npm run typecheck; npm test; npm run build; cd ..
-dotnet test tests\Parley.Core.Tests
-MSBuild.exe src\Parley.VisualStudio\Parley.VisualStudio.csproj -restore -p:Configuration=Release
+dotnet test tests\ClaudeCode.Core.Tests
+MSBuild.exe src\ClaudeCode.VisualStudio\ClaudeCode.VisualStudio.csproj -restore -p:Configuration=Release
 ```
 
-Run `MSBuild.exe` from a Developer PowerShell. The package is `src\Parley.VisualStudio\bin\Release\Parley.VisualStudio.vsix`.
+Run `MSBuild.exe` from a Developer PowerShell. The package is `src\ClaudeCode.VisualStudio\bin\Release\ClaudeCode.VisualStudio.vsix`.
 
 `npm run demo` writes a browser version with sample data to `web/tmp/demo`.
 
-To test apart from your normal profile, install with `VSIXInstaller.exe /rootSuffix:Parley <vsix>`, then run `devenv /rootsuffix Parley /updateconfiguration` before starting `devenv /rootsuffix Parley`. Without the update step, reinstalling the same version leaves the window blank.
+`npm run test:page` builds that version and runs every page check in headless Edge, four at a time. `node test/page/run.mjs 12 20` runs only those two. Pictures go to `web/tmp/page/shots`.
+
+### Test inside Visual Studio
+
+A root suffix keeps the test apart from your normal Visual Studio. Close the test window by itself; the scripts never touch other windows.
+
+```powershell
+pwsh tools/vs/start.ps1 -Target <solution or folder> -Vsix src/ClaudeCode.VisualStudio/bin/Release/ClaudeCode.VisualStudio.vsix
+node tools/vs/live/start.mjs
+```
+
+| Script in `tools/vs` | Use |
+|---|---|
+| `start.ps1` | Installs the package if given, then starts the test Visual Studio with remote debugging for the chat page. `-VisualStudio` sets another install folder |
+| `command.ps1` | Runs a Visual Studio command there, such as `ClaudeCode.Open` |
+| `chat.mjs` | Opens the chat, reads the page and sends messages, for live checks |
+| `menu.ps1` | Lists the items of an open right-click menu |
+| `file-dialog.ps1` | Picks a file in an open file window |
+
+After an install, `start.ps1` runs `/updateconfiguration`. Without that step, reinstalling the same version leaves the window blank.
 
 ## Before publishing
 
-- Clear the name with Anthropic or change it. The store name "Claude Code (Unofficial)" and the tab title (`TabTitle` in `src/Parley.VisualStudio/ChatWindow.cs`) use "Claude Code", which Anthropic does not allow as a product or feature name.
+- Clear the name with Anthropic or change it. The store name "Claude Code (Unofficial)" and the tab title (`TabTitle` in `src/ClaudeCode.VisualStudio/ChatWindow.cs`) use "Claude Code", which Anthropic does not allow as a product or feature name.
 - Replace the Claude logo and character, or get permission for them.
 - The layout, sizes and mode colours follow the Claude Code panel in VS Code closely. Anthropic does not want other products to look like Claude Code, so restyle it or get permission first.
 - Ask Anthropic whether its Commercial Terms cover an extension that runs each person's own installed CLI.

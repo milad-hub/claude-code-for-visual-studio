@@ -1,11 +1,12 @@
 {
-  "name": "parley-web",
+  "name": "claude-code-web",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test --experimental-strip-types test/*.test.ts",
+    "test:page": "node build.mjs --demo && node test/page/run.mjs",
     "demo": "node build.mjs --demo"
   },
   "devDependencies": {

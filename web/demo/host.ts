@@ -527,7 +527,7 @@ function handle(command: Command): void {
 }
 
 const log: Command[] = [];
-window.parleyDemo = Object.assign(
+window.demoHost = Object.assign(
   { postMessage: (command: Command) => (log.push(command), later(0, () => handle(command)), undefined), addEventListener: (_: 'message', listener: Listener) => void listeners.push(listener) } satisfies Bridge,
   { emit, log },
 );
