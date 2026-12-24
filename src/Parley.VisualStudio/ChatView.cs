@@ -25,6 +25,7 @@ namespace Parley.VisualStudio
     internal sealed class ChatView : Grid, IDisposable
     {
         private const string Origin = "https://parley.invalid/";
+        private static readonly string[] EditingItems = { "undo", "redo", "cut", "copy", "paste", "selectAll", "copyLinkLocation" };
         private const int MaxImage = 5 * 1024 * 1024;
         private readonly WebView2CompositionControl web = new WebView2CompositionControl();
         private readonly ConcurrentQueue<string> outgoing = new ConcurrentQueue<string>();
@@ -82,6 +83,7 @@ namespace Parley.VisualStudio
             core.NavigationStarting += (_, e) => e.Cancel = !e.Uri.StartsWith(Origin, StringComparison.Ordinal);
             core.NewWindowRequested += (_, e) => e.Handled = true;
             core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+            core.ContextMenuRequested += KeepEditingItems;
             core.WebMessageReceived += Received;
             core.SetVirtualHostNameToFolderMapping("parley.invalid", Path.Combine(Path.GetDirectoryName(typeof(ChatView).Assembly.Location)!, "web"), CoreWebView2HostResourceAccessKind.Deny);
             SolutionEvents.OnAfterOpenSolution += SolutionChanged;
@@ -90,6 +92,13 @@ namespace Parley.VisualStudio
             SolutionEvents.OnAfterCloseFolder += SolutionChanged;
             VSColorTheme.ThemeChanged += ThemeChanged;
             core.Navigate(Origin + "index.html");
+        }
+
+        private static void KeepEditingItems(object sender, CoreWebView2ContextMenuRequestedEventArgs e)
+        {
+            for (var i = e.MenuItems.Count - 1; i >= 0; i--)
+                if (!EditingItems.Contains(e.MenuItems[i].Name)) e.MenuItems.RemoveAt(i);
+            e.Handled = e.MenuItems.Count == 0;
         }
 
         private void Received(object sender, CoreWebView2WebMessageReceivedEventArgs e)
