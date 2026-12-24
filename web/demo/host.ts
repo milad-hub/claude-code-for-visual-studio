@@ -204,6 +204,29 @@ function runDiffs(): void {
   cli({ type: 'result', subtype: 'success', terminal_reason: 'completed' });
 }
 
+function longHistory(): CliEvent[] {
+  const at = (days: number, minutes = 0): string => new Date(Date.now() - days * 86_400_000 + minutes * 60_000).toISOString();
+  const ask = (text: string, days: number, more: object = {}): CliEvent => ({ type: 'user', uuid: `u-${text}`, timestamp: at(days), message: { content: text }, ...more }) as CliEvent;
+  const say = (text: string, days: number): CliEvent => ({ type: 'assistant', uuid: `a-${text}`, timestamp: at(days), message: { content: [{ type: 'text', text }] } }) as CliEvent;
+  const use = (id: string, name: string, input: unknown, content: string, result?: unknown): CliEvent[] => [{ type: 'assistant', timestamp: at(2), message: { content: [{ type: 'tool_use', id, name, input }] } }, { type: 'user', timestamp: at(2), message: { content: [{ type: 'tool_result', tool_use_id: id, content }] }, toolUseResult: result }] as CliEvent[];
+  return [
+    ask('oldest question', 9), say('Oldest answer', 9), ask('old question', 5), say('Old answer', 5),
+    { type: 'system', subtype: 'compact_boundary', timestamp: at(5, 5), compactMetadata: { trigger: 'manual', preTokens: 146_200 } } as CliEvent,
+    { type: 'user', isCompactSummary: true, timestamp: at(5), message: { content: 'This session is being continued from a previous conversation.\n\n**Goal:** fix the total' } } as CliEvent,
+    ask('<command-name>/compact</command-name><command-message>compact</command-message><command-args></command-args>', 5), ask('<local-command-stdout>Compacted</local-command-stdout>', 5),
+    ask('<command-name>/review</command-name><command-args>staged</command-args>', 2),
+    { type: 'assistant', uuid: 'th1', timestamp: at(2), thinkingDurationMs: 28_400, thinkingDisplay: 'updates', message: { content: [{ type: 'thinking', thinking: 'The tests fail, so I am fixing `Total` first.' }] } } as CliEvent,
+    ...use('h1', 'Read', { file_path: 'C:\\Work\\Shop\\src\\OrderTotal.cs', offset: 25, limit: 40 }, 'x\ny'),
+    ...use('h2', 'Grep', { pattern: '^## (0|11)', path: 'C:\\Work\\Shop\\docs\\guide.md', output_mode: 'content' }, '1: a\n2: b', { mode: 'content', numFiles: 0, filenames: [], content: '', numLines: 2 }),
+    ...use('h3', 'mcp__azure-devops-ado__wit_work_item', { action: 'get', id: 15065 }, JSON.stringify({ id: 15065, fields: { title: 'Total is wrong', state: 'Active', area: 'Shop' }, rev: 3 })),
+    ...use('h4', 'mcp__plugin_notes_notes__add_note', { text: '**Reviewed** one report and wrote all of it down' }, 'Saved **one** note with `total`'),
+    ...use('h5', 'Agent', { description: 'Read the docs', prompt: 'Fetch the page.\nQuote <b>exact</b> text.', subagent_type: 'general-purpose' }, 'It says **yes**.'),
+    ...use('h6', 'WebFetch', { url: 'https://example.com/docs', prompt: 'Read' }, 'Page text'),
+    ...use('h7', 'AskUserQuestion', { questions: [{ question: 'Which edits?', multiSelect: true, options: [{ label: 'First', description: 'One' }, { label: 'Second' }] }] }, 'ok', { questions: [], answers: { 'Which edits?': 'do what is best' } }),
+    say('Newest answer', 2),
+  ];
+}
+
 function pause(): void {
   busy = 1;
   cli({ type: 'system', subtype: 'init', session_id: session });
@@ -453,6 +476,10 @@ function handle(command: Command): void {
       reply('setModel-1', {});
       break;
     case 'history': {
+      if (location.hash.includes('long')) {
+        emit({ kind: 'history', id: command.id, records: longHistory() });
+        break;
+      }
       const file = location.hash.includes('edited') ? 'C:/Work/Shop/a.txt' : location.hash.includes('planned') ? 'C:/Users/you/.claude/plans/a.md' : '';
       const wrote = file ? [{ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'w1', name: 'Write', input: { file_path: file, content: 'x' } }] } }, { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'w1', content: 'ok' }] } }] : [];
       emit({ kind: 'history', id: command.id, records: [{ type: 'user', message: { content: 'Fix the order total' } }, ...wrote, { type: 'assistant', uuid: 'h1', timestamp: new Date().toISOString(), message: { content: [{ type: 'text', text: answer }] } }] });

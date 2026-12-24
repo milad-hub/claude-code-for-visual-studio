@@ -7,6 +7,7 @@ import { openTarget } from './markdown.ts';
 import { closeDialog, dialogName } from './dialog.ts';
 import { openUsage, redrawUsage, tokensText, usage } from './context.ts';
 import { activeTasks, backgroundTasks, clearTasks, endForeground, map, onLiveOutput, onStopFailed, onTaskOutput, openMap, trackTask } from './tasks.ts';
+import { parrot } from './parrot.ts';
 import { Menu, type Group, type Item } from './menu.ts';
 import { info, onHostError, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openRemote, openStyleForm, redrawPanels } from './panels.ts';
 import { findLimit, type Limit } from './limits.ts';
@@ -1363,7 +1364,7 @@ function drawCards(): void {
         drawCards();
         render();
       });
-  cards.replaceChildren(card);
+  cards.replaceChildren(card, ...(!isFlagged(request) && request.tool_name === 'AskUserQuestion' ? [parrot()] : []));
   if (!input.value && !dialogName()) card.focus();
   scrollDown();
 }
@@ -1531,6 +1532,7 @@ for (const name of ['wheel', 'pointerdown', 'keydown']) document.addEventListene
 const jumpSize = new ResizeObserver(drawJump);
 jumpSize.observe(byId('content'));
 jumpSize.observe(scroller);
+document.addEventListener('older', (event) => void (scroller.scrollTop += (event as CustomEvent<number>).detail));
 document.addEventListener('grow', () => pinned && scrollDown());
 new ResizeObserver(() => document.body.style.setProperty('--gutter', `${(scroller.offsetWidth - scroller.clientWidth) / 2}px`)).observe(scroller);
 setInterval(drawTime, 1000);

@@ -1,17 +1,31 @@
 import { isBookmarked, toggleBookmark } from './bookmarks.ts';
-import { calm, h, timeText } from './dom.ts';
+import { calm, h, spanText, timeText, type Child } from './dom.ts';
 import type { CliEvent, Image } from './host.ts';
 import { icon } from './icons.ts';
 import { copyText, openTarget, renderMarkdown } from './markdown.ts';
 import { backgroundId, commandBox, exitCode } from './command.ts';
 import { openTask, type Task } from './tasks.ts';
-import { changeCount, diff, folderOf, hunksOf } from './diff.ts';
-import { activity, answersView, block, isPlanFile, resultText, summarize } from './tools.ts';
+import { changeCount, diff, folderOf, hunksOf, relativePath } from './diff.ts';
+import { activity, agentView, answersView, block, isMcp, isPlanFile, resultText, resultView, summarize, type Summary } from './tools.ts';
 
 const wideWidth = 800;
+const recordsShown = 400;
+const fewestShown = 20;
+const longestUpdate = 400;
+const summaryStart = 'This session is being continued from a previous conversation';
+
+const isBoundary = (record: CliEvent): boolean => record.type === 'system' && record.subtype === 'compact_boundary';
+const isPromptRecord = ({ type, message, isCompactSummary }: CliEvent): boolean => type === 'user' && !isCompactSummary && (typeof message?.content === 'string' || (Array.isArray(message?.content) && message.content.every((part: CliEvent) => part.type !== 'tool_result')));
+const dayText = (time: number): string => new Date(time).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', ...(new Date(time).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+const divider = (label: Child): HTMLElement => h('div', { class: 'divider' }, h('i', {}), label, h('i', {}));
+
+function olderEnd(records: CliEvent[], end: number): number {
+  for (let i = end - 1; i > 0; i--) if (isBoundary(records[i]!) || (end - i >= recordsShown && isPromptRecord(records[i]!))) return i;
+  return 0;
+}
 
 interface ToolRow { el: HTMLElement; head: HTMLButtonElement; count: HTMLElement; detail: HTMLElement; name: string; input: CliEvent; output?: string; result?: CliEvent; doing?: string; live: HTMLElement; action: HTMLButtonElement; writing?: number; task?: Task }
-export interface Prompt { id: string; text: string; images: Image[]; el: HTMLElement; first: boolean }
+export interface Prompt { id: string; text: string; images: Image[]; el: HTMLElement; first: boolean; line?: HTMLElement; dayBefore: number }
 interface TextRow { el: HTMLElement; text: string; id: string }
 interface Stream { kind: string; text: string; row?: TextRow; step?: HTMLElement; started: number; tool?: string }
 
@@ -36,6 +50,10 @@ export class Transcript {
   private dirty = new Set<Stream>();
   private loading = false;
   private wide = false;
+  private older: CliEvent[] = [];
+  private day = 0;
+  private top: { day: number; line?: HTMLElement } = { day: 0 };
+  private compact: { line: HTMLElement; manual: boolean } | null = null;
 
   constructor(
     private readonly session: () => { id: string; title: string },
@@ -73,15 +91,37 @@ export class Transcript {
     this.tools.clear();
     this.streams.clear();
     this.lastText = null;
+    this.older = [];
+    this.day = 0;
+    this.top = { day: 0 };
+    this.compact = null;
   }
 
-  addUser(text: string, images: Image[] = [], id = '', measure = true): void {
+  private startDay(time: number): HTMLElement | undefined {
+    const day = new Date(time).setHours(0, 0, 0, 0);
+    if (!day || day === this.day) return;
+    const line = this.day || day !== new Date().setHours(0, 0, 0, 0) ? this.split(divider(h('span', {}, dayText(day)))) : undefined;
+    if (!this.day) this.top = { day, line };
+    this.day = day;
+    return line;
+  }
+
+  private split(line: HTMLElement): HTMLElement {
     this.closeTurn();
+    this.turn = this.body = null;
+    this.el.append(line);
+    return line;
+  }
+
+  addUser(text: string, images: Image[] = [], id = '', measure = true, time = Date.now()): void {
+    this.closeTurn();
+    const dayBefore = this.day;
+    const line = this.startDay(time);
     const content = h('div', { class: 'bubble-text' }, text);
     const toggle = h('button', { class: 'ghost bubble-toggle', label: 'Show the whole message', click: () => bubble.classList.toggle('open') }, icon('down'));
     const bubble = h(
       'div',
-      { class: 'bubble' },
+      { class: /^\/[\w:-]+(?:\s|$)/.test(text) ? 'bubble command' : 'bubble' },
       images.length > 0 && h('div', { class: 'bubble-images' }, ...images.map((image) => picture(image))),
       text.length > 0 && content,
       toggle,
@@ -91,7 +131,7 @@ export class Transcript {
     this.body = h('div', { class: 'turn-body' });
     this.turn = h('section', { class: 'turn' }, h('div', { class: 'bubble-row' }, back, bubble), this.body);
     if (!this.loading) this.turn.classList.add('enter');
-    const prompt: Prompt = { id, text, images, el: this.turn, first: this.empty };
+    const prompt: Prompt = { id, text, images, el: this.turn, first: !this.prompts.length && !this.older.length, line, dayBefore };
     this.prompts.push(prompt);
     this.el.append(this.turn);
     if (measure) markLong(bubble);
@@ -102,6 +142,8 @@ export class Transcript {
     if (from < 0) return;
     while (prompt.el.nextSibling) prompt.el.nextSibling.remove();
     prompt.el.remove();
+    prompt.line?.remove();
+    this.day = prompt.dayBefore;
     this.prompts.length = from;
     this.turn = this.body = this.lastText = null;
   }
@@ -122,21 +164,84 @@ export class Transcript {
     el?.remove();
   }
 
-  private compacted(): void {
-    for (const prompt of this.prompts) {
-      prompt.id = '';
-      prompt.el.querySelector<HTMLElement>('.bubble-rewind')!.hidden = true;
-    }
-    this.note('Conversation compacted');
+  private compacted(event: CliEvent = {}): void {
+    this.prompts.forEach(noRewind);
+    if (event.timestamp) this.startDay(Date.parse(event.timestamp));
+    const about = event.compact_metadata ?? event.compactMetadata ?? {};
+    const tokens = Number(about.pre_tokens ?? about.preTokens) || 0;
+    const label = ['Compacted', about.trigger, tokens && `from ${tokens < 1000 ? tokens : `${Math.round(tokens / 1000)}k`} tokens`].filter(Boolean).join(' · ');
+    this.compact = { line: this.split(divider(h('span', {}, label))), manual: about.trigger === 'manual' };
+  }
+
+  private compactSummary(text: string): void {
+    if (!this.compact) this.compacted();
+    const { line } = this.compact!;
+    const label = line.querySelector('span');
+    if (!label || !text.trim()) return;
+    const box = h('div', { class: 'compact-summary md' });
+    box.hidden = true;
+    const button = h('button', { click: () => {
+      if (!box.firstChild) box.append(renderMarkdown(text));
+      box.hidden = !box.hidden;
+      button.ariaExpanded = String(!box.hidden);
+    } }, label.textContent, icon('right', 11));
+    button.ariaExpanded = 'false';
+    label.replaceWith(button);
+    line.after(box);
   }
 
   load(records: CliEvent[]): void {
     this.clear();
+    let from = olderEnd(records, records.length);
+    while (from && records.length - from < fewestShown) from = olderEnd(records, from);
+    this.older = records.slice(0, from);
+    this.read(records.slice(from));
+    this.offerOlder();
+  }
+
+  private offerOlder(): void {
+    if (this.older.length) this.el.prepend(h('button', { class: 'older', click: () => this.showOlder() }, 'Show older messages'));
+  }
+
+  showOlder(): void {
+    if (!this.older.length) return;
+    this.el.querySelector('.older')?.remove();
+    const height = this.el.offsetHeight;
+    const kept = { nodes: [...this.el.childNodes], prompts: this.prompts, tools: this.tools, turn: this.turn, body: this.body, lastText: this.lastText, streams: this.streams, day: this.day, top: this.top, compact: this.compact };
+    const from = olderEnd(this.older, this.older.length);
+    const records = this.older.slice(from);
+    this.older = this.older.slice(0, from);
+    this.el.replaceChildren();
+    this.prompts = [];
+    this.tools = new Map();
+    this.streams = new Map();
+    this.turn = this.body = this.lastText = this.compact = null;
+    this.day = 0;
+    this.top = { day: 0 };
+    this.read(records);
+    if (kept.compact) this.prompts.forEach(noRewind);
+    if (this.day && this.day === kept.top.day) kept.top.line?.remove();
+    else if (this.day && kept.top.day && !kept.top.line) this.el.append(divider(h('span', {}, dayText(kept.top.day))));
+    this.el.append(...kept.nodes.filter((node) => node !== kept.top.line || this.day !== kept.top.day));
+    if (!this.top.day) this.top = kept.top;
+    this.prompts.push(...kept.prompts);
+    for (const [id, row] of kept.tools) this.tools.set(id, row);
+    this.turn = kept.turn;
+    this.body = kept.body;
+    this.lastText = kept.lastText;
+    this.streams = kept.streams;
+    this.compact = kept.compact;
+    this.day = kept.day;
+    this.offerOlder();
+    this.el.dispatchEvent(new CustomEvent('older', { bubbles: true, detail: this.el.offsetHeight - height }));
+  }
+
+  private read(records: CliEvent[]): void {
     this.loading = true;
     for (const record of records) {
       if (record.type === 'assistant') this.assistant(record);
-      else if (record.type === 'system') continue;
-      else this.historyUser(record);
+      else if (isBoundary(record)) this.compacted(record);
+      else if (record.type !== 'system') this.historyUser(record);
     }
     this.closeTurn();
     this.loading = false;
@@ -152,8 +257,11 @@ export class Transcript {
     }
     if (event.type === 'stream_event') this.stream(event.event);
     else if (event.type === 'assistant') this.assistant(event);
-    else if (event.type === 'user') this.results(event);
-    else if (event.type === 'system' && event.subtype === 'compact_boundary') this.compacted();
+    else if (event.type === 'user') {
+      const text = resultText(event.message?.content);
+      if (event.isCompactSummary || text.startsWith(summaryStart)) this.compactSummary(text);
+      else this.results(event);
+    } else if (isBoundary(event)) this.compacted(event);
   }
 
   busyWith(tool: string, doing: string): void {
@@ -251,7 +359,7 @@ export class Transcript {
   idle(): void {
     for (const [id, row] of this.tools) {
       row.task = undefined;
-      row.live.replaceChildren();
+      if (row.output === undefined) row.live.replaceChildren();
       this.markBackground(row);
       this.busyWith(id, '');
       if (row.action.hidden === false || row.result?.backgroundTaskId) this.describe(row);
@@ -263,13 +371,19 @@ export class Transcript {
   }
 
   asText(): string {
+    while (this.older.length) this.showOlder();
     return [...this.el.querySelectorAll<HTMLElement>('.bubble-text, .answer')]
       .map((el) => (el.classList.contains('bubble-text') ? `## You\n\n${el.textContent}` : `## Answer\n\n${el.dataset.source ?? ''}`))
       .join('\n\n');
   }
 
   reveal(id: string): boolean {
-    const target = [...this.el.querySelectorAll<HTMLElement>('.answer')].find((el) => el.dataset.id === id);
+    const find = (): HTMLElement | undefined => [...this.el.querySelectorAll<HTMLElement>('.answer')].find((el) => el.dataset.id === id);
+    let target = find();
+    while (!target && this.older.length) {
+      this.showOlder();
+      target = find();
+    }
     target?.scrollIntoView({ block: 'center' });
     if (!calm()) target?.animate([{ background: 'var(--selected)' }, { background: 'transparent' }], 1400);
     return !!target;
@@ -277,10 +391,7 @@ export class Transcript {
 
   private historyUser(record: CliEvent): void {
     const content = record.message?.content ?? record.attachment?.prompt;
-    if (record.isCompactSummary) {
-      this.compacted();
-      return;
-    }
+    if (record.isCompactSummary) return this.compactSummary(resultText(content));
     if (Array.isArray(content) && content.some((part) => part.type === 'tool_result')) {
       this.results(record);
       return;
@@ -294,7 +405,12 @@ export class Transcript {
     if (this.historyTask(raw)) return;
     const text = cleanPrompt(raw);
     const images = parts.filter((p) => p.type === 'image' && p.source?.type === 'base64').map((p) => ({ mediaType: p.source.media_type, data: p.source.data }));
-    if (text || images.length) this.addUser(text, images, record.uuid ?? '', false);
+    if (!text && !images.length) return;
+    this.addUser(text, images, record.uuid ?? '', false, Date.parse(record.timestamp) || 0);
+    if (!this.compact?.manual || !/^\/compact\b/.test(text) || (this.compact.line.nextElementSibling?.matches('.compact-summary') ? this.compact.line.nextElementSibling : this.compact.line).nextElementSibling !== this.turn) return;
+    noRewind(this.prompts.at(-1)!);
+    this.compact.line.before(this.turn!);
+    this.turn = this.body = null;
   }
 
   private results(event: CliEvent): void {
@@ -309,6 +425,7 @@ export class Transcript {
       row.writing = undefined;
       row.live.replaceChildren();
       row.result = event.tool_use_result ?? event.toolUseResult;
+      if (isMcp(row.name)) row.live.replaceChildren(resultView(row.output));
       row.doing = '';
       row.el.classList.remove('running');
       const stopped = part.is_error && refusals.test(row.output);
@@ -335,8 +452,7 @@ export class Transcript {
         const row = this.tools.get(part.id);
         if (row) row.el.dataset.id = id;
       } else if (part.type === 'thinking') {
-        const row = this.completeThinking(part.thinking);
-        if (row) row.dataset.id = id;
+        for (const row of this.completeThinking(part.thinking, event.thinkingDurationMs, event.thinkingDisplay)) row.dataset.id = id;
       }
     }
   }
@@ -356,16 +472,20 @@ export class Transcript {
     draw(row, this.loading);
   }
 
-  private completeThinking(text: string): HTMLElement | undefined {
+  private completeThinking(text: string, ms?: number, display?: string): HTMLElement[] {
     const open = [...this.streams.entries()].find(([, s]) => s.kind === 'thinking');
-    if (!open) {
-      return text ? this.thinkingRow('Thought', text) : undefined;
-    }
-    this.streams.delete(open[0]);
-    const seconds = Math.max(1, Math.round((Date.now() - open[1].started) / 1000));
-    const row = this.thinkingRow(`Thought for ${seconds}s`, text || open[1].text, false);
-    open[1].step?.replaceWith(row);
-    return row;
+    const thought = text || open?.[1].text || '';
+    if (!open && !thought && !ms) return [];
+    if (open) this.streams.delete(open[0]);
+    const span = ms || (open && Date.now() - open[1].started);
+    const update = !!thought && (display ? display === 'updates' : thought.length <= longestUpdate);
+    const row = this.thinkingRow(span ? `Thought for ${spanText(Math.max(1000, Math.round(span / 1000) * 1000))}` : 'Thought', update ? '' : thought, !open);
+    open?.[1].step?.replaceWith(row);
+    if (!update) return [row];
+    const note = h('div', { class: 'step update md' }, renderMarkdown(thought));
+    (note.lastElementChild ?? note).append(h('span', { class: 'muted' }, ' · summary'));
+    row.after(note);
+    return [row, note];
   }
 
   private stream(event: CliEvent): void {
@@ -439,7 +559,7 @@ export class Transcript {
     if (hiddenTools.has(name)) return;
     let row = this.tools.get(id);
     if (!row) {
-      const el = h('div', { class: 'step tool running' });
+      const el = h('div', { class: name === 'AskUserQuestion' ? 'step tool running asks' : 'step tool running' });
       const count = h('span', { class: 'count' });
       const head = h('button', { class: 'step-head' });
       const detail = h('div', { class: 'detail' });
@@ -449,6 +569,7 @@ export class Transcript {
       row = { el, head, count, detail, name, input, live, action };
       const created = row;
       head.addEventListener('click', () => {
+        if (created.output !== undefined && created.name === 'Read' && el.classList.contains('done')) return;
         if (el.classList.toggle('open')) this.fill(created);
       });
       el.append(head, action, detail, live);
@@ -460,17 +581,27 @@ export class Transcript {
     this.describe(row);
   }
 
+  private about(summary: Summary): Child[] {
+    const root = this.folder();
+    const within = summary.within && relativePath(summary.within, root);
+    const folder = summary.path && folderOf(summary.path, root);
+    return [summary.about && h('span', { class: 'about' }, summary.about), within && h('span', { class: 'about' }, `(in ${within})`), folder && h('span', { class: 'folder' }, folder)];
+  }
+
   private describe(row: ToolRow): void {
     const summary = summarize(row.name, row.input);
+    const target = summary.link ?? summary.path;
     const waiting = row.writing !== undefined;
     row.el.classList.toggle('writing', waiting);
     row.action.hidden = !(row.task?.type === 'local_bash' && row.task.status === 'running' && !row.task.background && row.output === undefined);
     const label = waiting
       ? h('strong', {}, `Writing the ${written[row.name]}…`)
-      : summary.path
-      ? h('a', { class: 'file', title: summary.path, click: (event) => (event.stopPropagation(), event.preventDefault(), openTarget(summary.path!)) }, summary.text)
-      : h('strong', {}, summary.text);
-    row.head.replaceChildren(h('span', { class: 'step-title' }, summary.name && h('span', { class: 'tool-name' }, summary.name), ' ', label, summary.path && !waiting && h('span', { class: 'folder' }, folderOf(summary.path, this.folder()))), row.count);
+      : target
+      ? h('a', { class: 'file', title: target, click: (event) => (event.stopPropagation(), event.preventDefault(), openTarget(target)) }, summary.text)
+      : h(summary.code ? 'code' : 'strong', {}, summary.text);
+    const agent = summary.name === 'Agent';
+    const mcp = isMcp(row.name);
+    row.head.replaceChildren(h('span', { class: 'step-title' }, summary.name && h('span', { class: 'tool-name' }, summary.name, mcp && ' ·'), ' ', label, ...(waiting ? [] : this.about(summary)), agent && !waiting && icon('right', 12)), row.count);
     const hunks = hunksOf(row.name, row.input, row.result);
     const parts: (string | Node)[] = [];
     const code = row.output === undefined || !row.el.classList.contains('failed') ? undefined : exitCode(row.output);
@@ -487,17 +618,23 @@ export class Transcript {
       const { added, removed } = changeCount(hunks);
       if (added) parts.push(h('span', { class: 'added' }, `+${added}`));
       if (removed) parts.push(h('span', { class: 'removed' }, `−${removed}`));
-    } else if (row.output !== undefined && summary.done) parts.push(summary.done);
-    else if (row.output !== undefined) {
+    } else if (row.output !== undefined && summary.done !== undefined) parts.push(summary.done);
+    else if (row.output !== undefined && !mcp && !agent) {
+      const found = countOf(row.result);
       const lines = row.output ? row.output.replace(/\n$/, '').split('\n').length : 0;
-      parts.push(lines === 1 ? '1 line' : `${lines} lines`);
+      parts.push(found ?? (lines === 1 ? '1 line' : `${lines} lines`));
     }
-    row.count.replaceChildren(...parts, icon('right', 12));
+    if (mcp) parts.push('Request');
+    const done = row.el.classList.contains('done');
+    row.count.classList.toggle('opens', done && !!summary.opens);
+    row.count.replaceChildren(...parts, ...(agent || (done && (summary.opens || row.name === 'Read')) ? [] : [icon('right', 12)]));
     if (row.el.classList.contains('open')) this.fill(row);
   }
 
   private fill(row: ToolRow): void {
     if (row.result?.answers) return row.detail.replaceChildren(answersView(row.input, row.result.answers));
+    if (summarize(row.name, row.input).name === 'Agent') return row.detail.replaceChildren(agentView(String(row.input.prompt ?? ''), row.output));
+    if (isMcp(row.name)) return row.detail.replaceChildren(block('IN', JSON.stringify(row.input, null, 2)));
     const hunks = hunksOf(row.name, row.input, row.result);
     const command = typeof row.input.command === 'string' ? row.input.command : '';
     const failed = row.el.classList.contains('failed');
@@ -539,6 +676,19 @@ export class Transcript {
     const { id, title } = this.session();
     return toggleBookmark({ id: row.id, session: id, title, text: row.text.slice(0, 300), time: Date.now() });
   }
+}
+
+function noRewind(prompt: Prompt): void {
+  prompt.id = '';
+  prompt.el.querySelector<HTMLElement>('.bubble-rewind')!.hidden = true;
+}
+
+function countOf(result?: CliEvent): string | undefined {
+  const said = (count: number, what: string): string => `${count.toLocaleString()} ${what}${count === 1 ? '' : 's'}`;
+  if (typeof result?.numFiles !== 'number') return;
+  if (result.mode === 'content') return typeof result.numLines === 'number' ? said(result.numLines, 'line') : undefined;
+  if (result.mode === 'count') return typeof result.numMatches === 'number' ? said(result.numMatches, 'match').replace('matchs', 'matches') : undefined;
+  return said(result.numFiles, 'file');
 }
 
 function isLong(bubble: HTMLElement): boolean {

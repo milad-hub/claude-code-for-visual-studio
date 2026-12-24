@@ -194,9 +194,11 @@ export function diff(hunks: Hunk[], path?: string, { later = false, width = 0, s
 
 const plain = (path: string): string => path.replace(/[\\/]+/g, '\\').replace(/\\$/, '');
 
+export function relativePath(path: string, root: string): string {
+  const [full, base] = [plain(path), plain(root)];
+  return base && `${full}\\`.toLowerCase().startsWith(`${base}\\`.toLowerCase()) ? full.slice(base.length + 1) : full;
+}
+
 export function folderOf(path: string, root: string): string {
-  const folder = plain(path).replace(/(?:^|\\)[^\\]*$/, '');
-  const base = plain(root);
-  if (!base || !`${folder}\\`.toLowerCase().startsWith(`${base}\\`.toLowerCase())) return folder;
-  return folder.slice(base.length + 1);
+  return relativePath(plain(path).replace(/(?:^|\\)[^\\]*$/, ''), root);
 }
