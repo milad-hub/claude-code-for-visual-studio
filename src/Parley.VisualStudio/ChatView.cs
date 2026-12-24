@@ -154,7 +154,7 @@ namespace Parley.VisualStudio
                         if (chat.SessionFile(Text(command, "id") ?? "", false) != null && TerminalStart(" --resume " + Text(command, "id"), true) is { } resume) Launch(resume);
                         break;
                     case "revealSession":
-                        if (chat.SessionFile(Text(command, "id") ?? "", Archived(command)) is { } shown) Launch(new ProcessStartInfo("explorer.exe", $"/select,\"{shown}\""));
+                        if (chat.SessionFile(Text(command, "id") ?? "", Archived(command)) is { } shown) Launch(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"/select,\"{shown}\"") { UseShellExecute = false });
                         break;
                     case "exportSession":
                         ExportSession(Text(command, "id") ?? "", Archived(command));
