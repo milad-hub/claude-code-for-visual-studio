@@ -14,6 +14,7 @@ interface Chat {
   current: () => string | null;
   isCurrent: (id: string) => boolean;
   open: (session: Session) => void;
+  changed: () => void;
 }
 
 type Flag = 'pinned' | 'locked' | 'hidden';
@@ -59,6 +60,15 @@ export class SessionList {
 
   find(id: string | null): Session | undefined {
     return this.active.find((s) => s.id === id);
+  }
+
+  drawRecent(place: HTMLElement): void {
+    const flags = readFlags();
+    const items = this.recent;
+    const focused = place.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.id : undefined;
+    place.hidden = !items.length;
+    place.replaceChildren(h('div', { class: 'recent-title' }, 'Recent sessions'), ...items.map((session) => this.recentRow(session, flags)));
+    if (focused) place.querySelector<HTMLElement>(`[data-id="${focused}"]`)?.focus();
   }
 
   receive(items: Session[], archived: boolean): void {
@@ -126,6 +136,7 @@ export class SessionList {
     flags[flag] = flags[flag].includes(id) ? flags[flag].filter((other) => other !== id) : [...flags[flag], id];
     this.save(flags);
     this.refresh();
+    this.chat.changed();
   }
 
   private drawHead(): void {
@@ -170,34 +181,53 @@ export class SessionList {
     return parts.map(([title, sessions]) => ({ title, items: sessions.map((s) => this.item(s, flags)) }));
   }
 
+  private recentRow(session: Session, flags: Flags): HTMLElement {
+    const el = h('button', { class: 'recent', click: () => this.chat.open(session) }, h('span', {}, session.title), this.side(session, flags));
+    el.dataset.id = session.id;
+    el.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      el.classList.add('selected');
+      this.showMenu(session, event.clientX, event.clientY, false, () => el.classList.remove('selected'));
+    });
+    el.addEventListener('keydown', (event) => {
+      if (event.key !== 'F2') return;
+      event.preventDefault();
+      this.askName(session, false);
+    });
+    return el;
+  }
+
+  private side({ id, modified }: Session, flags: Flags): HTMLElement {
+    return h('span', { class: 'session-side' }, flags.locked.includes(id) && icon('lock', 12), flags.pinned.includes(id) && icon('pin', 12), ago(modified));
+  }
+
   private item(session: Session, flags: Flags): Item {
     const { id } = session;
     const current = !this.archived && this.chat.isCurrent(id);
-    const locked = flags.locked.includes(id);
     return {
       label: session.title,
       current,
       quiet: flags.hidden.includes(id),
-      right: h('span', { class: 'session-side' }, locked && icon('lock', 12), flags.pinned.includes(id) && icon('pin', 12), ago(session.modified)),
+      right: this.side(session, flags),
       keepOpen: this.archived,
       run: () => (this.archived ? this.chat.notice('Unarchive this session to open it.') : !current && this.chat.open(session)),
-      menu: (x, y) => this.showMenu(session, x, y),
+      menu: (x, y) => this.showMenu(session, x, y, this.archived),
       key: (event, at) => {
-        if (event.key === 'F2') this.askName(session);
-        else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) this.showMenu(session, at.left + 40, at.bottom);
+        if (event.key === 'F2') this.askName(session, this.archived);
+        else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) this.showMenu(session, at.left + 40, at.bottom, this.archived);
         else return false;
         return true;
       },
     };
   }
 
-  private showMenu(session: Session, x: number, y: number): void {
-    const { chat, archived } = this;
+  private showMenu(session: Session, x: number, y: number, archived: boolean, closed?: () => void): void {
+    const { chat } = this;
     const { id } = session;
     const current = chat.isCurrent(id);
     const inUse = !archived && id === chat.current() ? 'This session is open in this chat' : undefined;
     const locked = this.has('locked', id);
-    const act = (action: 'archive' | 'unarchive'): void => this.act(action, [session]);
+    const act = (action: 'archive' | 'unarchive'): void => this.act(action, [session], archived);
     const groups: (Choice | false)[][] = [
       [
         !archived && { label: 'Open', off: current ? inUse : undefined, run: () => (chat.panel.close(), chat.open(session)) },
@@ -209,7 +239,7 @@ export class SessionList {
         { label: this.has('hidden', id) ? 'Unhide' : 'Hide', run: () => this.flip('hidden', id) },
       ],
       [
-        { label: 'Rename…', keys: 'F2', run: () => this.askName(session) },
+        { label: 'Rename…', keys: 'F2', run: () => this.askName(session, archived) },
         { label: 'Copy Session ID', run: () => this.copy(id) },
         !archived && { label: 'Copy Resume Command', run: () => this.copy(`claude --resume ${id}`) },
         { label: 'Reveal Session File', run: () => chat.post({ kind: 'revealSession', id, archived }) },
@@ -217,10 +247,10 @@ export class SessionList {
       [
         { label: 'Export Claude Code Session…', run: () => chat.post({ kind: 'exportSession', id, archived }) },
         !locked && (archived ? { label: 'Unarchive', run: () => act('unarchive') } : { label: 'Archive', off: inUse, run: () => act('archive') }),
-        !locked && { label: 'Delete…', off: inUse, run: () => this.ask(`Delete “${session.title}”?`, 'This cannot be undone.', 'Delete', () => this.act('delete', [session])) },
+        !locked && { label: 'Delete…', off: inUse, run: () => this.ask(`Delete “${session.title}”?`, 'This cannot be undone.', 'Delete', () => this.act('delete', [session], archived)) },
       ],
     ];
-    popup(x, y, `Actions for ${session.title}`, groups.map((g) => g.filter((c): c is Choice => !!c)).filter((g) => g.length));
+    popup(x, y, `Actions for ${session.title}`, groups.map((g) => g.filter((c): c is Choice => !!c)).filter((g) => g.length), closed);
   }
 
   private copy(text: string): void {
@@ -230,8 +260,8 @@ export class SessionList {
     );
   }
 
-  private act(action: 'archive' | 'unarchive' | 'delete' | 'rename', sessions: Session[], title?: string): void {
-    this.chat.post({ kind: 'sessionAction', action, archived: this.archived, title, items: sessions.map(({ id, version }) => ({ id, version })) });
+  private act(action: 'archive' | 'unarchive' | 'delete' | 'rename', sessions: Session[], archived: boolean, title?: string): void {
+    this.chat.post({ kind: 'sessionAction', action, archived, title, items: sessions.map(({ id, version }) => ({ id, version })) });
   }
 
   private ask(title: string, text: string, label: string, run: () => void, danger = true): void {
@@ -241,7 +271,7 @@ export class SessionList {
     showDialog({ name: 'session', title, draw: () => [note(text), h('div', { class: 'dialog-buttons dialog-form-end' }, go, cancel)] });
   }
 
-  private askName(session: Session): void {
+  private askName(session: Session, archived: boolean): void {
     const input = h('input', { class: 'dialog-input', label: 'Session name' });
     input.value = session.title;
     input.maxLength = 200;
@@ -251,7 +281,7 @@ export class SessionList {
       const name = input.value.trim();
       if (!name) return input.focus();
       closeDialog();
-      if (name !== session.title) this.act('rename', [session], name);
+      if (name !== session.title) this.act('rename', [session], archived, name);
     };
     input.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' || event.isComposing) return;

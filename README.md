@@ -23,7 +23,7 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - Browse the web: the first message with `@browser` restarts the CLI with `--chrome` and resumes the session. Needs the Claude in Chrome extension
 - Usage limit warning, prompt cache time
 - A usage bar in the header: the fullest limit, with reset times and pace in its tooltip. Click it for the account dialog
-- **Ultracode** switch in the `/` menu, for the running session only
+- **Ultracode** switch under Effort in the model menu and the `/` menu (when your model supports it), for the running session only
 - Question cards with the Claude Code character, an orange border while they have the keyboard and an outline on the chosen answer
 - Date lines, a “Compacted” line that opens the summary, and **Show older messages** in long sessions
 - Changes show side by side in wide windows, with the changed words marked and the folder next to the file name
@@ -34,8 +34,8 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - Rewind code, conversation or both to before any message. Shell command and subagent changes are not undone
 - See each edit as a Visual Studio diff before you answer. The line count in the header opens the changes of the whole session, without changes by shell commands and subagents
 - Fork a session from any message. The original session stays as it was
-- Open a recent session from the empty screen. A folder without sessions shows a tip there, and a card names models that are new in your `claude`
-- The Claude Code character walks along the message box in a new session, waves, or works on a laptop for a while (it stands still when Windows animations are off)
+- Open a recent session from the empty screen, or right-click it for the same menu as in the session list. A folder without sessions shows a tip there, and a card names models that are new in your `claude`
+- The Claude Code character walks along the message box in a new session, waves, or works on a laptop for a while, and says “Hi” in a pixel bubble each time it starts (it stands still when Windows animations are off)
 - Manage sessions in the session list:
   - Right-click a session (or select it and press Shift+F10; F2 renames) to open, resume in a terminal, pin, lock, hide, rename, copy its ID or resume command, show its file, export, archive or delete it
   - Icons beside the search: archived sessions, hidden sessions, import, refresh, delete unlocked sessions older than a chosen age, delete all unlocked sessions

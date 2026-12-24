@@ -12,7 +12,7 @@ import { drawUsageBar } from './usagebar.ts';
 import { Menu, type Group, type Item } from './menu.ts';
 import { info, onHostError, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openRemote, openStyleForm, redrawPanels, usageLimits } from './panels.ts';
 import { findLimit, type Limit } from './limits.ts';
-import { ago, SessionList } from './sessions.ts';
+import { SessionList } from './sessions.ts';
 import { startTips } from './tips.ts';
 import { drawModelNews, drawTip } from './welcome.ts';
 import { picture, Transcript, type Prompt } from './transcript.ts';
@@ -644,9 +644,10 @@ function onReply(response: CliEvent): void {
     state.ultracode = applied.ultracode === true;
     state.ultracodeAvailable = applied.ultracodeAvailable === true;
     if (typeof data.outputStyle === 'string') state.style = data.outputStyle;
-    if (menu.kind === 'commands') updateCommands();
     if (applied.effort) state.effort = applied.effort;
     if (applied.model && model()?.resolvedModel !== applied.model) state.model = state.models.find((m) => m.resolvedModel === applied.model)?.value ?? state.model;
+    if (menu.kind === 'commands') updateCommands();
+    if (menu.kind === 'model') menu.update(modelGroups());
   } else if (kind === 'context') {
     if (typeof data.percentage === 'number') drawContext(data);
   } else if (kind === 'usage') {
@@ -867,21 +868,19 @@ const sessions = new SessionList({
   current: () => state.sessionId,
   isCurrent: (id) => !state.fork && id === state.sessionId,
   open: (session) => leave(() => openSession(session)),
+  changed: drawRecent,
 });
 function onSessions(items: Session[], archived = false): void {
   sessions.receive(items, archived);
   const current = sessions.find(state.sessionId);
   if (current) state.title = current.title;
   drawRecent();
-  drawTip(!archived && !sessions.recent.length);
   render();
 }
 
 function drawRecent(): void {
-  const items = sessions.recent;
-  const recent = byId('recent');
-  recent.hidden = !items.length;
-  recent.replaceChildren(h('div', { class: 'recent-title' }, 'Recent sessions'), ...items.map((s) => h('button', { class: 'recent', click: () => leave(() => openSession(s)) }, h('span', {}, s.title), h('span', { class: 'muted' }, ago(s.modified)))));
+  sessions.drawRecent(byId('recent'));
+  drawTip(!sessions.recent.length);
 }
 
 function askTitle(): void {
@@ -1034,11 +1033,14 @@ function effortItem(): Item[] {
   ];
 }
 
+const ultracodeItem = (detail?: string): Item[] =>
+  state.ultracodeAvailable ? [{ label: 'Ultracode', detail, tip: 'Run dynamic workflows on every task (this session only)', right: knob(state.ultracode), keepOpen: true, run: toggleUltracode }] : [];
+
 let allModels = false;
 function modelGroups(): Group[] {
   const items = state.models.map((m): Item => ({ label: m.displayName, detail: m.description, checked: m.value === state.model, run: () => setModel(m.value) }));
   const more: Item[] = items.length > 5 ? [{ label: 'More models', quiet: true, right: icon(allModels ? 'up' : 'down', 12), keepOpen: true, run: () => ((allModels = !allModels), menu.update(modelGroups())) }] : [];
-  return [{ title: 'Model', items: [...items.slice(0, 5), ...more, ...(allModels ? items.slice(5) : [])] }, { items: effortItem() }];
+  return [{ title: 'Model', items: [...items.slice(0, 5), ...more, ...(allModels ? items.slice(5) : [])] }, { items: [...effortItem(), ...ultracodeItem()] }];
 }
 
 function openModels(): void {
@@ -1079,8 +1081,8 @@ function commandGroups(): Group[] {
       items: [
         { label: 'Switch model', right: model()?.displayName ?? modelName(), run: openModels },
         ...effortItem(),
+        ...ultracodeItem('Run workflows'),
         { label: 'Toggle fast mode', right: state.fast ? 'On' : '', off: model()?.supportsFastMode ? undefined : 'This model has no fast mode', run: toggleFast },
-        ...(state.ultracodeAvailable ? [{ label: 'Ultracode', detail: 'Run workflows', tip: 'Run dynamic workflows on every task (this session only)', right: knob(state.ultracode), keepOpen: true, run: toggleUltracode }] : []),
         { label: 'Switch models when a message is flagged', tip: 'Continue with another model instead of stopping', right: knob(state.switchOnFlag), keepOpen: true, run: toggleSwitchOnFlag },
       ],
     },
@@ -1166,7 +1168,8 @@ const knob = (on: boolean): HTMLElement => h('span', { class: `switch${on ? ' on
 function flip(change: () => void): void {
   change();
   flipped = true;
-  updateCommands();
+  if (menu.kind === 'model') menu.update(modelGroups());
+  else updateCommands();
   flipped = false;
   const moved = document.querySelector('.switch.flipped');
   moved?.addEventListener('animationend', () => moved.classList.remove('flipped'), { once: true });

@@ -854,14 +854,28 @@ export function usageLimits(usage: CliEvent | null | undefined): CliEvent[] {
   });
 }
 
-function resetText(at: string): string {
+function countdown(time: number): string {
+  const total = Math.max(0, Math.ceil((time - Date.now()) / 1000));
+  const days = Math.floor(total / 86_400);
+  const hours = Math.floor((total % 86_400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  if (days) return `in ${days}d ${hours}h`;
+  return `in ${hours ? `${hours}h ` : ''}${hours || minutes ? `${minutes}m ` : ''}${total % 60}s`;
+}
+
+setInterval(() => {
+  for (const count of document.querySelectorAll<HTMLElement>('.limit-count')) count.textContent = countdown(Number(count.dataset.at));
+}, 1000);
+
+const level = (percent: number): string => (percent >= 100 ? 'full' : percent >= 80 ? 'high' : '');
+
+function resetText(at: string): Child[] {
   const time = Date.parse(at);
-  if (!Number.isFinite(time)) return '';
-  const left = Math.max(0, time - Date.now());
-  const hours = Math.floor(left / 3_600_000);
-  const until = hours >= 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : `${hours}h ${Math.floor((left % 3_600_000) / 60_000)}m`;
+  if (!Number.isFinite(time)) return [];
+  const count = h('span', { class: 'limit-count' }, countdown(time));
+  count.dataset.at = String(time);
   const day = new Date(time).toDateString() === new Date().toDateString() ? '' : `${new Date(time).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} `;
-  return `Resets ${day}at ${timeText(time)} · in ${until}`;
+  return [`Resets ${day}at ${timeText(time)} · `, count];
 }
 
 function drawAccount(): Child[] {
@@ -888,16 +902,16 @@ function drawAccount(): Child[] {
         const percent = Math.max(0, Math.min(100, Number(limit.percent) || 0));
         return h(
           'div',
-          { class: `limit-usage ${limit.severity ?? ''}` },
+          { class: `limit-usage ${level(percent)}` },
           h('div', { class: 'limit-head' }, h('span', {}, limitNames[limit.kind] ?? String(limit.kind).replace(/_/g, ' ')), h('span', { class: 'limit-percent' }, `${percent}%`)),
-          h('div', { class: 'dialog-detail' }, resetText(String(limit.resets_at))),
+          h('div', { class: 'dialog-detail' }, ...resetText(String(limit.resets_at))),
           bar(percent),
         );
       }),
       extra && (extra.shows_credits || extra.is_enabled)
         ? h(
             'div',
-            { class: 'limit-usage' },
+            { class: `limit-usage ${level(share)}` },
             h('div', { class: 'limit-head' }, h('span', {}, 'Usage credits'), extra.is_enabled && most > 0 && h('span', { class: 'limit-percent' }, `${share}%`)),
             extra.disabled_reason === 'out_of_credits' ? h('div', { class: 'dialog-warn credits' }, icon('warning', 16), 'You’re out of usage credits') : h('div', { class: 'dialog-detail' }, extra.is_enabled ? `${money(spent)}${most ? ` / ${money(most)}` : ''} spent` : 'Off'),
             extra.is_enabled && most > 0 && bar(share),

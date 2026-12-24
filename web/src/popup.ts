@@ -4,7 +4,7 @@ export interface Choice { label: string; keys?: string; off?: string; run: () =>
 
 let close: (() => void) | null = null;
 
-export function popup(x: number, y: number, label: string, groups: Choice[][]): void {
+export function popup(x: number, y: number, label: string, groups: Choice[][], closed?: () => void): void {
   close?.();
   const opener = document.activeElement;
   const el = h('div', { class: 'popup', role: 'menu', label });
@@ -15,6 +15,7 @@ export function popup(x: number, y: number, label: string, groups: Choice[][]): 
     window.removeEventListener('resize', end);
     window.removeEventListener('blur', end);
     el.remove();
+    closed?.();
     if (restore && opener instanceof HTMLElement && opener.isConnected) opener.focus();
   };
   const end = (): void => shut();

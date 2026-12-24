@@ -15,6 +15,7 @@ export function startTips(): void {
   const show = (): void => {
     if (!owner?.isConnected || !owner.dataset.tip || owner.ariaExpanded === 'true') return;
     tip.replaceChildren(h('div', {}, owner.dataset.tip), ...(owner.dataset.hint ? [h('div', { class: 'muted' }, owner.dataset.hint)] : []));
+    tip.classList.toggle('wide', 'wide' in owner.dataset);
     document.body.append(tip);
     const at = owner.getBoundingClientRect();
     const beside = owner.closest('.menu')?.getBoundingClientRect();
