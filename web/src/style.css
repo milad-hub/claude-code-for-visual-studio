@@ -266,12 +266,13 @@ main { flex: 1; min-height: 0; overflow-y: auto; scrollbar-color: var(--thumb) t
 @keyframes pulse { to { opacity: .25; } }
 @keyframes spin { to { transform: rotate(1turn); } }
 @keyframes hop { 0%, 90%, 100% { transform: none; } 93% { transform: translateY(-5px); } 96% { transform: none; } 98% { transform: translateY(-2px); } }
-@keyframes stroll { 0%, 12% { transform: none; } 28%, 48% { transform: translateX(-96px); } 48.010%, 50% { transform: translateX(-96px) scaleX(-1); } 66%, 70% { transform: scaleX(-1); } 70.010%, 100% { transform: none; } }
-@keyframes bob { 0%, 14%, 18%, 22%, 26%, 28%, 52%, 56%, 60%, 64%, 66%, 100% { transform: none; } 12%, 16%, 20%, 24%, 50%, 54%, 58%, 62% { transform: translateY(-.500px); } 34%, 38% { transform: translateY(1px); } 36%, 40% { transform: none; } }
-@keyframes step { 0%, 14%, 18%, 22%, 26%, 52%, 56%, 60%, 64%, 100% { transform: none; } 12%, 16%, 20%, 24%, 50%, 54%, 58%, 62% { transform: translateX(-1px); } }
-@keyframes step-other { 0%, 12%, 16%, 20%, 24%, 28%, 50%, 54%, 58%, 62%, 66%, 100% { transform: none; } 14%, 18%, 22%, 26%, 52%, 56%, 60%, 64% { transform: translateX(-1px); } }
-@keyframes flap { 0%, 80%, 82%, 84%, 86%, 100% { transform: none; } 81%, 83%, 85% { transform: scaleY(-.9); } }
-@keyframes blink { 96% { opacity: 0; } }
+@keyframes stroll { 0%, 12% { transform: none; } 28%, 52% { transform: translateX(-96px); } 68%, 100% { transform: none; } }
+@keyframes bob { 0%, 14%, 18%, 22%, 26%, 54%, 58%, 62%, 66%, 28%, 68%, 100% { transform: none; } 12%, 16%, 20%, 24%, 52%, 56%, 60%, 64% { transform: translateY(-.500px); } }
+@keyframes step { 0%, 14%, 18%, 22%, 26%, 54%, 58%, 62%, 66%, 28%, 68%, 100% { transform: none; } 12%, 16%, 20%, 24%, 52%, 56%, 60%, 64% { transform: translateY(-1px); } }
+@keyframes step-other { 0%, 12%, 16%, 20%, 24%, 52%, 56%, 60%, 64%, 28%, 68%, 100% { transform: none; } 14%, 18%, 22%, 26%, 54%, 58%, 62%, 66% { transform: translateY(-1px); } }
+@keyframes greet { 0%, 78%, 90%, 100% { transform: none; } 80%, 84%, 88% { transform: translateY(-3px); } 82%, 86% { transform: translateY(-1px); } }
+@keyframes look { 0%, 28%, 42%, 68%, 100% { translate: 0; } 10% { translate: -1px; } 34%, 50% { translate: 1px; } }
+@keyframes wink { 96% { scale: 1 .1; } }
 @keyframes appear { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
@@ -333,8 +334,9 @@ a { color: inherit; text-decoration: none; cursor: pointer; }
 .md td { border-top: 1px solid var(--line); }
 
 #welcome { padding: clamp(16px, 9vh, 90px) 0 0; text-align: center; animation: rise .35s var(--ease); }
-#welcome h2 { display: inline-flex; align-items: center; gap: 6px; margin: 0; font: 400 27px/32px Georgia, 'Times New Roman', serif; }
-#wordmark svg { fill: var(--accent); }
+#wordmark { display: inline-flex; margin: 0; }
+#wordmark svg { fill: var(--text); }
+#wordmark .star { fill: var(--accent); }
 #welcome-tip { margin: 11px 0 0; color: var(--muted); }
 #news { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: min(520px, 100%); margin: 20px auto 0; padding: 8px 6px 10px 11px; border: 1px solid var(--edge); border-radius: 12px; background: var(--raised); text-align: left; animation: rise .35s var(--ease); }
 #news div { display: grid; gap: 5px; padding-top: 3px; }
@@ -563,21 +565,16 @@ kbd { flex: none; width: 16px; font: inherit; font-weight: 400; text-align: cent
 .question-card:focus-within { border-color: var(--accent); }
 #cards { position: relative; }
 #cards:has(.question-card) + #composer:not(:focus-within) { border-color: var(--edge); }
-.parrot { position: absolute; bottom: 100%; right: 22px; width: 36px; height: 30px; margin-bottom: -1px; pointer-events: none; animation: rise .3s var(--ease), hop 7s ease-in-out 2s infinite; }
-.parrot rect { fill: var(--accent); }
-.parrot .parrot-wing rect, .parrot .parrot-tail { fill: color-mix(in srgb, var(--accent) 62%, #000); }
-.parrot .parrot-crest { fill: color-mix(in srgb, var(--accent) 55%, #fff); }
-.parrot .parrot-beak, .parrot .parrot-foot { fill: #f2c14e; }
-.parrot .parrot-eye { fill: #1c1e26; transform-box: fill-box; transform-origin: center; animation: blink 4.500s steps(1) infinite; }
-.parrot .parrot-eye.white { fill: #fff; }
-.parrot-wing { transform-box: fill-box; transform-origin: top; }
+.mascot { position: absolute; bottom: 100%; right: 22px; width: 36px; height: 22.500px; overflow: visible; pointer-events: none; animation: rise .3s var(--ease), hop 7s ease-in-out 2s infinite; }
+.mascot rect { fill: var(--accent); }
+.mascot .mascot-eye { fill: #1c1e26; transform-box: fill-box; transform-origin: center; animation: wink 4.500s steps(1) infinite; }
 #perch { position: relative; }
-#perch .parrot { overflow: visible; }
-#perch .parrot { pointer-events: auto; animation: rise .3s var(--ease), stroll 20s linear 3s infinite; }
-#perch .parrot-top { animation: bob 20s steps(1) 3s infinite; }
-#perch .parrot-foot { animation: step 20s steps(1) 3s infinite; }
-#perch .parrot-foot ~ .parrot-foot { animation-name: step-other; }
-#perch .parrot-wing { animation: flap 20s ease-in-out 3s infinite; }
+#perch .mascot { pointer-events: auto; animation: rise .3s var(--ease), stroll 20s linear 3s infinite; }
+#perch .mascot-top { animation: bob 20s steps(1) 3s infinite; }
+#perch .mascot-leg { animation: step 20s steps(1) 3s infinite; }
+#perch .mascot-leg:nth-child(even) { animation-name: step-other; }
+#perch .mascot-arm.right { animation: greet 20s ease-in-out 3s infinite; }
+#perch .mascot-eye { animation: wink 4.500s steps(1) infinite, look 20s steps(1) 3s infinite; }
 .tabs { display: flex; flex-wrap: wrap; gap: 14px; margin: -2px 56px 4px 0; }
 .tab { display: inline-flex; align-items: center; gap: 4px; height: 25px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 500; transition: border-color .12s, color .12s; }
 .tab:hover, .tab.current { color: var(--text); }

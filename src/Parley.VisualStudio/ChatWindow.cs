@@ -1,5 +1,6 @@
+using System;
 using System.Runtime.InteropServices;
-using Microsoft.VisualStudio.Imaging;
+using Microsoft.VisualStudio.Imaging.Interop;
 using Microsoft.VisualStudio.Shell;
 
 namespace Parley.VisualStudio
@@ -13,7 +14,7 @@ namespace Parley.VisualStudio
         public ChatWindow() : base(null)
         {
             Caption = TabTitle;
-            BitmapImageMoniker = KnownMonikers.Comment;
+            BitmapImageMoniker = new ImageMoniker { Guid = new Guid("6A0B4C3E-9D52-4E0A-8C77-2F1D5B7E9A34"), Id = 1 };
             Content = view = new ChatView();
         }
 

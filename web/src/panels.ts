@@ -831,7 +831,7 @@ function drawChrome(): Child[] {
     facts,
     h('div', { class: 'dialog-buttons column-buttons' }, ...(data.installed ? [button('Manage permissions', () => https(urls.permissions)), button('Reconnect extension', () => https(urls.reconnect))] : [button('Install extension', () => https(urls.install))])),
     note('Site permissions are set in the Chrome extension. They control which sites Claude can browse, click, and type on.', 'quiet'),
-    h('div', { class: 'dialog-section' }, row('default', 'Enabled by default', 'When on, new Parley sessions connect to Chrome, which uses more context. When off, a session connects when you use @browser. This does not change the setting in Claude Code itself.', toggle('default-switch', info.browserDefault(), 'Enabled by default', () => {
+    h('div', { class: 'dialog-section' }, row('default', 'Enabled by default', 'When on, new sessions started here connect to Chrome, which uses more context. When off, a session connects when you use @browser. This does not change the setting other Claude Code apps use.', toggle('default-switch', info.browserDefault(), 'Enabled by default', () => {
       info.browserDefault(!info.browserDefault());
       redraw();
     }, !data.allowed || !data.subscriber))),
@@ -981,7 +981,7 @@ const first = (el: HTMLElement): HTMLElement => ((el.dataset.first = ''), el);
 
 function drawSignOut(): Child[] {
   return [
-    note('This signs Claude Code out on this computer, in every app that uses it, not only in Parley. A terminal opens to finish.'),
+    note('This signs Claude Code out on this computer, in every app that uses it, not only in Visual Studio. A terminal opens to finish.'),
     h(
       'div',
       { class: 'dialog-buttons' },
@@ -1001,7 +1001,7 @@ export function openRemote(run: () => void): void {
     draw: () => [
       note('Continue this session from claude.ai/code or the Claude mobile app. Claude keeps running on this computer.'),
       note('While Remote Control is connected, this session, with your messages, the replies and tool activity, is stored on Anthropic servers.'),
-      note('This chat stops here and opens in a terminal, which shows the link. Close it there before you continue in Parley.'),
+      note('This chat stops here and opens in a terminal, which shows the link. Close it there before you continue here.'),
       h(
         'div',
         { class: 'dialog-buttons' },

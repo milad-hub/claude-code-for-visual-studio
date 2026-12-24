@@ -5,6 +5,8 @@
     <DisplayName>Parley – AI coding agent for Visual Studio</DisplayName>
     <Description xml:space="preserve">Runs Claude Code inside Visual Studio: chat, approve edits, resume sessions. Uses the claude command line tool you already have. Unofficial, not made by Anthropic.</Description>
     <License>LICENSE.txt</License>
+    <Icon>icons\claude-128.png</Icon>
+    <PreviewImage>icons\claude-128.png</PreviewImage>
     <Tags>claude, claude code, ai, agent, chat</Tags>
     <Preview>true</Preview>
   </Metadata>

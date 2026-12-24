@@ -7,7 +7,7 @@ import { openTarget } from './markdown.ts';
 import { closeDialog, dialogName } from './dialog.ts';
 import { openUsage, redrawUsage, tokensText, usage } from './context.ts';
 import { activeTasks, backgroundTasks, clearTasks, endForeground, map, onLiveOutput, onStopFailed, onTaskOutput, openMap, trackTask } from './tasks.ts';
-import { parrot, perch } from './parrot.ts';
+import { mascot, perch } from './mascot.ts';
 import { drawUsageBar } from './usagebar.ts';
 import { Menu, type Group, type Item } from './menu.ts';
 import { info, onHostError, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openRemote, openStyleForm, redrawPanels, usageLimits } from './panels.ts';
@@ -1385,7 +1385,7 @@ function drawCards(): void {
         drawCards();
         render();
       });
-  cards.replaceChildren(card, ...(!isFlagged(request) && request.tool_name === 'AskUserQuestion' ? [parrot()] : []));
+  cards.replaceChildren(card, ...(!isFlagged(request) && request.tool_name === 'AskUserQuestion' ? [mascot()] : []));
   if (!input.value && !dialogName()) card.focus();
   scrollDown();
 }

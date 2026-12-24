@@ -1,6 +1,8 @@
 # Parley
 
-AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual Studio, using the `claude` command line tool you already have installed and signed in to. Unofficial, not made by Anthropic.
+> **Parley is not the official Claude Code extension.** It is an independent project, not made, endorsed or supported by Anthropic. “Claude” and “Claude Code”, their logos and the Claude Code character belong to Anthropic; Parley shows them because the chat you use here is Claude Code itself.
+
+AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual Studio, using the `claude` command line tool you already have installed and signed in to.
 
 **Status: prototype.** Not published.
 
@@ -22,7 +24,7 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - Usage limit warning, prompt cache time
 - A usage bar in the header: the fullest limit, with reset times and pace in its tooltip. Click it for the account dialog
 - **Ultracode** switch in the `/` menu, for the running session only
-- Question cards with a small parrot of its own, an orange border while they have the keyboard and an outline on the chosen answer
+- Question cards with the Claude Code character, an orange border while they have the keyboard and an outline on the chosen answer
 - Date lines, a “Compacted” line that opens the summary, and **Show older messages** in long sessions
 - Changes show side by side in wide windows, with the changed words marked and the folder next to the file name
 - Command steps show the folder, live output, the exit code of a failed command and **Run in background**. Long commands and output fold in the middle
@@ -33,7 +35,7 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - See each edit as a Visual Studio diff before you answer. The line count in the header opens the changes of the whole session, without changes by shell commands and subagents
 - Fork a session from any message. The original session stays as it was
 - Open a recent session from the empty screen. A folder without sessions shows a tip there, and a card names models that are new in your `claude`
-- A small parrot walks along the message box in a new session (it stands still when Windows animations are off)
+- The Claude Code character walks along the message box in a new session (it stands still when Windows animations are off)
 - Manage sessions in the session list:
   - Right-click a session (or select it and press Shift+F10; F2 renames) to open, resume in a terminal, pin, lock, hide, rename, copy its ID or resume command, show its file, export, archive or delete it
   - Icons beside the search: archived sessions, hidden sessions, import, refresh, delete unlocked sessions older than a chosen age, delete all unlocked sessions

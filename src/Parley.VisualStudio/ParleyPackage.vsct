@@ -2,7 +2,6 @@
 <CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable" xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <Extern href="stdidcmd.h" />
   <Extern href="vsshlids.h" />
-  <Include href="KnownImageIds.vsct" />
   <Commands package="guidPackage">
     <Groups>
       <Group guid="guidCommands" id="ViewGroup" priority="0x0700">
@@ -12,20 +11,20 @@
     <Buttons>
       <Button guid="guidCommands" id="OpenChat" priority="0x0100" type="Button">
         <Parent guid="guidCommands" id="ViewGroup" />
-        <Icon guid="ImageCatalogGuid" id="Comment" />
+        <Icon guid="guidIcons" id="Claude" />
         <CommandFlag>IconIsMoniker</CommandFlag>
         <Strings>
-          <ButtonText>Parley</ButtonText>
+          <ButtonText>Claude Code</ButtonText>
           <CommandName>Parley.Open</CommandName>
           <LocCanonicalName>Parley.Open</LocCanonicalName>
         </Strings>
       </Button>
       <Button guid="guidCommands" id="NewChat" priority="0x0101" type="Button">
         <Parent guid="guidCommands" id="ViewGroup" />
-        <Icon guid="ImageCatalogGuid" id="AddComment" />
+        <Icon guid="guidIcons" id="Claude" />
         <CommandFlag>IconIsMoniker</CommandFlag>
         <Strings>
-          <ButtonText>New Parley Chat</ButtonText>
+          <ButtonText>New Claude Code Chat</ButtonText>
           <CommandName>Parley.NewChat</CommandName>
           <LocCanonicalName>Parley.NewChat</LocCanonicalName>
         </Strings>
@@ -37,6 +36,9 @@
   </KeyBindings>
   <Symbols>
     <GuidSymbol name="guidPackage" value="{8E2F3F7A-5C43-4D0B-9C57-0E9A4D5B1C21}" />
+    <GuidSymbol name="guidIcons" value="{6A0B4C3E-9D52-4E0A-8C77-2F1D5B7E9A34}">
+      <IDSymbol name="Claude" value="1" />
+    </GuidSymbol>
     <GuidSymbol name="guidCommands" value="{D1B6A7C2-2F0E-4E55-8E0E-6B5B0B7C3A42}">
       <IDSymbol name="ViewGroup" value="0x1020" />
       <IDSymbol name="OpenChat" value="0x0100" />
