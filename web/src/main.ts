@@ -59,6 +59,8 @@ const state = {
   stylesDir: '',
   planModel: '',
   stopping: false,
+  askedStop: false,
+  between: false,
   fork: false,
   away: false,
   titleAsked: 0,
@@ -66,7 +68,8 @@ const state = {
 let rewinding: { prompt: Prompt; conversation: boolean; edit: boolean; restoring?: boolean } | null = null;
 const preferences: Preferences = readPreferences();
 const images: Image[] = [];
-const queue: { text: string; images: Image[] }[] = [];
+interface Queued { id: string; text: string; images: Image[]; sent: boolean; recalled?: () => void }
+const queue: Queued[] = [];
 const tasks = new Set<string>();
 let dismissedLimit = 0;
 const requests = new Map<string, CliEvent>();
@@ -135,6 +138,7 @@ function resetConversation(): void {
   state.context = null;
   requests.clear();
   queue.length = 0;
+  state.between = state.askedStop = false;
   tasks.clear();
   drawTasks();
   byId('context').hidden = true;
@@ -175,8 +179,8 @@ function submit(): void {
   input.value = '';
   drawChips();
   if (state.busy) {
-    queue.push(message);
-    drawQueue();
+    queue.push({ id: crypto.randomUUID(), ...message, sent: false });
+    sendQueued();
   } else deliver(message);
 }
 
@@ -241,8 +245,107 @@ function leftRewind(): boolean {
   return !rewinding;
 }
 
+const needsBrowser = (text: string): boolean => !state.browser && /(?:^|\s)@browser(?=\s|$)/.test(text);
+
+function sendQueued(): void {
+  for (const item of queue) {
+    if (item.sent) continue;
+    if (needsBrowser(item.text)) break;
+    item.sent = true;
+    post({ kind: 'send', id: item.id, text: item.text, images: item.images });
+  }
+  drawQueue();
+}
+
+function runQueue(): void {
+  state.between = queue.some((m) => m.sent);
+  if (state.between) {
+    state.busy = true;
+    state.since = Date.now();
+    return;
+  }
+  state.stopping = state.askedStop = false;
+  while (!state.busy && queue.length) {
+    const { text, images: attached } = queue.shift()!;
+    deliver({ text, images: attached });
+  }
+  sendQueued();
+}
+
+function onRead(id: string): void {
+  const index = queue.findIndex((m) => m.id === id);
+  if (index < 0) return;
+  const follow = nearBottom();
+  state.between = false;
+  const [item] = queue.splice(index, 1);
+  transcript.addUser(item!.text, item!.images, id);
+  drawQueue();
+  render();
+  if (follow) scrollDown();
+}
+
+function onTurnStarted(): void {
+  state.between = false;
+  const next = queue[0];
+  if (next?.sent && next.text.startsWith('/')) onRead(next.id);
+}
+
+function giveBack(which: (item: Queued) => boolean): void {
+  const items = queue.filter(which);
+  if (!items.length) return;
+  queue.splice(0, queue.length, ...queue.filter((m) => !items.includes(m)));
+  input.value = [...items.map((m) => m.text), input.value].filter(Boolean).join('\n');
+  images.unshift(...items.flatMap((m) => m.images));
+  drawQueue();
+  drawChips();
+}
+
+function recall(item: Queued, then: () => void): void {
+  if (item.recalled) return;
+  if (item.sent) {
+    item.recalled = then;
+    post({ kind: 'cancelQueued', id: item.id });
+  } else {
+    queue.splice(queue.indexOf(item), 1);
+    then();
+  }
+  drawQueue();
+}
+
+function onRecalled(data: CliEvent): void {
+  const item = queue.find((m) => m.id === data.message_uuid);
+  const then = item?.recalled;
+  if (!item || !then) return;
+  delete item.recalled;
+  if (data.cancelled) {
+    queue.splice(queue.indexOf(item), 1);
+    then();
+    if (state.between && !queue.some((m) => m.sent)) rest();
+  }
+  drawQueue();
+}
+
+function sendNow(item: Queued): void {
+  recall(item, () => {
+    const next = { id: crypto.randomUUID(), text: item.text, images: item.images, sent: true };
+    queue.unshift(next);
+    post({ kind: 'send', id: next.id, text: next.text, images: next.images, now: true });
+  });
+}
+
+function rest(): void {
+  settle();
+  runQueue();
+}
+
+function onInterrupted(data: CliEvent): void {
+  state.askedStop = false;
+  giveBack((m) => !m.sent || !Array.isArray(data.cancelled) || data.cancelled.includes(m.id));
+  if (state.between && !queue.length) rest();
+}
+
 function deliver(message: { text: string; images: Image[] }): void {
-  const browse = !state.browser && /(?:^|\s)@browser(?=\s|$)/.test(message.text);
+  const browse = needsBrowser(message.text);
   if (browse && tasks.size) {
     input.value = [message.text, input.value].filter(Boolean).join('\n');
     images.unshift(...message.images);
@@ -257,7 +360,7 @@ function deliver(message: { text: string; images: Image[] }): void {
   if (!state.title) state.title = message.text.split('\n')[0]!.slice(0, 80) || 'Image';
   post({ kind: 'send', id, ...message });
   state.busy = true;
-  state.stopping = false;
+  state.stopping = state.askedStop = state.between = false;
   state.since = Date.now();
   render();
   scrollDown();
@@ -370,6 +473,8 @@ function onCli(event: CliEvent): void {
     render();
     return;
   }
+  if (event.type === 'user' && event.isReplay) return onRead(event.uuid);
+  if (state.between && !event.parent_tool_use_id && (/^(?:stream_event|assistant|result)$/.test(event.type) || event.subtype === 'compact_boundary')) onTurnStarted();
   const follow = nearBottom();
   if (event.type === 'rate_limit_event') drawLimit(findLimit(event.rate_limit_info));
   if (event.type === 'system') {
@@ -403,6 +508,7 @@ function onFlagged(event: CliEvent): void {
 }
 
 function answerFlagged(id: string, request: CliEvent, choice?: 'retry_fallback' | 'edit_prompt'): void {
+  if (choice !== 'retry_fallback') for (const item of [...queue]) recall(item, () => ((input.value = [input.value, item.text].filter(Boolean).join('\n')), images.push(...item.images), drawChips()));
   post({ kind: 'answer', id, allow: false, choice });
   requests.delete(id);
   if (choice === 'retry_fallback') transcript.retract(request.payload?.retractedMessageUuids);
@@ -420,24 +526,13 @@ function onResult(event: CliEvent): void {
   settle();
   if (event.fast_mode_state) state.fast = event.fast_mode_state === 'on';
   const stopped = state.stopping || String(event.terminal_reason ?? '').startsWith('aborted');
-  state.stopping = false;
   if (event.is_error && !stopped) transcript.note(String(event.result ?? event.errors?.join('\n') ?? 'The request failed.'), true);
   post({ kind: 'usage' });
   post({ kind: 'context' });
   post({ kind: 'listSessions' });
-  if ((stopped || ended) && queue.length) {
-    input.value = [...queue.map((m) => m.text), input.value].filter(Boolean).join('\n');
-    images.push(...queue.flatMap((m) => m.images));
-    queue.length = 0;
-    drawQueue();
-    drawChips();
-  }
-  if (flagged) return previewRewind(flagged, true);
-  const next = queue.shift();
-  if (next) {
-    drawQueue();
-    deliver(next);
-  }
+  if (state.stopping || ended || (stopped && !queue.some((m) => m.sent))) giveBack((m) => !m.sent || (state.stopping && !state.askedStop));
+  runQueue();
+  if (flagged) previewRewind(flagged, true);
 }
 
 function onReply(response: CliEvent): void {
@@ -445,6 +540,12 @@ function onReply(response: CliEvent): void {
   const data = response.response ?? {};
   if (kind === 'setModel' || kind === 'setEffort' || kind === 'setSwitchOnFlag' || kind === 'setOutputStyle') post({ kind: 'settings' });
   if (onPanelReply(kind, response)) return;
+  if (kind === 'interrupt') onInterrupted(data);
+  if (kind === 'cancelQueued') {
+    if (response.subtype === 'error') queue.forEach((m) => delete m.recalled);
+    else onRecalled(data);
+    render();
+  }
   if (kind === 'rewindPreview') {
     showRewind(data, response.subtype === 'error' ? String(response.error) : '');
     return;
@@ -687,6 +788,8 @@ function onExit(code: number, error: string): void {
   transcript.idle();
   state.alive = false;
   state.flaggedEnd = '';
+  state.stopping = state.askedStop = state.between = false;
+  giveBack(() => true);
   settle();
   if (wasBusy || error) transcript.note(error || `The claude process ended (code ${code}). Your next message continues this session.`, true);
   render();
@@ -1161,10 +1264,36 @@ function drawChips(): void {
   render();
 }
 
+function editQueued(item: Queued): void {
+  recall(item, () => {
+    input.value = [item.text, input.value].filter(Boolean).join('\n');
+    images.unshift(...item.images);
+    drawChips();
+    input.focus();
+  });
+}
+
 let shownQueue = 0;
 function drawQueue(): void {
   queued.replaceChildren(
-    ...queue.map((m, i) => h('div', { class: i >= shownQueue ? 'queued added-now' : 'queued' }, h('span', {}, m.text || 'Image'), h('button', { class: 'ghost', label: 'Remove queued message', click: () => (queue.splice(i, 1), drawQueue(), input.focus()) }, icon('close', 12)))),
+    ...queue.map((m, i) => {
+      const action = (label: string, name: IconName, run: () => void): HTMLElement => {
+        const button = h('button', { class: `ghost ${name}`, label, title: label, click: () => (run(), input.focus()) }, icon(name, 14));
+        button.disabled = !!m.recalled;
+        return button;
+      };
+      return h(
+        'div',
+        { class: i >= shownQueue ? 'queued added-now' : 'queued' },
+        h('span', { class: 'queued-text' }, m.text || 'Image'),
+        h(
+          'div',
+          { class: 'queued-side' },
+          h('span', { class: 'queued-label' }, 'Queued'),
+          h('div', { class: 'queued-actions' }, action('Remove from queue', 'trash', () => recall(m, () => {})), action('Edit', 'pencil', () => editQueued(m)), m.sent && action("Send now. Claude may stop what it's doing.", 'send', () => sendNow(m))),
+        ),
+      );
+    }),
   );
   shownQueue = queue.length;
 }
@@ -1203,7 +1332,12 @@ function drawCards(): void {
 }
 
 function interrupt(): void {
-  state.stopping = true;
+  if (state.stopping && state.between) {
+    giveBack(() => true);
+    rest();
+    return render();
+  }
+  state.stopping = state.askedStop = true;
   post({ kind: 'interrupt' });
 }
 

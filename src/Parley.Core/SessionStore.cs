@@ -26,13 +26,14 @@ namespace Parley.Core
     {
         private sealed class Record
         {
-            public Record(string line, string? parent, bool shown, string? message, string? source)
+            public Record(string line, string? parent, bool shown, string? message, string? source, string? sent)
             {
                 Line = line;
                 Parent = parent;
                 Shown = shown;
                 Message = message;
                 Source = source;
+                Sent = sent;
             }
 
             public string Line { get; }
@@ -40,6 +41,7 @@ namespace Parley.Core
             public bool Shown { get; }
             public string? Message { get; }
             public string? Source { get; }
+            public string? Sent { get; }
         }
 
         private const int HeadSize = 256 * 1024;
@@ -115,7 +117,7 @@ namespace Parley.Core
         {
             var records = Records(folder, id, out _);
             var seen = new HashSet<string>();
-            var next = records.TryGetValue(prompt, out var start) ? start.Parent : null;
+            var next = records.TryGetValue(prompt, out var start) ? start.Parent : records.Values.FirstOrDefault(r => r.Sent == prompt)?.Parent;
             while (next != null && seen.Add(next) && records.TryGetValue(next, out var current))
             {
                 if (current.Shown) return next;
@@ -139,9 +141,10 @@ namespace Parley.Core
                     var uuid = Text(record, "uuid");
                     if (uuid == null || Flag(record, "isSidechain")) continue;
                     var type = Text(record, "type");
-                    var message = type == "user" || type == "assistant";
+                    var queued = type == "attachment" && IsQueuedPrompt(record);
+                    var message = queued || type == "user" || type == "assistant";
                     var reply = type == "assistant" && record.TryGetProperty("message", out var body) && body.ValueKind == JsonValueKind.Object ? Text(body, "id") : null;
-                    records[uuid] = new Record(line, Text(record, "parentUuid") ?? Text(record, "logicalParentUuid"), message && !Flag(record, "isMeta"), reply, Text(record, "sourceToolAssistantUUID"));
+                    records[uuid] = new Record(line, Text(record, "parentUuid") ?? Text(record, "logicalParentUuid"), message && !Flag(record, "isMeta"), reply, Text(record, "sourceToolAssistantUUID"), queued ? Text(record.GetProperty("attachment"), "source_uuid") : null);
                     if (message) last = uuid;
                 }
             return records;
@@ -223,6 +226,10 @@ namespace Parley.Core
                 return false;
             }
         }
+
+        private static bool IsQueuedPrompt(JsonElement record) =>
+            record.TryGetProperty("attachment", out var attachment) && attachment.ValueKind == JsonValueKind.Object
+            && Text(attachment, "type") == "queued_command" && Text(attachment, "commandMode") == "prompt";
 
         private static string? Text(JsonElement record, string name) =>
             record.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } text ? text : null;

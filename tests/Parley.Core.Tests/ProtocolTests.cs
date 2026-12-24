@@ -90,6 +90,18 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void QueuedMessagesCanBeTakenBackOrSentNow()
+    {
+        const string id = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";
+        Assert.Contains("--replay-user-messages", ClaudeProtocol.Arguments(new StartOptions()));
+        Assert.Contains("\"cancel_queued\":true", ClaudeProtocol.Interrupt("interrupt-1", true));
+        Assert.Contains($"\"subtype\":\"cancel_async_message\",\"message_uuid\":\"{id}\"", ClaudeProtocol.CancelQueued("cancelQueued-1", id));
+        Assert.Throws<ArgumentException>(() => ClaudeProtocol.CancelQueued("cancelQueued-1", "x"));
+        Assert.Contains("\"priority\":\"now\"", ClaudeProtocol.User("a", id: id, now: true));
+        Assert.DoesNotContain("priority", ClaudeProtocol.User("a", id: id));
+    }
+
+    [Fact]
     public void UserMessagesStayOnOneLine()
     {
         var line = ClaudeProtocol.User("one\ntwo \"three\" ✓", new[] { new ImageAttachment("image/png", "AAAA") });

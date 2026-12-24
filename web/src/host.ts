@@ -26,9 +26,9 @@ export type Command =
   | { kind: 'openClaudeFile'; which: 'user' | 'project' | 'settings' }
   | { kind: 'openFolder'; path: string }
   | ({ kind: 'start' } & StartOptions)
-  | { kind: 'history' | 'title' | 'changes' | 'previewEdit' | 'closePreview'; id: string }
+  | { kind: 'history' | 'title' | 'changes' | 'previewEdit' | 'closePreview' | 'cancelQueued'; id: string }
   | { kind: 'openChange'; id: string; path: string }
-  | { kind: 'send'; id: string; text: string; images: Image[] }
+  | { kind: 'send'; id: string; text: string; images: Image[]; now?: boolean }
   | { kind: 'answer'; id: string; allow: boolean; choice?: string; always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
   | { kind: 'setModel' | 'setEffort' | 'setMode'; value: string }
   | { kind: 'setFastMode' | 'setSwitchOnFlag'; on: boolean }

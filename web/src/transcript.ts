@@ -189,7 +189,7 @@ export class Transcript {
   }
 
   private historyUser(record: CliEvent): void {
-    const content = record.message?.content;
+    const content = record.message?.content ?? record.attachment?.prompt;
     if (record.isCompactSummary) {
       this.compacted();
       return;

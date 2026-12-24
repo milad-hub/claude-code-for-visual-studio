@@ -73,11 +73,37 @@ let busy = 0;
 let switchOnFlag = false;
 let flagged = false;
 let timers: number[] = [];
+let waiting: { id: string; text: string }[] = [];
 const session = '3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f';
 const cli = (event: CliEvent): void => emit({ kind: 'cli', run, event });
 const reply = (id: string, response: unknown): void => cli({ type: 'control_response', response: { subtype: 'success', request_id: id, response } });
 const tool = (id: string, name: string, input: unknown): void => cli({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } });
 const output = (id: string, content: string, result?: unknown): void => cli({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content }] }, tool_use_result: result });
+
+const read = (item: { id: string; text: string }): void => cli({ type: 'user', isReplay: true, uuid: item.id, message: { content: [{ type: 'text', text: item.text }] } });
+
+function readWaiting(): boolean {
+  const next = waiting.filter((m) => !m.text.startsWith('/'));
+  waiting = waiting.filter((m) => m.text.startsWith('/'));
+  next.forEach(read);
+  return next.length > 0;
+}
+
+function runWaiting(): void {
+  if (readWaiting()) return work();
+  const command = waiting.shift();
+  if (!command) return;
+  busy = 1;
+  timers.push(
+    later(1200, () => {
+      cli({ type: 'assistant', uuid: `c${Date.now()}`, message: { content: [{ type: 'text', text: `Output of ${command.text}` }] } });
+      read(command);
+      cli({ type: 'result', subtype: 'success' });
+      busy = 0;
+      runWaiting();
+    }),
+  );
+}
 
 function finish(): void {
   const started = Date.now();
@@ -90,6 +116,7 @@ function finish(): void {
       cli({ type: 'assistant', uuid: `a${started}`, message: { content: [{ type: 'text', text: answer }], usage: { cache_creation: { ephemeral_1h_input_tokens: 10 } } } });
       cli({ type: 'result', subtype: 'success', terminal_reason: 'completed' });
       busy = 0;
+      runWaiting();
     }),
   );
 }
@@ -137,6 +164,7 @@ function handle(command: Command): void {
       run++;
       timers.forEach(clearTimeout);
       timers = [];
+      waiting = [];
       busy = 0;
       emit({ kind: 'started', run });
       reply('initialize-1', initialize);
@@ -146,7 +174,23 @@ function handle(command: Command): void {
       switchOnFlag = command.on;
       reply('setSwitchOnFlag-1', {});
       break;
+    case 'cancelQueued': {
+      const kept = waiting.filter((m) => m.id !== command.id);
+      const cancelled = kept.length < waiting.length;
+      waiting = kept;
+      reply('cancelQueued-1', { cancelled, message_uuid: command.id });
+      break;
+    }
     case 'send':
+      if (busy) {
+        if (command.now) {
+          timers.forEach(clearTimeout);
+          waiting.unshift(command);
+          cli({ type: 'result', subtype: 'success', terminal_reason: 'aborted_tools' });
+          later(200, runWaiting);
+        } else waiting.push(command);
+        break;
+      }
       flagged = command.text.startsWith('flag');
       if (flagged) pause();
       else if (command.text.startsWith('ask')) {
@@ -171,11 +215,14 @@ function handle(command: Command): void {
       if (command.id === 'q1') output('t9', command.allow ? 'Answered' : 'Skipped', { ...questions, answers: command.answers });
       else if (command.id === 'q2') output('t8', 'Approved');
       else if (command.allow) output('t2', 'Updated', { structuredPatch: [{ oldStart: 11, newStart: 11, lines: [' {', '-    var total = price * (1 + taxRate) - discount;', '-    return total * (1 + taxRate);', '+    return (price - discount) * (1 + taxRate);', ' }'] }] });
-      finish();
+      if (command.allow && readWaiting()) work();
+      else finish();
       break;
     case 'interrupt':
       if (!busy) break;
       timers.forEach(clearTimeout);
+      reply('interrupt-1', { still_queued: [], cancelled: waiting.map((m) => m.id) });
+      waiting = [];
       cli({ type: 'user', message: { content: [{ type: 'text', text: '[Request interrupted by user]' }] } });
       cli({ type: 'result', subtype: 'error_during_execution', is_error: true, terminal_reason: 'aborted_streaming' });
       busy = 0;

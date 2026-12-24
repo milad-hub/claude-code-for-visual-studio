@@ -42,6 +42,7 @@ namespace Parley.Core
                 "--output-format", "stream-json",
                 "--verbose",
                 "--include-partial-messages",
+                "--replay-user-messages",
                 "--permission-prompt-tool", "stdio",
             };
             if (options.ResumeId != null) args.AddRange(new[] { "--resume", Checked(options.ResumeId, SessionStore.IsSessionId) });
@@ -71,7 +72,7 @@ namespace Parley.Core
             value.Length > 0 && value.Length <= 100 && value[0] != '-'
             && value.All(c => (c < 128 && char.IsLetterOrDigit(c)) || "-._:/[]@".IndexOf(c) >= 0);
 
-        public static string User(string text, IReadOnlyCollection<ImageAttachment>? images = null, string? id = null)
+        public static string User(string text, IReadOnlyCollection<ImageAttachment>? images = null, string? id = null, bool now = false)
         {
             var content = new JsonArray();
             foreach (var image in images ?? Array.Empty<ImageAttachment>())
@@ -87,6 +88,7 @@ namespace Parley.Core
                 ["message"] = new JsonObject { ["role"] = "user", ["content"] = content },
             };
             if (id != null) message["uuid"] = Checked(id, SessionStore.IsSessionId);
+            if (now) message["priority"] = "now";
             return message.ToJsonString();
         }
 
@@ -96,7 +98,10 @@ namespace Parley.Core
         public static string Initialize(string id) =>
             Control(id, "initialize", "supportedDialogKinds", new JsonArray(FlaggedDialog));
 
-        public static string Interrupt(string id) => Control(id, "interrupt");
+        public static string Interrupt(string id, bool cancelQueued) => Control(id, "interrupt", "cancel_queued", cancelQueued);
+
+        public static string CancelQueued(string id, string message) =>
+            Control(id, "cancel_async_message", "message_uuid", Checked(message, SessionStore.IsSessionId));
 
         public static string Usage(string id) => Control(id, "get_usage");
 

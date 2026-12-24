@@ -95,7 +95,12 @@ namespace Parley.Core
                     Start(new StartOptions { ResumeAt = resumeAt, ResumeId = resume, Fork = Flag(command, "fork") == true, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode"), Browser = Flag(command, "browser") == true }, Flag(command, "switchOnFlag"));
                     return true;
                 case "send":
-                    process?.Send(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id")));
+                    var now = Flag(command, "now") == true;
+                    process?.Send(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id"), now));
+                    if (now) Ask("sendNow", id => ClaudeProtocol.Interrupt(id, false));
+                    return true;
+                case "cancelQueued":
+                    Ask("cancelQueued", id => ClaudeProtocol.CancelQueued(id, Text(command, "id") ?? ""));
                     return true;
                 case "answer":
                     Answer(command);
@@ -106,7 +111,7 @@ namespace Parley.Core
                     Ask(kind, id => ClaudeProtocol.RewindFiles(id, Text(command, "id") ?? "", kind == "rewindPreview"));
                     return true;
                 case "interrupt":
-                    Ask("interrupt", ClaudeProtocol.Interrupt);
+                    Ask("interrupt", id => ClaudeProtocol.Interrupt(id, true));
                     return true;
                 case "setModel":
                     var model = Text(command, "value");

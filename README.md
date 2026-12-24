@@ -9,7 +9,8 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - Chat with streaming replies, tool steps, diffs, tables and coloured code. Finished edits of up to 60 lines show their diff
 - Approve or refuse edits and commands, once or for the session
 - Answer questions and review plans
-- Stop a reply, queue the next message, resume after a crash
+- Stop a reply, resume after a crash
+- Queue messages while Claude works. Claude reads them after the current step. Point at a queued message to remove it, edit it or send it now; Stop puts the queue back in the message box
 - Session history, shared with the `claude` command line
 - Model, effort, fast mode and permission mode. The model list comes from the installed `claude`
 - Update notice when a newer `claude` is out. **Update** runs `claude update` in a terminal; nothing updates without a click. Switch it off with Command menu > Settings > Check for Claude updates

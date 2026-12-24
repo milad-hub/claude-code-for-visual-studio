@@ -60,6 +60,26 @@ public sealed class StoreTests : IDisposable
         Assert.Null(new SessionStore(root).MessageBefore(@"C:\t", Id, "unknown"));
     }
 
+    [Fact]
+    public void MessagesSentDuringAReplyAreShownAndCanBeRewound()
+    {
+        var lines = new[]
+        {
+            "{\"type\":\"user\",\"uuid\":\"a\",\"parentUuid\":null}",
+            "{\"type\":\"assistant\",\"uuid\":\"b\",\"parentUuid\":\"a\"}",
+            "{\"type\":\"attachment\",\"uuid\":\"q\",\"parentUuid\":\"b\",\"attachment\":{\"type\":\"queued_command\",\"commandMode\":\"prompt\",\"source_uuid\":\"sent\",\"prompt\":\"and this\"}}",
+            "{\"type\":\"attachment\",\"uuid\":\"n\",\"parentUuid\":\"q\",\"attachment\":{\"type\":\"queued_command\",\"commandMode\":\"task-notification\",\"prompt\":\"done\"}}",
+            "{\"type\":\"attachment\",\"uuid\":\"f\",\"parentUuid\":\"n\",\"attachment\":{\"type\":\"file\"}}",
+            "{\"type\":\"assistant\",\"uuid\":\"c\",\"parentUuid\":\"f\"}",
+        };
+        File.WriteAllLines(Path.Combine(Project(@"C:\t"), Id + ".jsonl"), lines);
+        var store = new SessionStore(root);
+        Assert.Equal(new[] { lines[0], lines[1], lines[2], lines[5] }, store.Transcript(@"C:\t", Id));
+        Assert.Equal("b", store.MessageBefore(@"C:\t", Id, "sent"));
+        Assert.Equal("b", store.MessageBefore(@"C:\t", Id, "q"));
+        Assert.Equal("q", store.MessageBefore(@"C:\t", Id, "c"));
+    }
+
     [Theory]
     [InlineData("r1")]
     [InlineData("r2")]

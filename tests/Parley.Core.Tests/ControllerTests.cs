@@ -64,6 +64,22 @@ public sealed class ControllerTests : IDisposable
         }
     }
 
+    [Fact]
+    public void SendNowStopsTheStepAndKeepsTheQueue()
+    {
+        const string id = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";
+        Do("""{"kind":"start"}""");
+        Do($$"""{"kind":"send","id":"{{id}}","text":"now","now":true}""");
+        Assert.Equal("now", (string?)Echo("user")["priority"]);
+        Assert.False((bool?)Request("interrupt")["cancel_queued"]);
+        Do($$"""{"kind":"cancelQueued","id":"{{id}}"}""");
+        Assert.Equal(id, (string?)Request("cancel_async_message")["message_uuid"]);
+        Do("""{"kind":"interrupt"}""");
+        Assert.True((bool?)Request("interrupt")["cancel_queued"]);
+    }
+
+    private JsonNode Request(string subtype) => Next(m => (string?)m["event"]?["message"]?["request"]?["subtype"] == subtype)["event"]!["message"]!["request"]!;
+
     private JsonNode Echo(string type) => Next(m => (string?)m["event"]?["type"] == "echo" && (string?)m["event"]!["message"]!["type"] == type)["event"]!["message"]!;
 
     [Fact]
