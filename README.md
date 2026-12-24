@@ -19,7 +19,8 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - Model, effort, fast mode and permission mode. The model list comes from the installed `claude`
 - Update notice when a newer `claude` is out. **Update** runs `claude update` in a terminal; nothing updates without a click. Switch it off with Command menu > Settings > Check for Claude updates
 - Jump to bottom button when the chat is scrolled up, with a dot when new messages arrived
-- `/` commands, `@` file mentions, pasted and attached images, bookmarks
+- `/` commands, `@` file mentions, bookmarks
+- Every attached file, of any type and from any folder, is a link with its name in your message, such as `Look [@screenshot.jpg], it should match [@rules.pdf]`. Claude gets the files in that order. Pasted and dropped pictures work the same way. Backspace removes a whole link
 - Browse the web: the first message with `@browser` restarts the CLI with `--chrome` and resumes the session. Needs the Claude in Chrome extension
 - Usage limit warning, prompt cache time
 - A usage bar in the header: the fullest limit, with reset times and pace in its tooltip. Click it for the account dialog
@@ -79,7 +80,7 @@ The update check is the only request Parley itself makes to the internet. At mos
 ## Build
 
 ```powershell
-cd web; npm ci; npm run typecheck; npm run build; cd ..
+cd web; npm ci; npm run typecheck; npm test; npm run build; cd ..
 dotnet test tests\Parley.Core.Tests
 MSBuild.exe src\Parley.VisualStudio\Parley.VisualStudio.csproj -restore -p:Configuration=Release
 ```

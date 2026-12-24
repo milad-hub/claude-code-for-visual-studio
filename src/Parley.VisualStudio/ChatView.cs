@@ -26,7 +26,7 @@ namespace Parley.VisualStudio
     {
         private const string Origin = "https://parley.invalid/";
         private static readonly string[] EditingItems = { "undo", "redo", "cut", "copy", "paste", "selectAll", "copyLinkLocation" };
-        private const int MaxImage = 5 * 1024 * 1024;
+        private const int MaxEmbedded = 5 * 1024 * 1024;
         private readonly WebView2CompositionControl web = new WebView2CompositionControl();
         private readonly ConcurrentQueue<string> outgoing = new ConcurrentQueue<string>();
         private readonly FolderTrust trust = new FolderTrust();
@@ -280,24 +280,28 @@ namespace Parley.VisualStudio
         {
             var dialog = new OpenFileDialog { Multiselect = true, InitialDirectory = chat.Folder ?? "" };
             if (dialog.ShowDialog() != true) return;
-            var mentions = new JsonArray();
-            var images = new JsonArray();
+            var files = new JsonArray();
             try
             {
                 foreach (var file in dialog.FileNames)
-                    if (ImageType(file) is { } type && new FileInfo(file).Length <= MaxImage)
-                        images.Add(new JsonObject { ["mediaType"] = type, ["data"] = Convert.ToBase64String(File.ReadAllBytes(file)) });
-                    else
-                        mentions.Add(chat.Folder != null && file.StartsWith(chat.Folder + "\\", StringComparison.OrdinalIgnoreCase) ? file.Substring(chat.Folder.Length + 1).Replace('\\', '/') : file);
+                {
+                    var attached = new JsonObject { ["name"] = Path.GetFileName(file), ["path"] = file };
+                    if (EmbeddedType(file) is { } type && new FileInfo(file).Length <= MaxEmbedded)
+                    {
+                        attached["mediaType"] = type;
+                        attached["data"] = Convert.ToBase64String(File.ReadAllBytes(file));
+                    }
+                    files.Add(attached);
+                }
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             {
                 SendError(error.Message);
             }
-            Send(new JsonObject { ["kind"] = "attached", ["mentions"] = mentions, ["images"] = images });
+            Send(new JsonObject { ["kind"] = "attached", ["files"] = files });
         }
 
-        private static string? ImageType(string file)
+        private static string? EmbeddedType(string file)
         {
             switch (Path.GetExtension(file).ToLowerInvariant())
             {
@@ -306,6 +310,7 @@ namespace Parley.VisualStudio
                 case ".jpeg": return "image/jpeg";
                 case ".gif": return "image/gif";
                 case ".webp": return "image/webp";
+                case ".pdf": return "application/pdf";
                 default: return null;
             }
         }

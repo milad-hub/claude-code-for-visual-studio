@@ -80,7 +80,7 @@ namespace Parley.Core
             foreach (var image in images ?? Array.Empty<ImageAttachment>())
                 content.Add(new JsonObject
                 {
-                    ["type"] = "image",
+                    ["type"] = image.MediaType == "application/pdf" ? "document" : "image",
                     ["source"] = new JsonObject { ["type"] = "base64", ["media_type"] = image.MediaType, ["data"] = image.Base64 },
                 });
             if (text.Length > 0) content.Add(new JsonObject { ["type"] = "text", ["text"] = text });

@@ -21,7 +21,7 @@ public sealed class StoreTests : IDisposable
         var project = Project(@"C:\work\app");
         var older = "11111111-1111-1111-1111-111111111111";
         File.WriteAllText(Path.Combine(project, Id + ".jsonl"), "{\"type\":\"ai-title\",\"aiTitle\":\"Auto\"}\n{\"type\":\"custom-title\",\"customTitle\":\"Mine\"}\nbroken {\n");
-        File.WriteAllText(Path.Combine(project, older + ".jsonl"), "{\"type\":\"last-prompt\",\"lastPrompt\":\"fix it\"}\n");
+        File.WriteAllText(Path.Combine(project, older + ".jsonl"), "{\"type\":\"last-prompt\",\"lastPrompt\":\"fix it  <attached_files> [@a.txt]: @x </attached_files>\"}\n");
         File.WriteAllText(Path.Combine(project, "notes.jsonl"), "{\"type\":\"ai-title\",\"aiTitle\":\"x\"}");
         File.SetLastWriteTimeUtc(Path.Combine(project, older + ".jsonl"), DateTime.UtcNow.AddDays(-1));
         Assert.Equal(new[] { "Mine", "fix it" }, new SessionStore(root).List(@"C:\work\app\").Select(s => s.Title));

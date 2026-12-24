@@ -1,6 +1,7 @@
 import { isBookmarked, toggleBookmark } from './bookmarks.ts';
 import { calm, h, spanText, timeText, type Child } from './dom.ts';
-import type { CliEvent, Image } from './host.ts';
+import { fromCli, isPicture, pieces, token, type Attachment, type Embedded } from './attachments.ts';
+import type { CliEvent } from './host.ts';
 import { icon } from './icons.ts';
 import { copyText, openTarget, renderMarkdown } from './markdown.ts';
 import { backgroundId, commandBox, exitCode } from './command.ts';
@@ -25,7 +26,7 @@ function olderEnd(records: CliEvent[], end: number): number {
 }
 
 interface ToolRow { el: HTMLElement; head: HTMLButtonElement; count: HTMLElement; detail: HTMLElement; name: string; input: CliEvent; output?: string; result?: CliEvent; doing?: string; live: HTMLElement; action: HTMLButtonElement; writing?: number; task?: Task }
-export interface Prompt { id: string; text: string; images: Image[]; el: HTMLElement; first: boolean; line?: HTMLElement; dayBefore: number }
+export interface Prompt { id: string; text: string; files: Attachment[]; el: HTMLElement; first: boolean; line?: HTMLElement; dayBefore: number }
 interface TextRow { el: HTMLElement; text: string; id: string }
 interface Stream { kind: string; text: string; row?: TextRow; step?: HTMLElement; started: number; tool?: string }
 
@@ -113,16 +114,17 @@ export class Transcript {
     return line;
   }
 
-  addUser(text: string, images: Image[] = [], id = '', measure = true, time = Date.now()): void {
+  addUser(text: string, files: Attachment[] = [], id = '', measure = true, time = Date.now()): void {
     this.closeTurn();
     const dayBefore = this.day;
     const line = this.startDay(time);
-    const content = h('div', { class: 'bubble-text' }, text);
+    const content = h('div', { class: 'bubble-text' }, ...pieces(text, files).map((part) => (typeof part === 'string' ? part : fileLink(part))));
+    const pictures = files.filter(isPicture);
     const toggle = h('button', { class: 'ghost bubble-toggle', label: 'Show the whole message', click: () => bubble.classList.toggle('open') }, icon('down'));
     const bubble = h(
       'div',
       { class: /^\/[\w:-]+(?:\s|$)/.test(text) ? 'bubble command' : 'bubble' },
-      images.length > 0 && h('div', { class: 'bubble-images' }, ...images.map((image) => picture(image))),
+      pictures.length > 0 && h('div', { class: 'bubble-images' }, ...pictures.map((file) => picture(file))),
       text.length > 0 && content,
       toggle,
     );
@@ -131,7 +133,7 @@ export class Transcript {
     this.body = h('div', { class: 'turn-body' });
     this.turn = h('section', { class: 'turn' }, h('div', { class: 'bubble-row' }, back, bubble), this.body);
     if (!this.loading) this.turn.classList.add('enter');
-    const prompt: Prompt = { id, text, images, el: this.turn, first: !this.prompts.length && !this.older.length, line, dayBefore };
+    const prompt: Prompt = { id, text, files, el: this.turn, first: !this.prompts.length && !this.older.length, line, dayBefore };
     this.prompts.push(prompt);
     this.el.append(this.turn);
     if (measure) markLong(bubble);
@@ -403,10 +405,10 @@ export class Transcript {
       return;
     }
     if (this.historyTask(raw)) return;
-    const text = cleanPrompt(raw);
-    const images = parts.filter((p) => p.type === 'image' && p.source?.type === 'base64').map((p) => ({ mediaType: p.source.media_type, data: p.source.data }));
-    if (!text && !images.length) return;
-    this.addUser(text, images, record.uuid ?? '', false, Date.parse(record.timestamp) || 0);
+    const embedded = parts.filter((p) => (p.type === 'image' || p.type === 'document') && p.source?.type === 'base64').map((p) => ({ mediaType: p.source.media_type, data: p.source.data }));
+    const { text, files } = fromCli(cleanPrompt(raw), embedded);
+    if (!text && !files.length) return;
+    this.addUser(text, files, record.uuid ?? '', false, Date.parse(record.timestamp) || 0);
     if (!this.compact?.manual || !/^\/compact\b/.test(text) || (this.compact.line.nextElementSibling?.matches('.compact-summary') ? this.compact.line.nextElementSibling : this.compact.line).nextElementSibling !== this.turn) return;
     noRewind(this.prompts.at(-1)!);
     this.compact.line.before(this.turn!);
@@ -705,7 +707,15 @@ function draw(row: TextRow, later = false): void {
   row.el.replaceChildren(renderMarkdown(row.text, later));
 }
 
-export function picture(image: Image): HTMLImageElement {
+function fileLink(file: Attachment): HTMLElement {
+  const label = token(file.name);
+  if (!file.path) return h('span', { class: 'file-link' }, label);
+  const link = h('a', { class: 'file-link' }, label);
+  link.href = encodeURIComponent(file.path);
+  return link;
+}
+
+export function picture(image: Embedded): HTMLImageElement {
   const el = h('img');
   el.src = `data:${image.mediaType};base64,${image.data}`;
   el.alt = 'Attached image';

@@ -194,10 +194,14 @@ export function openTask(id: string): void {
 
 const outputNote = (): string => (output?.error ? `Could not read the output. ${output.error}` : !output ? 'Loading…' : output.text ? '' : 'No output yet');
 
+const atEnd = (box: HTMLElement): boolean => box.scrollHeight - box.scrollTop - box.clientHeight < 20;
+
 function outputBox(): HTMLElement {
+  const old = document.querySelector<HTMLElement>('.task-code.output');
+  const kept = old && !atEnd(old) ? old.scrollTop : null;
   const box = h('div', { class: 'task-code output' });
   fill(box);
-  requestAnimationFrame(() => (box.scrollTop = box.scrollHeight));
+  requestAnimationFrame(() => (box.scrollTop = kept ?? box.scrollHeight));
   return box;
 }
 
@@ -220,7 +224,7 @@ export function onTaskOutput(data: CliEvent, error?: string): void {
   output = error ? { text: output?.text ?? '', cut: false, error } : { text: String(data.output ?? ''), cut: !!data.truncated };
   const box = document.querySelector<HTMLElement>('.task-code.output');
   if (!box) return;
-  const follow = box.scrollHeight - box.scrollTop - box.clientHeight < 20;
+  const follow = atEnd(box);
   fill(box);
   if (follow) box.scrollTop = box.scrollHeight;
 }

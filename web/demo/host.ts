@@ -479,6 +479,9 @@ function handle(command: Command): void {
     case 'listSessions':
       listed(!!command.archived);
       break;
+    case 'attach':
+      emit({ kind: 'attached', files: [{ name: 'screenshot.jpg', path: 'C:\\Users\\you\\Pictures\\screenshot.jpg', mediaType: 'image/png', data: 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAKCAIAAAAy3EnLAAAAHUlEQVR4nGPQsMkjCTHQV8O9qgCsaFhr0KBFsAIAaYiksTFdeAIAAAAASUVORK5CYII=' }, { name: 'rules.pdf', path: 'D:\\Company docs\\rules.pdf', mediaType: 'application/pdf', data: 'JVBERi0=' }, { name: 'orders.xlsx', path: 'E:\\100% done\\orders.xlsx' }] });
+      break;
     case 'sessionAction': {
       const failed = command.items.filter((i) => i.id === session && command.action !== 'rename').map((i) => ({ id: i.id, text: 'This session is open in a chat. Close it there first.' }));
       const done = command.items.map((i) => i.id).filter((id) => !failed.some((f) => f.id === id));

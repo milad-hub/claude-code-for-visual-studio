@@ -399,6 +399,10 @@ footer .column { display: flex; flex-direction: column; }
 .chip { display: inline-flex; align-items: center; height: 24px; padding-left: 4px; gap: 6px; border: 1px solid var(--edge); border-radius: 6px; background: var(--selected); font-size: 12px; font-weight: 500; }
 .chip.added-now { animation: pop .2s var(--ease); }
 .chip img { width: 22px; height: 16px; object-fit: cover; border-radius: 2px; }
+.chip .icon:first-child { margin-left: 2px; color: var(--muted); }
+.chip-name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-link { color: var(--link); text-decoration: none; }
+a.file-link:hover { text-decoration: underline; }
 .chip .ghost { min-width: 20px; height: 20px; border-radius: 4px; color: var(--muted); }
 .bar { display: flex; align-items: center; gap: 1.5px; height: 32px; padding: 1px 5px 5px 5.5px; }
 .pill { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 6px; border-radius: 6px; font-size: 11.05px; white-space: nowrap; transition: background-color .12s, transform .12s var(--ease); }

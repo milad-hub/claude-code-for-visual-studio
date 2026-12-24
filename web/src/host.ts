@@ -1,4 +1,5 @@
-export interface Image { mediaType: string; data: string }
+import type { Attachment, Embedded } from './attachments.ts';
+
 export interface Session { id: string; title: string; modified: number; version: string }
 export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; rewindTo?: string; fork?: boolean; browser?: boolean }
 
@@ -32,7 +33,7 @@ export type Command =
   | ({ kind: 'start' } & StartOptions)
   | { kind: 'history' | 'title' | 'changes' | 'previewEdit' | 'closePreview' | 'cancelQueued' | 'taskOutput' | 'liveOutput' | 'stopTask' | 'moveToBackground'; id: string }
   | { kind: 'openChange'; id: string; path: string }
-  | { kind: 'send'; id: string; text: string; images: Image[]; now?: boolean }
+  | { kind: 'send'; id: string; text: string; images: Embedded[]; now?: boolean }
   | { kind: 'answer'; id: string; allow: boolean; choice?: string; always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
   | { kind: 'setModel' | 'setEffort' | 'setMode'; value: string }
   | { kind: 'usage'; full?: boolean }
@@ -64,7 +65,7 @@ export type HostMessage =
   | { kind: 'pluginResults'; query: string; total: number; items: CliEvent[] }
   | { kind: 'pluginOptions'; name: string; options: CliEvent }
   | ({ kind: 'saved' } & Saved)
-  | { kind: 'attached'; mentions: string[]; images: Image[] }
+  | { kind: 'attached'; files: Attachment[] }
   | { kind: 'theme'; background: string; text: string; link: string; highlight: string; button: string; dark: boolean }
   | { kind: 'update'; current: string; newer: string | null }
   | { kind: 'error'; text: string };

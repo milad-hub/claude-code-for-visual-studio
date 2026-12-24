@@ -15,7 +15,7 @@ namespace Parley.Core
     {
         private const int MaxHistory = 16 * 1024 * 1024;
         private const int MaxImages = 20;
-        private static readonly HashSet<string> ImageTypes = new HashSet<string> { "image/png", "image/jpeg", "image/gif", "image/webp" };
+        private static readonly HashSet<string> ImageTypes = new HashSet<string> { "image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf" };
         private readonly Action<string> post;
         private readonly Func<string?> locate;
         private static readonly ConcurrentDictionary<ChatController, string> Running = new ConcurrentDictionary<ChatController, string>();

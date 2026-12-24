@@ -1,8 +1,9 @@
 import { bookmarks } from './bookmarks.ts';
 import { choiceCard, flaggedCard, isEdit, isFlagged, requestCard, type Choice } from './cards.ts';
 import { byId, calm, h, spanText } from './dom.ts';
-import { listen, post, type CliEvent, type HostMessage, type Image, type Session } from './host.ts';
+import { listen, post, type CliEvent, type HostMessage, type Session } from './host.ts';
 import { icon, type IconName } from './icons.ts';
+import { add, isPicture, join, maxEmbedded, toCli, token, used, type Attachment, type Message } from './attachments.ts';
 import { openTarget } from './markdown.ts';
 import { closeDialog, dialogName } from './dialog.ts';
 import { openUsage, redrawUsage, tokensText, usage } from './context.ts';
@@ -78,8 +79,8 @@ const state = {
 };
 let rewinding: { prompt: Prompt; conversation: boolean; edit: boolean; restoring?: boolean } | null = null;
 const preferences: Preferences = readPreferences();
-const images: Image[] = [];
-interface Queued { id: string; text: string; images: Image[]; sent: boolean; recalled?: () => void }
+const attached: Attachment[] = [];
+interface Queued extends Message { id: string; sent: boolean; recalled?: () => void }
 const queue: Queued[] = [];
 let dismissedLimit = 0;
 const requests = new Map<string, CliEvent>();
@@ -176,22 +177,21 @@ function openSession(session: Pick<Session, 'id' | 'title'>, reveal = ''): void 
 
 function submit(): void {
   const text = input.value.trim();
-  if ((!text && !images.length) || !state.ready) return;
+  if (!text || !state.ready) return;
   if (text === '/clear') {
     input.value = '';
     leave(newSession);
     return;
   }
   const shown = commandPanels[/^\/([\w-]+)$/.exec(text)?.[1] ?? ''];
-  if (shown && !images.length) {
+  if (shown) {
     input.value = '';
     shown();
     return;
   }
   if (!leftRewind()) return;
-  const message = { text, images: images.splice(0) };
-  input.value = '';
-  drawChips();
+  const message = { text, files: used(text, attached) };
+  setDraft({ text: '', files: [] });
   if (state.busy) {
     queue.push({ id: crypto.randomUUID(), ...message, sent: false });
     sendQueued();
@@ -282,7 +282,7 @@ function sendQueued(): void {
     if (item.sent) continue;
     if (needsBrowser(item.text)) break;
     item.sent = true;
-    post({ kind: 'send', id: item.id, text: item.text, images: item.images });
+    post({ kind: 'send', id: item.id, ...toCli(item) });
   }
   drawQueue();
 }
@@ -296,8 +296,8 @@ function runQueue(): void {
   }
   state.stopping = state.askedStop = false;
   while (!state.busy && queue.length) {
-    const { text, images: attached } = queue.shift()!;
-    deliver({ text, images: attached });
+    const { text, files } = queue.shift()!;
+    deliver({ text, files });
   }
   sendQueued();
 }
@@ -308,7 +308,7 @@ function onRead(id: string): void {
   const follow = nearBottom();
   state.between = false;
   const [item] = queue.splice(index, 1);
-  transcript.addUser(item!.text, item!.images, id);
+  transcript.addUser(item!.text, item!.files, id);
   drawQueue();
   render();
   if (follow) scrollDown();
@@ -324,10 +324,8 @@ function giveBack(which: (item: Queued) => boolean): void {
   const items = queue.filter(which);
   if (!items.length) return;
   queue.splice(0, queue.length, ...queue.filter((m) => !items.includes(m)));
-  input.value = [...items.map((m) => m.text), input.value].filter(Boolean).join('\n');
-  images.unshift(...items.flatMap((m) => m.images));
+  setDraft(join(...items, draft()));
   drawQueue();
-  drawChips();
 }
 
 function recall(item: Queued, then: () => void): void {
@@ -357,9 +355,9 @@ function onRecalled(data: CliEvent): void {
 
 function sendNow(item: Queued): void {
   recall(item, () => {
-    const next = { id: crypto.randomUUID(), text: item.text, images: item.images, sent: true };
+    const next = { id: crypto.randomUUID(), text: item.text, files: item.files, sent: true };
     queue.unshift(next);
-    post({ kind: 'send', id: next.id, text: next.text, images: next.images, now: true });
+    post({ kind: 'send', id: next.id, ...toCli(next), now: true });
   });
 }
 
@@ -374,21 +372,27 @@ function onInterrupted(data: CliEvent): void {
   if (state.between && !queue.length) rest();
 }
 
-function deliver(message: { text: string; images: Image[] }): void {
+const draft = (): Message => ({ text: input.value, files: used(input.value, attached) });
+
+function setDraft({ text, files }: Message): void {
+  input.value = text;
+  attached.splice(0, attached.length, ...files);
+  render();
+}
+
+function deliver(message: Message): void {
   const browse = needsBrowser(message.text);
   if (browse && backgroundTasks().length) {
-    input.value = [message.text, input.value].filter(Boolean).join('\n');
-    images.unshift(...message.images);
-    drawChips();
+    setDraft(join(message, draft()));
     showNotice('Claude in Chrome needs a restart of the CLI. Send this again when the running tasks finish.');
     return;
   }
   state.browser ||= browse;
   if (!state.alive || browse) start(state.sessionId || undefined);
   const id = crypto.randomUUID();
-  transcript.addUser(message.text, message.images, id);
+  transcript.addUser(message.text, message.files, id);
   if (!state.title) state.title = message.text.split('\n')[0]!.slice(0, 80) || 'Image';
-  post({ kind: 'send', id, ...message });
+  post({ kind: 'send', id, ...toCli(message) });
   state.busy = true;
   state.suggestion = transcript.lastFailure = '';
   state.stopping = state.askedStop = state.between = false;
@@ -449,7 +453,7 @@ function showRewind(data: CliEvent, error = ''): void {
 }
 
 function rewindConversation(prompt: Prompt, fork = false): void {
-  const draft = { text: [prompt.text, input.value].filter(Boolean).join('\n'), images: [...prompt.images, ...images] };
+  const next = join(prompt, draft());
   if (prompt.first && !state.partial) newSession();
   else {
     transcript.cut(prompt);
@@ -458,9 +462,7 @@ function rewindConversation(prompt: Prompt, fork = false): void {
     state.fork = fork;
     start(state.sessionId);
   }
-  input.value = draft.text;
-  images.splice(0, images.length, ...draft.images);
-  drawChips();
+  setDraft(next);
   input.focus();
 }
 
@@ -561,7 +563,7 @@ function onFlagged(event: CliEvent): void {
 }
 
 function answerFlagged(id: string, request: CliEvent, choice?: 'retry_fallback' | 'edit_prompt'): void {
-  if (choice !== 'retry_fallback') for (const item of [...queue]) recall(item, () => ((input.value = [input.value, item.text].filter(Boolean).join('\n')), images.push(...item.images), drawChips()));
+  if (choice !== 'retry_fallback') for (const item of [...queue]) recall(item, () => setDraft(join(draft(), item)));
   post({ kind: 'answer', id, allow: false, choice });
   requests.delete(id);
   if (choice === 'retry_fallback') transcript.retract(request.payload?.retractedMessageUuids);
@@ -780,9 +782,7 @@ function onHost(message: HostMessage): void {
       if (!onSaved(message) && message.error) showNotice(message.error);
       break;
     case 'attached':
-      images.push(...message.images);
-      insert(message.mentions.map((m) => (/\s/.test(m) ? `@"${m}" ` : `@${m} `)).join(''));
-      drawChips();
+      attach(message.files);
       break;
     case 'theme':
       for (const name of ['background', 'text', 'link', 'highlight', 'button'] as const) document.documentElement.style.setProperty(`--${name}`, message[name]);
@@ -1298,9 +1298,30 @@ function insert(text: string): void {
   input.focus();
 }
 
+function attach(files: Attachment[]): void {
+  insert(files.map((file) => `${token(add(attached, file))} `).join(''));
+  render();
+}
+
+function selectLink(back: boolean): void {
+  const at = input.selectionStart;
+  if (at !== input.selectionEnd) return;
+  for (const file of attached) {
+    const link = token(file.name);
+    const from = input.value.lastIndexOf(link, back ? at - 1 : at);
+    const to = from + link.length;
+    if (from >= 0 && (back ? from < at && at <= to : from <= at && at < to)) return input.setSelectionRange(from, to);
+  }
+}
+
 async function addImages(files: Iterable<File>): Promise<void> {
+  const pictures: Attachment[] = [];
   for (const file of files) {
     if (!imageTypes.has(file.type)) continue;
+    if (draft().files.length + pictures.length >= maxEmbedded) {
+      showNotice(`A message can have up to ${maxEmbedded} pictures.`);
+      break;
+    }
     if (file.size > maxImage) {
       showNotice('Images can be up to 5 MB.');
       continue;
@@ -1311,26 +1332,29 @@ async function addImages(files: Iterable<File>): Promise<void> {
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(file);
     });
-    images.push({ mediaType: file.type, data: url.slice(url.indexOf(',') + 1) });
+    pictures.push({ name: file.name || 'image.png', mediaType: file.type, data: url.slice(url.indexOf(',') + 1) });
   }
-  drawChips();
+  attach(pictures);
 }
 
-let shownChips = 0;
+let shownChips: Attachment[] = [];
 function drawChips(): void {
-  chips.hidden = !images.length;
+  const { files } = draft();
+  if (files.length === shownChips.length && files.every((file, i) => file === shownChips[i])) return;
+  const remove = (file: Attachment): void => {
+    setDraft({ text: input.value.replaceAll(`${token(file.name)} `, '').replaceAll(token(file.name), ''), files: attached.filter((other) => other !== file) });
+    input.focus();
+  };
+  chips.hidden = !files.length;
   chips.replaceChildren(
-    ...images.map((image, i) => h('span', { class: i >= shownChips ? 'chip added-now' : 'chip' }, picture(image), images.length > 1 ? `Image ${i + 1}` : 'Image', h('button', { class: 'ghost', label: 'Remove image', click: () => (images.splice(i, 1), drawChips(), input.focus()) }, icon('close', 12)))),
+    ...files.map((file) => h('span', { class: shownChips.includes(file) ? 'chip' : 'chip added-now' }, isPicture(file) ? picture(file) : icon('file', 14), h('span', { class: 'chip-name' }, file.name), h('button', { class: 'ghost', label: `Remove ${file.name}`, click: () => remove(file) }, icon('close', 12)))),
   );
-  shownChips = images.length;
-  render();
+  shownChips = files;
 }
 
 function editQueued(item: Queued): void {
   recall(item, () => {
-    input.value = [item.text, input.value].filter(Boolean).join('\n');
-    images.unshift(...item.images);
-    drawChips();
+    setDraft(join(item, draft()));
     input.focus();
   });
 }
@@ -1416,9 +1440,10 @@ function drawJump(): void {
   jump.dataset.tip = jump.ariaLabel = unseen ? 'Jump to bottom: new messages' : 'Jump to bottom';
 }
 
-const suggestion = (): string => (preferences.suggestions === false || state.busy || state.away || !state.ready || input.value || images.length || cards.firstChild ? '' : state.suggestion);
+const suggestion = (): string => (preferences.suggestions === false || state.busy || state.away || !state.ready || input.value || cards.firstChild ? '' : state.suggestion);
 
 function render(): void {
+  drawChips();
   title.textContent = state.title || 'New session';
   byId('welcome').hidden = !transcript.empty || !state.ready;
   byId('wordmark').dataset.tip = state.folder ?? '';
@@ -1441,7 +1466,7 @@ function render(): void {
   input.ariaDescription = suggested ? `Suggestion: ${suggested}. Press Tab to use it.` : null;
   input.placeholder = suggested ? '' : state.away ? 'Open in a terminal' : state.busy ? 'Queue another message…' : 'Ask Claude';
   input.disabled = !state.ready || state.away;
-  const stop = state.busy && !input.value.trim() && !images.length;
+  const stop = state.busy && !input.value.trim();
   const symbol = stop ? 'stop' : 'send';
   if (send.dataset.shown !== symbol) {
     send.dataset.shown = symbol;
@@ -1450,7 +1475,7 @@ function render(): void {
   }
   send.setAttribute('aria-label', stop ? 'Stop' : state.busy ? 'Queue message' : 'Send message');
   send.dataset.tip = send.ariaLabel!;
-  send.disabled = !state.ready || state.away || (!stop && !input.value.trim() && !images.length);
+  send.disabled = !state.ready || state.away || (!stop && !input.value.trim());
   working.hidden = !state.busy || requests.size > 0;
   if (!state.busy) state.word = '';
   drawTime();
@@ -1495,7 +1520,7 @@ byId('dictate').addEventListener('click', () => {
 });
 pill.addEventListener('click', openModels);
 modeButton.addEventListener('click', openModes);
-send.addEventListener('click', () => (state.busy && !input.value.trim() && !images.length ? interrupt() : submit()));
+send.addEventListener('click', () => (state.busy && !input.value.trim() ? interrupt() : submit()));
 input.addEventListener('input', () => {
   typed();
   render();
@@ -1503,6 +1528,7 @@ input.addEventListener('input', () => {
 input.addEventListener('keydown', (event) => {
   if (event.isComposing) return;
   const exact = event.key === 'Enter' && menu.untouched && !!commandPanels[/^\/([\w-]+)$/.exec(input.value.trim())?.[1] ?? ''];
+  if (event.key === 'Backspace' || event.key === 'Delete') selectLink(event.key === 'Backspace');
   if (exact) menu.close();
   else if (menu.typed && menu.key(event)) return;
   if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey) {
@@ -1578,7 +1604,7 @@ map.live = (tool, text) => transcript.liveOutput(tool, text);
 map.command = (tool) => String(transcript.inputOf(tool)?.command ?? '');
 usage.model = modelName;
 usage.blocked = () => (state.away ? 'Continue the session here first' : state.busy ? 'Stop the reply first' : transcript.empty ? 'No messages yet' : undefined);
-usage.compact = () => void (leftRewind() && deliver({ text: '/compact', images: [] }));
+usage.compact = () => void (leftRewind() && deliver({ text: '/compact', files: [] }));
 usage.memory = () => openPanel('memory');
 info.browserDefault = (on) => {
   if (on !== undefined) prefer({ browserDefault: on });

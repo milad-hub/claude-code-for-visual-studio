@@ -49,6 +49,7 @@ namespace Parley.Core
         private const int HeadSize = 256 * 1024;
         private const int TailSize = 512 * 1024;
         private const int MaxEncodedName = 200;
+        private static readonly string[] AttachedFiles = { "<attached_files>" };
         private static readonly Regex Uuid = new Regex(@"\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private readonly string projects;
 
@@ -188,7 +189,7 @@ namespace Parley.Core
             try
             {
                 var lines = Edges(file);
-                var title = LastText(lines, "custom-title", "customTitle") ?? LastText(lines, "ai-title", "aiTitle") ?? LastText(lines, "last-prompt", "lastPrompt");
+                var title = LastText(lines, "custom-title", "customTitle") ?? LastText(lines, "ai-title", "aiTitle") ?? LastText(lines, "last-prompt", "lastPrompt")?.Split(AttachedFiles, StringSplitOptions.None)[0].Trim();
                 return title == null ? null : new SessionInfo(Path.GetFileNameWithoutExtension(file.Name), title, file.LastWriteTimeUtc, Version(file));
             }
             catch (IOException)

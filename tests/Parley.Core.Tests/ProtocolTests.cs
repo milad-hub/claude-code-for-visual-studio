@@ -125,6 +125,7 @@ public class ProtocolTests
         var content = JsonNode.Parse(line)!["message"]!["content"]!.AsArray();
         Assert.Equal("image/png", (string?)content[0]!["source"]!["media_type"]);
         Assert.Equal("one\ntwo \"three\" ✓", (string?)content[1]!["text"]);
+        Assert.Equal("document", (string?)JsonNode.Parse(ClaudeProtocol.User("a", new[] { new ImageAttachment("application/pdf", "AAAA") }))!["message"]!["content"]![0]!["type"]);
     }
 
     [Fact]
