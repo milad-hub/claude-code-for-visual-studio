@@ -273,7 +273,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; scrollbar-color: var(--thumb) t
 @keyframes step { 3.5%, 10.5%, 17.5%, 24.5%, 75.5%, 82.5%, 89.5%, 96.5%, 28%, 100% { transform: none; } 0%, 7%, 14%, 21%, 72%, 79%, 86%, 93% { transform: translateY(-1px); } }
 @keyframes step-other { 0%, 7%, 14%, 21%, 72%, 79%, 86%, 93%, 28%, 100% { transform: none; } 3.5%, 10.5%, 17.5%, 24.5%, 75.5%, 82.5%, 89.5%, 96.5% { transform: translateY(-1px); } }
 @keyframes look { 0% { translate: -1px; } 28%, 52%, 100% { translate: 0; } 38%, 66% { translate: 1px; } }
-@keyframes greet { 0%, 100% { transform: none; } 18%, 50%, 82% { transform: translateY(-3px); } 34%, 66% { transform: translateY(-1px); } }
+@keyframes greet { 0%, 100% { transform: none; } 10%, 28%, 46%, 64%, 82% { transform: translateY(-4px); } 19%, 37%, 55%, 73% { transform: translateY(-1.500px); } }
 @keyframes open-laptop { 0% { opacity: 0; transform: scaleY(.1); } 2% { opacity: 1; } 6%, 94% { opacity: 1; transform: none; } 98% { opacity: 1; } 100% { opacity: 0; transform: scaleY(.1); } }
 @keyframes read { 0%, 96%, 100% { translate: 0; } 5%, 34%, 58% { translate: -1px .600px; } 28%, 52% { translate: -1px 0; } 80% { translate: 1px 0; } 85% { translate: -1px .600px; } }
 @keyframes type-keys { 0%, 95%, 100% { transform: none; } 6%, 10.9%, 14.7%, 18.5%, 22.3%, 31.8%, 35.6%, 39.4%, 43.2%, 52.7%, 56.5%, 60.3%, 64.1%, 73.6%, 77.4%, 81.2%, 85% { transform: translateY(1.700px); } 9%, 12.8%, 16.6%, 20.4%, 29.9%, 33.7%, 37.5%, 41.3%, 50.8%, 54.6%, 58.4%, 62.2%, 71.7%, 75.5%, 79.3%, 83.1% { transform: translateY(2.600px); } }
@@ -584,13 +584,13 @@ kbd { flex: none; width: 16px; font: inherit; font-weight: 400; text-align: cent
 #perch[data-act='stroll'] .mascot-leg { animation: step 11s steps(1); }
 #perch[data-act='stroll'] .mascot-leg:nth-child(even) { animation-name: step-other; }
 #perch[data-act='stroll'] .mascot-eye { animation: look 11s steps(1); }
-#perch[data-act='greet'] .mascot-arm.right { animation: greet 2.600s ease-in-out; }
+#perch[data-act='greet'] .mascot-arm.right { animation: greet 2.400s ease-in-out; }
 #perch[data-act='work'] .mascot-laptop { animation: open-laptop 10s ease-out; }
 #perch[data-act='work'] .mascot-eye { animation: read 10s steps(1); }
 #perch[data-act='work'] .mascot-arm:not(.right) { animation: type-keys 10s steps(1); }
 #perch[data-act='work'] .mascot-top { animation: lean 10s steps(1); }
 .mascot-laptop { opacity: 0; transform-box: fill-box; transform-origin: bottom; }
-#perch[data-act] .mascot-say { animation: say 2s steps(1); }
+#perch[data-act='greet'] .mascot-say { animation: say 2.400s steps(1); }
 .mascot-say { opacity: 0; transform-box: fill-box; transform-origin: 30% 100%; pointer-events: none; shape-rendering: crispEdges; }
 .mascot .mascot-bubble { fill: var(--text); }
 .mascot .mascot-hi { fill: var(--background); }
