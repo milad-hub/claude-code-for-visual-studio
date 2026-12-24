@@ -21,7 +21,7 @@ export async function openChat() {
   for (let i = 0; i < 12; i++) {
     if ((await pages()).length) return;
     try {
-      script('command', '-Command', 'ClaudeCode.Open');
+      script('command', '-Command', 'View.ClaudeCode');
     } catch {}
     await sleep(2500);
   }

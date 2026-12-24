@@ -103,7 +103,7 @@ node tools/vs/live/start.mjs
 | Script in `tools/vs` | Use |
 |---|---|
 | `start.ps1` | Installs the package if given, then starts the test Visual Studio with remote debugging for the chat page. `-VisualStudio` sets another install folder |
-| `command.ps1` | Runs a Visual Studio command there, such as `ClaudeCode.Open` |
+| `command.ps1` | Runs a Visual Studio command there, such as `View.ClaudeCode` |
 | `chat.mjs` | Opens the chat, reads the page and sends messages, for live checks |
 | `menu.ps1` | Lists the items of an open right-click menu |
 | `file-dialog.ps1` | Picks a file in an open file window |
