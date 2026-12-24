@@ -89,7 +89,7 @@ Run `MSBuild.exe` from a Developer PowerShell. The package is `src\ClaudeCode.Vi
 
 `npm run demo` writes a browser version with sample data to `web/tmp/demo`.
 
-`npm run test:page` builds that version and runs every page check in headless Edge, four at a time. `node test/page/run.mjs 12 20` runs only those two. Pictures go to `web/tmp/page/shots`.
+`npm run test:page` builds that version and runs every page check in headless Edge, four at a time. After that, `node test/page/run.mjs 12 20` in `web` runs only those two. Pictures go to `web/tmp/page/shots`.
 
 ### Test inside Visual Studio
 
