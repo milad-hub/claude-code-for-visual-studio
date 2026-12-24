@@ -3,16 +3,16 @@
   <Symbols>
     <Guid Name="Icons" Value="{6A0B4C3E-9D52-4E0A-8C77-2F1D5B7E9A34}" />
     <ID Name="Claude" Value="1" />
-    <String Name="Folder" Value="$(ManifestFolder)\icons" />
+    <String Name="Folder" Value="/Parley.VisualStudio;Component/icons" />
   </Symbols>
   <Images>
     <Image Guid="$(Icons)" ID="$(Claude)" AllowColorInversion="false">
-      <Source Uri="$(Folder)\claude-16.png"><Size Value="16" /></Source>
-      <Source Uri="$(Folder)\claude-20.png"><Size Value="20" /></Source>
-      <Source Uri="$(Folder)\claude-24.png"><Size Value="24" /></Source>
-      <Source Uri="$(Folder)\claude-32.png"><Size Value="32" /></Source>
-      <Source Uri="$(Folder)\claude-48.png"><Size Value="48" /></Source>
-      <Source Uri="$(Folder)\claude-64.png"><Size Value="64" /></Source>
+      <Source Uri="$(Folder)/claude-16.png"><Size Value="16" /></Source>
+      <Source Uri="$(Folder)/claude-20.png"><Size Value="20" /></Source>
+      <Source Uri="$(Folder)/claude-24.png"><Size Value="24" /></Source>
+      <Source Uri="$(Folder)/claude-32.png"><Size Value="32" /></Source>
+      <Source Uri="$(Folder)/claude-48.png"><Size Value="48" /></Source>
+      <Source Uri="$(Folder)/claude-64.png"><Size Value="64" /></Source>
     </Image>
   </Images>
   <ImageLists />

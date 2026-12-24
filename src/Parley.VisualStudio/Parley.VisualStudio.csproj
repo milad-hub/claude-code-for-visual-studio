@@ -63,9 +63,10 @@
       <IncludeInVSIX>true</IncludeInVSIX>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="Claude.imagemanifest;icons\*.png">
+    <Content Include="Claude.imagemanifest;icons\claude-128.png">
       <IncludeInVSIX>true</IncludeInVSIX>
     </Content>
+    <Resource Include="icons\*.png" Exclude="icons\claude-128.png" />
     <Content Include="LICENSE.txt">
       <IncludeInVSIX>true</IncludeInVSIX>
     </Content>

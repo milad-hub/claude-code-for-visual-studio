@@ -35,7 +35,7 @@ AI coding agent chat for Visual Studio. Parley runs Claude Code inside Visual St
 - See each edit as a Visual Studio diff before you answer. The line count in the header opens the changes of the whole session, without changes by shell commands and subagents
 - Fork a session from any message. The original session stays as it was
 - Open a recent session from the empty screen. A folder without sessions shows a tip there, and a card names models that are new in your `claude`
-- The Claude Code character walks along the message box in a new session (it stands still when Windows animations are off)
+- The Claude Code character walks along the message box in a new session, waves, or works on a laptop for a while (it stands still when Windows animations are off)
 - Manage sessions in the session list:
   - Right-click a session (or select it and press Shift+F10; F2 renames) to open, resume in a terminal, pin, lock, hide, rename, copy its ID or resume command, show its file, export, archive or delete it
   - Icons beside the search: archived sessions, hidden sessions, import, refresh, delete unlocked sessions older than a chosen age, delete all unlocked sessions

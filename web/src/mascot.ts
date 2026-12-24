@@ -6,6 +6,9 @@ const legs: Box[] = [[3, 7, 1, 3], [5, 7, 1, 3], [10, 7, 1, 3], [12, 7, 1, 3]];
 const body: Box = [2, 0, 12, 8];
 const arms: Box[] = [[0, 4, 2.1, 2], [13.9, 4, 2.1, 2]];
 const eyes: Box[] = [[4, 2, 1, 2], [11, 2, 1, 2]];
+const laptop: [Box, string][] = [[[-6.000, 4, 1, 1.200], 'lid'], [[-5.300, 5, 1, 1.200], 'lid'], [[-4.600, 6, 1, 1.200], 'lid'], [[-3.900, 7, 1, 1.200], 'lid'], [[-3.200, 8, 1, 1.200], 'lid'], [[-3.200, 9, 5.200, 1], 'base'], [[-1.600, 8.600, 3, .400], 'keys']];
+const acts = { stroll: 11_000, work: 10_000, greet: 2600 };
+type Act = keyof typeof acts;
 
 function box([x, y, width, height]: Box, part: string): SVGRectElement {
   const rect = document.createElementNS(space, 'rect');
@@ -21,7 +24,10 @@ export function mascot(): SVGSVGElement {
   const top = document.createElementNS(space, 'g');
   top.setAttribute('class', 'mascot-top');
   top.append(box(body, 'body'), ...arms.map((arm, i) => box(arm, i ? 'arm right' : 'arm')), ...eyes.map((eye) => box(eye, 'eye')));
-  svg.append(...legs.map((leg) => box(leg, 'leg')), top);
+  const desk = document.createElementNS(space, 'g');
+  desk.setAttribute('class', 'mascot-laptop');
+  desk.append(...laptop.map(([part, name]) => box(part, name)));
+  svg.append(...legs.map((leg) => box(leg, 'leg')), top, desk);
   return svg;
 }
 
@@ -35,4 +41,16 @@ export function perch(place: HTMLElement): void {
   figure.addEventListener('pointerenter', cheer);
   figure.addEventListener('click', cheer);
   place.replaceChildren(figure);
+  let last: Act | null = null;
+  const next = (): void => {
+    const choices = (Object.keys(acts) as Act[]).filter((act) => act !== last);
+    const act = last ? choices[Math.floor(Math.random() * choices.length)]! : 'stroll';
+    if (place.hidden || document.hidden || calm()) return void setTimeout(next, 3000);
+    last = place.dataset.act = act;
+    setTimeout(() => {
+      delete place.dataset.act;
+      setTimeout(next, 2500 + Math.random() * 3500);
+    }, acts[act]);
+  };
+  setTimeout(next, 2500);
 }

@@ -4,8 +4,8 @@
   <Extern href="vsshlids.h" />
   <Commands package="guidPackage">
     <Groups>
-      <Group guid="guidCommands" id="ViewGroup" priority="0x0700">
-        <Parent guid="guidSHLMainMenu" id="IDG_VS_WNDO_OTRWNDWSEXPLORERS" />
+      <Group guid="guidCommands" id="ViewGroup" priority="0x0110">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_VIEW" />
       </Group>
     </Groups>
     <Buttons>
