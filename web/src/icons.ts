@@ -18,6 +18,7 @@ const paths = {
   down: '<path d="m4 6 4 4 4-4"/>',
   right: '<path d="m6 4 4 4-4 4"/>',
   task: '<circle cx="8" cy="8" r="3" fill="currentColor" stroke="none"/><path d="M1.200 8h2M12.800 8h2"/>',
+  info: '<circle cx="8" cy="8" r="6"/><path d="M8 7.300v3.700M8 5h.01"/>',
   trash: '<path d="M2.800 4.300h10.400M6.200 4.300V2.700h3.600v1.600M4 4.300l.6 9h6.800l.6-9M6.700 6.800v4M9.300 6.800v4"/>',
   pencil: '<path d="m2.700 13.300.7-3.100 7.300-7.300a1.200 1.200 0 0 1 1.700 0l.7.7a1.200 1.200 0 0 1 0 1.700l-7.300 7.300zM9.600 4l2.400 2.400"/>',
   close: '<path d="m4 4 8 8M12 4l-8 8"/>',

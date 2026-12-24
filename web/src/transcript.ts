@@ -3,14 +3,18 @@ import { calm, h, timeText } from './dom.ts';
 import type { CliEvent, Image } from './host.ts';
 import { icon } from './icons.ts';
 import { copyText, openTarget, renderMarkdown } from './markdown.ts';
+import { backgroundId, commandBox, exitCode } from './command.ts';
+import { openTask, type Task } from './tasks.ts';
 import { activity, answersView, block, changeCount, diff, hunksOf, isPlanFile, resultText, summarize } from './tools.ts';
 
-interface ToolRow { el: HTMLElement; head: HTMLButtonElement; count: HTMLElement; detail: HTMLElement; name: string; input: CliEvent; output?: string; result?: CliEvent; doing?: string }
+interface ToolRow { el: HTMLElement; head: HTMLButtonElement; count: HTMLElement; detail: HTMLElement; name: string; input: CliEvent; output?: string; result?: CliEvent; doing?: string; live: HTMLElement; action: HTMLButtonElement; writing?: number; task?: Task }
 export interface Prompt { id: string; text: string; images: Image[]; el: HTMLElement; first: boolean }
 interface TextRow { el: HTMLElement; text: string; id: string }
 interface Stream { kind: string; text: string; row?: TextRow; step?: HTMLElement; started: number; tool?: string }
 
 const longestOpenDiff = 60;
+const written: Record<string, string> = { Bash: 'command', PowerShell: 'command', Write: 'file', Edit: 'edit', MultiEdit: 'edits', NotebookEdit: 'edit', Agent: 'prompt', Task: 'prompt' };
+const isCommand = (row: ToolRow): boolean => row.name === 'Bash' || row.name === 'PowerShell';
 const hiddenTools = new Set(['ToolSearch']);
 const refusals = /^The user (?:said no|doesn't want to)/;
 const interruptions = /^\[Request interrupted by user/;
@@ -32,6 +36,8 @@ export class Transcript {
   constructor(
     private readonly session: () => { id: string; title: string },
     private readonly rewind: (prompt: Prompt) => void,
+    private readonly folder: () => string,
+    private readonly toBackground: (tool: string) => void,
   ) {}
 
   get rewindable(): Prompt[] {
@@ -118,6 +124,7 @@ export class Transcript {
     this.loading = true;
     for (const record of records) {
       if (record.type === 'assistant') this.assistant(record);
+      else if (record.type === 'system') continue;
       else this.historyUser(record);
     }
     this.closeTurn();
@@ -160,7 +167,13 @@ export class Transcript {
     this.flush();
     for (const open of this.streams.values()) open.step?.replaceWith(this.thinkingRow('Thought', open.text, false));
     this.streams.clear();
-    for (const tool of this.tools.values()) if (tool.output === undefined) tool.el.classList.remove('running');
+    for (const tool of this.tools.values()) {
+      if (tool.output !== undefined || !tool.el.classList.contains('running')) continue;
+      tool.el.classList.remove('running');
+      tool.writing = undefined;
+      tool.live.replaceChildren();
+      this.describe(tool);
+    }
     this.closeTurn(time);
   }
 
@@ -178,8 +191,60 @@ export class Transcript {
     this.place(h('div', { class: 'note aside' }, text));
   }
 
+  taskChanged(task: Task): void {
+    const row = this.tools.get(task.tool);
+    if (!row) return;
+    row.task = task;
+    if (task.background || task.status !== 'running') row.live.replaceChildren();
+    this.markBackground(row);
+    this.describe(row);
+  }
+
+  offerBackground(): void {
+    for (const row of this.tools.values()) row.action.disabled = false;
+  }
+
+  liveOutput(tool: string, text: string): void {
+    const row = this.tools.get(tool);
+    if (!row || row.output !== undefined || !text.trim()) return;
+    row.live.replaceChildren(...text.trimEnd().split('\n').slice(-5).map((line) => h('div', { class: 'output-line' }, line || ' ')));
+    this.el.dispatchEvent(new Event('grow', { bubbles: true }));
+  }
+
+  taskEnded(title: string, status: string, agent = false, about = ''): void {
+    const names: Record<string, string> = { completed: 'Finished', failed: 'Failed', killed: 'Stopped', stopped: 'Stopped' };
+    this.place(h('div', { class: 'step-notice', title: about }, icon('info', 13), h('span', { class: 'step-title' }, h('b', {}, agent ? 'Agent' : 'Command'), ` “${title}”`), h('span', { class: status === 'failed' ? 'count bad' : 'count' }, names[status] ?? 'Finished')));
+  }
+
+  private historyTask(raw: string): boolean {
+    if (!/^\s*<task-notification>/.test(raw)) return false;
+    const part = (name: string): string => new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(raw)?.[1]?.trim() ?? '';
+    const row = this.tools.get(part('tool-use-id'));
+    const summary = part('summary');
+    const status = part('status');
+    const title = String(row?.input.description || /"(.+)"/s.exec(summary)?.[1] || summary);
+    if (row?.result?.backgroundTaskId) row.el.classList.add(status === 'completed' ? 'done' : status === 'failed' ? 'failed' : 'stopped');
+    if (title) this.taskEnded(title, status, row?.name === 'Agent' || row?.name === 'Task', summary);
+    return true;
+  }
+
+  private markBackground(row: ToolRow): void {
+    if (row.output === undefined || !row.result?.backgroundTaskId) return;
+    const status = row.task?.status;
+    row.el.classList.toggle('background', status === 'running');
+    row.el.classList.toggle('done', status === 'completed');
+    row.el.classList.toggle('failed', status === 'failed');
+    row.el.classList.toggle('stopped', status === 'stopped');
+  }
+
   idle(): void {
-    for (const id of this.tools.keys()) this.busyWith(id, '');
+    for (const [id, row] of this.tools) {
+      row.task = undefined;
+      row.live.replaceChildren();
+      this.markBackground(row);
+      this.busyWith(id, '');
+      if (row.action.hidden === false || row.result?.backgroundTaskId) this.describe(row);
+    }
   }
 
   private interrupted(): void {
@@ -215,6 +280,7 @@ export class Transcript {
       this.interrupted();
       return;
     }
+    if (this.historyTask(raw)) return;
     const text = cleanPrompt(raw);
     const images = parts.filter((p) => p.type === 'image' && p.source?.type === 'base64').map((p) => ({ mediaType: p.source.media_type, data: p.source.data }));
     if (text || images.length) this.addUser(text, images, record.uuid ?? '', false);
@@ -228,12 +294,16 @@ export class Transcript {
       if (part.type !== 'tool_result') continue;
       const row = this.tools.get(part.tool_use_id);
       if (!row) continue;
-      row.output = resultText(part.content);
+      row.output = resultText(part.content).replace(/^<tool_use_error>([\s\S]*)<\/tool_use_error>$/, '$1');
+      row.writing = undefined;
+      row.live.replaceChildren();
       row.result = event.tool_use_result ?? event.toolUseResult;
       row.doing = '';
       row.el.classList.remove('running');
       const stopped = part.is_error && refusals.test(row.output);
       row.el.classList.add(stopped ? 'stopped' : part.is_error ? 'failed' : 'done');
+      if (isCommand(row) && (row.el.classList.contains('failed') || row.result?.backgroundTaskId || (!part.is_error && backgroundId(row.output)))) row.el.classList.add('open');
+      if (row.result?.backgroundTaskId) this.markBackground(row);
       if (!this.loading) row.el.classList.add('landed');
       const changed = part.is_error ? 0 : hunksOf(row.name, row.input, row.result).reduce((sum, hunk) => sum + hunk.lines.length, 0);
       if ((changed && changed <= longestOpenDiff && !isPlanFile(row.input.file_path)) || row.result?.answers) row.el.classList.add('open');
@@ -298,11 +368,26 @@ export class Transcript {
       if (started.kind === 'tool_use') {
         started.tool = event.content_block.id;
         this.tool(event.content_block.id, event.content_block.name, {});
+        const row = this.tools.get(started.tool!);
+        if (row && written[row.name]) {
+          row.writing = 1;
+          this.describe(row);
+        }
       }
       this.streams.set(event.index, started);
     } else if (event.type === 'content_block_delta') {
       const open = this.streams.get(event.index);
       if (!open) return;
+      if (event.delta.type === 'input_json_delta') {
+        const row = this.tools.get(open.tool ?? '');
+        const lines = `${open.text}${event.delta.partial_json}`.match(/(?<!\\)(?:\\\\)*\\n/g)?.length ?? 0;
+        open.text = /\\+$/.exec(event.delta.partial_json)?.[0] ?? '';
+        if (row?.writing && lines) {
+          row.writing += lines;
+          this.describe(row);
+        }
+        return;
+      }
       open.text += event.delta.text ?? event.delta.thinking ?? '';
       if (open.row) {
         this.dirty.add(open);
@@ -347,30 +432,46 @@ export class Transcript {
       const count = h('span', { class: 'count' });
       const head = h('button', { class: 'step-head' });
       const detail = h('div', { class: 'detail' });
-      row = { el, head, count, detail, name, input };
+      const live = h('div', { class: 'step-live' });
+      const action = h('button', { class: 'step-action', click: () => ((action.disabled = true), this.toBackground(id)) }, 'Run in background');
+      action.hidden = true;
+      row = { el, head, count, detail, name, input, live, action };
       const created = row;
       head.addEventListener('click', () => {
         if (el.classList.toggle('open')) this.fill(created);
       });
-      el.append(head, detail);
+      el.append(head, action, detail, live);
       this.tools.set(id, row);
       this.place(el);
     }
     row.input = input;
+    row.writing = undefined;
     this.describe(row);
   }
 
   private describe(row: ToolRow): void {
     const summary = summarize(row.name, row.input);
-    const label = summary.path
+    const waiting = row.writing !== undefined;
+    row.el.classList.toggle('writing', waiting);
+    row.action.hidden = !(row.task?.type === 'local_bash' && row.task.status === 'running' && !row.task.background && row.output === undefined);
+    const label = waiting
+      ? h('strong', {}, `Writing the ${written[row.name]}…`)
+      : summary.path
       ? h('a', { class: 'file', title: summary.path, click: (event) => (event.stopPropagation(), event.preventDefault(), openTarget(summary.path!)) }, summary.text)
       : h('strong', {}, summary.text);
     row.head.replaceChildren(h('span', { class: 'step-title' }, summary.name && h('span', { class: 'tool-name' }, summary.name), ' ', label), row.count);
     const hunks = hunksOf(row.name, row.input, row.result);
     const parts: (string | Node)[] = [];
+    const code = row.output === undefined || !row.el.classList.contains('failed') ? undefined : exitCode(row.output);
+    if (waiting) {
+      row.count.replaceChildren(row.writing! > 1 ? `${row.writing} lines so far` : '');
+      return;
+    }
     if (row.doing) parts.push(h('span', { class: 'doing' }, row.doing));
-    else if (row.el.classList.contains('failed')) parts.push(h('span', { class: 'removed' }, 'Failed'));
+    else if (row.el.classList.contains('failed')) parts.push(h('span', { class: 'badge bad' }, code ? `Exit code ${code}` : 'Failed'));
+    else if (row.el.classList.contains('background')) parts.push(h('span', { class: 'badge' }, 'Running'));
     else if (row.el.classList.contains('stopped')) parts.push('Stopped');
+    else if (row.result?.backgroundTaskId) parts.push('');
     else if (hunks.length) {
       const { added, removed } = changeCount(hunks);
       if (added) parts.push(h('span', { class: 'added' }, `+${added}`));
@@ -389,6 +490,10 @@ export class Transcript {
     const hunks = hunksOf(row.name, row.input, row.result);
     const command = typeof row.input.command === 'string' ? row.input.command : '';
     const failed = row.el.classList.contains('failed');
+    if (command && isCommand(row)) {
+      const task = row.task;
+      return row.detail.replaceChildren(...commandBox({ command, power: row.name === 'PowerShell', folder: this.folder(), output: row.output, failed, moved: !!row.result?.backgroundedByUser, running: task?.status === 'running', open: task && (() => openTask(task.id)) }));
+    }
     row.detail.replaceChildren(
       ...(hunks.length ? [diff(hunks, summarize(row.name, row.input).path, this.loading)] : [block('IN', command || JSON.stringify(row.input, null, 2))]),
       ...(row.output !== undefined && (!hunks.length || failed) ? [block('OUT', row.output || '(no output)')] : []),
@@ -401,8 +506,8 @@ export class Transcript {
       this.turn = h('section', { class: 'turn' }, this.body);
       this.el.append(this.turn);
     }
-    if (this.lastText && !el.classList.contains('note')) this.lastText.el.classList.add('step');
-    if (!el.classList.contains('aside')) this.lastText = null;
+    if (this.lastText && !el.matches('.note, .step-notice')) this.lastText.el.classList.add('step');
+    if (!el.matches('.aside, .step-notice')) this.lastText = null;
     if (!this.loading) el.classList.add('enter');
     this.body.append(el);
   }

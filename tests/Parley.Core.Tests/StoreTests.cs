@@ -61,6 +61,19 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
+    public void CompactionIsPartOfTheTranscript()
+    {
+        var lines = new[]
+        {
+            "{\"type\":\"user\",\"uuid\":\"a\",\"parentUuid\":null}",
+            "{\"type\":\"system\",\"subtype\":\"compact_boundary\",\"uuid\":\"k\",\"parentUuid\":null,\"logicalParentUuid\":\"a\"}",
+            "{\"type\":\"user\",\"uuid\":\"s\",\"parentUuid\":\"k\",\"isCompactSummary\":true}",
+        };
+        File.WriteAllLines(Path.Combine(Project(@"C:\t"), Id + ".jsonl"), lines);
+        Assert.Equal(lines, new SessionStore(root).Transcript(@"C:\t", Id));
+    }
+
+    [Fact]
     public void MessagesSentDuringAReplyAreShownAndCanBeRewound()
     {
         var lines = new[]
@@ -74,10 +87,10 @@ public sealed class StoreTests : IDisposable
         };
         File.WriteAllLines(Path.Combine(Project(@"C:\t"), Id + ".jsonl"), lines);
         var store = new SessionStore(root);
-        Assert.Equal(new[] { lines[0], lines[1], lines[2], lines[5] }, store.Transcript(@"C:\t", Id));
+        Assert.Equal(new[] { lines[0], lines[1], lines[2], lines[3], lines[5] }, store.Transcript(@"C:\t", Id));
         Assert.Equal("b", store.MessageBefore(@"C:\t", Id, "sent"));
         Assert.Equal("b", store.MessageBefore(@"C:\t", Id, "q"));
-        Assert.Equal("q", store.MessageBefore(@"C:\t", Id, "c"));
+        Assert.Equal("n", store.MessageBefore(@"C:\t", Id, "c"));
     }
 
     [Theory]

@@ -26,6 +26,8 @@ export interface Task {
 export const map = {
   main: () => ({ title: '', detail: '', busy: false }),
   command: (_tool: string): string => '',
+  changed: (_task: Task): void => {},
+  live: (_tool: string, _text: string): void => {},
 };
 
 const tasks = new Map<string, Task>();
@@ -35,9 +37,11 @@ let shown = '';
 let output: { text: string; cut: boolean; error?: string } | null = null;
 let outputOpen = true;
 let asking = false;
+const listening = new Set<string>();
 
 export const clearTasks = (): void => {
   tasks.clear();
+  listening.clear();
   redraw();
 };
 export const activeTasks = (): Task[] => [...tasks.values()].filter((t) => t.status === 'running' && !t.ambient && (t.background || t.type === 'local_agent'));
@@ -53,6 +57,7 @@ function add(event: CliEvent): Task {
 function end(task: Task, status: Task['status']): void {
   task.status = status;
   task.ended ||= Date.now();
+  map.changed(task);
 }
 
 export function trackTask(event: CliEvent): Task | undefined {
@@ -62,6 +67,7 @@ export function trackTask(event: CliEvent): Task | undefined {
       const task = tasks.get(item.task_id) ?? add(item);
       task.background = true;
       task.ambient = !!item.ambient;
+      map.changed(task);
     }
     for (const task of tasks.values()) if (task.background && task.status === 'running' && !live.some((item) => item.task_id === task.id)) end(task, 'completed');
     redraw();
@@ -91,6 +97,7 @@ export function trackTask(event: CliEvent): Task | undefined {
     if (event.duration_ms) task.ended = task.started + event.duration_ms;
     if (shown === task.id) askOutput();
   }
+  map.changed(task);
   redraw();
   return task;
 }
@@ -229,7 +236,21 @@ export function onStopFailed(): void {
   redraw();
 }
 
+export function onLiveOutput(data: CliEvent, error?: string): void {
+  if (error) return listening.clear();
+  listening.delete(data.task_id);
+  const task = tasks.get(data.task_id);
+  if (task && isForegroundShell(task)) map.live(task.tool, String(data.output ?? ''));
+}
+
+const isForegroundShell = (task: Task): boolean => task.status === 'running' && !task.background && task.type === 'local_bash';
+
 setInterval(() => {
+  for (const task of tasks.values()) {
+    if (!isForegroundShell(task) || listening.has(task.id)) continue;
+    listening.add(task.id);
+    post({ kind: 'liveOutput', id: task.id });
+  }
   for (const el of document.querySelectorAll<HTMLElement>('[data-since]')) el.textContent = spanText(Date.now() - Number(el.dataset.since));
   if (dialogName() === 'agent' && shown && !asking && tasks.get(shown)?.status === 'running') askOutput();
 }, 1000);

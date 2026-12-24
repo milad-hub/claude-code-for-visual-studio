@@ -100,7 +100,8 @@ namespace Parley.Core
                     if (now) Ask("sendNow", id => ClaudeProtocol.Interrupt(id, false));
                     return true;
                 case "taskOutput":
-                    Ask("taskOutput", id => ClaudeProtocol.TaskOutput(id, Text(command, "id") ?? ""));
+                case "liveOutput":
+                    Ask(Text(command, "kind")!, id => ClaudeProtocol.TaskOutput(id, Text(command, "id") ?? ""));
                     return true;
                 case "stopTask":
                     Ask("stopTask", id => ClaudeProtocol.StopTask(id, Text(command, "id") ?? ""));

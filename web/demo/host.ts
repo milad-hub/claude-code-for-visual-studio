@@ -164,6 +164,32 @@ function runTasks(): void {
   );
 }
 
+const commandText = ['cat > notes.txt <<EOF', 'one', 'two', 'three', 'four', 'five', 'EOF', 'dotnet test tests/Shop.Tests --logger "console;verbosity=normal" --results-directory artifacts/results --collect "XPlat Code Coverage" | tail -20'].join('\n');
+function runSteps(): void {
+  busy = 1;
+  const part = (more: CliEvent): void => cli({ type: 'stream_event', event: more });
+  cli({ type: 'system', subtype: 'init', session_id: session });
+  part({ type: 'message_start', message: { id: 's0' } });
+  part({ type: 'content_block_start', index: 0, content_block: { type: 'thinking' } });
+  event('thinking_tokens', { estimated_tokens: 61 });
+  const json = JSON.stringify({ command: commandText, description: 'Write notes and test' });
+  timers.push(
+    later(500, () => {
+      part({ type: 'content_block_stop', index: 0 });
+      part({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'c1', name: 'Bash' } });
+      for (let i = 0; i < json.length; i += 7) part({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: json.slice(i, i + 7) } });
+    }),
+    later(1200, () => {
+      tool('c1', 'Bash', { command: commandText, description: 'Write notes and test' });
+      output('c1', Array.from({ length: 14 }, (_, i) => `Passed test ${i + 1}`).join('\n'));
+      tool('c2', 'Bash', { command: 'git commit -q -m "First"', description: 'Commit' });
+      cli({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'c2', is_error: true, content: 'Exit code 128\nAuthor identity unknown\n\nfatal: unable to auto-detect email address' }] } });
+      tool('c3', 'PowerShell', { command: 'dotnet watch test', description: 'Watch the tests' });
+      event('task_started', { task_id: 'k3', tool_use_id: 'c3', task_type: 'local_bash', description: 'Watch the tests', is_backgrounded: false });
+    }),
+  );
+}
+
 function pause(): void {
   busy = 1;
   cli({ type: 'system', subtype: 'init', session_id: session });
@@ -199,6 +225,26 @@ function handle(command: Command): void {
     case 'setSwitchOnFlag':
       switchOnFlag = command.on;
       reply('setSwitchOnFlag-1', {});
+      break;
+    case 'liveOutput':
+      reply('liveOutput-1', { task_id: command.id, output: 'Building…\nPassed test 1\n', total_bytes: 20, truncated: false });
+      break;
+    case 'moveToBackground':
+      later(100, () => {
+        live('k3');
+        event('task_updated', { task_id: 'k3', patch: { is_backgrounded: true } });
+        reply('moveToBackground-1', { backgrounded: true });
+        output('c3', 'Command was manually backgrounded by user with ID: k3. Output is being written to: C:\\Temp\\k3.output.\nSession cwd remains C:\\Work\\Shop; directory changes made by the backgrounded command do not apply to subsequent commands.', { backgroundTaskId: 'k3', backgroundedByUser: true });
+        cli({ type: 'result', subtype: 'success', terminal_reason: 'completed' });
+        busy = 0;
+        later(2500, () => {
+          event('task_updated', { task_id: 'k3', patch: { status: 'completed' } });
+          event('task_notification', { task_id: 'k3', tool_use_id: 'c3', status: 'completed', summary: 'Background command "Watch the tests" completed (exit code 0)', duration_ms: 4000 });
+          live();
+          busy = 1;
+          finish();
+        });
+      });
       break;
     case 'taskOutput':
       lines++;
@@ -238,6 +284,7 @@ function handle(command: Command): void {
       flagged = command.text.startsWith('flag');
       if (flagged) pause();
       else if (command.text.startsWith('tasks')) runTasks();
+      else if (command.text.startsWith('steps')) runSteps();
       else if (command.text.startsWith('ask')) {
         busy = 1;
         tool('t9', 'AskUserQuestion', questions);

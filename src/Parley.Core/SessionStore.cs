@@ -141,10 +141,11 @@ namespace Parley.Core
                     var uuid = Text(record, "uuid");
                     if (uuid == null || Flag(record, "isSidechain")) continue;
                     var type = Text(record, "type");
-                    var queued = type == "attachment" && IsQueuedPrompt(record);
+                    var queued = type == "attachment" && IsQueued(record);
+                    var boundary = type == "system" && Text(record, "subtype") == "compact_boundary";
                     var message = queued || type == "user" || type == "assistant";
                     var reply = type == "assistant" && record.TryGetProperty("message", out var body) && body.ValueKind == JsonValueKind.Object ? Text(body, "id") : null;
-                    records[uuid] = new Record(line, Text(record, "parentUuid") ?? Text(record, "logicalParentUuid"), message && !Flag(record, "isMeta"), reply, Text(record, "sourceToolAssistantUUID"), queued ? Text(record.GetProperty("attachment"), "source_uuid") : null);
+                    records[uuid] = new Record(line, Text(record, "parentUuid") ?? Text(record, "logicalParentUuid"), (message || boundary) && !Flag(record, "isMeta"), reply, Text(record, "sourceToolAssistantUUID"), queued ? Text(record.GetProperty("attachment"), "source_uuid") : null);
                     if (message) last = uuid;
                 }
             return records;
@@ -227,9 +228,9 @@ namespace Parley.Core
             }
         }
 
-        private static bool IsQueuedPrompt(JsonElement record) =>
+        private static bool IsQueued(JsonElement record) =>
             record.TryGetProperty("attachment", out var attachment) && attachment.ValueKind == JsonValueKind.Object
-            && Text(attachment, "type") == "queued_command" && Text(attachment, "commandMode") == "prompt";
+            && Text(attachment, "type") == "queued_command" && Text(attachment, "commandMode") is "prompt" or "task-notification";
 
         private static string? Text(JsonElement record, string name) =>
             record.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } text ? text : null;

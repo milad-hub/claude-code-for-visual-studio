@@ -6,7 +6,7 @@ import { icon, type IconName } from './icons.ts';
 import { openTarget } from './markdown.ts';
 import { closeDialog, dialogName } from './dialog.ts';
 import { openUsage, redrawUsage, tokensText, usage } from './context.ts';
-import { activeTasks, backgroundTasks, clearTasks, endForeground, map, onStopFailed, onTaskOutput, openMap, trackTask } from './tasks.ts';
+import { activeTasks, backgroundTasks, clearTasks, endForeground, map, onLiveOutput, onStopFailed, onTaskOutput, openMap, trackTask } from './tasks.ts';
 import { Menu, type Group, type Item } from './menu.ts';
 import { info, onHostError, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openRemote, openStyleForm, redrawPanels } from './panels.ts';
 import { findLimit, type Limit } from './limits.ts';
@@ -64,6 +64,8 @@ const state = {
   askedStop: false,
   between: false,
   suggestion: '',
+  thinking: false,
+  thinkingTokens: 0,
   fork: false,
   away: false,
   titleAsked: 0,
@@ -92,7 +94,7 @@ const send = byId<HTMLButtonElement>('send');
 const working = byId('working');
 const menu = new Menu(byId('menu-place'));
 const panel = new Menu(byId('panel-place'));
-const transcript = new Transcript(() => ({ id: state.sessionId, title: state.title }), previewRewind);
+const transcript = new Transcript(() => ({ id: state.sessionId, title: state.title }), previewRewind, () => (state.folder ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '', (tool) => post({ kind: 'moveToBackground', id: tool }));
 byId('content').prepend(transcript.el);
 
 function readPreferences(): Preferences {
@@ -501,6 +503,7 @@ function onCli(event: CliEvent): void {
     state.suggestion = state.busy || typeof event.suggestion !== 'string' ? '' : event.suggestion.trim();
     return render();
   }
+  trackThinking(event);
   const follow = nearBottom();
   if (event.type === 'rate_limit_event') drawLimit(findLimit(event.rate_limit_info));
   if (event.type === 'system') {
@@ -525,6 +528,21 @@ function onCli(event: CliEvent): void {
   if (follow) scrollDown();
   else if (event.type === 'assistant' && !event.parent_tool_use_id) unseen = true;
   drawJump();
+}
+
+function trackThinking(event: CliEvent): void {
+  if (event.parent_tool_use_id) return;
+  const step = event.type === 'stream_event' ? event.event : undefined;
+  if (step?.type === 'message_start' && !state.busy) {
+    state.busy = true;
+    state.since = Date.now();
+    state.suggestion = '';
+  }
+  if (step?.type === 'content_block_start') {
+    state.thinking = step.content_block?.type === 'thinking';
+    state.thinkingTokens = 0;
+  } else if (step?.type === 'content_block_stop' || event.type === 'assistant' || event.type === 'result') state.thinking = false;
+  if (event.subtype === 'thinking_tokens') state.thinkingTokens = event.estimated_tokens ?? 0;
 }
 
 function onFlagged(event: CliEvent): void {
@@ -569,7 +587,9 @@ function onReply(response: CliEvent): void {
   if (onPanelReply(kind, response)) return;
   if (kind === 'interrupt') onInterrupted(data);
   if (kind === 'taskOutput') return onTaskOutput(data, response.subtype === 'error' ? String(response.error) : undefined);
+  if (kind === 'liveOutput') return onLiveOutput(data, response.subtype === 'error' ? String(response.error) : undefined);
   if (kind === 'stopTask' && response.subtype === 'error') onStopFailed();
+  if (kind === 'moveToBackground') transcript.offerBackground();
   if (kind === 'cancelQueued') {
     if (response.subtype === 'error') queue.forEach((m) => delete m.recalled);
     else onRecalled(data);
@@ -634,7 +654,7 @@ function onTask(event: CliEvent): void {
   const task = trackTask(event);
   if (event.subtype === 'task_progress' && event.description) transcript.busyWith(event.tool_use_id, event.description);
   if (event.subtype === 'task_notification') {
-    if (task?.background && !task.ambient && event.summary) transcript.aside(event.summary);
+    if (task?.background && !task.ambient) transcript.taskEnded(task.title, task.status, task.type === 'local_agent', event.summary ?? '');
     transcript.busyWith(event.tool_use_id, '');
   }
   drawTasks();
@@ -1413,7 +1433,7 @@ function render(): void {
 function drawTime(): void {
   if (state.busy) {
     const seconds = Math.floor((Date.now() - state.since) / 1000);
-    working.querySelector('.seconds')!.textContent = spanText(seconds * 1000);
+    working.querySelector('.seconds')!.textContent = `${spanText(seconds * 1000)}${state.thinking ? ` · thinking${state.thinkingTokens ? ` · ${tokensText(state.thinkingTokens)} tokens` : ''}` : ''}`;
     const next = words[Math.floor(state.since / 1000 + seconds / 5) % words.length]!;
     if (next !== state.word) {
       state.word = next;
@@ -1526,6 +1546,8 @@ info.draft = (text) => {
 };
 info.browser = () => state.browser;
 map.main = () => ({ title: state.title || 'New session', detail: `${modelName()}${state.context?.totalTokens ? ` · ${tokensText(state.context.totalTokens)} tokens in context` : ''}`, busy: state.busy });
+map.changed = (task) => transcript.taskChanged(task);
+map.live = (tool, text) => transcript.liveOutput(tool, text);
 map.command = (tool) => String(transcript.inputOf(tool)?.command ?? '');
 usage.model = modelName;
 usage.blocked = () => (state.away ? 'Continue the session here first' : state.busy ? 'Stop the reply first' : transcript.empty ? 'No messages yet' : undefined);
