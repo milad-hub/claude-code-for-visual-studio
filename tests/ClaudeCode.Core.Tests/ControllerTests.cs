@@ -189,6 +189,34 @@ public sealed class ControllerTests : IDisposable
         Assert.Equal(behavior == "completed" ? choice : null, (string?)answer["result"]);
     }
 
+    [Theory]
+    [InlineData("""{"kind":"answer","id":"ID","allow":true}""", null)]
+    [InlineData("""{"kind":"answer","id":"ID","allow":false}""", "The user said no. Stop and wait for their next message.")]
+    [InlineData("""{"kind":"answer","id":"ID","allow":false,"message":"Look at the log"}""", "Look at the log")]
+    public async Task AsksTheUserItself(string answer, string? expected)
+    {
+        Do("""{"kind":"start"}""");
+        var asking = chat.ConfirmAsync("get_debug_values", new JsonObject { ["function"] = "Total()" }, CancellationToken.None);
+        var shown = Next(m => (string?)m["event"]?["request"]?["subtype"] == "can_use_tool")["event"]!;
+        Assert.Equal(("mcp__visual-studio__get_debug_values", "Total()", "sdk"), ((string?)shown["request"]!["tool_name"], (string?)shown["request"]!["input"]!["function"], (string?)shown["request"]!["mcp_server"]!["source"]));
+        Assert.False(asking.IsCompleted);
+        Do(answer.Replace("ID", (string?)shown["request_id"]));
+        Assert.Equal(expected, await asking.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.DoesNotContain(messages, m => (string?)m["event"]?["message"]?["type"] == "control_response");
+    }
+
+    [Fact]
+    public async Task AWithdrawnQuestionDisappears()
+    {
+        Do("""{"kind":"start"}""");
+        using var stop = new CancellationTokenSource();
+        var asking = chat.ConfirmAsync("get_debug_values", [], stop.Token);
+        var id = (string?)Next(m => (string?)m["event"]?["type"] == "control_request")["event"]!["request_id"];
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asking);
+        Assert.Equal(id, (string?)Next(m => (string?)m["event"]?["type"] == "control_cancel_request")["event"]!["request_id"]);
+    }
+
     [Fact]
     public void TheDebuggerSwitchChangesTheToolsWithoutARestart()
     {

@@ -23,6 +23,7 @@ Added:
 - Unsent text comes back after a restart, and the session that was open last is offered with one click.
 - Forms and links that MCP servers send are shown as a card with **Send**, **Decline** and **Cancel**.
 - With **Let Claude read the debugger** switched on, Claude can see where the program stopped: the type of the exception, the threads and the call stack. It is off by default.
+- With the same switch, Claude can ask to read the variables of one frame. You are asked every time, no code of the program is run, and values that look like secrets are hidden.
 
 Taken over from Claude Code up to 2.1.358:
 

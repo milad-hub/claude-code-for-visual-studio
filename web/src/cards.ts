@@ -110,6 +110,7 @@ function permissionCard(id: string, request: CliEvent, solution: string, answer:
   const input = request.input ?? {};
   const own = request.mcp_server?.source === 'sdk';
   const build = own && request.tool_name === 'mcp__visual-studio__build';
+  if (own && request.tool_name === 'mcp__visual-studio__get_debug_values') return valuesCard(input, answer);
   const summary = summarize(request.tool_name, input, own);
   const hunks = hunksOf(request.tool_name, input);
   const shell = request.tool_name === 'Bash' || request.tool_name === 'PowerShell';
@@ -144,6 +145,19 @@ function permissionCard(id: string, request: CliEvent, solution: string, answer:
   );
   parts?.dispatchEvent(new Event('edited'));
   return card;
+}
+
+function valuesCard(input: CliEvent, answer: Answer): HTMLElement {
+  return choiceCard(
+    ['Let Claude read the variables of ', h('code', {}, String(input.function)), '?'],
+    [
+      input.place && h('div', { class: 'muted folder' }, String(input.place)),
+      h('div', {}, 'Claude gets the arguments, the local variables and the exception message of this frame. No code of the program is run.'),
+      h('div', { class: 'muted' }, 'Values whose name looks like a password, token, key or secret are hidden. Other values are sent as they are.'),
+    ],
+    [{ label: 'Yes, this time', run: () => answer(true) }, { label: 'No', run: () => answer(false) }],
+    (message) => answer(false, { message }),
+  );
 }
 
 function planCard(input: CliEvent, auto: boolean, answer: Answer): HTMLElement {

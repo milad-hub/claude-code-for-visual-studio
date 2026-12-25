@@ -53,7 +53,7 @@ namespace ClaudeCode.VisualStudio
         public ChatView()
         {
             chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore()) { SaveFiles = OpenDocuments.SaveAsync, Context = Context };
-            tools = VisualStudioTools.For(() => chat.Folder, SolutionFolder, trust.IsTrusted, () => chat.ReadsDebugger);
+            tools = VisualStudioTools.For(() => chat.Folder, SolutionFolder, trust.IsTrusted, () => chat.ReadsDebugger, chat.ConfirmAsync);
             DebuggerWatch.Start();
             SolutionEvents.OnAfterOpenSolution += SolutionChanged;
             SolutionEvents.OnAfterCloseSolution += SolutionChanged;
