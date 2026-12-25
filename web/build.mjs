@@ -12,6 +12,9 @@ await cp('src/style.css', `${out}/style.css`);
 await cp('src/index.html', `${out}/index.html`);
 if (demo) {
   await build({ entryPoints: ['demo/host.ts'], outfile: `${out}/demo.js`, bundle: true, format: 'iife' });
+  const gallery = await build({ entryPoints: ['demo/gallery.ts'], bundle: true, format: 'iife', write: false });
+  const style = await readFile('src/style.css', 'utf8');
+  await writeFile(`${out}/gallery.html`, `<!doctype html><meta charset="utf-8"><title>Mascot</title><style>${style.replaceAll('#perch', '.perch')}${await readFile('demo/gallery.css', 'utf8')}</style><body class="gallery"><script>${gallery.outputFiles[0].text}</script></body>`);
   const page = await readFile(`${out}/index.html`, 'utf8');
   await writeFile(`${out}/index.html`, page.replace('<script src="main.js">', '<script src="demo.js"></script><script src="main.js">'));
 }

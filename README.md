@@ -39,7 +39,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 - See each edit as a Visual Studio diff before you answer. The line count in the header opens the changes of the whole session, without changes by shell commands and subagents
 - Fork a session from any message. The original session stays as it was
 - Open a recent session from the empty screen, or right-click it for the same menu as in the session list. A folder without sessions shows a tip there, and a card names models that are new in your `claude`
-- The Claude Code character waves and says “Hi” in a pixel bubble in a new session, then walks along the message box or works on a laptop for a while (it stands still when Windows animations are off)
+- The Claude Code character lands with a parachute in a new session, waves and says “Hi” in a pixel bubble. Then it keeps itself busy with 14 short acts, such as a coffee break, a nap, a bug hunt, a skateboard ride or a jetpack flight; click it to see another one. In a chat it peeks over the message box after a quiet minute and leaves when you type, scroll or click. It stands still when Windows animations are off
 - Manage sessions in the session list:
   - Right-click a session (or select it and press Shift+F10; F2 renames) to open, resume in a terminal, pin, lock, hide, rename, copy its ID or resume command, show its file, export, archive or delete it
   - Icons beside the search: archived sessions, hidden sessions, import, refresh, delete unlocked sessions older than a chosen age, delete all unlocked sessions
@@ -112,7 +112,7 @@ MSBuild.exe src\ClaudeCode.VisualStudio\ClaudeCode.VisualStudio.csproj -restore 
 
 Run `MSBuild.exe` from a Developer PowerShell. The package is `src\ClaudeCode.VisualStudio\bin\Release\ClaudeCode.VisualStudio.vsix`.
 
-`npm run demo` writes a browser version with sample data to `web/tmp/demo`.
+`npm run demo` writes a browser version with sample data to `web/tmp/demo`. `gallery.html` in that folder shows every act of the character side by side.
 
 `npm run test:page` builds that version and runs every page check in headless Edge, up to four at a time. After that, `node test/page/run.mjs 12 20` in `web` runs only those two. Pictures go to `web/tmp/page/shots`. `SLOW=8` in the environment slows the browser down eight times, to find checks that depend on a fast computer.
 
