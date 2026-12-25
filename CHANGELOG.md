@@ -21,6 +21,7 @@ Added:
 - `/btw` asks a quick side question, also while Claude works. Question and answer stay out of the session.
 - The taskbar button flashes when a reply is done or a question waits and Visual Studio is not in front. It can be turned off.
 - Unsent text comes back after a restart, and the session that was open last is offered with one click.
+- Forms and links that MCP servers send are shown as a card with **Send**, **Decline** and **Cancel**.
 
 Taken over from Claude Code up to 2.1.358:
 

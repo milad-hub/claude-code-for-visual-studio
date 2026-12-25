@@ -169,6 +169,9 @@ namespace ClaudeCode.Core
                 case "answer":
                     Answer(command);
                     return true;
+                case "answerForm":
+                    AnswerForm(command);
+                    return true;
                 case "rewindPreview":
                 case "rewindFiles":
                     var kind = Text(command, "kind")!;
@@ -502,7 +505,7 @@ namespace ClaudeCode.Core
             {
                 case "control_request":
                     if (message["request"] is JsonObject asked && tools.Handle(id, asked)) return null;
-                    if (message["request"] is JsonObject body && (IsPermission(body) || IsFlagged(body)))
+                    if (message["request"] is JsonObject body && (IsPermission(body) || IsFlagged(body) || IsForm(body)))
                     {
                         pending[id] = body;
                         return line;
@@ -532,10 +535,20 @@ namespace ClaudeCode.Core
             post(new JsonObject { ["kind"] = "exit", ["run"] = from, ["code"] = code, ["error"] = error }.ToJsonString());
         }
 
+        private void AnswerForm(JsonElement command)
+        {
+            var id = Text(command, "id") ?? "";
+            if (process == null || !pending.TryGetValue(id, out var asked) || !IsForm(asked) || !pending.TryRemove(id, out _)) return;
+            var fields = (asked["requested_schema"] as JsonObject)?["properties"] as JsonObject;
+            var content = fields == null ? null : Object(command, "content") ?? new JsonObject();
+            foreach (var unknown in content?.Select(f => f.Key).Where(name => !fields!.ContainsKey(name)).ToList() ?? new List<string>()) content!.Remove(unknown);
+            process.Send(ClaudeProtocol.FormAnswer(id, Text(command, "action"), content));
+        }
+
         private void Answer(JsonElement command)
         {
             var id = Text(command, "id") ?? "";
-            if (process == null || !pending.TryRemove(id, out var asked)) return;
+            if (process == null || !pending.TryGetValue(id, out var asked) || IsForm(asked) || !pending.TryRemove(id, out _)) return;
             if (IsFlagged(asked))
             {
                 var choice = Text(command, "choice");
@@ -706,6 +719,8 @@ namespace ClaudeCode.Core
 
         private static bool IsPermission(JsonObject request) =>
             request["subtype"]?.ToString() == "can_use_tool" && request["input"] is JsonObject;
+
+        private static bool IsForm(JsonObject request) => request["subtype"]?.ToString() == "elicitation";
 
         private static bool IsFlagged(JsonObject request) =>
             request["subtype"]?.ToString() == "request_user_dialog" && request["dialog_kind"]?.ToString() == ClaudeProtocol.FlaggedDialog;

@@ -183,6 +183,12 @@ export function choiceCard(title: string | Child[], details: Child[], choices: C
   const shown = performance.now();
   card.addEventListener('keydown', (event) => {
     if (card.inert) return event.preventDefault();
+    if ((event.target as HTMLElement).closest('.form-field')) {
+      if (event.key === 'Escape') choices.at(-1)!.run();
+      if (event.key !== 'Enter' || event.isComposing) return;
+      event.preventDefault();
+      return choices[0]!.run();
+    }
     const typing = event.target === input;
     if (!typing && (event.repeat || performance.now() - shown < settle)) return event.preventDefault();
     if (card.classList.contains('folded')) return;
