@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 First version, not released yet. The [README](README.md#what-works) lists what works.
 
+Added:
+
+- Claude can read the Error List of Visual Studio, without a question in trusted folders.
+
 Taken over from Claude Code up to 2.1.358:
 
 - A failed request that waits for another try is shown, with the reason, the time left and the attempt.

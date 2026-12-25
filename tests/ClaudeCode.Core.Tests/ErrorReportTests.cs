@@ -1,0 +1,67 @@
+using System.Text.Json.Nodes;
+using ClaudeCode.Core;
+using Xunit;
+
+public sealed class ErrorReportTests
+{
+    private static readonly ErrorRow[] Rows =
+    [
+        new() { Severity = ErrorSeverity.Message, Code = "IDE0005", Text = "Using is unnecessary", Project = "Shop", File = @"C:\Work\Shop\src\Order.cs", Line = 1, Column = 1 },
+        new() { Severity = ErrorSeverity.Warning, Code = "CS0168", Text = "Never used", Project = "Shop", File = @"C:\Work\Shop\src\Order.cs", Line = 3, Column = 9 },
+        new() { Severity = ErrorSeverity.Error, Code = "CS0103", Text = "The name 'b'\r\n  does not exist", Project = "Shop (net10.0)", File = @"C:\Work\Shop\src\Order.cs", Line = 20, Column = 5 },
+        new() { Severity = ErrorSeverity.Error, Code = "CS0103", Text = "The name 'b'\r\n  does not exist", Project = "Shop (net8.0)", File = @"c:\work\shop\src\Order.cs", Line = 20, Column = 5 },
+        new() { Severity = ErrorSeverity.Error, Code = "CS0103", Text = "The name 'a' does not exist", Project = "Shop", File = @"C:\Work\Shop\src\BigOrder.cs", Line = 7, Column = 0 },
+        new() { Severity = ErrorSeverity.Error, Text = "Package not found", Project = "Shop" },
+        new() { Severity = ErrorSeverity.Warning, Code = "X1", Text = "Elsewhere", File = @"D:\Shared\Tax.cs" },
+    ];
+
+    private static string[] Read(string input = "{}", bool open = true, bool building = false, ErrorRow[]? rows = null) =>
+        ErrorReport.Create(rows ?? Rows, JsonNode.Parse(input)!.AsObject(), @"C:\Work\Shop", open, building).ToString().Split('\n');
+
+    [Fact]
+    public void ErrorsComeFirstThenFileAndLineAndDoublesAreJoined() => Assert.Equal(
+    [
+        "Error List: 3 errors, 2 warnings, 1 message.",
+        "Rows come from the last build and from open files, so they can be older than the last edit.",
+        "error: Package not found [Shop]",
+        @"src\BigOrder.cs(7,1): error CS0103: The name 'a' does not exist [Shop]",
+        @"src\Order.cs(20,5): error CS0103: The name 'b' does not exist [Shop (net10.0), Shop (net8.0)]",
+        @"src\Order.cs(3,9): warning CS0168: Never used [Shop]",
+        @"D:\Shared\Tax.cs: warning X1: Elsewhere",
+    ], Read());
+
+    [Theory]
+    [InlineData("Order.cs")]
+    [InlineData("src/order.cs")]
+    [InlineData("./src/Order.cs")]
+    [InlineData(@"C:\\Work\\Shop\\src\\Order.cs")]
+    public void AFileCanBeNamedInSeveralWays(string file)
+    {
+        var lines = Read($$"""{"file":"{{file}}"}""");
+        Assert.EndsWith(": 1 error, 1 warning, 1 message.", lines[0]);
+        Assert.Equal(4, lines.Length);
+        Assert.DoesNotContain(lines, l => l.Contains("BigOrder"));
+    }
+
+    [Theory]
+    [InlineData("error", 3)]
+    [InlineData("warning", 2)]
+    [InlineData("message", 1)]
+    public void OneKindCanBeAskedFor(string severity, int count)
+    {
+        var lines = Read($$"""{"severity":"{{severity}}"}""");
+        Assert.Equal(count, lines.Length - 2);
+        Assert.All(lines.Skip(2), l => Assert.Contains(severity, l));
+    }
+
+    [Fact]
+    public void SaysWhatTheListCannotTell()
+    {
+        Assert.Contains("A build is running", Read(building: true)[1]);
+        Assert.Equal("Error List: 0 errors, 0 warnings, 0 messages.", Read(rows: [])[0]);
+        Assert.Contains("No solution or folder is open", Assert.Single(Read(rows: [], open: false)));
+        Assert.Throws<ArgumentException>(() => Read("""{"severity":"fatal"}"""));
+        Assert.Throws<ArgumentException>(() => Read("""{"file":5}"""));
+        Assert.EndsWith("20 more entries were left out.", Read(rows: Enumerable.Range(1, 120).Select(i => new ErrorRow { Text = "x", File = "a.cs", Line = i }).ToArray())[^1]);
+    }
+}

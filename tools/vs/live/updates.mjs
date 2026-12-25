@@ -1,6 +1,6 @@
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { connect, openChat, sleep } from '../chat.mjs';
+import { connect, forget, openChat, sleep } from '../chat.mjs';
 
 const folder = process.argv[2];
 if (!folder) throw new Error('Give the folder that is open in the test Visual Studio.');
@@ -77,15 +77,7 @@ try {
   ok('no error on the page', !(await events(`m.kind==='error'`)).length);
 } finally {
   if (existsSync(settings)) rmSync(settings);
-  await fresh();
-  await run(`__live.length=0`);
-  await post({ kind: 'listSessions' });
-  await until(`__live.some((m)=>m.kind==='sessions')`, 10);
-  const items = (await events(`m.kind==='sessions'`)).at(-1).items.filter((item) => made.includes(item.id)).map(({ id, version }) => ({ id, version }));
-  await post({ kind: 'sessionAction', action: 'delete', archived: false, items });
-  await until(`__live.some((m)=>m.kind==='sessionDone')`, 10);
-  const done = (await events(`m.kind==='sessionDone'`)).at(-1);
-  console.log(`${done?.done.length ?? 0} of ${made.length} test sessions deleted`);
+  await forget(chat, made);
   chat.close();
 }
 process.exit(failed ? 1 : 0);

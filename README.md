@@ -56,6 +56,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
   - Typing `/usage`, `/mcp`, `/plugins`, `/skills`, `/hooks`, `/memory`, `/permissions`, `/sandbox`, `/chrome`, `/status`, `/output-style`, `/context`, `/login` or `/logout` opens the same card instead of sending the command
   - Not included: Report a problem, the new-look switch and VS Code extension settings
 - Remote Control (`/remote-control` or `/rc`): `claude` can start it only from a terminal, so after a confirmation the chat stops here and the same session opens in a terminal with `--remote-control`. Close it there, then press Continue here
+- Claude reads the Error List of this Visual Studio when you ask about errors or a failed build: errors, warnings and messages with file and line, also rows your filter hides. In trusted folders it does this without asking. Rows come from the last build and from open files
 - Several chats side by side, in the Visual Studio theme colours
 - When the chat cannot start or its browser part stops, the panel says why and offers **Retry**, which also brings the open session back. A reply that was still running is stopped
 - Short animations for messages, steps, menus, cards and switches. They turn off when Windows animation effects are off
@@ -70,7 +71,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 
 | Folder | Content |
 |---|---|
-| `src/ClaudeCode.Core` | CLI process, protocol, sessions, folder trust, and the server for tools that run inside Visual Studio (no tool uses it yet). No Visual Studio dependency |
+| `src/ClaudeCode.Core` | CLI process, protocol, sessions, folder trust, and the server for tools that run inside Visual Studio. No Visual Studio dependency |
 | `src/ClaudeCode.VisualStudio` | Tool window, web view, shortcuts, theme, file opening |
 | `web` | Chat page in TypeScript, plus a demo host in `web/demo` |
 | `tests/ClaudeCode.Core.Tests` | xunit tests, some with a fake CLI. They need Node.js |
@@ -118,15 +119,18 @@ A root suffix keeps the test apart from your normal Visual Studio. Close the tes
 pwsh tools/vs/start.ps1 -Target <solution or folder> -Vsix src/ClaudeCode.VisualStudio/bin/Release/ClaudeCode.VisualStudio.vsix
 node tools/vs/live/start.mjs
 node tools/vs/live/problem.mjs <solution or folder>
+node tools/vs/live/errors.mjs
 ```
 
-`problem.mjs` starts the test Visual Studio itself, makes the chat fail in several ways and checks the message and **Retry**. It sends one short message with the haiku model and deletes that session.
+`problem.mjs` starts the test Visual Studio itself, makes the chat fail in several ways and checks the message and **Retry**. It sends one short message with the haiku model and deletes that session. `errors.mjs` opens a small solution with a mistake in it and checks that Claude reads the Error List.
 
 | Script in `tools/vs` | Use |
 |---|---|
 | `start.ps1` | Installs the package if given, then starts the test Visual Studio with remote debugging for the chat page. `-VisualStudio` sets another install folder |
 | `command.ps1` | Runs a Visual Studio command there, such as `View.ClaudeCode` |
 | `problem.ps1` | Reads the message shown when the chat cannot start, and presses its **Retry** button with `-Retry` |
+| `error-list.ps1` | Hides or shows the rows of the Error List, with `-Rows hide` or `-Rows show` |
+| `close.ps1` | Closes the test Visual Studio without saving |
 | `chat.mjs` | Opens the chat, reads the page and sends messages, for live checks |
 | `menu.ps1` | Lists the items of an open right-click menu |
 | `file-dialog.ps1` | Picks a file in an open file window |

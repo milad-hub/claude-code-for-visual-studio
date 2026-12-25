@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, symlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { connect, openChat, script, sleep } from '../chat.mjs';
+import { connect, forget, openChat, script, sleep } from '../chat.mjs';
 
 const [folder, vsix] = process.argv.slice(2);
 if (!folder) throw new Error('Give the solution or folder to open, and the package if it should be installed.');
@@ -45,7 +45,10 @@ for (let i = 0; i < 12 && !problem().shown; i++) {
   } catch {}
   await sleep(2000);
 }
-let message = await shown();
+await shown();
+script('command', '-Command', 'View.ClaudeCode');
+await sleep(500);
+let message = problem();
 ok('a missing WebView2 is named', /WebView2, and it was not found.*choose Retry/.test(message.text), JSON.stringify(message));
 ok('with a download link, and Retry works with the keyboard', message.link && message.keyboard, JSON.stringify(message));
 if (message.active) ok('Retry has the focus', message.focused, JSON.stringify(message));
@@ -94,14 +97,7 @@ const entries = log.toString(log[0] === 0xff ? 'utf16le' : 'utf8');
 ok('the activity log has the errors, without message text', /WebView2RuntimeNotFoundException/.test(entries) && /BrowserProcessExited/.test(entries) && !/single word pear/.test(entries));
 
 if (chat && session) {
-  await chat.run(listen);
-  await chat.run(`document.getElementById('new').click()`);
-  await sleep(1500);
-  await chat.run(`window.chrome.webview.postMessage({kind:'listSessions'})`);
-  await chat.until(`__live.some((m)=>m.kind==='sessions')`, 10);
-  await chat.run(`window.chrome.webview.postMessage({kind:'sessionAction',action:'delete',archived:false,items:__live.findLast((m)=>m.kind==='sessions').items.filter((item)=>item.id===${JSON.stringify(session)}).map(({id,version})=>({id,version}))})`);
-  await chat.until(`__live.some((m)=>m.kind==='sessionDone')`, 10);
-  console.log(await chat.run(`(__live.find((m)=>m.kind==='sessionDone')?.done.length??0)+' of 1 test sessions deleted'`));
+  await forget(chat, [session]);
   chat.close();
 }
 rmdirSync(runtime);
