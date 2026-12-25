@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -74,6 +75,15 @@ internal sealed class DebuggerWatch : IDebugEventCallback2
         return DebugValues.Create($"Values of {frame.Function}{(place.Length > 0 ? " at " + place : "")}.", new Reader(frames[number].m_pFrame, simple).Values(), () => time.Elapsed > DebugValues.Limit);
     }
 
+    public static JsonObject Crash(IDebugExceptionEvent2? what, IDebugStackFrame2? at)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var frames = new List<DebugFrame>();
+        if (at != null && at.GetThread(out var from) == VSConstants.S_OK && from != null)
+            foreach (var frame in Frames(from)) frames.Add(Shown(frame));
+        return DebugReport.Asked(ExceptionType(what), frames, File.Exists);
+    }
+
     public int Event(IDebugEngine2 engine, IDebugProcess2 process, IDebugProgram2 from, IDebugThread2 at, IDebugEvent2 what, ref Guid kind, uint attributes)
     {
         if (kind == typeof(IDebugSessionDestroyEvent2).GUID)
@@ -92,7 +102,7 @@ internal sealed class DebuggerWatch : IDebugEventCallback2
         return VSConstants.S_OK;
     }
 
-    private static string ExceptionType(IDebugEvent2 what)
+    private static string ExceptionType(object? what)
     {
         var info = new EXCEPTION_INFO[1];
         return what is IDebugExceptionEvent2 thrown && ErrorHandler.Succeeded(thrown.GetException(info)) ? info[0].bstrExceptionName ?? "" : "";

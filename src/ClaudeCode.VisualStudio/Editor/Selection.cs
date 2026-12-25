@@ -61,7 +61,7 @@ internal static class Selection
         return (line, mapped.Position - line.Start.Position);
     }
 
-    private static ITextView? View()
+    internal static ITextView? View()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         if (!(Package.GetGlobalService(typeof(SVsTextManager)) is IVsTextManager texts) || ErrorHandler.Failed(texts.GetActiveView(0, null, out var view)) || view == null) return null;

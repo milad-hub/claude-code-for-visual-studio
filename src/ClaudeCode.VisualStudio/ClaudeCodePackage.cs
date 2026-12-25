@@ -49,7 +49,7 @@ public sealed class ClaudeCodePackage : AsyncPackage
         var picked = ErrorList.Picked();
         picked["kind"] = "errors";
         picked["action"] = action;
-        Show(LastUsed(), picked);
+        Ask(picked);
     }
 
     private void AddCodeCommand(OleMenuCommandService menu, int id, string action)
@@ -64,8 +64,10 @@ public sealed class ClaudeCodePackage : AsyncPackage
         ThreadHelper.ThrowIfNotOnUIThread();
         var file = Selection.Take(action == "add", out var problem);
         if (file == null) (GetService(typeof(SVsStatusbar)) as IVsStatusbar)?.SetText(problem);
-        else Show(LastUsed(), new JsonObject { ["kind"] = "code", ["action"] = action, ["files"] = new JsonArray(file) });
+        else Ask(new JsonObject { ["kind"] = "code", ["action"] = action, ["files"] = new JsonArray(file) });
     }
+
+    public void Ask(JsonObject question) => Show(LastUsed(), question);
 
     private int LastUsed() =>
         Enumerable.Range(0, MaxChats).Select(id => (Id: id, Window: FindToolWindow(typeof(ChatWindow), id, false) as ChatWindow)).Where(chat => chat.Window != null).OrderByDescending(chat => chat.Window!.LastUse).Select(chat => chat.Id).FirstOrDefault();

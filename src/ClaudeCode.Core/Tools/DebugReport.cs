@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 
@@ -38,6 +39,7 @@ public static class DebugReport
 {
     public const string Properties = """{"thread":{"type":"integer","description":"Read the call stack of this thread, by its number in the list. Without it: the thread that stopped"}}""";
     public const int MaxFrames = 50;
+    private const int MaxAsked = 20;
     private const int MaxThreads = 30;
     private const int MaxName = 200;
 
@@ -52,6 +54,19 @@ public static class DebugReport
         var frames = stop.Frames.Take(MaxFrames).Select((f, i) => $"#{i} {Short(f.Function)}{(f.File.Length > 0 ? $" at {ErrorReport.Shown(f.File, folder)}({f.Line})" : "")}").ToList();
         if (stop.Frames.Count > MaxFrames) frames.Add("Older frames were left out.");
         return new ToolResult(head, frames);
+    }
+
+    public static JsonObject Asked(string exception, IReadOnlyList<DebugFrame> frames, System.Func<string, bool> exists)
+    {
+        var place = frames.FirstOrDefault(f => f.Line > 0 && ProjectFiles.OnDrive(f.File) is { } path && exists(path));
+        return new JsonObject
+        {
+            ["kind"] = "crash",
+            ["exception"] = Short(exception),
+            ["file"] = place == null ? null : new JsonObject { ["name"] = Path.GetFileName(place.File), ["path"] = ProjectFiles.OnDrive(place.File), ["from"] = place.Line, ["to"] = place.Line },
+            ["stack"] = new JsonArray(frames.Take(MaxAsked).Select(f => (JsonNode?)(Short(f.Function) + (f.File.Length > 0 ? $" in {Path.GetFileName(f.File)}:{f.Line}" : ""))).ToArray()),
+            ["more"] = frames.Count > MaxAsked,
+        };
     }
 
     public static int? Thread(JsonObject input) => Number(input, "thread");
