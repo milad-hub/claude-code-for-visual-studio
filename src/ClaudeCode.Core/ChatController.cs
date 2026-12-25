@@ -32,6 +32,7 @@ namespace ClaudeCode.Core
         private int request;
         private Task saves = Task.CompletedTask;
         private volatile JsonObject[]? catalog;
+        private volatile bool saveAll;
 
         public ChatController(Action<string> post, Func<string?> locate, SessionStore store, ClaudeSettings? settings = null, UpdateCheck? updates = null)
         {
@@ -46,6 +47,8 @@ namespace ClaudeCode.Core
         public string? Folder { get; set; }
 
         public IReadOnlyList<Tool> Tools { get; set; } = Array.Empty<Tool>();
+
+        public Func<Func<string, bool>, CancellationToken, Task<string?>>? SaveFiles { get; set; }
 
         public string? Session => Running.TryGetValue(this, out var session) ? session : null;
 
@@ -102,6 +105,7 @@ namespace ClaudeCode.Core
             switch (Text(command, "kind"))
             {
                 case "start":
+                    saveAll = Flag(command, "saveAll") == true;
                     var resume = Text(command, "resume");
                     string? resumeAt = null;
                     if (resume != null && Folder != null && Text(command, "rewindTo") is { } rewindTo && (resumeAt = store.MessageBefore(Folder, resume, rewindTo)) == null)
@@ -156,6 +160,9 @@ namespace ClaudeCode.Core
                     return true;
                 case "setSwitchOnFlag":
                     Ask("setSwitchOnFlag", id => ClaudeProtocol.SetSwitchOnFlag(id, Flag(command, "on") == true));
+                    return true;
+                case "setSaveAll":
+                    saveAll = Flag(command, "on") == true;
                     return true;
                 case "settings":
                     Ask("settings", ClaudeProtocol.Settings);
@@ -315,7 +322,9 @@ namespace ClaudeCode.Core
             if (options.ResumeId is { } resumed && !options.Fork) Claim(current, resumed);
             var tools = Tools;
             ClaudeProcess? started = null;
-            var serving = server = new ToolServer(tools, line => started?.Send(line));
+            var saver = SaveFiles;
+            var serving = server = new ToolServer(tools, line => started?.Send(line), saver == null ? null : (about, cancel) =>
+                SaveHook.Wanted(about, saveAll) is { } wanted ? saver(wanted, cancel) : Task.FromResult<string?>(null));
             try
             {
                 process = started = new ClaudeProcess(executable, arguments, Folder, line => Received(current, serving, line), (code, error) =>
@@ -329,7 +338,7 @@ namespace ClaudeCode.Core
                 Exited(current, -1, $"The claude command could not start. {error.Message}");
                 return;
             }
-            Ask("initialize", id => ClaudeProtocol.Initialize(id, tools.Count > 0));
+            Ask("initialize", id => ClaudeProtocol.Initialize(id, tools.Count > 0, saver != null));
             if (switchOnFlag is { } on) Ask("setSwitchOnFlag", id => ClaudeProtocol.SetSwitchOnFlag(id, on));
             Ask("settings", ClaudeProtocol.Settings);
         }

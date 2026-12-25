@@ -205,6 +205,33 @@ public sealed class ControllerTests : IDisposable
     }
 
     [Fact]
+    public void FilesAreSavedBeforeClaudeReadsThem()
+    {
+        Do("""{"kind":"start"}""");
+        Assert.Null(Request("initialize")["hooks"]);
+        var file = Path.Combine(root, "fake.js");
+        var asked = new BlockingCollection<(bool Named, bool Other)>();
+        chat.SaveFiles = (wanted, _) =>
+        {
+            asked.Add((wanted(file), wanted(Path.Combine(root, "claude.cmd"))));
+            return Task.FromResult<string?>(null);
+        };
+        string Hook(string tool, string field, string value) => new JsonObject { ["subtype"] = "hook_callback", ["callback_id"] = "save", ["input"] = new JsonObject { ["cwd"] = root, ["tool_name"] = tool, ["tool_input"] = new JsonObject { [field] = value } } }.ToJsonString().Replace("\\u0022", "\\\"");
+        Do("""{"kind":"start"}""");
+        Assert.Equal("save", (string?)Request("initialize")["hooks"]!["PreToolUse"]![0]!["hookCallbackIds"]![0]);
+        FromCli("h1", Hook("Read", "file_path", file));
+        Assert.Equal("h1", (string?)Echo("control_response")["response"]!["request_id"]);
+        Assert.Equal((true, false), asked.Take());
+        FromCli("h2", Hook("Bash", "command", "npm test"));
+        Echo("control_response");
+        Assert.Empty(asked);
+        Do("""{"kind":"setSaveAll","on":true}""");
+        FromCli("h3", Hook("Bash", "command", "npm test"));
+        Echo("control_response");
+        Assert.Equal((true, true), asked.Take());
+    }
+
+    [Fact]
     public void AWaitingToolDoesNotHoldUpTheReplyAndEndsWithTheRun()
     {
         var begun = new BlockingCollection<bool>();

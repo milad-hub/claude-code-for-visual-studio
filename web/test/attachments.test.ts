@@ -64,4 +64,10 @@ test('a # in the folder of the chat is left out, because the CLI stops reading t
   assert.match(toCli({ text: '', files: [{ ...file, path: 'C:\\Shop\\Order.cs' }] }, 'C:\\Shop').text, /@"C:\\Shop\\Order\.cs"/);
 });
 
+test('a message names the files it uses, so they can be saved first', () => {
+  const words = 'See [@Order.cs:4] and @src/Tax.cs#L4-5 or @"my docs/a b.txt" but not me@home.example [@screenshot.jpg]';
+  const files = [ranged({ name: 'Order.cs', path: 'D:\\Shop\\Order.cs', from: 4, to: 4 }), shot];
+  assert.deepEqual(toCli({ text: words, files }).paths, ['D:\\Shop\\Order.cs', 'src/Tax.cs', 'my docs/a b.txt']);
+});
+
 test('a message without files is sent as it is', () => assert.deepEqual(toCli({ text: 'hi', files: [] }), { text: 'hi', images: [] }));
