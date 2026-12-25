@@ -68,6 +68,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 - Find text in the chat with **Ctrl+F**, or **Find in chat** in the command menu. Enter and Shift+Enter move between matches. Folded steps are not searched, and older messages after **Show older messages**. Everywhere else in Visual Studio, Ctrl+F stays as it is
 - Ask a side question with `/btw`, also while Claude works. Claude answers from the conversation so far, without tools, in a panel above the message box. Neither question nor answer becomes part of the session
 - The taskbar button flashes three times and stays lit when a reply is done or a question waits while another program is in front. Turn it off with **Flash when Claude needs you** in the command menu
+- After a restart, unsent text comes back with its attached files, and **Continue** opens the session that was open last. Pasted pictures are not kept. With several chats on one folder, the text typed last comes back in the first chat that opens
 - Several chats side by side, in the Visual Studio theme colours
 - When the chat cannot start or its browser part stops, the panel says why and offers **Retry**, which also brings the open session back. A reply that was still running is stopped
 - Short animations for messages, steps, menus, cards and switches. They turn off when Windows animation effects are off

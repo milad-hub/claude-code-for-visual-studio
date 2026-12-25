@@ -3,6 +3,7 @@ import { choiceCard, drawEdited, flaggedCard, isEdit, isFlagged, requestCard, ty
 import { byId, calm, h, spanText } from './dom.ts';
 import { AsidePanel, sideQuestion } from './aside.ts';
 import { FindBar } from './find.ts';
+import { DraftKeeper, lastSession, onlyChat, readKept, rememberSession } from './kept.ts';
 import { listen, post, type CliEvent, type HostMessage, type Session, type TurnChange } from './host.ts';
 import { icon, type IconName } from './icons.ts';
 import { add, inert, isPicture, join, maxEmbedded, ranged, shares, toCli, token, used, type Attachment, type Message } from './attachments.ts';
@@ -865,6 +866,7 @@ function onHost(message: HostMessage): void {
       onSessions(message.items, message.archived);
       break;
     case 'sessionDone':
+      if (message.action === 'delete' && state.folder) drafts.forget(state.folder, message.done);
       sessions.done(message);
       break;
     case 'changes':
@@ -902,6 +904,10 @@ function onHost(message: HostMessage): void {
       break;
     case 'saved':
       if (!onSaved(message) && message.error) showNotice(message.error);
+      break;
+    case 'filesRead':
+      for (const file of message.files) Object.assign(attached.find((other) => other.path === file.path && !other.from) ?? {}, { mediaType: file.mediaType, data: file.data });
+      render();
       break;
     case 'attached':
       attach(message.files);
@@ -948,8 +954,38 @@ function onState(message: Extract<HostMessage, { kind: 'state' }>): void {
     state.ready = true;
     if (message.resume) restore(message.resume);
     else newSession();
+    void welcomeBack(message.folder!);
     checkUpdate();
   }
+}
+
+const drafts = new DraftKeeper();
+let welcomed = '';
+let lastOpen = '';
+
+async function welcomeBack(folder: string): Promise<void> {
+  if (welcomed === folder) return;
+  welcomed = folder;
+  lastOpen = '';
+  const last = lastSession(folder);
+  if (!(await onlyChat(folder)) || state.folder !== folder) return;
+  lastOpen = last;
+  drawRecent();
+  const kept = readKept(folder);
+  if (!kept || input.value) return;
+  setDraft({ text: kept.text, files: kept.files });
+  if (kept.reread.length) post({ kind: 'readFiles', paths: kept.reread });
+  if (kept.lost) showNotice('Your unsent text is back. Pasted pictures were not kept.');
+}
+
+function drawContinue(): void {
+  const session = lastOpen && !state.sessionId ? sessions.find(lastOpen) : undefined;
+  const button = byId('continue');
+  button.hidden = !session;
+  if (!session) return;
+  button.replaceChildren('Continue ', h('strong', {}, session.title));
+  button.title = session.title;
+  button.onclick = () => openSession(session);
 }
 
 function onFolderChanged(folder: string | null): void {
@@ -1016,6 +1052,7 @@ function onSessions(items: Session[], archived = false): void {
 function drawRecent(): void {
   sessions.drawRecent(byId('recent'));
   drawTip(!sessions.recent.length);
+  drawContinue();
 }
 
 function askTitle(): void {
@@ -1671,6 +1708,10 @@ input.addEventListener('scroll', drawTint);
 
 function render(): void {
   drawTint();
+  if (state.ready && state.folder) {
+    drafts.save(state.folder, state.sessionId, draft());
+    if (state.sessionId && !transcript.empty) rememberSession(state.folder, state.sessionId);
+  }
   drawActive();
   drawChips();
   title.textContent = state.title || 'New session';

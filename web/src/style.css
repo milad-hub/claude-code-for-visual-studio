@@ -368,6 +368,9 @@ a { color: inherit; text-decoration: none; cursor: pointer; }
 #news strong { font-weight: 600; }
 #news code { padding: 1px 3px; border-radius: 4px; background: var(--code); font: 11.7px/17.55px var(--mono); }
 #news .ghost svg { fill: none; }
+#continue { display: block; max-width: min(322px, 100%); margin: 20px auto 0; padding: 6px 14px; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#continue[hidden] { display: none; }
+#continue:hover { background: var(--selected); }
 #recent { width: min(322px, 100%); margin: 22px auto 0; text-align: left; }
 .recent-title { margin-bottom: 4px; color: var(--muted); font-size: 12px; }
 .recent { display: flex; align-items: center; gap: 12px; width: calc(100% + 16px); margin: 0 -8px; height: 29px; padding: 0 8px; border-radius: 6px; text-align: left; }

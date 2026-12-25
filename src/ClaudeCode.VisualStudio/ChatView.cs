@@ -262,6 +262,9 @@ namespace ClaudeCode.VisualStudio
                     case "attach":
                         Attach();
                         break;
+                    case "readFiles":
+                        ReadAgain(command);
+                        break;
                     case "attention":
                         Taskbar.Flash();
                         break;
@@ -481,10 +484,22 @@ namespace ClaudeCode.VisualStudio
         {
             var dialog = new OpenFileDialog { Multiselect = true, InitialDirectory = chat.Folder ?? "" };
             if (dialog.ShowDialog() != true) return;
+            Send(new JsonObject { ["kind"] = "attached", ["files"] = Attached(dialog.FileNames) });
+        }
+
+        private void ReadAgain(JsonElement command)
+        {
+            if (!command.TryGetProperty("paths", out var paths) || paths.ValueKind != JsonValueKind.Array) return;
+            var wanted = paths.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.String).Select(p => ProjectFiles.OnDrive(p.GetString())).OfType<string>().Where(p => EmbeddedType(p) != null && File.Exists(p)).Take(20);
+            Send(new JsonObject { ["kind"] = "filesRead", ["files"] = Attached(wanted) });
+        }
+
+        private JsonArray Attached(IEnumerable<string> names)
+        {
             var files = new JsonArray();
             try
             {
-                foreach (var file in dialog.FileNames)
+                foreach (var file in names)
                 {
                     var attached = new JsonObject { ["name"] = Path.GetFileName(file), ["path"] = file };
                     if (EmbeddedType(file) is { } type && new FileInfo(file).Length <= MaxEmbedded)
@@ -499,7 +514,7 @@ namespace ClaudeCode.VisualStudio
             {
                 SendError(error.Message);
             }
-            Send(new JsonObject { ["kind"] = "attached", ["files"] = files });
+            return files;
         }
 
         private static string? EmbeddedType(string file)
