@@ -51,6 +51,7 @@ export async function open(width = 786, height = 796, dracula = true, hash = '')
   const edge = spawn(edgePath, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${out}edge-${port}`, '--no-first-run', '--disable-extensions', '--disable-popup-blocking', 'about:blank'], { stdio: 'ignore' });
   const page = await attach(await firstPage());
   await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  if (process.env.SLOW) await page.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
   await page.send('Network.enable');
   await page.send('Network.setCacheDisabled', { cacheDisabled: true });
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
