@@ -6,3 +6,4 @@ artifacts/
 tmp/
 *.user
 src/ClaudeCode.VisualStudio/web/
+.claude/

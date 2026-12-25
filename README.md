@@ -1,5 +1,6 @@
 # Claude Code (Unofficial)
 
+[![CI](https://github.com/milad-hub/claude-code-for-visual-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/milad-hub/claude-code-for-visual-studio/actions/workflows/ci.yml)
 > **This is not the official Claude Code extension.** It is an independent project, not made, endorsed or supported by Anthropic. “Claude” and “Claude Code”, their logos and the Claude Code character belong to Anthropic; this extension shows them because the chat you use here is Claude Code itself.
 
 The Claude Code chat panel, inside Visual Studio. It uses the `claude` command line tool you already have installed and signed in to.
@@ -89,7 +90,7 @@ Run `MSBuild.exe` from a Developer PowerShell. The package is `src\ClaudeCode.Vi
 
 `npm run demo` writes a browser version with sample data to `web/tmp/demo`.
 
-`npm run test:page` builds that version and runs every page check in headless Edge, four at a time. After that, `node test/page/run.mjs 12 20` in `web` runs only those two. Pictures go to `web/tmp/page/shots`.
+`npm run test:page` builds that version and runs every page check in headless Edge, up to four at a time. After that, `node test/page/run.mjs 12 20` in `web` runs only those two. Pictures go to `web/tmp/page/shots`.
 
 ### Test inside Visual Studio
 

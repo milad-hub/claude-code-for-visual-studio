@@ -50,7 +50,7 @@ const work = async () => {
     if (!result.passed) failed.push(result);
   }
 };
-await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, work));
+await Promise.all(Array.from({ length: Math.min(4, Math.ceil(availableParallelism() / 2)) }, work));
 server.close();
 for (const { file, output } of failed) console.log(`\n${file}\n${output}`);
 console.log(`${files.length - failed.length} of ${files.length} page checks passed`);
