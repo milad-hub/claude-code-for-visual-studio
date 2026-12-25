@@ -74,7 +74,7 @@ namespace ClaudeCode.Core
             value.Length > 0 && value.Length <= 100 && value[0] != '-'
             && value.All(c => (c < 128 && char.IsLetterOrDigit(c)) || "-._:/[]@".IndexOf(c) >= 0);
 
-        public static string User(string text, IReadOnlyCollection<ImageAttachment>? images = null, string? id = null, bool now = false)
+        public static string User(string text, IReadOnlyCollection<ImageAttachment>? images = null, string? id = null, bool now = false, string? context = null)
         {
             var content = new JsonArray();
             foreach (var image in images ?? Array.Empty<ImageAttachment>())
@@ -83,6 +83,7 @@ namespace ClaudeCode.Core
                     ["type"] = image.MediaType == "application/pdf" ? "document" : "image",
                     ["source"] = new JsonObject { ["type"] = "base64", ["media_type"] = image.MediaType, ["data"] = image.Base64 },
                 });
+            if (context != null) content.Add(new JsonObject { ["type"] = "text", ["text"] = context });
             if (text.Length > 0) content.Add(new JsonObject { ["type"] = "text", ["text"] = text });
             var message = new JsonObject
             {

@@ -33,7 +33,7 @@ export type Command =
   | ({ kind: 'start' } & StartOptions)
   | { kind: 'history' | 'title' | 'changes' | 'previewEdit' | 'closePreview' | 'cancelQueued' | 'taskOutput' | 'liveOutput' | 'stopTask' | 'moveToBackground'; id: string }
   | { kind: 'openChange'; id: string; path: string }
-  | { kind: 'send'; id: string; text: string; images: Embedded[]; paths?: string[]; now?: boolean }
+  | { kind: 'send'; id: string; text: string; images: Embedded[]; paths?: string[]; share?: boolean; now?: boolean }
   | { kind: 'answer'; id: string; allow: boolean; choice?: string; always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
   | { kind: 'setModel' | 'setEffort' | 'setMode'; value: string }
   | { kind: 'usage'; full?: boolean }
@@ -70,6 +70,7 @@ export type HostMessage =
   | { kind: 'pluginOptions'; name: string; options: CliEvent }
   | ({ kind: 'saved' } & Saved)
   | { kind: 'attached'; files: Attachment[] }
+  | { kind: 'active'; file: Attachment | null }
   | { kind: 'notSent'; id: string; text: string }
   | { kind: 'errors'; action: 'add' | 'fix'; items: PickedError[]; more: number }
   | { kind: 'code'; action: 'add' | 'explain' | 'fix'; files: Attachment[] }

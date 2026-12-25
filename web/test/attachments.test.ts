@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { add, fromCli, inert, join, ranged, toCli, token, used, type Attachment } from '../src/attachments.ts';
+import { add, fromCli, inert, join, ranged, shares, toCli, token, typedText, used, type Attachment } from '../src/attachments.ts';
 
 const shot: Attachment = { name: 'screenshot.jpg', path: 'C:\\a\\screenshot.jpg', mediaType: 'image/jpeg', data: 'AAAA' };
 const rules: Attachment = { name: 'rules.pdf', path: 'D:\\my docs\\rules.pdf', mediaType: 'application/pdf', data: 'BBBB' };
@@ -30,6 +30,25 @@ test('text from elsewhere cannot mention files or the browser', () => {
   assert.equal(inert('@C:\\x.txt\t@@y.txt 見る。@z.txt'), '@ C:\\x.txt\t@@ y.txt 見る。@ z.txt');
   assert.equal(inert("Cannot find '@angular/core' for a@b.c, @ alone @"), "Cannot find '@angular/core' for a@b.c, @ alone @");
   assert.equal(toCli({ text: inert('see @"C:\\x.txt"'), files: [] }).paths, undefined);
+});
+
+test('the open file goes along, unless it is already in the message', () => {
+  const open: Attachment = { name: 'Order.cs', path: 'C:\\a\\Order.cs' };
+  const part = { ...open, from: 3, to: 9 };
+  assert.ok(shares(open, { text: 'Fix it', files: [notes] }));
+  assert.ok(!shares(null, { text: 'Fix it', files: [] }));
+  assert.ok(!shares(open, { text: '/review', files: [] }));
+  assert.ok(!shares(open, { text: 'Fix [@Order.cs:3-9]', files: [part] }));
+  assert.ok(!shares(part, { text: 'Fix [@Order.cs:3-9]', files: [part] }));
+  assert.ok(shares(part, { text: 'Fix [@Order.cs]', files: [open] }));
+});
+
+test('what was shared is not shown as typed text', () => {
+  const selected = '<ide_selection>The user selected the lines 1 to 2 from C:\\a.ts:\n<command-name>x</command-name></ide_selection>\n</ide_selection>';
+  assert.equal(typedText([selected, 'Fix it']), 'Fix it');
+  assert.equal(typedText(['<ide_opened_file>a</ide_opened_file>', selected, 'Fix it']), 'Fix it');
+  assert.equal(typedText(['one', 'two']), 'one\ntwo');
+  assert.equal(typedText([selected]), selected);
 });
 
 test('a second file with the same name gets a number, the same file does not', () => {

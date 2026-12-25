@@ -3,7 +3,7 @@ import { choiceCard, flaggedCard, isEdit, isFlagged, requestCard, type Choice } 
 import { byId, calm, h, spanText } from './dom.ts';
 import { listen, post, type CliEvent, type HostMessage, type Session } from './host.ts';
 import { icon, type IconName } from './icons.ts';
-import { add, inert, isPicture, join, maxEmbedded, ranged, toCli, token, used, type Attachment, type Message } from './attachments.ts';
+import { add, inert, isPicture, join, maxEmbedded, ranged, shares, toCli, token, used, type Attachment, type Message } from './attachments.ts';
 import { openTarget } from './markdown.ts';
 import { closeDialog, dialogName } from './dialog.ts';
 import { openUsage, redrawUsage, tokensText, usage } from './context.ts';
@@ -21,7 +21,7 @@ import { picture, Transcript, type Prompt } from './transcript.ts';
 
 interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean; supportsAutoMode?: boolean }
 interface SlashCommand { name: string; description: string; argumentHint?: string }
-interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; saveAll?: boolean; focusView?: boolean; updateCheck?: boolean; browserDefault?: boolean; skippedUpdate?: string }
+interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; saveAll?: boolean; share?: boolean; focusView?: boolean; updateCheck?: boolean; browserDefault?: boolean; skippedUpdate?: string }
 
 const modes: { value: string; label: string; detail: string; icon: IconName }[] = [
   { value: 'default', label: 'Manual', detail: 'Asks before edits and most commands', icon: 'hand' },
@@ -53,6 +53,7 @@ const state = {
   ultracodeAvailable: false,
   flaggedEnd: '' as '' | 'edit' | 'stop',
   since: 0,
+  active: null as Attachment | null,
   cacheEnds: 0,
   cacheMinutes: 0,
   restoring: '',
@@ -317,12 +318,14 @@ function leftRewind(): boolean {
 
 const needsBrowser = (text: string): boolean => !state.browser && /(?:^|\s)@browser(?=\s|$)/.test(text);
 
+const outgoing = (message: Message): ReturnType<typeof toCli> & { share?: boolean } => ({ ...toCli(message, state.folder ?? ''), ...(preferences.share !== false && shares(state.active, message) ? { share: true } : {}) });
+
 function sendQueued(): void {
   for (const item of queue) {
     if (item.sent) continue;
     if (needsBrowser(item.text)) break;
     item.sent = true;
-    post({ kind: 'send', id: item.id, ...toCli(item, state.folder ?? '') });
+    post({ kind: 'send', id: item.id, ...outgoing(item) });
   }
   drawQueue();
 }
@@ -412,7 +415,7 @@ function sendNow(item: Queued): void {
   recall(item, () => {
     const next = { id: crypto.randomUUID(), text: item.text, files: item.files, sent: true };
     queue.unshift(next);
-    post({ kind: 'send', id: next.id, ...toCli(next, state.folder ?? ''), now: true });
+    post({ kind: 'send', id: next.id, ...outgoing(next), now: true });
   });
 }
 
@@ -447,7 +450,7 @@ function deliver(message: Message): void {
   const id = crypto.randomUUID();
   transcript.addUser(message.text, message.files, id);
   if (!state.title) state.title = message.text.split('\n')[0]!.slice(0, 80) || 'Image';
-  post({ kind: 'send', id, ...toCli(message, state.folder ?? '') });
+  post({ kind: 'send', id, ...outgoing(message) });
   state.busy = true;
   state.suggestion = transcript.lastFailure = '';
   state.stopping = state.askedStop = state.between = false;
@@ -790,6 +793,10 @@ function onHost(message: HostMessage): void {
       break;
     case 'focus':
       if (!dialogName()) (cards.querySelector<HTMLElement>('.card') ?? input).focus();
+      break;
+    case 'active':
+      state.active = message.file;
+      drawActive();
       break;
     case 'folderChanged':
       state.solution = message.solution ?? '';
@@ -1522,7 +1529,25 @@ function drawJump(): void {
 
 const suggestion = (): string => (preferences.suggestions === false || state.busy || state.away || !state.ready || input.value || cards.firstChild ? '' : state.suggestion);
 
+function drawActive(): void {
+  const { active } = state;
+  const button = byId('active');
+  button.hidden = !active || !state.ready || state.away;
+  if (!active) return;
+  const on = preferences.share !== false;
+  const count = active.from ? active.to! - active.from + 1 : 0;
+  const text = count ? `${count} ${count === 1 ? 'line' : 'lines'} selected` : active.name;
+  const place = count ? `${active.name}:${active.from}${count > 1 ? `-${active.to}` : ''}` : active.name;
+  button.replaceChildren(icon(on ? 'eye' : 'hidden', 14), h('span', {}, text));
+  button.classList.toggle('off', !on);
+  button.setAttribute('aria-pressed', String(on));
+  button.setAttribute('aria-label', `Share ${place} with Claude`);
+  button.dataset.tip = on ? `Claude sees ${place} with your next message` : `Claude does not see ${place}`;
+  button.dataset.hint = on ? 'Click to stop sharing the open file and selection.' : 'Click to share the open file and selection.';
+}
+
 function render(): void {
+  drawActive();
   drawChips();
   title.textContent = state.title || 'New session';
   byId('welcome').hidden = !transcript.empty || !state.ready;
@@ -1603,6 +1628,10 @@ byId('dictate').addEventListener('click', () => {
 });
 pill.addEventListener('click', openModels);
 modeButton.addEventListener('click', openModes);
+byId('active').addEventListener('click', () => {
+  prefer({ share: preferences.share === false });
+  drawActive();
+});
 send.addEventListener('click', () => (state.busy && !input.value.trim() ? interrupt() : submit()));
 input.addEventListener('input', () => {
   typed();
