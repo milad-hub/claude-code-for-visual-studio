@@ -11,14 +11,14 @@ await reload();
 ok('lands with a parachute', await until(`${place}.dataset.act==='arrive'`), await act());
 ok('then says hi', await until(`${place}.dataset.act==='greet'`), await act());
 
-const names = ['coffee', 'nap', 'bug', 'juggle', 'dance', 'jetpack', 'hat', 'skate', 'rain', 'weights', 'garden', 'plane'];
+const names = ['coffee', 'nap', 'bug', 'juggle', 'dance', 'jetpack', 'hat', 'skate', 'rain', 'weights', 'garden', 'plane', 'duck', 'gum', 'fishing', 'paint', 'snow', 'guitar', 'ghost', 'butterfly', 'balloon', 'rocket', 'newyear', 'lunar', 'valentine', 'nowruz', 'eid', 'easter', 'april', 'programmer', 'halloween', 'christmas'];
 const wrong = [];
 for (const name of names) {
   await play(name);
   const seen = await js(`(()=>{const e=${place};const a=e.getAnimations({subtree:true}).filter((a)=>a.id==='act');for(const x of a){x.pause();x.currentTime=x.effect.getTiming().duration*.4}return {act:e.dataset.act,moves:a.length,props:[...e.querySelectorAll('.mascot-prop')].filter((g)=>getComputedStyle(g).opacity>0).length,left:e.querySelector('.mascot-body').getBoundingClientRect().left,edge:document.getElementById('composer').getBoundingClientRect().left}})()`);
   if (seen.act !== name || seen.moves < 5 || !seen.props || seen.left < seen.edge) wrong.push(`${name} ${JSON.stringify(seen)}`);
 }
-ok('twelve acts move, show their things and stay over the box', !wrong.length, wrong.join('\n'));
+ok('all acts move, show their things and stay over the box', !wrong.length, wrong.join('\n'));
 await play('garden'); await play('coffee');
 ok('a new act clears the old one', (await js(`${place}.querySelectorAll('.mascot-prop').length`)) === 2);
 await js(`${place}.querySelector('.mascot').dispatchEvent(new MouseEvent('click'))`);
@@ -33,6 +33,15 @@ ok('does not cover the last line', await js(`(()=>{const m=${place}.querySelecto
 await p.shot('s51-chat');
 await p.click('#input'); await p.type('a');
 ok('leaves when you type', await until(`${place}.hidden`, 5));
+
+const dated = async (day) => {
+  const { result } = await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `{const Real=Date;window.Date=class extends Real{constructor(...a){a.length?super(...a):super('${day}T12:00:00')}};}` });
+  await reload(); await until(`${place}.dataset.act==='greet'`); await until(`!['','greet'].includes(${place}.dataset.act??'')`, 90);
+  const seen = await act(); await p.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: result.identifier });
+  return seen;
+};
+const pumpkin = await dated('2026-10-31'); ok('a special day has its own act', pumpkin === 'halloween', pumpkin);
+const usual = await dated('2026-06-10'); ok('other days have the usual acts', usual !== '' && names.indexOf(usual) < 22, usual);
 
 await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 await reload(); await until(`!${place}.hidden`); await sleep(600);

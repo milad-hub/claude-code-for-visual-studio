@@ -1,14 +1,15 @@
-import { acts, entrances } from '../src/acts.ts';
-import { names, perch } from '../src/mascot.ts';
+import { acts } from '../src/acts.ts';
+import { names, perch, timeOf } from '../src/mascot.ts';
+import { occasions } from '../src/occasions.ts';
 
-const titles: Record<string, string> = { arrive: 'Parachute landing', peek: 'Peek over the box', greet: 'Hi', stroll: 'Stroll', work: 'Laptop', coffee: 'Coffee break', nap: 'Nap', bug: 'Bug hunt', juggle: 'Juggling', dance: 'Dance', jetpack: 'Jetpack', hat: 'Magic hat', skate: 'Skateboard', rain: 'Rain', weights: 'Weights', garden: 'Garden', plane: 'Paper plane' };
-const drawn: Record<string, number> = { greet: 2400, stroll: 11_000, work: 10_000 };
-const timeOf = (name: string): number => (acts[name] ?? entrances[name as keyof typeof entrances])?.time ?? drawn[name]!;
+const titles: Record<string, string> = { arrive: 'Parachute landing', peek: 'Peek over the box', greet: 'Hi', stroll: 'Stroll', work: 'Laptop', coffee: 'Coffee break', nap: 'Nap', bug: 'Bug hunt', juggle: 'Juggling', dance: 'Dance', jetpack: 'Jetpack', hat: 'Magic hat', skate: 'Skateboard', rain: 'Rain', weights: 'Weights', garden: 'Garden', plane: 'Paper plane', duck: 'Rubber duck debugging', gum: 'Bubble gum', fishing: 'Fishing', paint: 'Painting', snow: 'Snowman', guitar: 'Guitar', ghost: 'Friendly ghost', butterfly: 'Butterfly', balloon: 'Balloon ride', rocket: 'Rocket launch', newyear: 'New Year', lunar: 'Lunar New Year', valentine: 'Valentine’s Day', nowruz: 'Nowruz', eid: 'Eid', easter: 'Easter', april: 'April Fools’ Day', programmer: 'Programmers’ Day', halloween: 'Halloween', christmas: 'Christmas' };
 const entering: Record<string, string> = { arrive: 'When the panel opens', greet: 'After it arrives on the welcome screen', peek: 'In later new sessions, and first in a quiet chat' };
+const dates: Record<string, string> = { newyear: 'December 31 and January 1', lunar: 'First two days of the Chinese calendar', valentine: 'February 14', nowruz: 'First two days of the Persian calendar', eid: 'First two days of Shawwal', easter: 'Easter Sunday and Monday', april: 'April 1', programmer: 'Day 256 of the year', halloween: 'October 30 and 31', christmas: 'December 24 to 26' };
 const sections: [title: string, detail: string, names: string[]][] = [
   ['Entrances', 'How it arrives and says hello.', ['arrive', 'peek', 'greet']],
-  ['Welcome screen and quiet chats', 'Plays in a new session, and in a chat after a quiet minute.', names.filter((name) => !entering[name] && !acts[name]?.high)],
+  ['Welcome screen and quiet chats', 'Plays in a new session, and in a chat after a quiet minute.', names.filter((name) => !entering[name] && !occasions[name] && !acts[name]?.high)],
   ['Welcome screen only', 'Needs more height, so it stays out of chats.', names.filter((name) => acts[name]?.high)],
+  ['Special days', 'Plays on the welcome screen on these days, right after the greeting and then every third time.', Object.keys(occasions)],
 ];
 const wanted = new URLSearchParams(location.search);
 const strip = wanted.get('strip');
@@ -23,7 +24,8 @@ function show(name: string, index: number): void {
   box.className = 'box';
   const at = (timeOf(name) * index) / count;
   label.textContent = strip ? `${Math.round(at)}` : titles[name]!;
-  if (!strip && entering[name]) label.append(Object.assign(document.createElement('small'), { textContent: entering[name] }));
+  const when = entering[name] ?? dates[name];
+  if (!strip && when) label.append(Object.assign(document.createElement('small'), { textContent: when }));
   cell.append(place, box, label);
   document.body.append(cell);
   perch(place);

@@ -5,7 +5,7 @@ await check('mascot check', { 'Note.txt': 'Hello\n' }, async ({ chat, ok }) => {
   const place = `document.getElementById('perch')`;
   ok('Windows shows animations', !(await run(`matchMedia('(prefers-reduced-motion: reduce)').matches`)));
   await chat.until(`!${place}.hidden`, 20);
-  for (const name of ['arrive', 'jetpack', 'garden']) {
+  for (const name of ['arrive', 'jetpack', 'christmas', 'halloween', 'garden']) {
     await run(`${place}.dispatchEvent(new CustomEvent('act',{detail:'${name}'}))`);
     const seen = JSON.parse(await run(`JSON.stringify([${place}.dataset.act,${place}.getAnimations({subtree:true}).filter((a)=>a.id==='act').length])`));
     ok(`${name} plays`, seen[0] === name && seen[1] > 4, seen.join());

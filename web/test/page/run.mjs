@@ -25,7 +25,7 @@ const site = `http://127.0.0.1:${server.address().port}`;
 const wanted = process.argv.slice(2);
 const files = (await readdir(folder)).filter((file) => /^check.*\.mjs$/.test(file) && (!wanted.length || wanted.some((name) => file === `check${name}.mjs`)));
 if (!files.length) throw new Error('No matching checks.');
-files.sort((a, b) => parseInt(a.slice(5)) - parseInt(b.slice(5)));
+files.sort((a, b) => parseInt(b.slice(5)) - parseInt(a.slice(5)));
 
 function check(file, port) {
   return new Promise((resolve) => {

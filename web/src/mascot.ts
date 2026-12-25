@@ -1,5 +1,7 @@
-import { acts, entrances, inks, type Act, type Key, type Pose, type Prop, type Track } from './acts.ts';
+import { acts, entrances } from './acts.ts';
 import { calm } from './dom.ts';
+import { inks, type Act, type Key, type Pose, type Prop, type Track } from './motion.ts';
+import { occasion, occasions } from './occasions.ts';
 
 const space = 'http://www.w3.org/2000/svg';
 type Box = [x: number, y: number, width: number, height: number];
@@ -17,7 +19,9 @@ const parts: Record<string, string> = { all: '.mascot-all', hop: '.mascot-hop', 
 const rest: Required<Pose> = { x: 0, y: 0, r: 0, sx: 1, sy: 1, o: 1 };
 
 export type Stage = 'welcome' | 'chat' | null;
-export const names = [...Object.keys(drawn), ...Object.keys(entrances), ...Object.keys(acts)];
+const scripted: Record<string, Act> = { ...entrances, ...acts, ...occasions };
+export const names = [...Object.keys(drawn), ...Object.keys(scripted)];
+export const timeOf = (name: string): number => scripted[name]?.time ?? drawn[name]!;
 
 function box([x, y, width, height]: Box, part: string): SVGRectElement {
   const rect = document.createElementNS(space, 'rect');
@@ -96,6 +100,7 @@ export function perch(place: HTMLElement): (stage: Stage) => void {
   let turn = 0;
   let landed = false;
   let deck: string[] = [];
+  let played = 0;
   let clear = (): void => {};
   const stop = (): void => {
     turn++;
@@ -119,10 +124,10 @@ export function perch(place: HTMLElement): (stage: Stage) => void {
     };
   };
   const play = (name: string): Promise<void> => new Promise((done) => {
-    const act = acts[name] ?? entrances[name as keyof typeof entrances];
+    const act = scripted[name];
     const finish = act ? perform(act) : () => {};
     place.dataset.act = name;
-    const timer = setTimeout(() => clear(), act?.time ?? drawn[name]);
+    const timer = setTimeout(() => clear(), timeOf(name));
     clear = () => {
       clear = () => {};
       clearTimeout(timer);
@@ -132,6 +137,8 @@ export function perch(place: HTMLElement): (stage: Stage) => void {
     };
   });
   const next = (): string => {
+    const today = stage === 'welcome' && played++ % 3 === 0 && occasion(new Date());
+    if (today) return today;
     deck = deck.filter((name) => stage === 'welcome' || !acts[name]?.high);
     if (!deck.length) deck = shuffled([...Object.keys(acts), 'stroll', 'work'].filter((name) => stage === 'welcome' || !acts[name]?.high));
     return deck.pop()!;
@@ -163,6 +170,7 @@ export function perch(place: HTMLElement): (stage: Stage) => void {
     stage = now;
     place.hidden = !now;
     if (!now) return stop();
+    played = 0;
     void live(...(now === 'chat' ? ['peek'] : [landed ? 'peek' : 'arrive', 'greet']));
     landed = true;
   };
