@@ -1,4 +1,4 @@
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } .word { color: inherit; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 @media (max-width: 560px) {
   .column { padding: 0 10px; }
   #content { padding-inline: calc(10px - min(10px, var(--gutter, 0px))); }
