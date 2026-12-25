@@ -20,8 +20,10 @@ async function attach(target) {
     waiting.delete(data.id);
   };
   const send = (method, params = {}) => new Promise((resolve) => { waiting.set(++id, resolve); socket.send(JSON.stringify({ id, method, params })); });
-  const run = async (expression) => {
+  const run = async (expression, until = Date.now() + 3000) => {
     const { result } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    const failure = result.exceptionDetails?.exception?.description ?? '';
+    if (/Cannot read properties of (?:undefined|null)/.test(failure) && Date.now() < until) return sleep(50).then(() => run(expression, until));
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
     return result.result.value;
   };
