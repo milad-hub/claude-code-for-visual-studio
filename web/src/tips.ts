@@ -30,7 +30,7 @@ export function startTips(): void {
       return;
     }
     tip.style.left = `${Math.max(8, Math.min(left, innerWidth - 8 - width))}px`;
-    tip.style.top = `${above < 8 || owner.closest('header') ? below : above}px`;
+    tip.style.top = `${above < 8 || owner.closest('header, #perch') ? below : above}px`;
   };
   const enter = (target: EventTarget | null, focused: boolean): void => {
     const next = (target as Element | null)?.closest?.<HTMLElement>('[data-tip]') ?? null;

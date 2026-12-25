@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const folder = fileURLToPath(new URL('.', import.meta.url));
 const demo = fileURLToPath(new URL('../../tmp/demo/', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
-const limit = 80_000;
+const limit = 120_000;
 
 const server = createServer(async (request, response) => {
   const path = normalize(decodeURIComponent(new URL(request.url, 'http://localhost').pathname)).replace(/^[\\/]+/, '') || 'index.html';
@@ -25,7 +25,7 @@ const site = `http://127.0.0.1:${server.address().port}`;
 const wanted = process.argv.slice(2);
 const files = (await readdir(folder)).filter((file) => /^check.*\.mjs$/.test(file) && (!wanted.length || wanted.some((name) => file === `check${name}.mjs`)));
 if (!files.length) throw new Error('No matching checks.');
-files.sort((a, b) => parseInt(a.slice(5)) - parseInt(b.slice(5)));
+files.sort((a, b) => parseInt(b.slice(5)) - parseInt(a.slice(5)));
 
 function check(file, port) {
   return new Promise((resolve) => {

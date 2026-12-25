@@ -39,7 +39,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 - See each edit as a Visual Studio diff before you answer. The line count in the header opens the changes of the whole session, without changes by shell commands and subagents
 - Fork a session from any message. The original session stays as it was
 - Open a recent session from the empty screen, or right-click it for the same menu as in the session list. A folder without sessions shows a tip there, and a card names models that are new in your `claude`
-- The Claude Code character waves and says “Hi” in a pixel bubble in a new session, then walks along the message box or works on a laptop for a while (it stands still when Windows animations are off)
+- The Claude Code character lands with a parachute when the panel first opens, waves and says “Hi” in a pixel bubble, once. Then it keeps itself busy with 36 short acts, such as a coffee break, rubber duck debugging, a bug hunt, a server on fire, a puppy or a rocket launch; it rests for 20 seconds before each one, and the acts that need more height, such as the rocket, play once. Click it to see another one. 24 special days have an act of their own on the welcome screen, by the date of the computer: New Year, Lunar New Year, Valentine’s Day, Leap Day, Pi Day, St. Patrick’s Day, Chaharshanbe Suri, Nowruz, Sizdah Bedar, Eid, Easter, April Fools’ Day, Earth Day, Moon Day, Programmers’ Day, Talk Like a Pirate Day, Mid-Autumn Festival, Diwali, Halloween, Thanksgiving, Hanukkah, Yalda Night, Christmas and every Friday the 13th. Such an act comes right after the entrance, and again when you show the panel or start a new session. Hover the character on such a day to see its name. In a chat it peeks over the message box after 30 quiet seconds and leaves when you type, scroll or click. It stands still when Windows animations are off
 - Manage sessions in the session list:
   - Right-click a session (or select it and press Shift+F10; F2 renames) to open, resume in a terminal, pin, lock, hide, rename, copy its ID or resume command, show its file, export, archive or delete it
   - Icons beside the search: archived sessions, hidden sessions, import, refresh, delete unlocked sessions older than a chosen age, delete all unlocked sessions
@@ -112,7 +112,7 @@ MSBuild.exe src\ClaudeCode.VisualStudio\ClaudeCode.VisualStudio.csproj -restore 
 
 Run `MSBuild.exe` from a Developer PowerShell. The package is `src\ClaudeCode.VisualStudio\bin\Release\ClaudeCode.VisualStudio.vsix`.
 
-`npm run demo` writes a browser version with sample data to `web/tmp/demo`.
+`npm run demo` writes a browser version with sample data to `web/tmp/demo`. `gallery.html` in that folder shows every act of the character side by side.
 
 `npm run test:page` builds that version and runs every page check in headless Edge, up to four at a time. After that, `node test/page/run.mjs 12 20` in `web` runs only those two. Pictures go to `web/tmp/page/shots`. `SLOW=8` in the environment slows the browser down eight times, to find checks that depend on a fast computer.
 
