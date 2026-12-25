@@ -81,6 +81,10 @@ export class Transcript {
     return [...this.tools.values()].some(changedFile);
   }
 
+  get hasOlder(): boolean {
+    return this.older.length > 0;
+  }
+
   get empty(): boolean {
     return !this.el.firstChild;
   }

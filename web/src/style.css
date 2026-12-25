@@ -101,6 +101,15 @@ header .ghost { width: 28px; height: 28px; }
 #changes:hover { background: var(--pressed); }
 #panel-place { position: absolute; top: 34px; right: 16px; z-index: 5; }
 
+#find { position: absolute; top: 40px; right: 16px; z-index: 4; width: 340px; max-width: calc(100vw - 32px); padding: 5px 6px; border: 1px solid var(--edge); border-radius: 10px; background: var(--raised); box-shadow: 0 6px 20px rgb(0 0 0 / .3); animation: drop .16s var(--ease); }
+#find[hidden] { display: none; }
+.find-row { display: flex; align-items: center; gap: 2px; }
+.find-row input { flex: 1; min-width: 0; padding: 3px 6px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; }
+.find-count { padding: 0 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.find-hint { display: flex; gap: 8px; padding: 4px 6px 2px; color: var(--muted); font-size: 12px; }
+.find-hint button { color: var(--link, var(--text)); text-decoration: underline; }
+::highlight(found) { background: color-mix(in srgb, var(--yellow, #e2b93d) 40%, transparent); }
+::highlight(found-now) { background: #f0a020; color: #1a1a1a; }
 main { flex: 1; min-height: 0; overflow-y: auto; scrollbar-color: var(--thumb) transparent; scrollbar-width: thin; scrollbar-gutter: stable both-edges; }
 #content { padding: 0 calc(16px - var(--gutter, 0px)) 46px; max-width: calc(1312px - 2 * var(--gutter, 0px)); }
 .bubble-row { position: sticky; top: 0; z-index: 2; display: flex; justify-content: flex-end; padding-top: 10px; background: var(--background); }
