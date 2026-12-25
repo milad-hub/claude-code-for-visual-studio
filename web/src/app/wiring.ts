@@ -1,0 +1,72 @@
+import { post } from '../host.ts';
+import { openUsage, tokensText, usage } from '../panels/context.ts';
+import { openPanel } from '../panels/panels.ts';
+import { info } from '../panels/shared.ts';
+import { backgroundTasks, map, openMap } from '../panels/tasks.ts';
+import { byId } from '../ui/dom.ts';
+import { icon } from '../ui/icons.ts';
+import { contextItems, openCommands } from './commands.ts';
+import { openModels, openModes } from './models.ts';
+import { showNotice } from './notice.ts';
+import { drawActive } from './render.ts';
+import { leftRewind } from './rewind.ts';
+import { deliver } from './send.ts';
+import { leave, newSession, openBookmarks, start } from './session.ts';
+import { modelName, prefer, preferences, state } from './state.ts';
+import { changes, input, menu, modeButton, panel, pill, sessions, transcript } from './view.ts';
+
+export function startButtons(): void {
+  byId('new').append(icon('plus'));
+  byId('history').append(icon('history'));
+  byId('bookmarks').append(icon('bookmark'));
+  byId('attach').append(icon('plus'));
+  byId('commands').append(icon('slash'));
+  byId('dictate').append(icon('mic'));
+
+  byId('new').addEventListener('click', () => leave(newSession));
+  byId('history').addEventListener('click', () => sessions.toggle());
+  changes.addEventListener('click', () => (panel.kind ? panel.close() : post({ kind: 'changes', id: state.sessionId })));
+  byId('bookmarks').addEventListener('click', () => (panel.kind ? panel.close() : openBookmarks()));
+  byId('attach').addEventListener('click', () => (menu.kind === 'attach' ? menu.close() : menu.open({ kind: 'attach', label: 'Add context', groups: [{ items: contextItems() }] }, byId('attach'))));
+  byId('commands').addEventListener('click', openCommands);
+  byId('tasks').addEventListener('click', openMap);
+  byId('context').addEventListener('click', openUsage);
+  byId('dictate').addEventListener('click', () => {
+    input.focus();
+    post({ kind: 'dictate' });
+  });
+  pill.addEventListener('click', openModels);
+  modeButton.addEventListener('click', openModes);
+  byId('active').addEventListener('click', () => {
+    prefer({ share: preferences.share === false });
+    drawActive();
+  });
+}
+
+export function connectPanels(): void {
+  info.alive = () => state.alive;
+  info.draft = (text) => {
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    input.focus();
+  };
+  info.browser = () => state.browser;
+  info.browserDefault = (on) => {
+    if (on !== undefined) prefer({ browserDefault: on });
+    return !!preferences.browserDefault;
+  };
+  info.stylesFolder = () => state.stylesDir;
+  info.styled = (name) => {
+    if (state.busy || backgroundTasks().length) return showNotice(`${name} is saved. New sessions in this project use it.`);
+    if (state.ready && !state.away) start(transcript.empty ? undefined : state.sessionId || undefined);
+    showNotice(`Now using the ${name} style.`);
+  };
+  map.main = () => ({ title: state.title || 'New session', detail: `${modelName()}${state.context?.totalTokens ? ` · ${tokensText(state.context.totalTokens)} tokens in context` : ''}`, busy: state.busy });
+  map.changed = (task) => transcript.taskChanged(task);
+  map.live = (tool, text) => transcript.liveOutput(tool, text);
+  map.command = (tool) => String(transcript.inputOf(tool)?.command ?? '');
+  usage.model = modelName;
+  usage.blocked = () => (state.away ? 'Continue the session here first' : state.busy ? 'Stop the reply first' : transcript.empty ? 'No messages yet' : undefined);
+  usage.compact = () => void (leftRewind() && deliver({ text: '/compact', files: [] }));
+  usage.memory = () => openPanel('memory');
+}

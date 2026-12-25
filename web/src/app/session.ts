@@ -1,0 +1,164 @@
+import { bookmarks } from '../chat/bookmarks.ts';
+import { drawTip } from '../chat/welcome.ts';
+import { type CliEvent, post, type Session } from '../host.ts';
+import { clearTasks, endForeground } from '../panels/tasks.ts';
+import { byId, h } from '../ui/dom.ts';
+import { type Item } from '../ui/menu.ts';
+import { drawChanges } from './changes.ts';
+import { callUser, trackCache } from './events.ts';
+import { drawContinue } from './folder.ts';
+import { drawAway } from './handover.ts';
+import { drawTasks } from './meters.ts';
+import { showNotice } from './notice.ts';
+import { drawQueue, giveBack } from './queue.ts';
+import { render } from './render.ts';
+import { drawCards } from './requests.ts';
+import { scrollDown } from './scroll.ts';
+import { takeAsked } from './send.ts';
+import { modes, preferences, queue, requests, state } from './state.ts';
+import { aside, changes, input, notice, panel, sessions, transcript } from './view.ts';
+
+export function start(resume?: string, reopened = false): void {
+  state.alive = true;
+  state.run = -1;
+  post({ kind: 'start', ...preferences, ...(state.browser ? { browser: true } : {}), ...(resume ? { resume, ...(reopened ? { reopened } : modes.some((m) => m.value === state.mode) ? { mode: state.mode } : {}) } : {}), ...(resume && state.fork ? { fork: true } : {}), ...(resume && state.rewindTo ? { rewindTo: state.rewindTo } : {}) });
+}
+
+export function newSession(): void {
+  resetConversation();
+  state.title = '';
+  if (state.stale) state.ready = false;
+  if (state.ready) start();
+  else post({ kind: 'ready' });
+  state.stale = false;
+  if (state.ready) post({ kind: 'listSessions' });
+  render();
+  input.focus();
+  takeAsked();
+}
+
+export function resetConversation(): void {
+  aside.close(false);
+  transcript.clear();
+  state.rewinding = null;
+  state.rewindTo = '';
+  state.partial = false;
+  state.flaggedEnd = '';
+  state.planModel = '';
+  state.fork = false;
+  state.away = false;
+  drawAway();
+  state.browser = !!preferences.browserDefault;
+  state.context = null;
+  requests.clear();
+  queue.length = 0;
+  state.between = state.askedStop = false;
+  state.suggestion = '';
+  clearTasks();
+  drawTasks();
+  byId('context').hidden = true;
+  state.sessionId = state.restoring = '';
+  state.busy = false;
+  state.cacheEnds = 0;
+  changes.hidden = true;
+  drawCards();
+  drawQueue();
+}
+
+export function openSession(session: Pick<Session, 'id' | 'title'>, reveal = ''): void {
+  resetConversation();
+  state.title = session.title;
+  state.sessionId = state.restoring = session.id;
+  state.reveal = reveal;
+  post({ kind: 'history', id: session.id });
+  start(session.id, true);
+  render();
+}
+
+export function restore(id: string): void {
+  openSession({ id, title: '' });
+  post({ kind: 'title', id });
+  post({ kind: 'listSessions' });
+}
+
+export function settle(): void {
+  state.busy = false;
+  endForeground();
+  drawTasks();
+  transcript.finish();
+  requests.clear();
+  drawCards();
+}
+
+export function onExit(code: number, error: string): void {
+  state.rewinding = null;
+  const wasBusy = state.busy;
+  aside.stop('The chat ended before the answer came.');
+  clearTasks();
+  drawTasks();
+  transcript.idle();
+  state.alive = false;
+  state.flaggedEnd = '';
+  state.stopping = state.askedStop = state.between = false;
+  giveBack(() => true);
+  settle();
+  if (wasBusy) callUser();
+  if (wasBusy || error) transcript.note(error || `The claude process ended (code ${code}). Your next message continues this session.`, true);
+  render();
+}
+
+export function onHistory(records: CliEvent[], partial: boolean): void {
+  state.restoring = '';
+  transcript.load(records);
+  drawChanges();
+  state.partial = partial;
+  if (partial) showNotice('This is a long session. Only the latest part is shown.');
+  const last = records.findLast((r) => r.type === 'assistant');
+  if (last?.timestamp) trackCache(last.message?.usage, Date.parse(last.timestamp));
+  render();
+  if (!state.reveal || !transcript.reveal(state.reveal)) scrollDown();
+  state.reveal = '';
+  takeAsked();
+}
+
+export function onSessions(items: Session[], archived = false): void {
+  sessions.receive(items, archived);
+  const current = sessions.find(state.sessionId);
+  if (current) state.title = current.title;
+  drawRecent();
+  render();
+}
+
+export function drawRecent(): void {
+  sessions.drawRecent(byId('recent'));
+  drawTip(!sessions.recent.length);
+  drawContinue();
+}
+
+export function askTitle(): void {
+  if (!state.sessionId || transcript.rewindable.length !== 1 || Date.now() - state.titleAsked < 3000) return;
+  state.titleAsked = Date.now();
+  post({ kind: 'title', id: state.sessionId });
+}
+
+export function exportSession(): void {
+  void navigator.clipboard.writeText(transcript.asText()).then(() => showNotice('Session copied to the clipboard.'));
+}
+
+export function openBookmarks(): void {
+  const items = bookmarks().map((b): Item => ({
+    label: b.text.split('\n')[0]!.replace(/[*_`#]/g, ''),
+    detail: b.title,
+    run: () => {
+      if (b.session === state.sessionId) transcript.reveal(b.id);
+      else leave(() => openSession({ id: b.session, title: b.title }, b.id));
+    },
+  }));
+  panel.open({ kind: 'sessions', label: 'Bookmarks', groups: [{ items }], tab: 'Bookmarks', filter: 'Search bookmarks…', empty: 'No saved responses yet' }, byId('bookmarks'));
+}
+
+export function leave(then: () => void): void {
+  if (state.rewinding?.restoring) return showNotice('Wait until the files are restored.');
+  if (!state.busy) return then();
+  showNotice(h('div', { class: 'setup' }, h('p', {}, 'A reply is still running. Leaving stops it.'), h('div', { class: 'card-buttons' }, h('button', { class: 'secondary', click: () => void (notice.hidden = true) }, 'Stay'), h('button', { class: 'primary', click: () => ((notice.hidden = true), then()) }, 'Stop and leave'))));
+}
