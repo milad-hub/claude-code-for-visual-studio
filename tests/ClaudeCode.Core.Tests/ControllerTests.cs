@@ -24,6 +24,7 @@ public sealed class ControllerTests : IDisposable
           if (text === 'hook') out({ type: 'control_request', request_id: 'h1', request: { subtype: 'hook_callback' } });
           if (text === 'flag') out({ type: 'control_request', request_id: 'd1', request: { subtype: 'request_user_dialog', dialog_kind: 'refusal_fallback_prompt', payload: {} } });
           if (text === 'init') out({ type: 'system', subtype: 'init', session_id: '4f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f' });
+          if (text.startsWith('raw ')) out(JSON.parse(text.slice(4)));
           if (text === 'crash') { console.error('boom'); process.exit(2); }
         });
         """;
@@ -180,6 +181,70 @@ public sealed class ControllerTests : IDisposable
         Do("""{"kind":"panel","name":"mcp_status"}""");
         var problem = Next(m => (string?)m["kind"] == "mcpProblems")["items"]!.AsArray().Single()!;
         Assert.Equal(("docs", "project"), ((string?)problem["name"], (string?)problem["scope"]));
+    }
+
+    private void FromCli(string id, string request) =>
+        Do(new JsonObject { ["kind"] = "send", ["text"] = $$"""raw {"type":"control_request","request_id":"{{id}}","request":{{request}} }""" }.ToJsonString());
+
+    private void CallTool(string id, string tool) =>
+        FromCli(id, $$$"""{"subtype":"mcp_message","server_name":"visual-studio","message":{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{} } } }""");
+
+    [Fact]
+    public void ToolsAreOfferedOnlyWhenTheViewGivesThem()
+    {
+        Do("""{"kind":"start"}""");
+        Assert.Null(Request("initialize")["sdkMcpServers"]);
+        CallTool("t1", "quick");
+        var refused = Echo("control_response")["response"]!;
+        Assert.Contains("Unknown tool", refused.ToJsonString());
+        chat.Tools = [new Tool("quick", "", (_, _) => Task.FromResult(new ToolResult("ok")))];
+        Do("""{"kind":"start"}""");
+        Assert.Equal("visual-studio", (string?)Request("initialize")["sdkMcpServers"]!.AsArray().Single());
+        CallTool("t2", "quick");
+        Assert.Contains("\"text\":\"ok\"", Echo("control_response")["response"]!.ToJsonString());
+    }
+
+    [Fact]
+    public void AWaitingToolDoesNotHoldUpTheReplyAndEndsWithTheRun()
+    {
+        var begun = new BlockingCollection<bool>();
+        var ended = new BlockingCollection<bool>();
+        chat.Tools =
+        [
+            new Tool("slow", "", async (_, cancel) =>
+            {
+                begun.Add(true);
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, cancel);
+                }
+                finally
+                {
+                    ended.Add(true);
+                }
+                return new ToolResult("too late");
+            }) { WithoutAsking = true },
+        ];
+        Do("""{"kind":"start"}""");
+        FromCli("p1", """{"subtype":"can_use_tool","tool_name":"mcp__visual-studio__slow","mcp_server":{"name":"visual-studio","source":"sdk"},"input":{}}""");
+        Assert.Equal("allow", (string?)Echo("control_response")["response"]!["response"]!["behavior"]);
+        CallTool("t1", "slow");
+        Assert.True(begun.TryTake(out _, TimeSpan.FromSeconds(10)));
+        Do("""{"kind":"send","text":"ask"}""");
+        Next(m => (string?)m["event"]?["type"] == "control_request" && (string?)m["event"]!["request_id"] == "p1");
+        Do("""{"kind":"send","text":"raw {\"type\":\"control_cancel_request\",\"request_id\":\"t1\"}"}""");
+        Assert.True(ended.TryTake(out _, TimeSpan.FromSeconds(10)));
+        CallTool("t2", "slow");
+        Assert.True(begun.TryTake(out _, TimeSpan.FromSeconds(10)));
+        Do("""{"kind":"send","text":"crash"}""");
+        Assert.Equal(2, (int?)Next(m => (string?)m["kind"] == "exit")["code"]);
+        Assert.True(ended.TryTake(out _, TimeSpan.FromSeconds(10)));
+        Do("""{"kind":"start"}""");
+        CallTool("t3", "slow");
+        Assert.True(begun.TryTake(out _, TimeSpan.FromSeconds(10)));
+        chat.Stop();
+        Assert.True(ended.TryTake(out _, TimeSpan.FromSeconds(10)));
+        Assert.DoesNotContain(messages, m => m.ToJsonString().Contains("too late"));
     }
 
     [Fact]

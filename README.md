@@ -70,7 +70,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 
 | Folder | Content |
 |---|---|
-| `src/ClaudeCode.Core` | CLI process, protocol, sessions, folder trust. No Visual Studio dependency |
+| `src/ClaudeCode.Core` | CLI process, protocol, sessions, folder trust, and the server for tools that run inside Visual Studio (no tool uses it yet). No Visual Studio dependency |
 | `src/ClaudeCode.VisualStudio` | Tool window, web view, shortcuts, theme, file opening |
 | `web` | Chat page in TypeScript, plus a demo host in `web/demo` |
 | `tests/ClaudeCode.Core.Tests` | xunit tests, some with a fake CLI. They need Node.js |

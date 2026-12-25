@@ -21,7 +21,7 @@ const expect = (value, what) => {
   return value;
 };
 
-function open(folder, { keep = false, resume, ask = () => ({ behavior: 'deny', message: 'Not in this check.' }) } = {}) {
+function open(folder, { keep = false, resume, ask = () => ({ behavior: 'deny', message: 'Not in this check.' }), tool } = {}) {
   const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages', '--permission-prompt-tool', 'stdio', '--model', 'haiku', '--permission-mode', 'default', '--strict-mcp-config', '--setting-sources', 'project'];
   if (!keep) args.push('--no-session-persistence');
   if (resume) args.push('--resume', resume);
@@ -46,7 +46,8 @@ function open(folder, { keep = false, resume, ask = () => ({ behavior: 'deny', m
     events.push(event);
     if (event.type === 'control_request') {
       asked.push(event.request);
-      const response = event.request.subtype === 'can_use_tool' ? ask(event.request) : null;
+      const response = event.request.subtype === 'can_use_tool' ? ask(event.request) : tool && event.request.subtype === 'mcp_message' ? tool(event.request) : null;
+      if (response === undefined) return look();
       send({ type: 'control_response', response: response ? { subtype: 'success', request_id: event.request_id, response } : { subtype: 'error', request_id: event.request_id, error: 'Not supported.' } });
     }
     look();
@@ -87,7 +88,7 @@ function open(folder, { keep = false, resume, ask = () => ({ behavior: 'deny', m
       text: turn.filter((event) => event.type === 'assistant').flatMap((event) => event.message.content).filter((part) => part.type === 'text').map((part) => part.text).join('\n'),
     };
   };
-  const start = () => request('initialize', { supportedDialogKinds: ['refusal_fallback_prompt'] });
+  const start = () => request('initialize', { supportedDialogKinds: ['refusal_fallback_prompt'], ...(tool ? { sdkMcpServers: ['visual-studio'] } : {}) });
   const close = () =>
     new Promise((resolve) => {
       if (ended) return resolve();
@@ -96,6 +97,16 @@ function open(folder, { keep = false, resume, ask = () => ({ behavior: 'deny', m
       child.stdin.end();
     });
   return { asked, close, events, next, request, say, send, start };
+}
+
+function toolServer(call) {
+  const tools = [{ name: 'get_errors', description: 'Errors in the Visual Studio Error List', inputSchema: { type: 'object', properties: {} }, annotations: { readOnlyHint: true }, _meta: { 'anthropic/alwaysLoad': true } }];
+  return ({ server_name, message }) => {
+    expect(server_name === 'visual-studio', 'a tool message for another server');
+    const answers = { initialize: () => ({ protocolVersion: message.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: server_name, version: '1' } }), 'tools/list': () => ({ tools }), 'tools/call': () => call(message) };
+    const result = (answers[message.method] ?? (() => ({})))();
+    return result && { mcp_response: { jsonrpc: '2.0', id: message.id ?? 0, result } };
+  };
 }
 
 async function write(folder, ask) {
@@ -216,6 +227,28 @@ const cases = {
     } finally {
       if (session) forget(session);
     }
+  },
+  'tools inside Visual Studio': async (folder) => {
+    const chat = open(folder, { ask: (request) => ({ behavior: 'allow', updatedInput: request.input }), tool: toolServer(() => ({ content: [{ type: 'text', text: 'Order.cs(12,5): error CS0103: The name taxRat does not exist' }] })) });
+    await chat.start();
+    const { text } = await chat.say('Call get_errors once. Answer with the error code only.');
+    await chat.close();
+    const asked = expect(chat.asked.find((request) => request.subtype === 'can_use_tool'), 'no permission question for the tool');
+    expect(asked.tool_name === 'mcp__visual-studio__get_errors' && asked.mcp_server?.name === 'visual-studio' && asked.mcp_server.source === 'sdk', 'the question does not say where the tool comes from');
+    expect(/CS0103/.test(text), 'the result did not reach Claude');
+  },
+  'stop during a tool': async (folder) => {
+    let called;
+    const chat = open(folder, { ask: (request) => ({ behavior: 'allow', updatedInput: request.input }), tool: toolServer((message) => void (called = message.id)) });
+    await chat.start();
+    const turn = chat.say('Call get_errors once. Answer with the error code only.');
+    turn.catch(() => {});
+    await chat.next((event) => event.request?.message?.method === 'tools/call', 'the tool call');
+    await chat.request('interrupt', { cancel_queued: true });
+    const notice = await chat.next((event) => event.request?.message?.method === 'notifications/cancelled', 'the notice that the call is cancelled');
+    expect(notice.request.message.params.requestId === called, 'the notice names another call');
+    await turn;
+    await chat.close();
   },
   attachments: async (folder) => {
     mkdirSync(join(folder, 'my files'));

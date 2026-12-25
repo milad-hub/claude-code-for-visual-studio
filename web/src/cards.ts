@@ -61,7 +61,7 @@ type Answer = (allow: boolean, extra?: { always?: boolean; mode?: string; messag
 
 function permissionCard(id: string, request: CliEvent, answer: Answer): HTMLElement {
   const input = request.input ?? {};
-  const summary = summarize(request.tool_name, input);
+  const summary = summarize(request.tool_name, input, request.mcp_server?.source === 'sdk');
   const hunks = hunksOf(request.tool_name, input);
   const shell = request.tool_name === 'Bash' || request.tool_name === 'PowerShell';
   const what = summary.text && (hunks.length ? h('button', { class: 'open-diff', title: 'Open the change in the editor', click: () => post({ kind: 'previewEdit', id }) }, h('code', {}, summary.text)) : h('code', {}, summary.text));
