@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -32,6 +33,7 @@ namespace ClaudeCode.VisualStudio
         private readonly FolderTrust trust = new FolderTrust();
         private readonly ChatController chat;
         private readonly DiffWindows diffs = new DiffWindows();
+        private readonly IReadOnlyList<Tool> tools;
         private WebView2CompositionControl web = new WebView2CompositionControl();
         private CoreWebView2? page;
         private StartProblem? problem;
@@ -45,6 +47,7 @@ namespace ClaudeCode.VisualStudio
         public ChatView()
         {
             chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore());
+            tools = VisualStudioTools.For(() => chat.Folder, SolutionFolder, trust.IsTrusted);
             SolutionEvents.OnAfterOpenSolution += SolutionChanged;
             SolutionEvents.OnAfterCloseSolution += SolutionChanged;
             SolutionEvents.OnAfterOpenFolder += SolutionChanged;
@@ -187,6 +190,7 @@ namespace ClaudeCode.VisualStudio
                     SendError("Trust this folder first.");
                     return;
                 }
+                if (Text(command, "kind") == "start") chat.Tools = chat.Folder != null && trust.IsTrusted(chat.Folder) ? tools : Array.Empty<Tool>();
                 if (chat.Handle(command)) return;
                 switch (Text(command, "kind"))
                 {

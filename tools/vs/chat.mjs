@@ -53,3 +53,19 @@ export async function connect(index = 0) {
   const say = (text) => run(`(()=>{const i=document.getElementById('input');i.value=${JSON.stringify(text)};i.dispatchEvent(new Event('input'));document.getElementById('send').click()})()`);
   return { send, run, until, say, count: found.length, close: () => socket.close() };
 }
+
+export async function forget({ run, until }, sessions) {
+  await run(`document.getElementById('new').click()`);
+  await run(`(()=>{if(window.__done)return;window.__done=[];window.chrome.webview.addEventListener('message',({data})=>{if(data.kind==='sessions'||data.kind==='sessionDone')__done.push(data)})})()`);
+  let left = sessions.filter(Boolean);
+  for (let i = 0; i < 8 && left.length; i++) {
+    await sleep(1000);
+    await run(`__done.length=0;window.chrome.webview.postMessage({kind:'listSessions'})`);
+    await until(`__done.some((m)=>m.kind==='sessions')`, 10);
+    await run(`window.chrome.webview.postMessage({kind:'sessionAction',action:'delete',archived:false,items:__done.find((m)=>m.kind==='sessions').items.filter((item)=>${JSON.stringify(left)}.includes(item.id)).map(({id,version})=>({id,version}))})`);
+    await until(`__done.some((m)=>m.kind==='sessionDone')`, 10);
+    const done = await run(`__done.find((m)=>m.kind==='sessionDone')?.done??[]`);
+    left = left.filter((id) => !done.includes(id));
+  }
+  console.log(left.length ? `test sessions not deleted: ${left.join(', ')}` : `${sessions.length} test sessions deleted`);
+}

@@ -528,6 +528,7 @@ function handle(command: Command): void {
 }
 
 const log: Command[] = [];
+if (location.hash.includes('own')) ((panels.mcp_status as CliEvent).mcpServers as CliEvent[]).push({ ...server('visual-studio', 'dynamic', 'connected', 'sdk'), source: 'sdk' });
 window.demoHost = Object.assign(
   { postMessage: (command: Command) => (log.push(command), later(0, () => handle(command)), undefined), addEventListener: (_: 'message', listener: Listener) => void listeners.push(listener) } satisfies Bridge,
   { emit, log },
