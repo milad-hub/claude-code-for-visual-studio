@@ -122,6 +122,17 @@ public sealed class ControllerTests : IDisposable
     }
 
     [Fact]
+    public void ASideQuestionIsAControlRequestAndNoMessage()
+    {
+        Do("""{"kind":"start"}""");
+        Do("""{"kind":"sideQuestion","number":7,"question":"  "}""");
+        Do("""{"kind":"sideQuestion","number":7,"question":" why? "}""");
+        var asked = Next(m => (string?)m["event"]?["message"]?["request"]?["subtype"] == "side_question")["event"]!["message"]!;
+        Assert.Equal("why?", (string?)asked["request"]!["question"]);
+        Assert.StartsWith("sideQuestion-7-", (string?)asked["request_id"]);
+    }
+
+    [Fact]
     public void AnAnswerUsesThePartsThatWerePicked()
     {
         Do("""{"kind":"start"}""");

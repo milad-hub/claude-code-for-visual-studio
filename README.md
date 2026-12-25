@@ -66,6 +66,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 - Accept only some parts of an edit: when Claude's edit changes separate places, each one has a tick box in the card, and **Yes** says how many parts it writes. New files, whole-file writes and “replace all” are all or nothing
 - Undo one file of a reply: **3 files changed** under the reply lists them. **Undo** writes back the exact old file, and a file Claude created goes to the Recycle Bin after a second click. It works inside the folder of the chat, and is refused when the file was changed since or has unsaved text. Changes by commands and subagents are not listed
 - Find text in the chat with **Ctrl+F**, or **Find in chat** in the command menu. Enter and Shift+Enter move between matches. Folded steps are not searched, and older messages after **Show older messages**. Everywhere else in Visual Studio, Ctrl+F stays as it is
+- Ask a side question with `/btw`, also while Claude works. Claude answers from the conversation so far, without tools, in a panel above the message box. Neither question nor answer becomes part of the session
 - Several chats side by side, in the Visual Studio theme colours
 - When the chat cannot start or its browser part stops, the panel says why and offers **Retry**, which also brings the open session back. A reply that was still running is stopped
 - Short animations for messages, steps, menus, cards and switches. They turn off when Windows animation effects are off
@@ -138,9 +139,10 @@ node tools/vs/live/proposal.mjs
 node tools/vs/live/parts.mjs
 node tools/vs/live/undo.mjs
 node tools/vs/live/find.mjs
+node tools/vs/live/side-question.mjs
 ```
 
-`problem.mjs` starts the test Visual Studio itself, makes the chat fail in several ways and checks the message and **Retry**. It sends one short message with the haiku model and deletes that session. `errors.mjs` opens a small solution with a mistake in it and checks that Claude reads the Error List. `build.mjs` opens a small solution with three projects and checks building, stopping and refusing. `code.mjs` checks the right-click commands on code with two chats. `save.mjs` types text without saving and checks that Claude sees it. `error-menu.mjs` selects rows in the Error List and checks both commands there. `active.mjs` opens files, selects lines, sends messages with sharing on and off, and restarts the test Visual Studio to check that the choice stays. `proposal.mjs` types in the diff window of a proposed edit and checks what is written. `parts.mjs` takes only some parts of an edit and checks the diff window and what is written. `undo.mjs` undoes single files of a reply and checks that all others stay. `find.mjs` searches in a running chat.
+`problem.mjs` starts the test Visual Studio itself, makes the chat fail in several ways and checks the message and **Retry**. It sends one short message with the haiku model and deletes that session. `errors.mjs` opens a small solution with a mistake in it and checks that Claude reads the Error List. `build.mjs` opens a small solution with three projects and checks building, stopping and refusing. `code.mjs` checks the right-click commands on code with two chats. `save.mjs` types text without saving and checks that Claude sees it. `error-menu.mjs` selects rows in the Error List and checks both commands there. `active.mjs` opens files, selects lines, sends messages with sharing on and off, and restarts the test Visual Studio to check that the choice stays. `proposal.mjs` types in the diff window of a proposed edit and checks what is written. `parts.mjs` takes only some parts of an edit and checks the diff window and what is written. `undo.mjs` undoes single files of a reply and checks that all others stay. `find.mjs` searches in a running chat. `side-question.mjs` asks with `/btw` during a reply and checks that the saved session does not have it.
 
 | Script in `tools/vs` | Use |
 |---|---|

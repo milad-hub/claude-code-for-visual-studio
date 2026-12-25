@@ -38,6 +38,7 @@ export type Command =
   | { kind: 'send'; id: string; text: string; images: Embedded[]; paths?: string[]; share?: boolean; now?: boolean }
   | { kind: 'answer'; id: string; allow: boolean; choice?: string; always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
   | { kind: 'pick'; id: string; text: string }
+  | { kind: 'sideQuestion'; number: number; question: string }
   | { kind: 'setModel' | 'setEffort' | 'setMode'; value: string }
   | { kind: 'usage'; full?: boolean }
   | { kind: 'setFastMode' | 'setSwitchOnFlag' | 'setSaveAll' | 'setUltracode'; on: boolean }

@@ -163,6 +163,9 @@ namespace ClaudeCode.Core
                 case "pick":
                     if (Text(command, "text") is { } picked) Pick(Text(command, "id") ?? "", picked);
                     return true;
+                case "sideQuestion":
+                    if (Text(command, "question")?.Trim() is { Length: > 0 } question && command.TryGetProperty("number", out var number) && number.TryGetInt32(out var turn)) Ask($"sideQuestion-{turn}", id => ClaudeProtocol.SideQuestion(id, question));
+                    return true;
                 case "answer":
                     Answer(command);
                     return true;
