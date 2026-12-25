@@ -92,7 +92,7 @@ namespace ClaudeCode.Core
 
         private static string Short(string text) => text.Length > MaxRow ? text.Substring(0, MaxRow) + "…" : text;
 
-        private static string Shown(string file, string? folder) =>
+        internal static string Shown(string file, string? folder) =>
             folder != null && file.StartsWith(folder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) ? file.Substring(folder.TrimEnd('\\').Length + 1) : file;
 
         private static bool IsFile(string file, string wanted)

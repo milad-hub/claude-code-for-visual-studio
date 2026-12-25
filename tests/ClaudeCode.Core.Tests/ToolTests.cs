@@ -8,10 +8,12 @@ public sealed class ToolTests
     private readonly BlockingCollection<JsonNode> sent = [];
     private readonly TaskCompletionSource stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ToolServer server;
+    private bool offered;
 
     public ToolTests() => server = new ToolServer(
     [
         new Tool("echo", "Says it back", (input, _) => Task.FromResult(new ToolResult((string)input["text"]!))) { ReadOnly = true, WithoutAsking = true, Properties = """{"text":{"type":"string"}}""" },
+        new Tool("hidden", "Only when switched on", (_, _) => Task.FromResult(new ToolResult("seen"))) { WithoutAsking = true, Offered = () => offered },
         new Tool("broken", "Always fails", (_, _) => throw new InvalidOperationException("The solution is still loading.")),
         new Tool("wait", "Waits", async (_, cancel) =>
         {
@@ -57,6 +59,21 @@ public sealed class ToolTests
         Assert.False((bool)tools[1]!["annotations"]!["readOnlyHint"]!);
         Ask("d", """{"jsonrpc":"2.0","id":2,"method":"ping"}""");
         Assert.NotNull(Reply("d")["result"]);
+    }
+
+    [Fact]
+    public void AToolThatIsSwitchedOffDoesNotExist()
+    {
+        bool Allowed() => server.Handle("p", JsonNode.Parse("""{"subtype":"can_use_tool","tool_name":"mcp__visual-studio__hidden","input":{},"mcp_server":{"name":"visual-studio","source":"sdk"}}""")!.AsObject());
+        Call("a", 1, "hidden");
+        Assert.Equal("Unknown tool: hidden", (string?)Reply("a")["error"]!["message"]);
+        Assert.False(Allowed());
+        offered = true;
+        Ask("b", """{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
+        Assert.Contains("hidden", Reply("b")["result"]!["tools"]!.AsArray().Select(t => (string)t!["name"]!));
+        Call("c", 3, "hidden");
+        Assert.Equal("seen", (string?)Reply("c")["result"]!["content"]![0]!["text"]);
+        Assert.True(Allowed());
     }
 
     [Fact]

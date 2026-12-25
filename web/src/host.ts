@@ -1,7 +1,7 @@
 import type { Attachment, Embedded } from './attachments.ts';
 
 export interface Session { id: string; title: string; modified: number; version: string }
-export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; saveAll?: boolean; rewindTo?: string; fork?: boolean; browser?: boolean; reopened?: boolean }
+export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; saveAll?: boolean; readDebugger?: boolean; rewindTo?: string; fork?: boolean; browser?: boolean; reopened?: boolean }
 
 export type PluginAction = 'enable' | 'disable' | 'install' | 'uninstall' | 'update' | 'addMarket' | 'removeMarket' | 'refreshMarket';
 
@@ -44,7 +44,7 @@ export type Command =
   | { kind: 'usage'; full?: boolean }
   | { kind: 'attention' }
   | { kind: 'readFiles'; paths: string[] }
-  | { kind: 'setFastMode' | 'setSwitchOnFlag' | 'setSaveAll' | 'setUltracode'; on: boolean }
+  | { kind: 'setFastMode' | 'setSwitchOnFlag' | 'setSaveAll' | 'setReadDebugger' | 'setUltracode'; on: boolean }
   | { kind: 'files'; query: string }
   | { kind: 'openFile'; path: string; line?: number; to?: number }
   | { kind: 'openLink'; url: string }

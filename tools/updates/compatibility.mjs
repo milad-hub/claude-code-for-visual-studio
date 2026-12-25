@@ -237,6 +237,26 @@ const cases = {
     expect(asked.tool_name === 'mcp__visual-studio__get_errors' && asked.mcp_server?.name === 'visual-studio' && asked.mcp_server.source === 'sdk', 'the question does not say where the tool comes from');
     expect(/CS0103/.test(text), 'the result did not reach Claude');
   },
+  'changed tool list': async (folder) => {
+    let tools = [];
+    const chat = open(folder, { tool: ({ server_name, message }) => ({ mcp_response: { jsonrpc: '2.0', id: message.id ?? 0, result: message.method === 'initialize' ? { protocolVersion: message.params.protocolVersion, capabilities: { tools: { listChanged: true } }, serverInfo: { name: server_name, version: '1' } } : message.method === 'tools/list' ? { tools } : {} } }) });
+    await chat.start();
+    await chat.say('Answer with ok.');
+    tools = [{ name: 'get_debug_state', description: 'Where the debugger stopped', inputSchema: { type: 'object', properties: {} } }];
+    const from = chat.events.length;
+    await chat.request('mcp_message', { server_name: 'visual-studio', message: { jsonrpc: '2.0', method: 'notifications/tools/list_changed' } });
+    await chat.next((event) => event.request?.message?.method === 'tools/list', 'the question for the new list', from);
+    const { turn } = await chat.say('Answer with ok.');
+    await chat.close();
+    expect(turn.find((event) => event.subtype === 'init')?.tools.includes('mcp__visual-studio__get_debug_state'), 'the new tool is not there');
+  },
+  'side question': async (folder) => {
+    const chat = open(folder);
+    await chat.start();
+    const { response } = await chat.request('side_question', { question: 'What is 2 + 3? Answer with the number.' });
+    await chat.close();
+    expect(/5/.test(response), 'no answer');
+  },
   'stop during a tool': async (folder) => {
     let called;
     const chat = open(folder, { ask: (request) => ({ behavior: 'allow', updatedInput: request.input }), tool: toolServer((message) => void (called = message.id)) });

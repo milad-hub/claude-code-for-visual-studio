@@ -34,6 +34,7 @@ namespace ClaudeCode.Core
         private Task saves = Task.CompletedTask;
         private volatile JsonObject[]? catalog;
         private volatile bool saveAll;
+        private volatile bool readsDebugger;
 
         public ChatController(Action<string> post, Func<string?> locate, SessionStore store, ClaudeSettings? settings = null, UpdateCheck? updates = null)
         {
@@ -47,6 +48,7 @@ namespace ClaudeCode.Core
 
         public string? Folder { get; set; }
 
+        public bool ReadsDebugger => readsDebugger;
         public IReadOnlyList<Tool> Tools { get; set; } = Array.Empty<Tool>();
 
         public Func<Func<string, bool>, CancellationToken, Task<string?>>? SaveFiles { get; set; }
@@ -132,6 +134,7 @@ namespace ClaudeCode.Core
             {
                 case "start":
                     saveAll = Flag(command, "saveAll") == true;
+                    readsDebugger = Flag(command, "readDebugger") == true;
                     var resume = Text(command, "resume");
                     string? resumeAt = null;
                     if (resume != null && Folder != null && Text(command, "rewindTo") is { } rewindTo && (resumeAt = store.MessageBefore(Folder, resume, rewindTo)) == null)
@@ -198,6 +201,10 @@ namespace ClaudeCode.Core
                     return true;
                 case "setSaveAll":
                     saveAll = Flag(command, "on") == true;
+                    return true;
+                case "setReadDebugger":
+                    readsDebugger = Flag(command, "on") == true;
+                    if (Tools.Count > 0) Ask("tools", ClaudeProtocol.ToolsChanged);
                     return true;
                 case "settings":
                     Ask("settings", ClaudeProtocol.Settings);

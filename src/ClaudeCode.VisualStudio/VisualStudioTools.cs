@@ -7,7 +7,7 @@ namespace ClaudeCode.VisualStudio
 {
     internal static class VisualStudioTools
     {
-        public static IReadOnlyList<Tool> For(Func<string?> folder, Func<string?> solution, Func<string, bool> trusted)
+        public static IReadOnlyList<Tool> For(Func<string?> folder, Func<string?> solution, Func<string, bool> trusted, Func<bool> readsDebugger)
         {
             string? Trusted()
             {
@@ -43,6 +43,14 @@ namespace ClaudeCode.VisualStudio
                 })
                 {
                     Properties = BuildReport.Properties,
+                },
+                new Tool("get_debug_state", "Reads where the debugger of this Visual Studio window stopped: the reason, the type of the exception, the threads and the call stack with file and line. It has no values. Use it when the user asks why the program stopped or crashed while debugging.", (input, cancel) =>
+                    DebuggerWatch.StateAsync(() => Trusted(), DebugReport.Thread(input), folder(), cancel))
+                {
+                    Properties = DebugReport.Properties,
+                    ReadOnly = true,
+                    WithoutAsking = true,
+                    Offered = readsDebugger,
                 },
             };
         }
