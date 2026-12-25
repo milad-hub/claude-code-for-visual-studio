@@ -67,12 +67,7 @@ internal sealed class SettingsCommands
         {
             case "addMcp":
                 string added = Text(command, "name") ?? "", scope = Text(command, "scope") ?? "", transport = Text(command, "transport") ?? "", target = Text(command, "target") ?? "", extra = Text(command, "extra") ?? "";
-                var ask = askLater();
-                Task.Run(Change(command, "mcp_status", open =>
-                {
-                    Mcp(open, McpServers.AddArguments(added, scope), McpServers.Definition(transport, target, extra));
-                    ask("mcpReconnect", id => ClaudeProtocol.McpReconnect(id, added));
-                }));
+                Task.Run(Change(command, "mcp_status", open => Mcp(open, McpServers.AddArguments(added, scope), McpServers.Definition(transport, target, extra))));
                 return true;
             case "removeMcp":
                 string removed = Text(command, "name") ?? "", from = Text(command, "scope") ?? "";

@@ -79,6 +79,7 @@ node tools/vs/live/start.mjs
 | `debugger.mjs` | Stops a sample program on an exception and checks what Claude can read |
 | `mascot.mjs` | Installs the given package and plays some acts of the character |
 | `updates.mjs` | Checks the improvements taken over from Claude Code |
+| `trust.mjs` | Opens a folder that is not trusted and checks that no session starts there |
 
 | Script in `tools/vs` | Use |
 |---|---|

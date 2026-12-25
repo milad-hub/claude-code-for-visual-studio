@@ -24,14 +24,14 @@ ok('memory switch', await sent(`c.kind==='setAutoMemory'&&c.on===false`) && awai
 await say('/mcp'); await press('Add server'); await p.type('demo-srv');
 await p.run(`document.querySelector('[data-key=target]').focus()`); await p.type('https://a.example/mcp'); await p.shot('server');
 ok('saving locks the button and keeps text', await pressThen('Add server', `document.querySelector('.dialog-button.primary')?.disabled && document.querySelector('[data-key=name]').value==='demo-srv'`));
-await sleep(900); ok('server added and shown', (await body()).includes('demo-srv is added')); await p.shot('mcp');
+await sleep(900); ok('server added', (await body()).includes('demo-srv is added')); ok('it connects as soon as the CLI knows it', await p.until(`!!document.querySelector('[data-key="mcp:demo-srv"]')&&/Connected/.test(document.querySelector('[data-key="mcp:demo-srv"]').innerText)`)); ok('without an error in between', !(await body()).includes('Server not found')); await p.shot('mcp');
 await press('Remove'); ok('remove asks first', !await sent(`c.kind==='removeMcp'`)); await press('Remove for good?'); await sleep(2200);
 ok('server gone, says other sessions keep it', (await body()).includes('is removed') && await p.run(`!document.querySelector('[data-key="mcp:demo-srv"]')`));
 await p.run(`document.querySelector('[data-key="mcp:Calendar"]').click()`); await sleep(100); await press('Sign in');
 ok('sign in uses the terminal', await sent(`c.kind==='openTerminal'&&c.mcp==='claude.ai Calendar'`));
 await esc(); await say('/mcp'); await press('Add server'); await p.type('late-srv'); await p.run(`document.querySelector('[data-key=target]').focus()`); await p.type('https://a.example/mcp');
 await p.run(`(()=>{const s=document.querySelector('[data-key=scope]');s.value='project';s.dispatchEvent(new Event('change'))})()`); ok('shared scope warns about keys', (await body()).includes('.mcp.json')); await p.shot('shared');
-await pressThen('Add server', `[...document.querySelectorAll('.dialog button')].find(b=>b.textContent==='Cancel').click()`); await sleep(1100); ok('late add still shows the server', await p.run(`!!document.querySelector('[data-key="mcp:late-srv"]')`));
+await pressThen('Add server', `[...document.querySelectorAll('.dialog button')].find(b=>b.textContent==='Cancel').click()`); ok('late add still shows the server', await p.until(`!!document.querySelector('[data-key="mcp:late-srv"]')`));
 await press('Add server'); await p.type('esc-srv'); await p.run(`document.querySelector('[data-key=target]').focus()`); await p.type('https://a.example/mcp'); await press('Add server'); await esc(); await sleep(700);
 ok('closing the form while saving opens nothing', await p.run(`!document.querySelector('.dialog')`));
 

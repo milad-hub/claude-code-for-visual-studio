@@ -19,22 +19,7 @@ public sealed class ClaudeProcess : IDisposable
 
     public ClaudeProcess(string executable, string arguments, string folder, Action<string> received, Action<int, string> exited)
     {
-        var script = executable.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
-        var start = new ProcessStartInfo
-        {
-            FileName = script ? Path.Combine(Environment.SystemDirectory, "cmd.exe") : executable,
-            Arguments = script ? $"/d /s /c \"\"{executable}\" {arguments}\"" : arguments,
-            WorkingDirectory = folder,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Utf8,
-            StandardErrorEncoding = Utf8,
-        };
-        foreach (var name in new[] { "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT" })
-            start.Environment.Remove(name);
+        var start = ClaudeCommand.Start(executable, arguments, folder);
         start.Environment["CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING"] = "true";
         process = Process.Start(start) ?? throw new InvalidOperationException("The claude process did not start.");
         ChildProcessJob.Add(process);
