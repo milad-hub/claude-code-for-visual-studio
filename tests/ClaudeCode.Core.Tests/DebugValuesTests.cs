@@ -57,13 +57,27 @@ public sealed class DebugValuesTests
         Assert.DoesNotContain("hunter2", Read(new DebugValue { Name = "$exception", Open = () => [Value("_message", value)] }));
     }
 
-    [Fact]
-    public void APairWithASecretKeyHidesItsValue()
+    [Theory]
+    [InlineData("key", "value")]
+    [InlineData("Key", "Value")]
+    [InlineData("_key", "_value")]
+    [InlineData("m_key", "m_value")]
+    [InlineData("<Key>k__BackingField", "<Value>k__BackingField")]
+    [InlineData("_name", "_value")]
+    [InlineData("Item1", "Item2")]
+    public void APairWithASecretKeyHidesItsValue(string key, string value)
     {
-        var text = Read(Object("[0]", Value("key", "\"password\""), Value("value", "\"hunter2\"")), Object("[1]", Value("key", "\"city\""), Value("value", "\"Rome\"")));
+        var unread = new DebugValue { Name = "Key", Unread = true };
+        var text = Read(Object("[0]", unread, Value(key, "\"password\""), Value(value, "\"hunter2\"")), Object("[1]", unread, Value(key, "\"city\""), Value(value, "\"Rome\"")));
         Assert.DoesNotContain("hunter2", text);
-        Assert.Contains("key: string = \"city\"", text);
-        Assert.Contains("value: string = \"Rome\"", text);
+        Assert.Contains($"{key}: string = \"city\"", text);
+        Assert.Contains($"{value}: string = \"Rome\"", text);
+    }
+
+    [Fact]
+    public void AKeyWithoutAValueBesideItIsHidden()
+    {
+        Assert.DoesNotContain("hunter2", Read(Object("login", Value("_key", "\"hunter2\""), Value("name", "\"sam\""))));
     }
 
     [Fact]
