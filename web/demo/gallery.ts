@@ -1,6 +1,6 @@
-import { acts } from '../src/acts.ts';
-import { names, perch, timeOf } from '../src/mascot.ts';
-import { about, occasions } from '../src/occasions.ts';
+import { acts } from '../src/character/acts.ts';
+import { names, perch, timeOf } from '../src/character/mascot.ts';
+import { about, occasions } from '../src/character/occasions.ts';
 
 const titles: Record<string, string> = { arrive: 'Parachute landing', peek: 'Peek over the box', greet: 'Hi', stroll: 'Stroll', work: 'Laptop', coffee: 'Coffee break', nap: 'Nap', bug: 'Bug hunt', juggle: 'Juggling', dance: 'Dance', jetpack: 'Jetpack', hat: 'Magic hat', skate: 'Skateboard', rain: 'Rain', weights: 'Weights', garden: 'Garden', plane: 'Paper plane', duck: 'Rubber duck debugging', gum: 'Bubble gum', fishing: 'Fishing', paint: 'Painting', snow: 'Snowman', guitar: 'Guitar', ghost: 'Friendly ghost', butterfly: 'Butterfly', balloon: 'Balloon ride', rocket: 'Rocket launch', vacuum: 'Robot vacuum', dominoes: 'Dominoes', pizza: 'Pizza', basket: 'Basketball', server: 'Server on fire', hula: 'Hula hoop', camp: 'Campfire', puppy: 'Puppy', cube: 'Puzzle cube', snail: 'Snail race', rope: 'Jump rope', book: 'Good book', ...Object.fromEntries(Object.entries(about).map(([name, [title]]) => [name, title])) };
 const entering: Record<string, string> = { arrive: 'Once, when the panel first opens', greet: 'Once, after it lands', peek: 'Once, in the first quiet chat' };

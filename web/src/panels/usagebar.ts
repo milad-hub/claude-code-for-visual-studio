@@ -1,5 +1,5 @@
-import { h, spanText } from './dom.ts';
-import type { CliEvent } from './host.ts';
+import { h, spanText } from '../ui/dom.ts';
+import type { CliEvent } from '../host.ts';
 
 const hour = 3_600_000;
 const windows: Record<string, { name: string; span: number }> = {

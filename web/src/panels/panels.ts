@@ -1,7 +1,7 @@
-import { closeDialog, dialogName, type Dialog, link, matches, note, redrawDialog, row, section, showDialog, toggle } from './dialog.ts';
-import { h, timeText, type Child } from './dom.ts';
-import { post, type CliEvent, type Command, type McpProblem, type PluginAction, type Saved } from './host.ts';
-import { icon } from './icons.ts';
+import { closeDialog, dialogName, type Dialog, link, matches, note, redrawDialog, row, section, showDialog, toggle } from '../ui/dialog.ts';
+import { h, timeText, type Child } from '../ui/dom.ts';
+import { post, type CliEvent, type Command, type McpProblem, type PluginAction, type Saved } from '../host.ts';
+import { icon } from '../ui/icons.ts';
 
 export const info = {
   alive: (): boolean => false,

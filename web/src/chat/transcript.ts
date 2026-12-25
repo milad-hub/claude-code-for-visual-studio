@@ -1,11 +1,11 @@
 import { isBookmarked, toggleBookmark } from './bookmarks.ts';
-import { calm, h, spanText, timeText, type Child } from './dom.ts';
+import { calm, h, spanText, timeText, type Child } from '../ui/dom.ts';
 import { fromCli, isPicture, pieces, token, typedText, type Attachment, type Embedded } from './attachments.ts';
-import type { CliEvent } from './host.ts';
-import { icon } from './icons.ts';
-import { copyText, openTarget, renderMarkdown } from './markdown.ts';
+import type { CliEvent } from '../host.ts';
+import { icon } from '../ui/icons.ts';
+import { copyText, openTarget, renderMarkdown } from '../ui/markdown.ts';
 import { backgroundId, commandBox, exitCode } from './command.ts';
-import { openTask, type Task } from './tasks.ts';
+import { openTask, type Task } from '../panels/tasks.ts';
 import { changeCount, diff, folderOf, hunksOf, relativePath } from './diff.ts';
 import { activity, agentView, answersView, block, isMcp, isPlanFile, resultText, resultView, summarize, type Summary } from './tools.ts';
 

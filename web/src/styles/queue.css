@@ -1,0 +1,14 @@
+.queued.added-now { animation: rise .18s var(--ease); }
+#queue { display: flex; flex-direction: column; align-items: flex-end; }
+.queued { display: flex; align-items: center; gap: 10px; max-width: 85%; margin-bottom: 6px; padding: 5px 10px 5px 11px; border: 1px dashed color-mix(in srgb, var(--text) 32%, transparent); border-radius: 12px; }
+.queued-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queued-side { flex: none; display: grid; align-items: center; justify-items: end; }
+.queued-side > * { grid-area: 1 / 1; transition: opacity .12s; }
+.queued-label { color: var(--muted); }
+.queued-actions { display: flex; opacity: 0; }
+.queued-actions .ghost { width: 24px; height: 24px; color: var(--muted); }
+.queued-actions .ghost:hover { color: var(--text); }
+.queued-actions .trash:hover { color: var(--red); }
+.queued:is(:hover, :focus-within) .queued-actions { opacity: 1; }
+.queued:is(:hover, :focus-within) .queued-label { opacity: 0; }
+

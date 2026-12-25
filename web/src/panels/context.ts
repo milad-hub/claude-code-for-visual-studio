@@ -1,6 +1,6 @@
-import { closeDialog, dialogName, link, redrawDialog, showDialog } from './dialog.ts';
-import { h, type Child } from './dom.ts';
-import type { CliEvent } from './host.ts';
+import { closeDialog, dialogName, link, redrawDialog, showDialog } from '../ui/dialog.ts';
+import { h, type Child } from '../ui/dom.ts';
+import type { CliEvent } from '../host.ts';
 
 export const usage = {
   data: null as CliEvent | null,

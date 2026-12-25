@@ -1,6 +1,6 @@
-import { h } from './dom.ts';
-import { icon } from './icons.ts';
-import { renderMarkdown } from './markdown.ts';
+import { h } from '../ui/dom.ts';
+import { icon } from '../ui/icons.ts';
+import { renderMarkdown } from '../ui/markdown.ts';
 
 export const sideQuestion = /^\/btw(?:\s+([\s\S]*))?$/;
 

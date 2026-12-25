@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { acts, entrances } from '../src/acts.ts';
-import { figure, inks, type Pose } from '../src/motion.ts';
-import { about, daysOn, easter, occasion, occasions } from '../src/occasions.ts';
+import { acts, entrances } from '../src/character/acts.ts';
+import { figure, inks, type Pose } from '../src/character/motion.ts';
+import { about, daysOn, easter, occasion, occasions } from '../src/character/occasions.ts';
 
 const rest: Required<Pose> = { x: 0, y: 0, r: 0, sx: 1, sy: 1, o: 1 };
 const kind: Record<keyof Pose, string> = { x: 'move', y: 'move', r: 'r', sx: 'scale', sy: 'scale', o: 'o' };

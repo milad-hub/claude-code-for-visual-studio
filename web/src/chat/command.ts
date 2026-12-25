@@ -1,5 +1,5 @@
-import { h } from './dom.ts';
-import { icon } from './icons.ts';
+import { h } from '../ui/dom.ts';
+import { icon } from '../ui/icons.ts';
 
 const maxShown = 2000;
 const badLine = /^\s*(?:fatal|error)\b.*:/i;

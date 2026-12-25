@@ -8,7 +8,13 @@
 |---|---|
 | `src/ClaudeCode.Core` | CLI process, protocol, sessions, folder trust, and the server for tools that run inside Visual Studio. No Visual Studio dependency |
 | `src/ClaudeCode.VisualStudio` | Tool window, web view, shortcuts, theme, file opening |
-| `web` | Chat page in TypeScript, plus a demo host in `web/demo` |
+| `web/src` | Chat page in TypeScript. `main.ts` starts it, `host.ts` lists every message between page and extension |
+| `web/src/chat` | Messages, steps, diffs, cards, attachments and search |
+| `web/src/panels` | Dialogs and lists: sessions, settings, account, context and tasks |
+| `web/src/character` | The Claude Code character and its acts |
+| `web/src/ui` | Shared parts: menus, dialogs, tooltips, icons and Markdown |
+| `web/src/styles` | One stylesheet per area, joined in the order given in `web/build.mjs` |
+| `web/demo` | A stand-in for the extension with sample data, for the browser |
 | `tests/ClaudeCode.Core.Tests` | xunit tests, some with a fake CLI. They need Node.js |
 | `web/test` | Tests of the page logic, and page checks in headless Edge |
 | `tools` | Scripts for the test Visual Studio, the review of Claude Code updates, and the list of files allowed in the package |

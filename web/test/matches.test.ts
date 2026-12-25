@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { matches, wall } from '../src/matches.ts';
+import { matches, wall } from '../src/chat/matches.ts';
 
 test('finds text without looking at case and special signs', () => {
   assert.deepEqual(matches('Total (a+b), total (A+B)', '(a+b)'), [[6, 11], [19, 24]]);

@@ -1,6 +1,6 @@
-import { byId, h } from './dom.ts';
-import type { CliEvent } from './host.ts';
-import { icon } from './icons.ts';
+import { byId, h } from '../ui/dom.ts';
+import type { CliEvent } from '../host.ts';
+import { icon } from '../ui/icons.ts';
 
 const storageKey = 'known-models';
 const tips = ['Type /mcp to add and manage MCP servers.', 'Type @ to mention a file.', 'Type / to see every command.', 'Paste a screenshot to show Claude what you see.', 'Type /memory to see what Claude remembers.'];

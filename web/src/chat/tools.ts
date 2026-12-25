@@ -1,7 +1,7 @@
-import { h } from './dom.ts';
-import { icon } from './icons.ts';
-import { renderMarkdown } from './markdown.ts';
-import type { CliEvent } from './host.ts';
+import { h } from '../ui/dom.ts';
+import { icon } from '../ui/icons.ts';
+import { renderMarkdown } from '../ui/markdown.ts';
+import type { CliEvent } from '../host.ts';
 
 const maxLines = 400;
 const maxChars = 60_000;

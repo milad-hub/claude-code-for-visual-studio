@@ -1,5 +1,5 @@
 import { acts, entrances } from './acts.ts';
-import { calm } from './dom.ts';
+import { calm } from '../ui/dom.ts';
 import { inks, type Act, type Key, type Pose, type Prop, type Track } from './motion.ts';
 import { about, daysOn, occasion, occasions } from './occasions.ts';
 

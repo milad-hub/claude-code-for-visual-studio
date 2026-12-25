@@ -1,10 +1,10 @@
-import { dropBookmarks } from './bookmarks.ts';
-import { closeDialog, note, row, showDialog } from './dialog.ts';
-import { h, type Child } from './dom.ts';
-import type { Command, HostMessage, Session } from './host.ts';
-import { icon, type IconName } from './icons.ts';
-import type { Group, Item, Menu } from './menu.ts';
-import { popup, type Choice } from './popup.ts';
+import { dropBookmarks } from '../chat/bookmarks.ts';
+import { closeDialog, note, row, showDialog } from '../ui/dialog.ts';
+import { h, type Child } from '../ui/dom.ts';
+import type { Command, HostMessage, Session } from '../host.ts';
+import { icon, type IconName } from '../ui/icons.ts';
+import type { Group, Item, Menu } from '../ui/menu.ts';
+import { popup, type Choice } from '../ui/popup.ts';
 
 interface Chat {
   panel: Menu;

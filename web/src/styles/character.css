@@ -1,0 +1,25 @@
+.mascot { position: absolute; bottom: 100%; right: 22px; width: 36px; height: 22.500px; overflow: visible; pointer-events: none; animation: rise .3s var(--ease), hop 7s ease-in-out 2s infinite; }
+.mascot rect { fill: var(--accent); }
+.mascot .mascot-eye { fill: #1c1e26; transform-box: fill-box; transform-origin: center; animation: wink 4.500s steps(1) infinite; }
+#perch { position: relative; }
+#perch .mascot { pointer-events: auto; cursor: pointer; clip-path: inset(-2000px -2000px 0); animation: rise .3s var(--ease); }
+.mascot-all, .mascot-hop, .mascot-top { transform-origin: 8px 10px; }
+.mascot-prop { opacity: 0; pointer-events: none; shape-rendering: crispEdges; }
+#perch[data-act='stroll'] .mascot { animation: rise .3s var(--ease), stroll 11s linear; }
+#perch[data-act='stroll'] .mascot-top { animation: bob 11s steps(1); }
+#perch[data-act='stroll'] .mascot-leg { animation: step 11s steps(1); }
+#perch[data-act='stroll'] .mascot-leg:nth-child(even) { animation-name: step-other; }
+#perch[data-act='stroll'] .mascot-eye { animation: look 11s steps(1); }
+#perch[data-act='greet'] .mascot-arm.right { animation: greet 2.400s ease-in-out; }
+#perch[data-act='work'] .mascot-laptop { animation: open-laptop 10s ease-out; }
+#perch[data-act='work'] .mascot-eye { animation: read 10s steps(1); }
+#perch[data-act='work'] .mascot-arm:not(.right) { animation: type-keys 10s steps(1); }
+#perch[data-act='work'] .mascot-top { animation: lean 10s steps(1); }
+.mascot-laptop { opacity: 0; transform-box: fill-box; transform-origin: bottom; }
+#perch[data-act='greet'] .mascot-say { animation: say 2.400s steps(1); }
+.mascot-say { opacity: 0; transform-box: fill-box; transform-origin: 30% 100%; pointer-events: none; shape-rendering: crispEdges; }
+.mascot .mascot-bubble { fill: var(--text); }
+.mascot .mascot-hi { fill: var(--background); }
+.mascot .mascot-lid { fill: #b9bcc6; }
+.mascot .mascot-base { fill: #8b8f9c; }
+.mascot .mascot-keys { fill: #d8dae1; }
