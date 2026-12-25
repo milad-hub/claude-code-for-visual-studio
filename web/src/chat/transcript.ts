@@ -748,7 +748,7 @@ export function picture(image: Embedded): HTMLImageElement {
   return el;
 }
 
-export function cleanPrompt(raw: string): string {
+function cleanPrompt(raw: string): string {
   const command = /<command-name>(.*?)<\/command-name>/s.exec(raw)?.[1]?.trim();
   if (command) return `${command} ${/<command-args>(.*?)<\/command-args>/s.exec(raw)?.[1] ?? ''}`.trim();
   return raw

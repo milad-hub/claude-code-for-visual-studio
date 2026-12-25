@@ -1,7 +1,7 @@
 import type { Attachment, Embedded } from './chat/attachments.ts';
 
 export interface Session { id: string; title: string; modified: number; version: string }
-export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; saveAll?: boolean; readDebugger?: boolean; rewindTo?: string; fork?: boolean; browser?: boolean; reopened?: boolean }
+interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; saveAll?: boolean; readDebugger?: boolean; rewindTo?: string; fork?: boolean; browser?: boolean; reopened?: boolean }
 
 export type PluginAction = 'enable' | 'disable' | 'install' | 'uninstall' | 'update' | 'addMarket' | 'removeMarket' | 'refreshMarket';
 
@@ -56,7 +56,7 @@ export interface TurnChange { path: string; added: number; removed: number; crea
 export interface McpProblem { name: string | null; scope: string; text: string }
 export interface Saved { request: number; change: string; panel: string; name: string | null; error?: string }
 
-export interface PickedError { text: string; file?: Attachment; missing?: string }
+interface PickedError { text: string; file?: Attachment; missing?: string }
 
 export type HostMessage =
   | { kind: 'state'; folder: string | null; trusted: boolean; installed: boolean; resume?: string | null; solution?: string | null }

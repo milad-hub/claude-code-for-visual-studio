@@ -1,0 +1,21 @@
+import { ok, sleep, start } from '../check.mjs';
+const p = await start(700, 500); const { js } = p; await sleep(400);
+const hidden = () => js(`document.querySelector('#jump').hidden`); const gap = () => js(`(()=>{const s=document.querySelector('#scroller');return Math.round(s.scrollHeight-s.scrollTop-s.clientHeight)})()`);
+ok('hidden on an empty chat', await hidden());
+await js(`window.__say=(i)=>({type:'assistant',uuid:'z'+i,message:{content:[{type:'text',text:Array.from({length:12},(_,k)=>'Line '+k+' of answer '+i).join('\\n\\n')}]}});window.__run=()=>demoHost.log.filter(x=>x.kind==='start').length`);
+await p.click('#input'); await p.type('go'); await p.key('Enter', 'Enter', 13, 0, '\r'); await sleep(2200); await p.key('1', 'Digit1', 49, 0, '1'); await sleep(2600);
+const say = (i, extra = '') => js(`demoHost.emit({kind:'cli',run:__run(),event:{...__say(${i})${extra}}})`);
+await say(1); await say(2); await sleep(200); ok('follows when at the bottom', await hidden() && await gap() < 60, await gap());
+await js(`document.querySelector('#scroller').scrollTop=50`); await sleep(150);
+ok('shows after scrolling up', !await hidden() && await js(`!document.querySelector('#jump.fresh') && document.querySelector('#jump').dataset.tip==='Jump to bottom'`));
+await sleep(300); await p.shot('plain'); await p.hover('#jump'); await sleep(800); await p.shot('tip');
+const place = await js(`(()=>{const a=document.querySelector('#jump').getBoundingClientRect(),b=document.querySelector('#composer').getBoundingClientRect();return [a.x+a.width/2-(b.x+b.width/2),b.top-a.bottom]})()`); ok('centred above the box', Math.abs(place[0]) < 1 && place[1] >= 6 && place[1] <= 12, place);
+await say(3, `,parent_tool_use_id:'sub'`); await sleep(100); ok('helper messages do not raise the dot', await js(`!document.querySelector('#jump.fresh')`));
+await p.move(20, 200); await say(4); await sleep(300); ok('new message shows the dot and keeps place', await js(`!!document.querySelector('#jump.fresh') && document.querySelector('#scroller').scrollTop===50`));
+await p.hover('#jump'); await sleep(800); ok('tooltip says new messages', await js(`document.querySelector('.tip')?.textContent==='Jump to bottom: new messages'`)); await p.shot('new');
+await p.click('#jump'); await sleep(60); await say(5); await sleep(1300);
+ok('click reaches the bottom while text arrives', await gap() < 2 && await hidden() && await js(`!document.querySelector('#jump.fresh') && document.activeElement.id==='input'`), await gap());
+await say(6); await sleep(200); ok('follows again', await gap() < 60, await gap());
+await js(`document.querySelector('#scroller').scrollTop=0`); await sleep(150); await p.click('#new'); await sleep(400); ok('new session hides it', await hidden());
+
+await p.finish();

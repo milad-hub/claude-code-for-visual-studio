@@ -1,0 +1,34 @@
+import { ok, sleep, start } from '../check.mjs';
+const c = await start(786, 796); const { js, log } = c;
+const rows = () => js(`(()=>{const l=document.querySelector('.menu:not(.leaving) .menu-list');return l&&{keys:l.classList.contains('keys'),at:[...l.querySelectorAll('.menu-row')].findIndex(r=>r.classList.contains('selected')),outline:getComputedStyle(l.querySelector('.selected')??l).outlineStyle}})()`);
+const focus = () => js(`document.activeElement.id||document.activeElement.className||document.activeElement.tagName`);
+const down = () => c.key('ArrowDown', 'ArrowDown', 40), up = () => c.key('ArrowUp', 'ArrowUp', 38), esc = () => c.key('Escape', 'Escape', 27), enter = () => c.key('Enter', 'Enter', 13, 0, '\r');
+const digit = (n) => c.key(String(n), 'Digit' + n, 48 + n, 0, String(n));
+const say = async (t) => { await c.click('#input'); await c.type(t); await enter(); };
+const value = () => js(`document.querySelector('#input').value`);
+await c.click('#attach'); await sleep(150); let r = await rows(); ok('mouse open: nothing selected', r.at === -1, JSON.stringify(r));
+await c.hover('.menu-row', 1); await sleep(50); r = await rows(); ok('hover: fill without outline', r.at === 1 && !r.keys && r.outline === 'none', JSON.stringify(r));
+await c.move(700, 200); await sleep(50); r = await rows(); ok('leaving clears the row', r.at === -1, JSON.stringify(r));
+await down(); r = await rows(); ok('first arrow: first row with outline', r.at === 0 && r.outline === 'solid', JSON.stringify(r));
+await up(); r = await rows(); ok('arrow up wraps', r.at === 2, JSON.stringify(r)); await esc(); ok('Escape closes', !(await rows())); await sleep(150);
+await c.click('#mode'); await sleep(100); r = await rows(); ok('mode menu: nothing selected', r.at === -1, JSON.stringify(r)); await esc(); await sleep(150);
+await c.click('#model'); await sleep(100); r = await rows(); ok('model menu: current filled', r.at === 0 && !r.keys, JSON.stringify(r));
+await c.click('.slider-stop', 4); await sleep(250); ok('slider sets effort', (await log('setEffort')).at(-1)?.value === 'max'); await esc(); await sleep(150);
+await c.click('#input'); await c.type('/rew'); await sleep(80); r = await rows(); ok('typing /: first row selected', r.at === 0 && r.keys, JSON.stringify(r)); await js(`document.querySelector('#input').value=''`);
+await c.type('/brow'); await sleep(80); await enter(); await sleep(80); ok('picked item replaces the typed command', (await value()) === '@browser ', await value());
+await c.type('open the shop'); await enter(); await sleep(150); let s = await log('start'); ok('browsing restarts with Chrome', s.at(-1).browser === true && s.length === 2, JSON.stringify(s)); ok('message sent after restart', (await log('send')).at(-1)?.text === '@browser open the shop');
+await sleep(300); await c.type('1st thing next'); await sleep(1500); ok('card shown', await js(`!!document.querySelector('.card')`)); ok('typing keeps the focus', (await focus()) === 'input', await focus());
+await c.type('1'); ok('digits go to the message', (await value()) === '1st thing next1', await value()); await enter(); await sleep(80); ok('message is queued', await js(`document.querySelectorAll('.queued').length===1`)); ok('nothing approved yet', !(await log('answer')).length);
+await up(); ok('arrow up goes to the card', (await focus()).startsWith('card'), await focus()); await digit(1); await sleep(100); ok('1 approves', (await log('answer')).at(-1)?.allow === true);
+await sleep(3000); ok('queued message goes out', (await log('send')).length === 2);
+await sleep(600); ok('empty composer: card takes focus', (await focus()).startsWith('card'), await focus()); ok('diff opened by itself', await js(`!!document.querySelector('.step.tool.open .diff')`));
+await digit(3); await sleep(50); await digit(3); ok('early digit is ignored or answered once', (await log('answer')).length <= 2); await sleep(2500); if ((await log('answer')).length < 2) { await digit(3); await sleep(2500); }
+await js(`document.querySelector('#input').value=''`);
+await c.click('#context'); await sleep(200); ok('context panel', await js(`document.querySelectorAll('.context-table tbody tr').length===8`)); await js(`document.querySelector('.context-top .dialog-button').click()`); await sleep(100); ok('compact sent', (await log('send')).at(-1)?.text === '/compact');
+await sleep(300); await say('/clear'); await sleep(400); ok('clear asks while busy', await js(`/Leaving stops it/.test(document.querySelector('#notice').textContent)&&!document.querySelector('#notice').hidden`));
+await c.click('#notice .primary'); await sleep(200); ok('cleared, no Chrome in the new chat', !(await log('start')).at(-1).browser);
+await say('ask me'); await sleep(600); ok('question card', await js(`document.querySelectorAll('.card .tab').length===2`)); await esc(); await sleep(200);
+await js(`void demoHost.log.length`); await c.hover('#history'); await sleep(750); ok('tooltip', await js(`document.querySelector('.tip')?.textContent==='Session history'`)); await c.move(300, 300); await sleep(50); ok('tooltip hides', !(await js(`!!document.querySelector('.tip')`)));
+ok('no native tooltips', await js(`!document.querySelector('[title]')`));
+
+await c.finish();

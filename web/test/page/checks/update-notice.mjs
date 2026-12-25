@@ -1,0 +1,20 @@
+import { ok, sleep, start } from '../check.mjs';
+const p = await start(420, 560, true, '#update'); const { js } = p; await sleep(400);
+const bar = () => js(`(()=>{const b=document.querySelector('#update');return b.hidden||!b.offsetHeight?'':b.innerText.replace(/\\s+/g,' ')})()`);
+const press = (t) => js(`[...document.querySelectorAll('#update button')].find(b=>b.textContent===${JSON.stringify(t)}||b.ariaLabel===${JSON.stringify(t)}).click()`);
+const setting = async () => { await p.click('#commands'); await sleep(200); await js(`[...document.querySelectorAll('.menu-row')].find(e=>e.textContent.startsWith('Check for Claude updates')).click()`); await sleep(200); await p.key('Escape', 'Escape', 27); await sleep(200); };
+ok('notice shows both versions', (await bar()).startsWith('Claude Code 2.1.354 is available. You have 2.1.348.'), await bar()); await p.shot('new');
+await press('Dismiss'); await js(`demoHost.emit({kind:'update',current:'2.1.348',newer:'2.1.354'})`); await sleep(50); ok('dismissed version stays away', await bar() === '');
+await js(`demoHost.emit({kind:'update',current:'2.1.348',newer:'2.1.355'})`); await sleep(50); ok('a newer one shows', (await bar()).includes('2.1.355'));
+await setting(); ok('switch off hides it', await bar() === ''); const n = await js(`demoHost.log.filter(c=>c.kind==='checkUpdate').length`);
+await js(`demoHost.emit({kind:'update',current:'2.1.348',newer:'2.1.354'})`); await sleep(50); ok('stays off', await bar() === '');
+await setting(); ok('switch on checks again', (await bar()).includes('2.1.354') && await js(`demoHost.log.filter(c=>c.kind==='checkUpdate').length`) === n + 1);
+await press('Update'); await sleep(100); ok('update opens the terminal', await js(`demoHost.log.some(c=>c.kind==='openTerminal'&&c.update===true)`) && (await bar()).startsWith('Finish the update to 2.1.354')); await p.shot('run');
+await js(`dispatchEvent(new Event('focus'))`); await sleep(100); ok('waits while not finished', (await bar()).startsWith('Finish the update'));
+await press('Dismiss'); await js(`dispatchEvent(new Event('focus'))`); await sleep(100); ok('dismiss during the update is remembered', await bar() === '' && await js(`JSON.parse(localStorage.getItem('preferences')).skippedUpdate==='2.1.354'`));
+await sleep(1600); await js(`dispatchEvent(new Event('focus'))`); await sleep(100); ok('says when it is done', (await bar()).startsWith('Claude Code is now 2.1.354.'), await bar()); await p.shot('done');
+const s = await js(`demoHost.log.filter(c=>c.kind==='start').length`); await press('New session'); await sleep(300); ok('new session starts', await js(`demoHost.log.filter(c=>c.kind==='start').length`) === s + 1 && await bar() === '');
+await js(`demoHost.emit({kind:'update',current:'2.1.354',newer:'2.1.360'})`); await p.click('#input'); await p.type('go'); await p.key('Enter', 'Enter', 13, 0, '\r'); await sleep(2200);
+ok('gives way to approval cards', await js(`!!document.querySelector('.card') && !document.querySelector('#update').offsetHeight`));
+
+await p.finish();

@@ -1,6 +1,6 @@
 import { pieces, token, used, type Attachment, type Message } from './attachments.ts';
 
-export interface Kept { owner: string; session: string; text: string; files: Attachment[]; reread: string[]; lost: boolean }
+interface Kept { owner: string; session: string; text: string; files: Attachment[]; reread: string[]; lost: boolean }
 
 const delay = 300;
 const draftKey = (folder: string): string => `draft:${folder.toLowerCase()}`;

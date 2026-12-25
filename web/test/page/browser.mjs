@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const port = Number(process.env.PORT ?? 9555);
@@ -33,7 +34,7 @@ async function attach(target) {
   };
   const shot = async (file) => {
     mkdirSync(`${out}shots`, { recursive: true });
-    writeFileSync(`${out}shots/${file}.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
+    writeFileSync(`${out}shots/${basename(process.argv[1], '.mjs')}-${file}.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
   };
   return { send, run, key, shot, close: () => socket.close() };
 }

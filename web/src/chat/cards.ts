@@ -19,7 +19,7 @@ const rulePlaces: Record<string, string> = { ...places, localSettings: 'for this
 
 const ruleText = (rule: CliEvent): string => (!rule.ruleContent ? rule.toolName : rule.toolName === 'Bash' || rule.toolName === 'PowerShell' ? rule.ruleContent : `${rule.toolName}(${rule.ruleContent})`);
 
-export function alwaysLabel(suggestions: CliEvent[] | undefined): string | null {
+function alwaysLabel(suggestions: CliEvent[] | undefined): string | null {
   if (!suggestions?.length) return null;
   const labels = suggestions.map((s) => {
     const place = places[s.destination];

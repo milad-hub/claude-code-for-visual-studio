@@ -1,0 +1,13 @@
+import { ok, sleep, start } from '../check.mjs';
+const p = await start(620, 700, false); const { js, until } = p; const calls = () => js(`demoHost.log.filter(x=>x.kind==='attention').length`);
+const say = (text) => js(`(()=>{const i=document.getElementById('input');i.value=${JSON.stringify(text)};i.dispatchEvent(new Event('input'));document.getElementById('send').click()})()`);
+const card = () => until(`!!document.querySelector('.card .choice')`);
+const idle = () => until(`document.getElementById('send').ariaLabel!=='Stop'`);
+await until(`!document.getElementById('input').disabled`);
+await say('fix'); await card(); await sleep(500); ok('a waiting card calls once', (await calls()) === 1, await calls());
+await say('and then this'); await sleep(200); await js(`document.querySelector('.card .choice').click()`); await until(`!document.querySelector('.queued')`); ok('queued messages go on without a call', (await calls()) <= 2, await calls());
+await card(); await sleep(400); const before = await calls(); await js(`document.querySelector('.card .choice').click()`); await idle(); await sleep(200); ok('a finished reply calls', (await calls()) === before + 1, `${before} ${await calls()}`);
+await say('fix'); await until(`document.getElementById('send').ariaLabel==='Stop'`); await sleep(300); const running = await calls(); await js(`document.getElementById('send').click()`); await idle(); await sleep(300); ok('a stopped reply does not', (await calls()) === running, `${running} ${await calls()}`);
+await js(`document.getElementById('commands').click()`); await sleep(200); await js(`[...document.querySelectorAll('.menu-row')].find(e=>/Flash when Claude needs you/.test(e.innerText)).click()`); await p.key('Escape', 'Escape', 27);
+await say('fix'); await card(); await sleep(500); ok('it can be turned off', (await calls()) === running && await js(`JSON.parse(localStorage.getItem('preferences')).flash===false`), await calls());
+await p.finish();
