@@ -310,6 +310,7 @@ namespace ClaudeCode.VisualStudio
                 ["trusted"] = chat.Folder != null && trust.IsTrusted(chat.Folder),
                 ["installed"] = ClaudeLocator.Find() != null,
                 ["resume"] = resume,
+                ["solution"] = SolutionName(),
             });
         }
 
@@ -337,7 +338,13 @@ namespace ClaudeCode.VisualStudio
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             chosen = null;
-            Send(new JsonObject { ["kind"] = "folderChanged", ["folder"] = SolutionFolder() });
+            Send(new JsonObject { ["kind"] = "folderChanged", ["folder"] = SolutionFolder(), ["solution"] = SolutionName() });
+        }
+
+        private static string? SolutionName()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return Package.GetGlobalService(typeof(SVsSolution)) is IVsSolution solution ? Path.GetFileNameWithoutExtension(Builder.SolutionFile(solution)) : null;
         }
 
         private static string? SolutionFolder()

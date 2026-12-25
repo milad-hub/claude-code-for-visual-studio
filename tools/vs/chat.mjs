@@ -69,3 +69,32 @@ export async function forget({ run, until }, sessions) {
   }
   console.log(left.length ? `test sessions not deleted: ${left.join(', ')}` : `${sessions.length} test sessions deleted`);
 }
+
+export async function talk(chat) {
+  const { run, until, say } = chat;
+  const made = [];
+  const post = (message) => run(`window.chrome.webview.postMessage(${JSON.stringify(message)})`);
+  const events = (test) => run(`__live.filter((m)=>m.kind==='cli'&&(${test}))`);
+  await run(`window.__live=[];window.chrome.webview.addEventListener('message',(e)=>__live.push(e.data))`);
+  await run(`document.getElementById('new').click()`);
+  await until(`__live.some((m)=>m.kind==='cli'&&String(m.event.response?.request_id).startsWith('initialize'))`, 30);
+  await post({ kind: 'setModel', value: 'haiku' });
+  const send = async (text) => {
+    await run(`__live.length=0`);
+    await say(text);
+  };
+  const answer = async (seconds = 60) => {
+    const done = await until(`__live.some((m)=>m.kind==='cli'&&m.event.type==='result')`, seconds);
+    const id = (await events(`m.event.subtype==='init'`)).at(-1)?.event.session_id;
+    if (id && !made.includes(id)) made.push(id);
+    return {
+      done,
+      asked: (await events(`m.event.type==='control_request'`)).length > 0,
+      tool: (await events(`m.event.type==='assistant'`)).flatMap((m) => m.event.message.content).filter((part) => part.type === 'tool_use').map((part) => part.name),
+      list: (await events(`m.event.type==='user'`)).flatMap((m) => m.event.message.content).filter((part) => part.type === 'tool_result').map((part) => (typeof part.content === 'string' ? part.content : part.content.map((c) => c.text).join('\n'))).join('\n---\n'),
+      text: (await events(`m.event.type==='result'`)).at(-1)?.event.result ?? '',
+    };
+  };
+  const ask = async (text, seconds) => (await send(text), answer(seconds));
+  return { answer, ask, made, post, send };
+}
