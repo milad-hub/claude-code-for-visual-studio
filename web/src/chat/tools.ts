@@ -2,6 +2,7 @@ import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { renderMarkdown } from '../ui/markdown.ts';
 import type { CliEvent } from '../host.ts';
+import { problemParts, type ProblemPart } from './problems.ts';
 
 const maxLines = 400;
 const maxChars = 60_000;
@@ -102,7 +103,9 @@ const longLine = 300;
 const maxResult = 2000;
 const maxJson = 60_000;
 
-export function resultView(text: string): HTMLElement {
+const problemLine = (parts: ProblemPart[]): HTMLElement => h('div', { class: 'result-line' }, ...parts.map(({ text, kind }) => (kind ? h('span', { class: `problem ${kind}` }, text) : text)));
+
+export function resultView(text: string, problems = false): HTMLElement {
   let json = '';
   try {
     if (text.length <= maxJson && /^\s*[[{]/.test(text)) json = JSON.stringify(JSON.parse(text), null, 2);
@@ -110,7 +113,10 @@ export function resultView(text: string): HTMLElement {
     json = '';
   }
   const lines = (json || text.slice(0, maxChars).trim() || '(no output)').split('\n').filter((line) => json || line.trim());
-  const draw = (line: string): HTMLElement => h('div', { class: json ? 'result-line code' : 'result-line md' }, json ? line : renderMarkdown(line.trim()));
+  const draw = (line: string): HTMLElement => {
+    const parts = problems ? problemParts(line) : null;
+    return parts ? problemLine(parts) : h('div', { class: json ? 'result-line code' : 'result-line md' }, json ? line : renderMarkdown(line.trim()));
+  };
   const hidden = lines.length > shownLines + 1 ? lines.length - shownLines : 0;
   const box = h('div', { class: 'result-lines' }, ...lines.slice(0, hidden ? shownLines : lines.length).map(draw));
   if (!hidden && !lines.some((line) => line.length > longLine)) return box;
