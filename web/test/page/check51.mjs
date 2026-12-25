@@ -35,8 +35,8 @@ await p.click('#input'); await p.type('a');
 ok('leaves when you type', await until(`${place}.hidden`, 5));
 
 const dated = async (day) => {
-  const { result } = await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `{const Real=Date;window.Date=class extends Real{constructor(...a){a.length?super(...a):super('${day}T12:00:00')}};}` });
-  await reload(); await until(`${place}.dataset.act==='greet'`); await until(`!['','greet'].includes(${place}.dataset.act??'')`, 90);
+  const { result } = await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `Math.random=()=>.99;{const Real=Date;window.Date=class extends Real{constructor(...a){a.length?super(...a):super('${day}T12:00:00')}};}` });
+  await reload(); await until(`${place}.dataset.act==='greet'`); await until(`!['','greet'].includes(${place}.dataset.act??'')`, 200);
   const seen = await act(); await p.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: result.identifier });
   return seen;
 };

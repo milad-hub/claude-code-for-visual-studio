@@ -1,6 +1,8 @@
 import { open, sleep } from './browser.mjs';
 const r = []; const ok = (n, v, x = '') => { r.push(!!v); console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : x); };
 const p = await open(700, 620, false); const js = (s) => p.run(s);
+await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `{const Real=Date;window.Date=class extends Real{constructor(...a){a.length?super(...a):super('2026-06-10T12:00:00')}};}` });
+await p.send('Page.reload'); await sleep(700);
 await js(`(()=>{window.__t=[];const f=document.querySelector('#perch .mascot'),s=document.querySelector('.mascot-say'),a=document.querySelector('.mascot-arm.right'),k=document.querySelector('#perch');const x0=f.getBoundingClientRect().x;setInterval(()=>__t.push([Math.round(performance.now()),k.dataset.act??'',+getComputedStyle(s).opacity,Math.round(f.getBoundingClientRect().x-x0),getComputedStyle(a).transform]),40)})()`);
 for (let i = 0; i < 100 && !(await js(`__t.some((x)=>x[1]==='greet')&&__t.at(-1)[1]===''`)); i++) await sleep(100);
 await js(`document.querySelector('#perch').dispatchEvent(new CustomEvent('act',{detail:'stroll'}))`); await sleep(11300); const t = JSON.parse(await js(`JSON.stringify(__t)`)); const of = (a) => t.filter((x) => x[1] === a);

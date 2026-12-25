@@ -137,7 +137,7 @@ export function perch(place: HTMLElement): (stage: Stage) => void {
     };
   });
   const next = (): string => {
-    const today = stage === 'welcome' && played++ % 3 === 0 && occasion(new Date());
+    const today = stage === 'welcome' && ++played % 3 === 0 && occasion(new Date());
     if (today) return today;
     deck = deck.filter((name) => stage === 'welcome' || !acts[name]?.high);
     if (!deck.length) deck = shuffled([...Object.keys(acts), 'stroll', 'work'].filter((name) => stage === 'welcome' || !acts[name]?.high));
@@ -171,7 +171,8 @@ export function perch(place: HTMLElement): (stage: Stage) => void {
     place.hidden = !now;
     if (!now) return stop();
     played = 0;
-    void live(...(now === 'chat' ? ['peek'] : [landed ? 'peek' : 'arrive', 'greet']));
+    const today = occasion(new Date());
+    void live(...(now === 'chat' ? ['peek'] : [landed ? 'peek' : 'arrive', 'greet', ...(today ? [today] : [])]));
     landed = true;
   };
 }
