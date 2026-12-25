@@ -3,9 +3,24 @@
   <Extern href="stdidcmd.h" />
   <Extern href="vsshlids.h" />
   <Commands package="guidPackage">
+    <Menus>
+      <Menu guid="guidCommands" id="CodeMenu" priority="0x0100" type="Menu">
+        <Parent guid="guidCommands" id="CodeWindowGroup" />
+        <Strings>
+          <ButtonText>Claude Code</ButtonText>
+          <CommandName>Claude Code</CommandName>
+        </Strings>
+      </Menu>
+    </Menus>
     <Groups>
       <Group guid="guidCommands" id="ViewGroup" priority="0x0110">
         <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_VIEW" />
+      </Group>
+      <Group guid="guidCommands" id="CodeWindowGroup" priority="0x0110">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_CODEWIN" />
+      </Group>
+      <Group guid="guidCommands" id="CodeGroup" priority="0x0100">
+        <Parent guid="guidCommands" id="CodeMenu" />
       </Group>
     </Groups>
     <Buttons>
@@ -29,10 +44,38 @@
           <LocCanonicalName>ClaudeCode.NewChat</LocCanonicalName>
         </Strings>
       </Button>
+      <Button guid="guidCommands" id="AddCode" priority="0x0110" type="Button">
+        <Parent guid="guidCommands" id="CodeGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings>
+          <ButtonText>Add to Chat</ButtonText>
+          <CommandName>ClaudeCode.AddToChat</CommandName>
+          <LocCanonicalName>ClaudeCode.AddToChat</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidCommands" id="ExplainCode" priority="0x0111" type="Button">
+        <Parent guid="guidCommands" id="CodeGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings>
+          <ButtonText>Explain</ButtonText>
+          <CommandName>ClaudeCode.Explain</CommandName>
+          <LocCanonicalName>ClaudeCode.Explain</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidCommands" id="FixCode" priority="0x0112" type="Button">
+        <Parent guid="guidCommands" id="CodeGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings>
+          <ButtonText>Fix</ButtonText>
+          <CommandName>ClaudeCode.Fix</CommandName>
+          <LocCanonicalName>ClaudeCode.Fix</LocCanonicalName>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
   <KeyBindings>
     <KeyBinding guid="guidCommands" id="OpenChat" editor="guidVSStd97" key1="K" mod1="Control Alt" key2="P" mod2="Control Alt" />
+    <KeyBinding guid="guidCommands" id="AddCode" editor="guidTextEditor" key1="K" mod1="Alt" />
   </KeyBindings>
   <Symbols>
     <GuidSymbol name="guidPackage" value="{8E2F3F7A-5C43-4D0B-9C57-0E9A4D5B1C21}" />
@@ -43,6 +86,13 @@
       <IDSymbol name="ViewGroup" value="0x1020" />
       <IDSymbol name="OpenChat" value="0x0100" />
       <IDSymbol name="NewChat" value="0x0101" />
+      <IDSymbol name="CodeWindowGroup" value="0x1021" />
+      <IDSymbol name="CodeGroup" value="0x1022" />
+      <IDSymbol name="CodeMenu" value="0x1030" />
+      <IDSymbol name="AddCode" value="0x0110" />
+      <IDSymbol name="ExplainCode" value="0x0111" />
+      <IDSymbol name="FixCode" value="0x0112" />
     </GuidSymbol>
+    <GuidSymbol name="guidTextEditor" value="{8B382828-6202-11D1-8870-0000F87579D2}" />
   </Symbols>
 </CommandTable>

@@ -19,7 +19,7 @@ const pages = async () => {
 
 export async function openChat() {
   for (let i = 0; i < 12; i++) {
-    if ((await pages()).length) return;
+    if ((await pages()).length && (await sleep(1500), await pages()).length) return;
     try {
       script('command', '-Command', 'View.ClaudeCode');
     } catch {}

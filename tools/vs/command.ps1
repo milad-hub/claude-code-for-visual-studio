@@ -1,4 +1,5 @@
 param([string]$Command, [string]$Arguments = '', [string]$Solution, [switch]$Building)
+$ErrorActionPreference = 'Stop'
 $source = @'
 using System;
 using System.Runtime.InteropServices;

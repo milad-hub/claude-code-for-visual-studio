@@ -711,7 +711,7 @@ function fileLink(file: Attachment): HTMLElement {
   const label = token(file.name);
   if (!file.path) return h('span', { class: 'file-link' }, label);
   const link = h('a', { class: 'file-link' }, label);
-  link.href = encodeURIComponent(file.path);
+  link.href = `${encodeURIComponent(file.path)}${file.from ? `#L${file.from}-${file.to}` : ''}`;
   return link;
 }
 

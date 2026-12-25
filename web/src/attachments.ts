@@ -1,5 +1,5 @@
 export interface Embedded { mediaType: string; data: string }
-export interface Attachment extends Partial<Embedded> { name: string; path?: string }
+export interface Attachment extends Partial<Embedded> { name: string; path?: string; from?: number; to?: number }
 export interface Message { text: string; files: Attachment[] }
 
 export const maxEmbedded = 20;
@@ -9,7 +9,15 @@ const entry = /^\[@(.+)\]: (?:(image|document) (\d+)(?: \("(.+)"\))?|@"(.+)")$/;
 export const token = (name: string): string => `[@${name}]`;
 export const isPicture = <T extends Partial<Embedded>>(file: T): file is T & Embedded => !!file.data && !!file.mediaType?.startsWith('image/');
 const isDocument = <T extends Partial<Embedded>>(file: T): file is T & Embedded => !!file.data && !isPicture(file);
-const same = (a: Attachment, b: Attachment): boolean => (a.path || b.path ? a.path === b.path : a.data === b.data);
+const same = (a: Attachment, b: Attachment): boolean => (a.path || b.path ? a.path === b.path && a.from === b.from && a.to === b.to : a.data === b.data);
+const lines = ({ from, to }: Attachment): string => (from ? `${from}${to === from ? '' : `-${to}`}` : '');
+
+export const ranged = (file: Attachment): Attachment => (file.from ? { ...file, name: `${file.name}:${lines(file)}` } : file);
+
+function reachable(path: string, folder: string): string {
+  const inside = path.toLowerCase().startsWith(`${folder.toLowerCase()}\\`);
+  return folder.includes('#') && inside ? path.slice(folder.length + 1) : path;
+}
 
 function free(name: string, files: Attachment[]): string {
   const taken = new Set(files.map((file) => file.name.toLowerCase()));
@@ -49,19 +57,19 @@ export function join(...messages: Message[]): Message {
   return { text: texts.filter(Boolean).join('\n'), files };
 }
 
-export function toCli({ text, files }: Message): { text: string; images: Embedded[] } {
+export function toCli({ text, files }: Message, folder = ''): { text: string; images: Embedded[] } {
   if (!files.length) return { text, images: [] };
   const embedded = files.filter((file) => file.data).slice(0, maxEmbedded);
   const pictures = embedded.filter(isPicture);
   const documents = embedded.filter(isDocument);
-  const lines = files.flatMap((file) => {
+  const listed = files.flatMap((file) => {
     const group = isPicture(file) ? pictures : documents;
     const at = (group as Attachment[]).indexOf(file) + 1;
     if (at) return [`${token(file.name)}: ${isPicture(file) ? 'image' : 'document'} ${at}${file.path ? ` ("${file.path}")` : ''}`];
-    return file.path ? [`${token(file.name)}: @"${file.path}"`] : [];
+    return file.path ? [`${token(file.name)}: @"${reachable(file.path, folder)}${file.from ? `#L${lines(file)}` : ''}"`] : [];
   });
   return {
-    text: `${text}\n\n<attached_files>\n${lines.join('\n')}\n</attached_files>`,
+    text: `${text}\n\n<attached_files>\n${listed.join('\n')}\n</attached_files>`,
     images: [...pictures, ...documents].map(({ mediaType, data }) => ({ mediaType, data })),
   };
 }
@@ -74,7 +82,11 @@ export function fromCli(raw: string, embedded: Embedded[]): Message {
     if (!name) continue;
     const part = kind ? embedded.filter(kind === 'image' ? isPicture : isDocument)[Number(at) - 1] : undefined;
     if (part) left.delete(part);
-    files.push({ ...part, name, path: near ?? path });
+    const [, from, to = from] = /:(\d+)(?:-(\d+))?$/.exec(name) ?? [];
+    const range = from ? { from: Number(from), to: Number(to) } : {};
+    const end = from ? `#L${lines({ name, ...range })}` : '';
+    if (from && path?.endsWith(end)) files.push({ name, path: path.slice(0, -end.length), ...range });
+    else files.push({ ...part, name, path: near ?? path });
   }
   for (const part of left) files.push({ ...part, name: free(isPicture(part) ? 'image.png' : 'document.pdf', files) });
   return { text: raw.replace(list, ''), files };

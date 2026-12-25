@@ -10,6 +10,7 @@ Added:
 
 - Claude can read the Error List of Visual Studio, without a question in trusted folders.
 - Claude can build the open solution or one project in Visual Studio, after a question, and gets the errors back.
+- Right-click code to add it to the chat (Alt+K), or to let Claude explain or fix it.
 
 Taken over from Claude Code up to 2.1.358:
 
@@ -20,4 +21,5 @@ Taken over from Claude Code up to 2.1.358:
 
 Fixed:
 
+- In a project folder with `#` in its path, such as `C:\C#\Shop`, the content of attached files reaches Claude.
 - The panel no longer stays blank when its browser part cannot start or stops. It says why and offers Retry, and the open session comes back.

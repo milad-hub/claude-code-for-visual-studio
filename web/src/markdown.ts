@@ -56,9 +56,10 @@ export function openTarget(href: string): void {
     post({ kind: 'openLink', url: href });
     return;
   }
-  const [, path = '', hashLine, colonLine] = /^(.*?)(?:#L(\d+).*|:(\d+)(?:[:-]\d+)*)?$/.exec(decode(href)) ?? [];
+  const [, path = '', hashLine, lastLine, colonLine] = /^(.*?)(?:#L(\d+)(?:-L?(\d+))?.*|:(\d+)(?:[:-]\d+)*)?$/.exec(decode(href)) ?? [];
   const line = Number(hashLine ?? colonLine);
-  if (path) post({ kind: 'openFile', path: path.replace(/^file:\/\/\/?/i, ''), ...(line ? { line } : {}) });
+  const to = Number(lastLine);
+  if (path) post({ kind: 'openFile', path: path.replace(/^file:\/\/\/?/i, ''), ...(line ? { line } : {}), ...(to ? { to } : {}) });
 }
 
 const isWebLink = (href: string): boolean => /^(?:https?|mailto):/i.test(href);
