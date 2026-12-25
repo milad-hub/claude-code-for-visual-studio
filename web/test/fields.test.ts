@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fieldsOf, safeLink } from '../src/fields.ts';
+import { fieldsOf, safeLink } from '../src/chat/fields.ts';
 
 const form = (properties: object, required: string[] = [], property_order?: string[]) => fieldsOf({ requested_schema: { type: 'object', properties, required }, property_order });
 

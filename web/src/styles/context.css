@@ -1,0 +1,32 @@
+.dialog:has(.context-top) { max-width: 466px; }
+.context-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 8px 8px; line-height: 19px; }
+.context-top strong { font-weight: 600; }
+.swatch { display: inline-block; background: var(--focus); }
+.swatch.system-prompt { background: #e3b75c; }
+.swatch.system-tools { background: #9575d8; }
+.swatch.mcp-tools { background: #26a096; }
+.swatch.mcp-instructions { background: #8fdcc4; }
+.swatch.custom-agents { background: #a98357; }
+.swatch.memory-files { background: #7cb955; }
+.swatch.skills { background: #ee7fb1; }
+.swatch.messages { background: #64a8f3; }
+.swatch.free { background: color-mix(in srgb, var(--text) 24%, var(--raised)); }
+.swatch.buffer { background: color-mix(in srgb, var(--text) 66%, var(--raised)); }
+.context-bar { display: flex; gap: 1px; height: 10px; margin: 0 8px 8px; border-radius: 3px; overflow: hidden; }
+.context-bar .swatch { min-width: 2px; }
+.context-table { width: calc(100% - 16px); margin: 0 8px; border-collapse: collapse; font-size: 13px; line-height: 19.5px; }
+.context-table th { padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 600; text-align: left; }
+.context-table th:first-child { padding-left: 17px; }
+.context-table td { padding: 4px 0; }
+.context-table tr:first-child td { padding-top: 8px; }
+.context-table td .swatch { width: 10px; height: 10px; margin-right: 7px; border-radius: 3px; }
+.context-table :is(th, td):nth-child(n + 2) { width: 60px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.context-table td:last-child { color: var(--muted); }
+.context-list { margin: 10px 8px 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; line-height: 18px; }
+.context-list h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.context-command { margin-left: 8px; color: var(--muted); font: 11px var(--mono); }
+.context-command:hover { color: var(--link); }
+.context-item { display: flex; gap: 12px; padding: 1px 0; }
+.context-item span:first-child { flex: 1; min-width: 0; padding-left: 12px; text-indent: -12px; overflow-wrap: anywhere; }
+.context-item span:last-child { flex: none; width: 116px; padding-right: 57px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.context-list .dialog-link { margin: 6px 0 0 -4px; color: var(--muted); }

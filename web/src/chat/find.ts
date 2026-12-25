@@ -1,5 +1,5 @@
-import { h } from './dom.ts';
-import { icon } from './icons.ts';
+import { h } from '../ui/dom.ts';
+import { icon } from '../ui/icons.ts';
 import { matches, wall } from './matches.ts';
 
 const skipped = 'button.older, .footer, .undo-change, svg';

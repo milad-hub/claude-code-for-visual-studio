@@ -1,5 +1,5 @@
-import { timeText } from './dom.ts';
-import type { CliEvent } from './host.ts';
+import { timeText } from '../ui/dom.ts';
+import type { CliEvent } from '../host.ts';
 
 export interface Limit { text: string; resets: number; resetsText: string; credits: boolean }
 

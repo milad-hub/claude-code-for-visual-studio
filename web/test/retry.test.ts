@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { retryOf, retryText } from '../src/retry.ts';
+import { retryOf, retryText } from '../src/chat/retry.ts';
 
 test('a waiting retry says why, when and which attempt', () => {
   const retry = retryOf({ attempt: 2, max_retries: 10, retry_delay_ms: 4200, error_status: 529 }, 1000);

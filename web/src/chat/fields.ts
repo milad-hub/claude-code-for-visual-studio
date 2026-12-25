@@ -1,4 +1,4 @@
-import type { CliEvent } from './host.ts';
+import type { CliEvent } from '../host.ts';
 
 export type FieldValue = string | number | boolean | string[];
 export interface Field {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { add, fromCli, inert, join, ranged, shares, toCli, token, typedText, used, type Attachment } from '../src/attachments.ts';
+import { add, fromCli, inert, join, ranged, shares, toCli, token, typedText, used, type Attachment } from '../src/chat/attachments.ts';
 
 const shot: Attachment = { name: 'screenshot.jpg', path: 'C:\\a\\screenshot.jpg', mediaType: 'image/jpeg', data: 'AAAA' };
 const rules: Attachment = { name: 'rules.pdf', path: 'D:\\my docs\\rules.pdf', mediaType: 'application/pdf', data: 'BBBB' };

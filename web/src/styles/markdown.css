@@ -1,0 +1,43 @@
+.hljs-keyword, .hljs-literal, .hljs-built_in, .hljs-tag, .hljs-name, .hljs-selector-tag, .hljs-meta { color: var(--keyword); }
+.hljs-string, .hljs-regexp, .hljs-char, .hljs-addition { color: var(--string); }
+.hljs-number, .hljs-symbol { color: var(--number); }
+.hljs-comment, .hljs-quote, .hljs-doctag { color: var(--comment); }
+.hljs-type, .hljs-class, .hljs-attr, .hljs-attribute, .hljs-selector-class, .hljs-selector-id, .hljs-title.class_ { color: var(--type); }
+.hljs-title, .hljs-title.function_, .hljs-section { color: var(--function); }
+
+.md { overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol, .md pre, .md blockquote, .md .table-frame { margin: 0 0 8px; }
+.md .code-frame { margin: 11px 0 12px; }
+.md > .code-frame:last-child { margin-bottom: 4px; }
+.md p:has(+ ul), .md p:has(+ ol) { margin-bottom: 4px; }
+.md ul, .md ol { padding-left: 23.4px; }
+.md li { margin-bottom: 4px; }
+.md li > ul, .md li > ol { margin: 3px 0 0; }
+.md li::marker { color: var(--text); }
+.md ul + p, .md ol + p { margin-top: 12px; }
+.md p + p { margin-top: 12px; }
+.md h1, .md h2, .md h3, .md h4 { margin: 18px 0 6px; font-size: 14px; line-height: 20px; font-weight: 600; white-space: normal; }
+.md h1 { font-size: 17px; line-height: 24px; }
+.md h2 { font-size: 15.73px; line-height: 21.2px; }
+.md strong { font-weight: 600; }
+.md code { padding: 1px 3px; border-radius: 4px; background: var(--code); font: 11.7px/17.55px var(--mono); }
+.code-frame { position: relative; border-radius: 8px; background: var(--tint); }
+.md pre { margin: 0; padding: 11px; overflow-x: auto; }
+.md pre code { padding: 0; background: none; overflow-wrap: normal; }
+.copy-code { position: absolute; top: 3px; right: 6px; min-width: 24px; height: 24px; border-radius: 4px; color: var(--muted); }
+.code-language { padding: 6px 11px 0; color: var(--muted); font-size: 11.05px; line-height: 16px; }
+.code-language + pre { padding-top: 4px; }
+.md blockquote { padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+.md hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+a { color: inherit; text-decoration: none; cursor: pointer; }
+.md a { color: var(--link); }
+.md a:hover { text-decoration: underline; }
+.md a .icon { margin: 0 2px 0 3px; vertical-align: -1px; }
+.table-frame { width: fit-content; max-width: 100%; overflow-x: auto; border-radius: 6px; background: var(--table); }
+.md table { border-collapse: collapse; }
+.md th { background: var(--table-head); font-weight: 600; text-align: left; }
+.md th, .md td { padding: 4px 11px; }
+.md td { border-top: 1px solid var(--line); }
+

@@ -1,7 +1,7 @@
 import { fold } from './command.ts';
-import { h } from './dom.ts';
-import { languageOf, paint, whenSeen } from './highlight.ts';
-import type { CliEvent } from './host.ts';
+import { h } from '../ui/dom.ts';
+import { languageOf, paint, whenSeen } from '../ui/highlight.ts';
+import type { CliEvent } from '../host.ts';
 import { table } from './parts.ts';
 
 const maxLines = 400;

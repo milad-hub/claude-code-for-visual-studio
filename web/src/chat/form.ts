@@ -1,7 +1,7 @@
 import { choiceCard } from './cards.ts';
-import { h } from './dom.ts';
+import { h } from '../ui/dom.ts';
 import { fieldsOf, safeLink, type Field, type FieldValue } from './fields.ts';
-import type { CliEvent } from './host.ts';
+import type { CliEvent } from '../host.ts';
 
 type Reply = (action: 'accept' | 'decline' | 'cancel', content?: Record<string, FieldValue>, link?: string) => void;
 interface Drawn { el: HTMLElement; focus: () => void; problem: () => string; value: () => FieldValue | undefined }

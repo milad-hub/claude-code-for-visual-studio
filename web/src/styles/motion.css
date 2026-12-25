@@ -1,0 +1,32 @@
+@keyframes pulse { to { opacity: .25; } }
+@keyframes spin { to { transform: rotate(1turn); } }
+@keyframes hop { 0%, 90%, 100% { transform: none; } 93% { transform: translateY(-5px); } 96% { transform: none; } 98% { transform: translateY(-2px); } }
+@keyframes stroll { 0% { transform: none; } 28%, 72% { transform: translateX(-96px); } 100% { transform: none; } }
+@keyframes bob { 3.5%, 10.5%, 17.5%, 24.5%, 75.5%, 82.5%, 89.5%, 96.5%, 28%, 100% { transform: none; } 0%, 7%, 14%, 21%, 72%, 79%, 86%, 93% { transform: translateY(-.500px); } }
+@keyframes step { 3.5%, 10.5%, 17.5%, 24.5%, 75.5%, 82.5%, 89.5%, 96.5%, 28%, 100% { transform: none; } 0%, 7%, 14%, 21%, 72%, 79%, 86%, 93% { transform: translateY(-1px); } }
+@keyframes step-other { 0%, 7%, 14%, 21%, 72%, 79%, 86%, 93%, 28%, 100% { transform: none; } 3.5%, 10.5%, 17.5%, 24.5%, 75.5%, 82.5%, 89.5%, 96.5% { transform: translateY(-1px); } }
+@keyframes look { 0% { translate: -1px; } 28%, 52%, 100% { translate: 0; } 38%, 66% { translate: 1px; } }
+@keyframes greet { 0%, 100% { transform: none; } 10%, 28%, 46%, 64%, 82% { transform: translateY(-4px); } 19%, 37%, 55%, 73% { transform: translateY(-1.500px); } }
+@keyframes open-laptop { 0% { opacity: 0; transform: scaleY(.1); } 2% { opacity: 1; } 6%, 94% { opacity: 1; transform: none; } 98% { opacity: 1; } 100% { opacity: 0; transform: scaleY(.1); } }
+@keyframes read { 0%, 96%, 100% { translate: 0; } 5%, 34%, 58% { translate: -1px .600px; } 28%, 52% { translate: -1px 0; } 80% { translate: 1px 0; } 85% { translate: -1px .600px; } }
+@keyframes type-keys { 0%, 95%, 100% { transform: none; } 6%, 10.9%, 14.7%, 18.5%, 22.3%, 31.8%, 35.6%, 39.4%, 43.2%, 52.7%, 56.5%, 60.3%, 64.1%, 73.6%, 77.4%, 81.2%, 85% { transform: translateY(1.700px); } 9%, 12.8%, 16.6%, 20.4%, 29.9%, 33.7%, 37.5%, 41.3%, 50.8%, 54.6%, 58.4%, 62.2%, 71.7%, 75.5%, 79.3%, 83.1% { transform: translateY(2.600px); } }
+@keyframes lean { 0%, 95%, 100% { transform: none; } 6%, 34%, 58%, 85% { transform: translateX(-.500px); } 28%, 52%, 80% { transform: none; } }
+@keyframes say { 0% { opacity: 1; transform: translateY(2px) scale(.4); } 4% { transform: translateY(0) scale(.8); } 8% { transform: translateY(-1px); } 12%, 92% { opacity: 1; transform: none; } 96% { opacity: 1; transform: scale(.6); } 100% { opacity: 0; } }
+@keyframes wink { 96% { scale: 1 .1; } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes send { from { opacity: 0; transform: translateY(18px) scale(.94); } }
+@keyframes pop { from { opacity: 0; transform: scale(.5); } }
+@keyframes land { from { transform: scale(.3); } }
+@keyframes halo { 0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent); } }
+@keyframes wave { 0%, 60%, 100% { transform: none; opacity: .55; } 30% { transform: translateY(-3px) scale(1.25); opacity: 1; } }
+@keyframes shine { to { background-position: 0 0; } }
+@keyframes type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes switch-on { from { left: 3.4px; background: var(--muted); } }
+@keyframes switch-off { from { left: 17.4px; background: #fff; } }
+.enter { animation: rise .22s var(--ease); }
+.enter .bubble { animation: send .28s var(--ease); transform-origin: 100% 100%; }
+section.enter { animation: none; }
+

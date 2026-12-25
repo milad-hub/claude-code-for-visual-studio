@@ -1,7 +1,7 @@
-import { h, type Child } from './dom.ts';
-import { post, type CliEvent } from './host.ts';
-import { icon } from './icons.ts';
-import { renderMarkdown } from './markdown.ts';
+import { h, type Child } from '../ui/dom.ts';
+import { post, type CliEvent } from '../host.ts';
+import { icon } from '../ui/icons.ts';
+import { renderMarkdown } from '../ui/markdown.ts';
 import { changeCount, diff, hunksOf, type Hunk } from './diff.ts';
 import { build, isPart, split } from './parts.ts';
 import { block, summarize } from './tools.ts';

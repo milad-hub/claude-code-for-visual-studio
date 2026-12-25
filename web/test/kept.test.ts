@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { reduce } from '../src/kept.ts';
+import { reduce } from '../src/chat/kept.ts';
 
 test('keeps files by path and drops pasted pictures', () => {
   const files = [

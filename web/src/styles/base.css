@@ -1,0 +1,88 @@
+:root {
+  color-scheme: dark;
+  --background: #1f1f1f;
+  --text: #fafafa;
+  --link: #65adff;
+  --accent: #de7a50;
+  --accent-strong: #ba5730;
+  --meter: #ff8a00;
+  --meter-full: #f14c4c;
+  --highlight: #7160e8;
+  --button: #403582;
+  --focus: oklab(from var(--highlight) clamp(.64, l, .8) a b);
+  --tint: color-mix(in srgb, var(--text) 4.3%, transparent);
+  --well: #0000003d;
+  --ease: cubic-bezier(.165, .84, .44, 1);
+  --spring: cubic-bezier(.34, 1.5, .64, 1);
+  --green: #5fb983;
+  --red: #f0716f;
+  --amber: #d9a441;
+  --line: color-mix(in srgb, var(--text) 11%, var(--background));
+  --muted: color-mix(in srgb, var(--text) 65%, var(--background));
+  --soft: color-mix(in srgb, var(--text) 74%, var(--raised));
+  --shadow: 0 1px 3px #0003, 0 8px 24px #00000052;
+  --keyword: #569cd6;
+  --string: #d69d85;
+  --number: #b5cea8;
+  --comment: #57a64a;
+  --type: #4ec9b0;
+  --function: #dcdcaa;
+  --faint: color-mix(in srgb, var(--text) 42%, var(--background));
+  --bubble: color-mix(in srgb, var(--text) 10%, var(--background));
+  --raised: oklab(from var(--background) max(l + .05, .195) a b);
+  --edge: color-mix(in srgb, var(--text) 19%, var(--background));
+  --selected: color-mix(in srgb, var(--text) 8%, transparent);
+  --pressed: color-mix(in srgb, var(--text) 14%, transparent);
+  --chip: color-mix(in srgb, var(--text) 15%, var(--background));
+  --table-head: color-mix(in srgb, var(--text) 4.5%, var(--background));
+  --table: color-mix(in srgb, var(--text) 2.5%, var(--background));
+  --code: color-mix(in srgb, var(--text) 8%, transparent);
+  --track: color-mix(in srgb, var(--text) 19%, transparent);
+  --thumb: color-mix(in srgb, var(--text) 26%, var(--background));
+  --add: color-mix(in srgb, var(--green) 17%, var(--background));
+  --del: color-mix(in srgb, var(--red) 17%, var(--background));
+  --add-word: color-mix(in srgb, var(--green) 38%, var(--background));
+  --del-word: color-mix(in srgb, var(--red) 38%, var(--background));
+  --sans: 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, monospace;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --accent: #ba5730;
+  --highlight: #5649b0;
+  --button: #5649b0;
+  --focus: oklab(from var(--highlight) clamp(.4, l, .56) a b);
+  --well: color-mix(in srgb, var(--text) 4%, transparent);
+  --shadow: 0 1px 3px #0000001a, 0 8px 24px #00000026;
+  --keyword: #0000ff;
+  --string: #a31515;
+  --number: #098658;
+  --comment: #008000;
+  --type: #1f7489;
+  --function: #74531f;
+  --raised: color-mix(in srgb, white 40%, var(--background));
+  --link: #0b63ce;
+  --green: #1a7f3c;
+  --red: #c5302e;
+  --amber: #b87503;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+@property --used { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--background); color: var(--text); font: 13px/19.5px var(--sans); overflow: hidden; }
+button, input, textarea { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+.column { position: relative; width: 100%; max-width: 1312px; margin: 0 auto; padding: 0 16px; }
+.muted { color: var(--muted); }
+.added { color: var(--green); }
+.removed { color: var(--red); }
+.ghost { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; flex: none; border-radius: 6px; transition: background-color .12s, transform .12s var(--ease); }
+.ghost:active:not(:disabled), .pill:active { transform: scale(.93); }
+.ghost:hover, .pill:hover { background: var(--selected); }
+.ghost.active, .pill.active { background: var(--pressed); }
+

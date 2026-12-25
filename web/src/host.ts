@@ -1,4 +1,4 @@
-import type { Attachment, Embedded } from './attachments.ts';
+import type { Attachment, Embedded } from './chat/attachments.ts';
 
 export interface Session { id: string; title: string; modified: number; version: string }
 export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; saveAll?: boolean; readDebugger?: boolean; rewindTo?: string; fork?: boolean; browser?: boolean; reopened?: boolean }

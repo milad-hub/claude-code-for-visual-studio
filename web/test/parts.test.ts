@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { build, isPart, split } from '../src/parts.ts';
+import { build, isPart, split } from '../src/chat/parts.ts';
 
 const old = 'int a = 1;\nint b = 2;\nint c = 3;\nint d = 4;\nint e = 5;';
 const fresh = 'int a = 10;\nint b = 2;\nint c = 30;\nint d = 4;\nint e = 50;';
