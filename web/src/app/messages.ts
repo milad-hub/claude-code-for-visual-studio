@@ -1,6 +1,8 @@
 import { drawEdited } from '../chat/cards.ts';
 import { type HostMessage } from '../host.ts';
-import { onHostError, onMcpProblems, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm } from '../panels/panels.ts';
+import { onHostError, onSaved } from '../panels/panels.ts';
+import { onPluginResults, onPlugins, openOptionsForm } from '../panels/plugins.ts';
+import { onMcpProblems, onStarted } from '../panels/servers.ts';
 import { dialogName } from '../ui/dialog.ts';
 import { onChanges, onTurnChanges, onUndone } from './changes.ts';
 import { attach, onFiles } from './composer.ts';

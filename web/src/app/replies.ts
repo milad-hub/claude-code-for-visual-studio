@@ -1,6 +1,7 @@
 import { drawModelNews } from '../chat/welcome.ts';
 import { type CliEvent, post } from '../host.ts';
-import { info, onPanelReply, redrawPanels } from '../panels/panels.ts';
+import { onPanelReply } from '../panels/panels.ts';
+import { info, redrawPanels } from '../panels/shared.ts';
 import { onLiveOutput, onStopFailed, onTaskOutput } from '../panels/tasks.ts';
 import { drawChanges } from './changes.ts';
 import { updateCommands } from './commands.ts';

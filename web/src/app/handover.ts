@@ -1,5 +1,5 @@
 import { post } from '../host.ts';
-import { openRemote } from '../panels/panels.ts';
+import { openRemote } from '../panels/remote.ts';
 import { backgroundTasks } from '../panels/tasks.ts';
 import { byId, h } from '../ui/dom.ts';
 import { showNotice } from './notice.ts';

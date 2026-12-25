@@ -1,5 +1,5 @@
 import { post } from '../host.ts';
-import { openStyleForm } from '../panels/panels.ts';
+import { openStyleForm } from '../panels/styles.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { type Item } from '../ui/menu.ts';

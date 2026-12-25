@@ -1,7 +1,9 @@
 import { type CliEvent, post } from '../host.ts';
 import { redrawUsage, usage } from '../panels/context.ts';
 import { type Limit } from '../panels/limits.ts';
-import { info, openPanel, redrawPanels, usageLimits } from '../panels/panels.ts';
+import { usageLimits } from '../panels/account.ts';
+import { openPanel } from '../panels/panels.ts';
+import { info, redrawPanels } from '../panels/shared.ts';
 import { activeTasks, backgroundTasks } from '../panels/tasks.ts';
 import { drawUsageBar } from '../panels/usagebar.ts';
 import { byId, h } from '../ui/dom.ts';

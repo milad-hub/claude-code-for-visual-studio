@@ -9,6 +9,7 @@
 | `src/ClaudeCode.Core` | CLI process, protocol, sessions, folder trust, and the server for tools that run inside Visual Studio. No Visual Studio dependency |
 | `src/ClaudeCode.VisualStudio` | Tool window, web view, shortcuts, theme, file opening |
 | `web/src` | Chat page in TypeScript. `main.ts` starts it, `host.ts` lists every message between page and extension |
+| `web/src/app` | What the page does: session, queue, rewind, models, commands and message box, one module each |
 | `web/src/chat` | Messages, steps, diffs, cards, attachments and search |
 | `web/src/panels` | Dialogs and lists: sessions, settings, account, context and tasks |
 | `web/src/character` | The Claude Code character and its acts |

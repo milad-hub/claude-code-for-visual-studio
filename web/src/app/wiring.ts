@@ -1,6 +1,7 @@
 import { post } from '../host.ts';
 import { openUsage, tokensText, usage } from '../panels/context.ts';
-import { info, openPanel } from '../panels/panels.ts';
+import { openPanel } from '../panels/panels.ts';
+import { info } from '../panels/shared.ts';
 import { backgroundTasks, map, openMap } from '../panels/tasks.ts';
 import { byId } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
