@@ -71,6 +71,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - Claude reads the Error List of this Visual Studio when you ask about errors or a failed build: errors, warnings and messages with file and line, also rows your filter hides. In trusted folders it does this without asking. Rows come from the last build and from open files
 - Right-click rows in the Error List: **Fix with Claude** sends them at once, **Add to Claude Code Chat** puts them in the message box, each with a link to its file and line. Up to 50 rows at a time
 - Claude builds the open solution or one project in this Visual Studio and gets the errors back, so “build it and fix the errors” works. It asks first, with “always allow”. Stop in the chat stops the build. It does not start one while another build or the debugger runs
+- Both steps show how many errors and warnings were found, in red and amber, and mark them in the rows
 
 ## Debugger
 
