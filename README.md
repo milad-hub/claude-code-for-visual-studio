@@ -62,6 +62,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 - Claude sees what you typed, also before you save: an open file is saved right before Claude reads or edits it, before you send a message that names it, and before simple commands such as `cat`. Other files stay unsaved. If saving fails, Claude or you get the reason. Other commands and searches see the text on disk, unless you turn on **Save all files before commands** in the `/` menu
 - Right-click rows in the Error List: **Fix with Claude** sends them at once, **Add to Claude Code Chat** puts them in the message box, each with a link to its file and line. Up to 50 rows at a time
 - The label under the message box shows the open file, or how many lines you selected. Claude gets the file's path or the selected text, also text that is not saved yet, with your next message. Click the label to stop sharing; the choice is remembered. Files outside the folder of the chat are never shared this way, `/` commands go alone, and of a selection over 20,000 characters only the line numbers go along
+- Change an edit before you approve it: type in the **Proposed** side of the diff window, then answer **Yes** in the chat. The card says when your text is used, and Claude is told that you changed it. If the file changed in the meantime, or has unsaved text in the editor, nothing is written. Closing the diff window drops what you typed. Files that are not saved as UTF-8 or UTF-16 cannot be changed this way
 - Several chats side by side, in the Visual Studio theme colours
 - When the chat cannot start or its browser part stops, the panel says why and offers **Retry**, which also brings the open session back. A reply that was still running is stopped
 - Short animations for messages, steps, menus, cards and switches. They turn off when Windows animation effects are off
@@ -130,16 +131,17 @@ node tools/vs/live/code.mjs
 node tools/vs/live/save.mjs
 node tools/vs/live/error-menu.mjs
 node tools/vs/live/active.mjs
+node tools/vs/live/proposal.mjs
 ```
 
-`problem.mjs` starts the test Visual Studio itself, makes the chat fail in several ways and checks the message and **Retry**. It sends one short message with the haiku model and deletes that session. `errors.mjs` opens a small solution with a mistake in it and checks that Claude reads the Error List. `build.mjs` opens a small solution with three projects and checks building, stopping and refusing. `code.mjs` checks the right-click commands on code with two chats. `save.mjs` types text without saving and checks that Claude sees it. `error-menu.mjs` selects rows in the Error List and checks both commands there. `active.mjs` opens files, selects lines, sends messages with sharing on and off, and restarts the test Visual Studio to check that the choice stays.
+`problem.mjs` starts the test Visual Studio itself, makes the chat fail in several ways and checks the message and **Retry**. It sends one short message with the haiku model and deletes that session. `errors.mjs` opens a small solution with a mistake in it and checks that Claude reads the Error List. `build.mjs` opens a small solution with three projects and checks building, stopping and refusing. `code.mjs` checks the right-click commands on code with two chats. `save.mjs` types text without saving and checks that Claude sees it. `error-menu.mjs` selects rows in the Error List and checks both commands there. `active.mjs` opens files, selects lines, sends messages with sharing on and off, and restarts the test Visual Studio to check that the choice stays. `proposal.mjs` types in the diff window of a proposed edit and checks what is written.
 
 | Script in `tools/vs` | Use |
 |---|---|
 | `start.ps1` | Installs the package if given, then starts the test Visual Studio with remote debugging for the chat page. `-VisualStudio` sets another install folder |
 | `command.ps1` | Runs a Visual Studio command there, such as `View.ClaudeCode`, opens another solution with `-Solution`, or says with `-Building` whether a build runs |
 | `problem.ps1` | Reads the message shown when the chat cannot start, and presses its **Retry** button with `-Retry` |
-| `code.ps1` | Opens a file, selects lines, types text without saving, lists the Claude Code menu of the editor, or closes the chat |
+| `code.ps1` | Opens a file, selects lines, types text without saving, replaces text in a proposed edit with `-Find` and `-Replace`, lists the Claude Code menu of the editor, or closes the chat |
 | `error-list.ps1` | Hides or shows the rows of the Error List, with `-Rows hide` or `-Rows show` |
 | `rows.ps1` | Lists the rows of the Error List, or selects the ones that match `-Match` |
 | `close.ps1` | Closes the test Visual Studio without saving |

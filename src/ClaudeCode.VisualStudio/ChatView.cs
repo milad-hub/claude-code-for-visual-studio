@@ -57,6 +57,10 @@ namespace ClaudeCode.VisualStudio
             SolutionEvents.OnAfterOpenFolder += SolutionChanged;
             SolutionEvents.OnAfterCloseFolder += SolutionChanged;
             VSColorTheme.ThemeChanged += ThemeChanged;
+            diffs.Edited = (key, state) =>
+            {
+                if (key == "edit:" + preview) Send(new JsonObject { ["kind"] = "edited", ["id"] = preview, ["state"] = state });
+            };
             active = new ActiveFile(() =>
             {
                 if (listening) SendActive();
@@ -220,6 +224,14 @@ namespace ClaudeCode.VisualStudio
                     Send(new JsonObject { ["kind"] = "notSent", ["id"] = Text(command, "id"), ["text"] = unsaved + " Save it, then send the message again." });
                     return;
                 }
+                if (Text(command, "kind") == "answer" && command.TryGetProperty("allow", out var allow) && allow.ValueKind == JsonValueKind.True)
+                {
+                    var id = Text(command, "id") ?? "";
+                    var problem = TakeTyped(id);
+                    if (problem == null) chat.Handle(command);
+                    Send(new JsonObject { ["kind"] = "answered", ["id"] = id, ["problem"] = problem });
+                    return;
+                }
                 if (chat.Handle(command)) return;
                 switch (Text(command, "kind"))
                 {
@@ -249,6 +261,7 @@ namespace ClaudeCode.VisualStudio
                         OpenFile(Text(command, "path") ?? "", Number(command, "line"), Number(command, "to"));
                         break;
                     case "previewEdit":
+                        if (preview == Text(command, "id") && diffs.Activate("edit:" + preview)) break;
                         preview = Text(command, "id") ?? "";
                         diffs.ClosePreviews();
                         ShowDiff("edit:" + preview, preview, null);
@@ -289,6 +302,22 @@ namespace ClaudeCode.VisualStudio
                         OpenFolder(Text(command, "path") ?? "");
                         break;
                 }
+            }
+        }
+
+        private string? TakeTyped(string id)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (preview != id || !(diffs.Typed("edit:" + id) is { } typed)) return null;
+            if (OpenDocuments.IsUnsaved(typed.Shown.Path)) return $"{Path.GetFileName(typed.Shown.Path)} has unsaved changes in the editor, so nothing was written. Answer No, or close the diff to use Claude's edit.";
+            try
+            {
+                chat.Change(id, typed.Shown, typed.Text);
+                return null;
+            }
+            catch (Exception error) when (error is InvalidOperationException || error is IOException || error is UnauthorizedAccessException)
+            {
+                return error.Message;
             }
         }
 

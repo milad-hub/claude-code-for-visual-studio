@@ -247,6 +247,7 @@ function switched(): void {
 
 const refused = "Nothing was sent: this session can't continue on your current sign-in. To keep your current sign-in, start a new session, or run /fork to continue in a copy.";
 let updated = false;
+let moved = false;
 function handle(command: Command): void {
   switch (command.kind) {
     case 'ready':
@@ -346,6 +347,12 @@ function handle(command: Command): void {
       } else work();
       break;
     case 'answer':
+      if (command.allow && location.hash.includes('moved') && !moved) {
+        moved = true;
+        later(300, () => emit({ kind: 'answered', id: command.id, problem: 'OrderTotal.cs changed after this proposal opened, so nothing was written.' }));
+        break;
+      }
+      if (command.allow) emit({ kind: 'answered', id: command.id });
       if (flagged) {
         flagged = false;
         if (command.choice === 'retry_fallback') switched();

@@ -561,6 +561,8 @@ a.file-link:hover { text-decoration: underline; }
 code { font-family: var(--mono); }
 .card-title code { font-size: 13px; font-weight: 700; }
 .open-diff:hover, .open-diff:focus-visible { text-decoration: underline; }
+.card-edited { color: var(--accent); }
+.card-edited:empty { display: none; }
 .card-count { display: inline-flex; gap: 5px; margin-left: 8px; font-size: 12px; font-weight: 400; }
 .folder { font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
 .fold { position: absolute; top: 9px; right: 8px; min-width: 24px; height: 24px; color: var(--muted); }

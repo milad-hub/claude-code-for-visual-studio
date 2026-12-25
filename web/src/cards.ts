@@ -47,10 +47,17 @@ export function flaggedCard(from: string, to: string, choose: (choice?: 'retry_f
 
 export const isEdit = (request: CliEvent): boolean => ['Edit', 'MultiEdit', 'Write'].includes(request.tool_name);
 
-export function requestCard(id: string, request: CliEvent, solution: string, auto: boolean, done: () => void): HTMLElement {
+const editedText = { changed: 'You changed this edit in the editor. Yes uses your text.', same: '', closed: 'The editor window is closed, so your changes are gone. Yes uses Claude’s edit.' };
+
+export function drawEdited(card: Element, state: keyof typeof editedText): void {
+  const note = card.querySelector('.card-edited');
+  if (note) note.textContent = editedText[state];
+}
+
+export function requestCard(id: string, request: CliEvent, solution: string, auto: boolean, done: (waits: boolean) => void): HTMLElement {
   const answer = (allow: boolean, extra: { always?: boolean; mode?: string; message?: string; answers?: Record<string, string> } = {}): void => {
     post({ kind: 'answer', id, allow, ...extra });
-    done();
+    done(allow && isEdit(request));
   };
   if (request.tool_name === 'AskUserQuestion' && request.input?.questions?.length && Array.isArray(request.input.questions)) return questionCard(request.input.questions, answer);
   if (request.tool_name === 'ExitPlanMode') return planCard(request.input ?? {}, auto, answer);
@@ -79,6 +86,7 @@ function permissionCard(id: string, request: CliEvent, solution: string, answer:
       shell && input.description && h('div', { class: 'muted' }, input.description),
       hunks.length > 0 && folder && h('div', { class: 'muted folder' }, folder),
       build ? h('div', { class: 'muted' }, 'A build can run scripts and tools of the project.') : hunks.length ? diff(hunks, summary.path) : h('div', { class: 'detail-box' }, block(shell ? 'RUN' : 'IN', shell ? String(input.command) : JSON.stringify(input, null, 2))),
+      isEdit(request) && h('div', { class: 'card-edited', role: 'status' }),
       request.decision_reason && h('div', { class: 'muted' }, String(request.decision_reason)),
     ],
     [{ label: 'Yes', run: () => answer(true) }, ...(always ? [{ label: always, run: () => answer(true, { always: true }) }] : []), { label: 'No', run: () => answer(false) }],
@@ -121,6 +129,7 @@ export function choiceCard(title: string | Child[], details: Child[], choices: C
   card.tabIndex = -1;
   const shown = performance.now();
   card.addEventListener('keydown', (event) => {
+    if (card.inert) return event.preventDefault();
     const typing = event.target === input;
     if (!typing && (event.repeat || performance.now() - shown < settle)) return event.preventDefault();
     if (card.classList.contains('folded')) return;

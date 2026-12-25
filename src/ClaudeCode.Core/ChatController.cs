@@ -99,6 +99,14 @@ namespace ClaudeCode.Core
         public FileChange? Proposed(string id) =>
             pending.TryGetValue(id, out var asked) && asked["input"] is JsonObject input ? FileChanges.Proposed(asked["tool_name"]?.ToString() ?? "", input) : null;
 
+        public void Change(string id, FileChange shown, string text)
+        {
+            if (FileChanges.Same(text, shown.After ?? "") || !pending.TryGetValue(id, out var asked) || !(asked["input"] is JsonObject input)) return;
+            var changed = (JsonObject)asked.DeepClone();
+            changed["input"] = FileChanges.Changed(asked["tool_name"]?.ToString() ?? "", input, shown, text);
+            pending.TryUpdate(id, changed, asked);
+        }
+
         public IReadOnlyList<FileChange> Changes(string session) =>
             Folder is { } folder ? FileChanges.InSession(store.Transcript(folder, session)) : Array.Empty<FileChange>();
 

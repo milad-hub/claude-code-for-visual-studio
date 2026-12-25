@@ -71,6 +71,8 @@ export type HostMessage =
   | ({ kind: 'saved' } & Saved)
   | { kind: 'attached'; files: Attachment[] }
   | { kind: 'active'; file: Attachment | null }
+  | { kind: 'edited'; id: string; state: 'changed' | 'same' | 'closed' }
+  | { kind: 'answered'; id: string; problem?: string | null }
   | { kind: 'notSent'; id: string; text: string }
   | { kind: 'errors'; action: 'add' | 'fix'; items: PickedError[]; more: number }
   | { kind: 'code'; action: 'add' | 'explain' | 'fix'; files: Attachment[] }
