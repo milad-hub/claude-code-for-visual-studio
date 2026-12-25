@@ -82,6 +82,7 @@ const chats = [
 ];
 const listed = (archived: boolean): void => emit({ kind: 'sessions', archived, items: (location.hash.includes('fresh') ? [] : chats).filter((s) => s.archived === archived).map(({ id, title, modified, version }) => ({ id, title, modified, version })) });
 const cli = (event: CliEvent): void => emit({ kind: 'cli', run, event });
+const unnoticed = new Map<string, { server: CliEvent; asked: number }>();
 const reply = (id: string, response: unknown): void => cli({ type: 'control_response', response: { subtype: 'success', request_id: id, response } });
 const tool = (id: string, name: string, input: unknown): void => cli({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } });
 const output = (id: string, content: string, result?: unknown): void => cli({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content }] }, tool_use_result: result });
@@ -405,6 +406,16 @@ function handle(command: Command): void {
     case 'mcpReconnect':
     case 'mcpToggle':
       if (command.kind === 'mcpToggle') ((panels.mcp_status as CliEvent).mcpServers as CliEvent[]).forEach((s) => s.name === command.name && (s.status = command.on ? 'connected' : 'disabled'));
+      if (command.kind === 'mcpReconnect' && unnoticed.has(command.name)) {
+        const { server: added, asked } = unnoticed.get(command.name)!;
+        unnoticed.set(command.name, { server: added, asked: asked + 1 });
+        if (asked < 2) {
+          later(50, () => cli({ type: 'control_response', response: { subtype: 'error', request_id: 'mcpReconnect-1', error: `Server not found: ${command.name}` } }));
+          break;
+        }
+        unnoticed.delete(command.name);
+        ((panels.mcp_status as CliEvent).mcpServers as CliEvent[]).push(added);
+      }
       later(300, () => reply(`${command.kind}-1`, {}));
       break;
     case 'plugins':
@@ -478,7 +489,7 @@ function handle(command: Command): void {
       emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'get_memory_dialog', name: null });
       break;
     case 'addMcp':
-      ((panels.mcp_status as CliEvent).mcpServers as CliEvent[]).push(server(command.name, command.scope, 'connected', command.transport));
+      unnoticed.set(command.name, { server: server(command.name, command.scope, 'connected', command.transport), asked: 0 });
       later(300, () => emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'mcp_status', name: command.name }));
       break;
     case 'removeMcp':

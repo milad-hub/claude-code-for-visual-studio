@@ -14,12 +14,31 @@ import { drawStatus } from './status.ts';
 
 const panelNames = ['mcp_status', 'get_hooks_listing', 'get_memory_dialog', 'get_sandbox_dialog', 'get_skills_dialog', 'get_status', 'list_permission_rules', 'get_chrome_dialog', 'reload_plugins'];
 
+const connectTries = new Map<string, number>();
+
+function connect(name: string): void {
+  busyServers.add(name);
+  post({ kind: 'mcpReconnect', name });
+}
+
+function connectAgain(error: unknown): boolean {
+  const name = /^Server not found: (.+)$/.exec(String(error))?.[1] ?? '';
+  const tries = connectTries.get(name) ?? 0;
+  connectTries.delete(name);
+  if (!tries) return false;
+  connectTries.set(name, tries - 1);
+  window.setTimeout(() => connectTries.has(name) && connect(name), 1000);
+  return true;
+}
+
 export function onPanelReply(kind: string, response: CliEvent): boolean {
   if (kind === 'mcpReconnect' || kind === 'mcpToggle') {
     if (response.subtype === 'error') {
+      if (kind === 'mcpReconnect' && connectAgain(response.error)) return true;
       busyServers.clear();
       replies.set('mcp_error', { text: String(response.error) });
     }
+    if (kind === 'mcpReconnect') connectTries.clear();
     ask('mcp_status', false);
     redrawPanels();
     return true;
@@ -47,11 +66,16 @@ export function onSaved({ request, change, panel, name, error }: Saved): boolean
   const at = dialogName();
   const mine = dialogState.request === request && !!at && at in forms;
   if (mine) dialogState.request = 0;
-  if (change === 'removeMcp' && name) removing.delete(name);
+  if (change === 'removeMcp' && name) {
+    removing.delete(name);
+    connectTries.delete(name);
+  }
   if (!error && name && change === 'removeMcp') removedServers.add(name);
   if (!error && name && change === 'addMcp') {
     removedServers.delete(name);
     openServers.add(name);
+    connectTries.set(name, 8);
+    connect(name);
   }
   const done = doneTexts.get(request) ?? '';
   doneTexts.delete(request);
