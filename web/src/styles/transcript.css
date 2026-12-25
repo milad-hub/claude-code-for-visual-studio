@@ -34,6 +34,9 @@ main { flex: 1; min-height: 0; overflow-y: auto; scrollbar-color: var(--thumb) t
 .badge { padding: 0 6px; border-radius: 5px; background: var(--pressed); color: var(--text); font-weight: 600; line-height: 17px; }
 .badge.bad { background: color-mix(in srgb, var(--red) 34%, var(--background)); }
 .count.bad { color: var(--red); }
+.problem { font-weight: 500; }
+.problem.error { color: var(--red); }
+.problem.warning { color: var(--amber); }
 .step-live:empty { display: none; }
 .step-live { margin: 4.500px 0 0; padding: 6px 10px; border-radius: 8px; background: var(--tint); }
 .command-lines, .output-lines { position: relative; padding: 6px 10px; }

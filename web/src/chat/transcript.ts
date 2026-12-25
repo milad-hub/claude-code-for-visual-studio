@@ -7,6 +7,7 @@ import { copyText, openTarget, renderMarkdown } from '../ui/markdown.ts';
 import { backgroundId, commandBox, exitCode } from './command.ts';
 import { openTask, type Task } from '../panels/tasks.ts';
 import { changeCount, diff, folderOf, hunksOf, relativePath } from './diff.ts';
+import { type Problems, problemsOf } from './problems.ts';
 import { activity, agentView, answersView, block, isMcp, isPlanFile, resultText, resultView, summarize, type Summary } from './tools.ts';
 
 const wideWidth = 800;
@@ -38,6 +39,12 @@ const changedFile = (row: ToolRow): boolean => row.el.classList.contains('done')
 const hiddenTools = new Set(['ToolSearch']);
 const refusals = /^The user (?:said no|doesn't want to)/;
 const interruptions = /^\[Request interrupted by user/;
+
+const problemCount = ({ errors, warnings, ended }: Problems): HTMLElement[] => {
+  const some = (count: number, kind: 'error' | 'warning'): HTMLElement | null => (count ? h('span', { class: `problem ${kind}` }, `${count} ${kind}${count === 1 ? '' : 's'}`) : null);
+  const found = [ended && !(ended === 'Build failed' && errors) ? h('span', {}, ended) : null, some(errors, 'error'), some(warnings, 'warning')].filter((part) => part !== null);
+  return found.length ? found : [h('span', {}, 'No errors')];
+};
 
 export class Transcript {
   readonly el = h('div', { class: 'transcript' });
@@ -436,7 +443,7 @@ export class Transcript {
       row.writing = undefined;
       row.live.replaceChildren();
       row.result = event.tool_use_result ?? event.toolUseResult;
-      if (isMcp(row.name)) row.live.replaceChildren(resultView(row.output));
+      if (isMcp(row.name)) row.live.replaceChildren(resultView(row.output, !!problemsOf(row.name, row.output)));
       row.doing = '';
       row.el.classList.remove('running');
       const stopped = part.is_error && refusals.test(row.output);
@@ -635,7 +642,9 @@ export class Transcript {
       const lines = row.output ? row.output.replace(/\n$/, '').split('\n').length : 0;
       parts.push(found ?? (lines === 1 ? '1 line' : `${lines} lines`));
     }
-    if (mcp) parts.push('Request');
+    const problems = mcp && row.el.classList.contains('done') ? problemsOf(row.name, row.output ?? '') : null;
+    if (problems) parts.push(...problemCount(problems));
+    else if (mcp) parts.push('Request');
     const done = row.el.classList.contains('done');
     row.count.classList.toggle('opens', done && !!summary.opens);
     row.count.replaceChildren(...parts, ...(agent || (done && (summary.opens || row.name === 'Read')) ? [] : [icon('right', 12)]));
