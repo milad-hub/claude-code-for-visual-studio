@@ -13,6 +13,7 @@ ok('it says what is hidden', /password, token, key or secret/.test(await card())
 ok('there is no "always"', (await labels()) === 'Yes, this time,No', await labels());
 await js(`document.querySelector('.choice').click()`); await sleep(200);
 ok('yes', (await answer())?.id === 'own-1' && (await answer()).allow === true && !(await answer()).always && (await card()) === '');
+for (let t = 0; t < 100 && !(await js(`(()=>{const kinds=demoHost.log.map(x=>x.kind);return kinds.lastIndexOf('attention')>kinds.lastIndexOf('answer')})()`)); t++) await sleep(100);
 await ask('own-2', { function: 'Main()', place: '' }); await p.key('Escape', 'Escape', 27); await sleep(200); ok('Esc is a no', (await answer()).id === 'own-2' && (await answer()).allow === false);
 await ask('other', { function: 'Main()' }, 'user'); ok('another server cannot use this card', !/Let Claude read the variables/.test(await card()), await card()); await p.key('Escape', 'Escape', 27); await sleep(200);
 await ask('own-3', { function: 'Main()' }); await event({ type: 'control_cancel_request', request_id: 'own-3' }); await sleep(150); ok('a withdrawn question disappears', (await card()) === '');
