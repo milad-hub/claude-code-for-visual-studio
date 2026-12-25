@@ -19,6 +19,7 @@ Added:
 - “3 files changed” after a reply lists its files, and each one can be compared or undone alone.
 - Ctrl+F finds text in the chat.
 - `/btw` asks a quick side question, also while Claude works. Question and answer stay out of the session.
+- The taskbar button flashes when a reply is done or a question waits and Visual Studio is not in front. It can be turned off.
 
 Taken over from Claude Code up to 2.1.358:
 

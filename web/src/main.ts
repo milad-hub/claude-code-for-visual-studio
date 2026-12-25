@@ -23,7 +23,7 @@ import { picture, Transcript, type Prompt, type Turn } from './transcript.ts';
 
 interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean; supportsAutoMode?: boolean }
 interface SlashCommand { name: string; description: string; argumentHint?: string }
-interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; saveAll?: boolean; share?: boolean; focusView?: boolean; updateCheck?: boolean; browserDefault?: boolean; skippedUpdate?: string }
+interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; saveAll?: boolean; flash?: boolean; share?: boolean; focusView?: boolean; updateCheck?: boolean; browserDefault?: boolean; skippedUpdate?: string }
 
 const modes: { value: string; label: string; detail: string; icon: IconName }[] = [
   { value: 'default', label: 'Manual', detail: 'Asks before edits and most commands', icon: 'hand' },
@@ -577,7 +577,7 @@ function onCli(event: CliEvent): void {
     askTitle();
     drawCards();
     render();
-    return;
+    return callUser();
   }
   if (event.type === 'control_cancel_request') {
     requests.delete(event.request_id);
@@ -683,6 +683,11 @@ function onResult(event: CliEvent): void {
   if (state.stopping || ended || (stopped && !queue.some((m) => m.sent))) giveBack((m) => !m.sent || (state.stopping && !state.askedStop));
   runQueue();
   if (flagged) previewRewind(flagged, true);
+  if (!stopped && !state.busy && !queue.length) callUser();
+}
+
+function callUser(): void {
+  if (preferences.flash !== false) post({ kind: 'attention' });
 }
 
 function onReply(response: CliEvent): void {
@@ -971,6 +976,7 @@ function onExit(code: number, error: string): void {
   state.stopping = state.askedStop = state.between = false;
   giveBack(() => true);
   settle();
+  if (wasBusy) callUser();
   if (wasBusy || error) transcript.note(error || `The claude process ended (code ${code}). Your next message continues this session.`, true);
   render();
 }
@@ -1238,6 +1244,7 @@ function commandGroups(): Group[] {
         { label: 'Focus view', detail: 'Hide tool calls', tip: 'Show only messages and results', right: knob(!!preferences.focusView), keepOpen: true, run: toggleFocusView },
         { label: 'Suggest the next message', detail: 'Tab accepts it', tip: 'Show a likely next message in the empty box', right: knob(preferences.suggestions !== false), keepOpen: true, run: toggleSuggestions },
         { label: 'Save all files before commands', tip: 'Otherwise shell commands may see the old text of unsaved files', right: knob(!!preferences.saveAll), keepOpen: true, run: toggleSaveAll },
+        { label: 'Flash when Claude needs you', tip: 'The taskbar button flashes when a reply is done or a question waits, and Visual Studio is not in front', right: knob(preferences.flash !== false), keepOpen: true, run: toggleFlash },
         { label: 'Check for Claude updates', right: knob(preferences.updateCheck !== false), keepOpen: true, run: toggleUpdateCheck },
         { label: 'Claude in Chrome', run: () => openPanel('chrome') },
       ],
@@ -1320,6 +1327,10 @@ function toggleSaveAll(): void {
     prefer({ saveAll: !preferences.saveAll });
     post({ kind: 'setSaveAll', on: !!preferences.saveAll });
   });
+}
+
+function toggleFlash(): void {
+  flip(() => prefer({ flash: preferences.flash === false }));
 }
 
 function toggleUpdateCheck(): void {
