@@ -53,6 +53,7 @@ export async function open(width = 786, height = 796, dracula = true, hash = '')
   await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await page.send('Network.enable');
   await page.send('Network.setCacheDisabled', { cacheDisabled: true });
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
   await page.send('Page.enable');
   await page.send('Storage.clearDataForOrigin', { origin: site, storageTypes: 'all' });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
