@@ -44,11 +44,12 @@ internal sealed class Launcher
             fail("The path of the claude command has characters a terminal cannot run.");
             return null;
         }
-        var start = tab && File.Exists(terminal) && executable.IndexOf(';') < 0
+        var start = tab && !ClaudeCommand.IsScript(executable) && File.Exists(terminal) && executable.IndexOf(';') < 0
             ? new ProcessStartInfo(terminal, $"new-tab -d . \"{executable}\"{extra}")
             : new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /v:off /s /k \"\"{executable}\"{extra}\"");
         start.WorkingDirectory = open;
         start.UseShellExecute = false;
+        ClaudeCommand.OnlyRunFromPath(start);
         return start;
     }
 

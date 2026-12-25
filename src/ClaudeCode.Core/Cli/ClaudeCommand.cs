@@ -74,9 +74,13 @@ public static class ClaudeCommand
         }
     }
 
-    public static string Run(string executable, string arguments, string folder, int timeout = 30000, string? input = null)
+    public static bool IsScript(string executable) => executable.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
+
+    public static void OnlyRunFromPath(ProcessStartInfo start) => start.Environment["NoDefaultCurrentDirectoryInExePath"] = "1";
+
+    public static ProcessStartInfo Start(string executable, string arguments, string folder)
     {
-        var script = executable.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
+        var script = IsScript(executable);
         var start = new ProcessStartInfo
         {
             FileName = script ? Path.Combine(Environment.SystemDirectory, "cmd.exe") : executable,
@@ -92,7 +96,13 @@ public static class ClaudeCommand
         };
         foreach (var name in new[] { "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT" })
             start.Environment.Remove(name);
-        using (var process = Process.Start(start) ?? throw new IOException("The claude command did not start."))
+        OnlyRunFromPath(start);
+        return start;
+    }
+
+    public static string Run(string executable, string arguments, string folder, int timeout = 30000, string? input = null)
+    {
+        using (var process = Process.Start(Start(executable, arguments, folder)) ?? throw new IOException("The claude command did not start."))
         {
             ChildProcessJob.Add(process);
             var output = process.StandardOutput.ReadToEndAsync();

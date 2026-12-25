@@ -38,6 +38,29 @@ public sealed class ProcessTests : IDisposable
     }
 
     [Fact]
+    public async Task AFileInTheProjectNeverRunsInPlaceOfNode()
+    {
+        Environment.SetEnvironmentVariable("NoDefaultCurrentDirectoryInExePath", null);
+        var folder = Directory.CreateTempSubdirectory("claude-code-");
+        try
+        {
+            var project = folder.CreateSubdirectory("project").FullName;
+            var claude = Path.Combine(folder.FullName, "claude.cmd");
+            File.WriteAllText(Path.Combine(project, "node.cmd"), "@echo planted\r\n");
+            File.WriteAllText(claude, "@echo off\r\n\"node\" -p 6*7\r\n");
+            var said = new TaskCompletionSource<string>();
+            using var process = new ClaudeProcess(claude, "", project, line => said.TrySetResult(line), (_, e) => said.TrySetException(new Exception(e)));
+            Assert.Equal("42", await said.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Equal("42", ClaudeCommand.Run(claude, "", project).Trim());
+            await process.Ended.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task DisposeEndsAProcessThatIgnoresItsInput()
     {
         var reported = false;

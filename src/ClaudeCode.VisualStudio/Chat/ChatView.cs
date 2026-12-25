@@ -32,7 +32,6 @@ internal sealed class ChatView : Grid, IDisposable
     private readonly Launcher launcher;
     private readonly FileOpener files;
     private readonly EditReview review;
-    private readonly IReadOnlyList<Tool> tools;
     private readonly ActiveFile active;
     private readonly List<JsonObject> asked = new List<JsonObject>();
     private static int uses;
@@ -52,7 +51,7 @@ internal sealed class ChatView : Grid, IDisposable
         launcher = new Launcher(() => chat.Folder, Fail);
         files = new FileOpener(() => chat.Folder, Fail);
         review = new EditReview(chat, Send, Fail);
-        tools = VisualStudioTools.For(() => chat.Folder, Solution.Folder, trust.IsTrusted, () => chat.ReadsDebugger, chat.ConfirmAsync);
+        chat.Tools = VisualStudioTools.For(() => chat.Folder, Solution.Folder, trust.IsTrusted, () => chat.ReadsDebugger, chat.ConfirmAsync);
         DebuggerWatch.Start();
         SolutionEvents.OnAfterOpenSolution += SolutionChanged;
         SolutionEvents.OnAfterCloseSolution += SolutionChanged;
@@ -216,7 +215,6 @@ internal sealed class ChatView : Grid, IDisposable
                 Fail("Trust this folder first.");
                 return;
             }
-            if (Text(command, "kind") == "start") chat.Tools = chat.Folder != null && trust.IsTrusted(chat.Folder) ? tools : Array.Empty<Tool>();
             if (Text(command, "kind") == "send" && Unsaved(command) is { } unsaved)
             {
                 Send(new JsonObject { ["kind"] = "notSent", ["id"] = Text(command, "id"), ["text"] = unsaved + " Save it, then send the message again." });
@@ -325,7 +323,7 @@ internal sealed class ChatView : Grid, IDisposable
         return SaveHook.These(chat.Folder, Attachments.Paths(command).ToArray()) is { } wanted ? OpenDocuments.Save(wanted) : null;
     }
 
-    private static bool NeedsTrust(string? kind) => new[] { "plugins", "pluginChange", "pluginOptions", "setPluginOptions", "pluginSearch", "openTerminal", "remoteControl", "resumeTerminal", "addRule", "removeRule", "saveHook", "removeHook", "addStyle", "setSkill", "setAutoMemory", "addMcp", "removeMcp", "undoChange" }.Contains(kind);
+    private static bool NeedsTrust(string? kind) => new[] { "start", "plugins", "pluginChange", "pluginOptions", "setPluginOptions", "pluginSearch", "openTerminal", "remoteControl", "resumeTerminal", "addRule", "removeRule", "saveHook", "removeHook", "addStyle", "setSkill", "setAutoMemory", "addMcp", "removeMcp", "undoChange" }.Contains(kind);
 
     private void Post(string message)
     {
