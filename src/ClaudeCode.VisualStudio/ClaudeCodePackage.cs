@@ -2,8 +2,10 @@ using System;
 using System.ComponentModel.Design;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 using System.Threading;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
 using Task = System.Threading.Tasks.Task;
 
 namespace ClaudeCode.VisualStudio
@@ -26,16 +28,38 @@ namespace ClaudeCode.VisualStudio
             if (!(await GetServiceAsync(typeof(IMenuCommandService)) is OleMenuCommandService menu)) return;
             menu.AddCommand(new MenuCommand((_, _) => Show(0), new CommandID(Commands, 0x0100)));
             menu.AddCommand(new MenuCommand((_, _) => Show(FreeId()), new CommandID(Commands, 0x0101)));
+            AddCodeCommand(menu, 0x0110, "add");
+            AddCodeCommand(menu, 0x0111, "explain");
+            AddCodeCommand(menu, 0x0112, "fix");
         }
+
+        private void AddCodeCommand(OleMenuCommandService menu, int id, string action)
+        {
+            var command = new OleMenuCommand((_, _) => SendCode(action), new CommandID(Commands, id));
+            command.BeforeQueryStatus += (_, _) => command.Visible = command.Enabled = Selection.Available;
+            menu.AddCommand(command);
+        }
+
+        private void SendCode(string action)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var file = Selection.Take(action == "add", out var problem);
+            if (file == null) (GetService(typeof(SVsStatusbar)) as IVsStatusbar)?.SetText(problem);
+            else Show(LastUsed(), new JsonObject { ["kind"] = "code", ["action"] = action, ["files"] = new JsonArray(file) });
+        }
+
+        private int LastUsed() =>
+            Enumerable.Range(0, MaxChats).Select(id => (Id: id, Window: FindToolWindow(typeof(ChatWindow), id, false) as ChatWindow)).Where(chat => chat.Window != null).OrderByDescending(chat => chat.Window!.LastUse).Select(chat => chat.Id).FirstOrDefault();
 
         private int FreeId() =>
             Enumerable.Range(0, MaxChats - 1).Where(id => FindToolWindow(typeof(ChatWindow), id, false) == null).DefaultIfEmpty(MaxChats - 1).First();
 
-        private void Show(int id) =>
+        private void Show(int id, JsonObject? question = null) =>
             JoinableTaskFactory.RunAsync(async () =>
             {
-                var window = await ShowToolWindowAsync(typeof(ChatWindow), id, true, DisposalToken);
-                (window as ChatWindow)?.FocusInput();
+                if (!(await ShowToolWindowAsync(typeof(ChatWindow), id, true, DisposalToken) is ChatWindow window)) return;
+                window.FocusInput();
+                if (question != null) window.Ask(question);
             }).FileAndForget("claudeCode/open");
     }
 }

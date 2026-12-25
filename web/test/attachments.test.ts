@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { add, fromCli, join, toCli, used, type Attachment } from '../src/attachments.ts';
+import { add, fromCli, join, ranged, toCli, token, used, type Attachment } from '../src/attachments.ts';
 
 const shot: Attachment = { name: 'screenshot.jpg', path: 'C:\\a\\screenshot.jpg', mediaType: 'image/jpeg', data: 'AAAA' };
 const rules: Attachment = { name: 'rules.pdf', path: 'D:\\my docs\\rules.pdf', mediaType: 'application/pdf', data: 'BBBB' };
@@ -43,6 +43,25 @@ test('messages from other programs keep their pictures', () => {
   const old = fromCli('look', [{ mediaType: 'image/png', data: '1' }, { mediaType: 'image/png', data: '2' }]);
   assert.equal(old.text, 'look');
   assert.equal(join(old).text, '[@image.png] [@image (2).png] look');
+});
+
+test('lines of a file are in the link and in the path, and come back the same', () => {
+  const files: Attachment[] = [];
+  const names = [{ from: 12, to: 18 }, { from: 40, to: 40 }, {}].map((lines) => add(files, ranged({ name: 'Order.cs', path: 'D:\\my shop\\Order.cs', ...lines })));
+  assert.deepEqual(names, ['Order.cs:12-18', 'Order.cs:40', 'Order.cs']);
+  assert.equal(add(files, ranged({ name: 'Order.cs', path: 'E:\\old\\Order.cs', from: 12, to: 18 })), 'Order (2).cs:12-18');
+  assert.equal(add(files, ranged({ name: 'Order.cs', path: 'D:\\my shop\\Order.cs', from: 12, to: 18 })), 'Order.cs:12-18');
+  const text = files.map((file) => token(file.name)).join(' ');
+  const sent = toCli({ text, files });
+  assert.match(sent.text, /\[@Order\.cs:12-18\]: @"D:\\my shop\\Order\.cs#L12-18"\n\[@Order\.cs:40\]: @"D:\\my shop\\Order\.cs#L40"\n\[@Order\.cs\]: @"D:\\my shop\\Order\.cs"\n/);
+  assert.deepEqual(fromCli(sent.text, []), { text, files });
+});
+
+test('a # in the folder of the chat is left out, because the CLI stops reading there', () => {
+  const file = { name: 'Order.cs', path: 'C:\\C#\\Shop\\src\\Order.cs' };
+  assert.match(toCli({ text: '', files: [file] }, 'c:\\c#\\shop').text, /@"src\\Order\.cs"/);
+  assert.match(toCli({ text: '', files: [file] }, 'C:\\Other').text, /@"C:\\C#\\Shop\\src\\Order\.cs"/);
+  assert.match(toCli({ text: '', files: [{ ...file, path: 'C:\\Shop\\Order.cs' }] }, 'C:\\Shop').text, /@"C:\\Shop\\Order\.cs"/);
 });
 
 test('a message without files is sent as it is', () => assert.deepEqual(toCli({ text: 'hi', files: [] }), { text: 'hi', images: [] }));

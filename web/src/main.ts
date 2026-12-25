@@ -3,7 +3,7 @@ import { choiceCard, flaggedCard, isEdit, isFlagged, requestCard, type Choice } 
 import { byId, calm, h, spanText } from './dom.ts';
 import { listen, post, type CliEvent, type HostMessage, type Session } from './host.ts';
 import { icon, type IconName } from './icons.ts';
-import { add, isPicture, join, maxEmbedded, toCli, token, used, type Attachment, type Message } from './attachments.ts';
+import { add, isPicture, join, maxEmbedded, ranged, toCli, token, used, type Attachment, type Message } from './attachments.ts';
 import { openTarget } from './markdown.ts';
 import { closeDialog, dialogName } from './dialog.ts';
 import { openUsage, redrawUsage, tokensText, usage } from './context.ts';
@@ -85,6 +85,8 @@ const preferences: Preferences = readPreferences();
 const attached: Attachment[] = [];
 interface Queued extends Message { id: string; sent: boolean; recalled?: () => void }
 const queue: Queued[] = [];
+const asked: Extract<HostMessage, { kind: 'code' }>[] = [];
+const askText = { explain: 'Explain this code:', fix: 'Find and fix the problem in this code:' };
 let dismissedLimit = 0;
 const requests = new Map<string, CliEvent>();
 
@@ -139,6 +141,7 @@ function newSession(): void {
   if (state.ready) post({ kind: 'listSessions' });
   render();
   input.focus();
+  takeAsked();
 }
 
 function resetConversation(): void {
@@ -160,7 +163,7 @@ function resetConversation(): void {
   clearTasks();
   drawTasks();
   byId('context').hidden = true;
-  state.sessionId = '';
+  state.sessionId = state.restoring = '';
   state.busy = false;
   state.cacheEnds = 0;
   changes.hidden = true;
@@ -201,6 +204,23 @@ function submit(): void {
   if (!leftRewind()) return;
   const message = { text, files: used(text, attached) };
   setDraft({ text: '', files: [] });
+  hand(message);
+}
+
+function takeAsked(): void {
+  if (!state.ready || state.restoring) return;
+  for (const { action, files } of asked.splice(0)) {
+    const marked = files.map(ranged);
+    if (state.away) showNotice('Continue the session here first.');
+    else if (action === 'add') attach(marked);
+    else if (leftRewind()) {
+      const own: Attachment[] = [];
+      hand({ text: [askText[action], ...marked.map((file) => token(add(own, file)))].join(' '), files: own });
+    }
+  }
+}
+
+function hand(message: Message): void {
   if (state.busy) {
     queue.push({ id: crypto.randomUUID(), ...message, sent: false });
     sendQueued();
@@ -291,7 +311,7 @@ function sendQueued(): void {
     if (item.sent) continue;
     if (needsBrowser(item.text)) break;
     item.sent = true;
-    post({ kind: 'send', id: item.id, ...toCli(item) });
+    post({ kind: 'send', id: item.id, ...toCli(item, state.folder ?? '') });
   }
   drawQueue();
 }
@@ -366,7 +386,7 @@ function sendNow(item: Queued): void {
   recall(item, () => {
     const next = { id: crypto.randomUUID(), text: item.text, files: item.files, sent: true };
     queue.unshift(next);
-    post({ kind: 'send', id: next.id, ...toCli(next), now: true });
+    post({ kind: 'send', id: next.id, ...toCli(next, state.folder ?? ''), now: true });
   });
 }
 
@@ -401,7 +421,7 @@ function deliver(message: Message): void {
   const id = crypto.randomUUID();
   transcript.addUser(message.text, message.files, id);
   if (!state.title) state.title = message.text.split('\n')[0]!.slice(0, 80) || 'Image';
-  post({ kind: 'send', id, ...toCli(message) });
+  post({ kind: 'send', id, ...toCli(message, state.folder ?? '') });
   state.busy = true;
   state.suggestion = transcript.lastFailure = '';
   state.stopping = state.askedStop = state.between = false;
@@ -799,6 +819,10 @@ function onHost(message: HostMessage): void {
     case 'attached':
       attach(message.files);
       break;
+    case 'code':
+      asked.push(message);
+      takeAsked();
+      break;
     case 'theme':
       for (const name of ['background', 'text', 'link', 'highlight', 'button'] as const) document.documentElement.style.setProperty(`--${name}`, message[name]);
       document.documentElement.dataset.theme = message.dark ? 'dark' : 'light';
@@ -875,6 +899,7 @@ function onHistory(records: CliEvent[], partial: boolean): void {
   render();
   if (!state.reveal || !transcript.reveal(state.reveal)) scrollDown();
   state.reveal = '';
+  takeAsked();
 }
 
 const sessions = new SessionList({

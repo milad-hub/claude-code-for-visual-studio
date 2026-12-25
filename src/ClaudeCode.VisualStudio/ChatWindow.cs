@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.Imaging.Interop;
 using Microsoft.VisualStudio.Shell;
 
@@ -18,7 +19,11 @@ namespace ClaudeCode.VisualStudio
             Content = view = new ChatView();
         }
 
+        public int LastUse => view.LastUse;
+
         public void FocusInput() => view.FocusInput();
+
+        public void Ask(JsonObject message) => view.Ask(message);
 
         protected override void Dispose(bool disposing)
         {

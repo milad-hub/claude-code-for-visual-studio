@@ -58,6 +58,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 - Remote Control (`/remote-control` or `/rc`): `claude` can start it only from a terminal, so after a confirmation the chat stops here and the same session opens in a terminal with `--remote-control`. Close it there, then press Continue here
 - Claude reads the Error List of this Visual Studio when you ask about errors or a failed build: errors, warnings and messages with file and line, also rows your filter hides. In trusted folders it does this without asking. Rows come from the last build and from open files
 - Claude builds the open solution or one project in this Visual Studio and gets the errors back, so “build it and fix the errors” works. It asks first, with “always allow”. Stop in the chat stops the build. It does not start one while another build or the debugger runs
+- Right-click code, then **Claude Code**: **Add to Chat** (Alt+K) puts a link such as `[@Order.cs:12-18]` in the message box, **Explain** and **Fix** send at once. Without a selection, Add to Chat takes the whole file, the others the current line. It goes to the chat you used last, or opens one. The file is saved first, and a click on the link selects the lines again
 - Several chats side by side, in the Visual Studio theme colours
 - When the chat cannot start or its browser part stops, the panel says why and offers **Retry**, which also brings the open session back. A reply that was still running is stopped
 - Short animations for messages, steps, menus, cards and switches. They turn off when Windows animation effects are off
@@ -122,15 +123,17 @@ node tools/vs/live/start.mjs
 node tools/vs/live/problem.mjs <solution or folder>
 node tools/vs/live/errors.mjs
 node tools/vs/live/build.mjs
+node tools/vs/live/code.mjs
 ```
 
-`problem.mjs` starts the test Visual Studio itself, makes the chat fail in several ways and checks the message and **Retry**. It sends one short message with the haiku model and deletes that session. `errors.mjs` opens a small solution with a mistake in it and checks that Claude reads the Error List. `build.mjs` opens a small solution with three projects and checks building, stopping and refusing.
+`problem.mjs` starts the test Visual Studio itself, makes the chat fail in several ways and checks the message and **Retry**. It sends one short message with the haiku model and deletes that session. `errors.mjs` opens a small solution with a mistake in it and checks that Claude reads the Error List. `build.mjs` opens a small solution with three projects and checks building, stopping and refusing. `code.mjs` checks the right-click commands on code with two chats.
 
 | Script in `tools/vs` | Use |
 |---|---|
 | `start.ps1` | Installs the package if given, then starts the test Visual Studio with remote debugging for the chat page. `-VisualStudio` sets another install folder |
 | `command.ps1` | Runs a Visual Studio command there, such as `View.ClaudeCode`, opens another solution with `-Solution`, or says with `-Building` whether a build runs |
 | `problem.ps1` | Reads the message shown when the chat cannot start, and presses its **Retry** button with `-Retry` |
+| `code.ps1` | Opens a file, selects lines, types text without saving, lists the Claude Code menu of the editor, or closes the chat |
 | `error-list.ps1` | Hides or shows the rows of the Error List, with `-Rows hide` or `-Rows show` |
 | `close.ps1` | Closes the test Visual Studio without saving |
 | `chat.mjs` | Opens the chat, reads the page and sends messages, for live checks |

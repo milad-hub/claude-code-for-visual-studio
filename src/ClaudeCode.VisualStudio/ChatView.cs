@@ -34,6 +34,9 @@ namespace ClaudeCode.VisualStudio
         private readonly ChatController chat;
         private readonly DiffWindows diffs = new DiffWindows();
         private readonly IReadOnlyList<Tool> tools;
+        private readonly List<JsonObject> asked = new List<JsonObject>();
+        private static int uses;
+        private bool listening;
         private WebView2CompositionControl web = new WebView2CompositionControl();
         private CoreWebView2? page;
         private StartProblem? problem;
@@ -53,7 +56,19 @@ namespace ClaudeCode.VisualStudio
             SolutionEvents.OnAfterOpenFolder += SolutionChanged;
             SolutionEvents.OnAfterCloseFolder += SolutionChanged;
             VSColorTheme.ThemeChanged += ThemeChanged;
+            IsKeyboardFocusWithinChanged += (_, e) =>
+            {
+                if ((bool)e.NewValue) LastUse = ++uses;
+            };
             Open();
+        }
+
+        public int LastUse { get; private set; }
+
+        public void Ask(JsonObject message)
+        {
+            if (listening) Send(message);
+            else asked.Add(message);
         }
 
         private void Open()
@@ -83,6 +98,7 @@ namespace ClaudeCode.VisualStudio
             if (disposed || problem != null) return;
             var focused = IsKeyboardFocusWithin;
             page = null;
+            listening = false;
             Children.Remove(web);
             web.Dispose();
             Children.Add(problem = shown);
@@ -117,6 +133,7 @@ namespace ClaudeCode.VisualStudio
 
         public void FocusInput()
         {
+            LastUse = ++uses;
             if (problem != null)
             {
                 problem.FocusRetry();
@@ -157,6 +174,7 @@ namespace ClaudeCode.VisualStudio
             if (page == null || !browser && e.ProcessFailedKind != CoreWebView2ProcessFailedKind.RenderProcessExited) return;
             ActivityLog.TryLogError(LogSource, $"{e.ProcessFailedKind}, {e.Reason}, exit code {e.ExitCode}");
             interrupted = chat.Session ?? interrupted;
+            listening = false;
             var again = !browser && !reloaded;
             if (!again) page = null;
             ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
@@ -199,6 +217,9 @@ namespace ClaudeCode.VisualStudio
                         diffs.ClosePreviews();
                         SendTheme();
                         SendState();
+                        listening = true;
+                        foreach (var message in asked) Send(message);
+                        asked.Clear();
                         break;
                     case "trust":
                         if (chat.Folder != null) trust.Trust(chat.Folder);
@@ -214,7 +235,7 @@ namespace ClaudeCode.VisualStudio
                         Dictation.Start();
                         break;
                     case "openFile":
-                        OpenFile(Text(command, "path") ?? "", command.TryGetProperty("line", out var line) && line.TryGetInt32(out var number) ? number : 0);
+                        OpenFile(Text(command, "path") ?? "", Number(command, "line"), Number(command, "to"));
                         break;
                     case "previewEdit":
                         preview = Text(command, "id") ?? "";
@@ -404,7 +425,7 @@ namespace ClaudeCode.VisualStudio
             }
         }
 
-        private void OpenFile(string path, int line)
+        private void OpenFile(string path, int line, int to)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             var file = ProjectFiles.Resolve(chat.Folder, path);
@@ -418,7 +439,8 @@ namespace ClaudeCode.VisualStudio
                 VsShellUtilities.OpenDocument(ServiceProvider.GlobalProvider, file, VSConstants.LOGVIEWID_TextView, out _, out _, out _, out var view);
                 if (line <= 0 || view == null) return;
                 view.SetCaretPos(line - 1, 0);
-                view.CenterLines(line - 1, 1);
+                if (to >= line && ErrorHandler.Succeeded(view.GetBuffer(out var text)) && ErrorHandler.Succeeded(text.GetLengthOfLine(to - 1, out var length))) view.SetSelection(line - 1, 0, to - 1, length);
+                view.CenterLines(line - 1, Math.Max(1, to - line + 1));
             }
             catch (COMException error)
             {
@@ -577,6 +599,8 @@ namespace ClaudeCode.VisualStudio
         }
 
         private void SendError(string text) => Send(new JsonObject { ["kind"] = "error", ["text"] = text });
+
+        private static int Number(JsonElement element, string name) => element.TryGetProperty(name, out var value) && value.TryGetInt32(out var number) ? number : 0;
 
         private static string? Text(JsonElement element, string name) =>
             element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;

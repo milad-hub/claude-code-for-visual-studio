@@ -39,7 +39,7 @@ export type Command =
   | { kind: 'usage'; full?: boolean }
   | { kind: 'setFastMode' | 'setSwitchOnFlag' | 'setUltracode'; on: boolean }
   | { kind: 'files'; query: string }
-  | { kind: 'openFile'; path: string; line?: number }
+  | { kind: 'openFile'; path: string; line?: number; to?: number }
   | { kind: 'openLink'; url: string }
   | { kind: 'rewindPreview' | 'rewindFiles'; id: string };
 
@@ -68,6 +68,7 @@ export type HostMessage =
   | { kind: 'pluginOptions'; name: string; options: CliEvent }
   | ({ kind: 'saved' } & Saved)
   | { kind: 'attached'; files: Attachment[] }
+  | { kind: 'code'; action: 'add' | 'explain' | 'fix'; files: Attachment[] }
   | { kind: 'theme'; background: string; text: string; link: string; highlight: string; button: string; dark: boolean }
   | { kind: 'update'; current: string; newer: string | null }
   | { kind: 'error'; text: string };
