@@ -19,7 +19,7 @@ Added:
 - Accept only some parts of an edit, with tick boxes in the approval card. An open diff window follows them.
 - “3 files changed” after a reply lists its files, and each one can be compared or undone alone.
 - Ctrl+F finds text in the chat.
-- `/btw` asks a quick side question, also while Claude works. Question and answer stay out of the session.
+- `/btw` asks a quick side question, also while Claude works. It opens a panel with its own text box that you can minimize. Questions and answers stay out of the session.
 - The taskbar button flashes when a reply is done or a question waits and Visual Studio is not in front. It can be turned off.
 - Unsent text comes back after a restart, and the session that was open last is offered with one click.
 - Forms and links that MCP servers send are shown as a card with **Send**, **Decline** and **Cancel**.

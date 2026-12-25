@@ -33,8 +33,13 @@ export const transcript = new Transcript(() => ({ id: state.sessionId, title: st
 export const find = new FindBar(transcript.el, byId('scroller'), () => (transcript.hasOlder ? () => transcript.showOlder() : undefined), () => input.focus());
 
 export const aside = new AsidePanel((number, question) => {
+  if (state.away) {
+    showNotice('Continue the session here first.');
+    return false;
+  }
   if (!state.alive) links.start(state.sessionId || undefined);
   post({ kind: 'sideQuestion', number, question });
+  return true;
 }, () => input.focus());
 
 export const sessions = new SessionList({

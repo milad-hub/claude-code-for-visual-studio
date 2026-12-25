@@ -72,7 +72,7 @@ node tools/vs/live/start.mjs
 | `parts.mjs` | Takes only some parts of an edit and checks the diff window and what is written |
 | `undo.mjs` | Undoes single files of a reply and checks that all others stay |
 | `find.mjs` | Searches in a running chat |
-| `side-question.mjs` | Asks with `/btw` during a reply and checks that the saved session does not have it |
+| `side-question.mjs` | Asks with `/btw` during a reply, asks a follow-up in the panel and checks that the saved session does not have it |
 | `flash.mjs` | Minimises the test Visual Studio and waits for the flash |
 | `forms.mjs` | Answers a form of a sample MCP server |
 | `restart.mjs` | Checks that unsent text and the last session come back after a restart |

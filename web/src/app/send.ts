@@ -1,4 +1,4 @@
-import { sideQuestion } from '../chat/aside.ts';
+import { sideQuestion } from '../chat/side-question.ts';
 import { used } from '../chat/attachments.ts';
 import { hand } from './deliver.ts';
 import { showNotice } from './notice.ts';
