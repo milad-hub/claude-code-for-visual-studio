@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { add, fromCli, join, ranged, toCli, token, used, type Attachment } from '../src/attachments.ts';
+import { add, fromCli, inert, join, ranged, toCli, token, used, type Attachment } from '../src/attachments.ts';
 
 const shot: Attachment = { name: 'screenshot.jpg', path: 'C:\\a\\screenshot.jpg', mediaType: 'image/jpeg', data: 'AAAA' };
 const rules: Attachment = { name: 'rules.pdf', path: 'D:\\my docs\\rules.pdf', mediaType: 'application/pdf', data: 'BBBB' };
@@ -23,6 +23,13 @@ test('pictures are numbered in the order of the text', () => {
   const sent = toCli({ text: words, files: used(words, [shot, rules, other]) });
   assert.deepEqual(sent.images.map((i) => i.data), ['CCCC', 'AAAA', 'BBBB']);
   assert.match(sent.text, /\[@b\.png\]: image 1 .*\n\[@rules\.pdf\]: document 1 .*\n\[@screenshot\.jpg\]: image 2 /);
+});
+
+test('text from elsewhere cannot mention files or the browser', () => {
+  assert.equal(inert('#error: see @browser and @"C:\\a b\\x.txt"'), '#error: see @ browser and @ "C:\\a b\\x.txt"');
+  assert.equal(inert('@C:\\x.txt\t@@y.txt 見る。@z.txt'), '@ C:\\x.txt\t@@ y.txt 見る。@ z.txt');
+  assert.equal(inert("Cannot find '@angular/core' for a@b.c, @ alone @"), "Cannot find '@angular/core' for a@b.c, @ alone @");
+  assert.equal(toCli({ text: inert('see @"C:\\x.txt"'), files: [] }).paths, undefined);
 });
 
 test('a second file with the same name gets a number, the same file does not', () => {

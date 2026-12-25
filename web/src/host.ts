@@ -48,6 +48,8 @@ export type CliEvent = Record<string, any>;
 export interface McpProblem { name: string | null; scope: string; text: string }
 export interface Saved { request: number; change: string; panel: string; name: string | null; error?: string }
 
+export interface PickedError { text: string; file?: Attachment; missing?: string }
+
 export type HostMessage =
   | { kind: 'state'; folder: string | null; trusted: boolean; installed: boolean; resume?: string | null; solution?: string | null }
   | { kind: 'focus' }
@@ -69,6 +71,7 @@ export type HostMessage =
   | ({ kind: 'saved' } & Saved)
   | { kind: 'attached'; files: Attachment[] }
   | { kind: 'notSent'; id: string; text: string }
+  | { kind: 'errors'; action: 'add' | 'fix'; items: PickedError[]; more: number }
   | { kind: 'code'; action: 'add' | 'explain' | 'fix'; files: Attachment[] }
   | { kind: 'theme'; background: string; text: string; link: string; highlight: string; button: string; dark: boolean }
   | { kind: 'update'; current: string; newer: string | null }

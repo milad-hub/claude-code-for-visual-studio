@@ -7,6 +7,7 @@ const list = /\s*<attached_files>\n(.*?)\n<\/attached_files>\s*$/s;
 const entry = /^\[@(.+)\]: (?:(image|document) (\d+)(?: \("(.+)"\))?|@"(.+)")$/;
 
 export const token = (name: string): string => `[@${name}]`;
+export const inert = (text: string): string => text.replace(/(^|[^\x21-\x7e])(@+)(?=[^\s@])/g, '$1$2 ');
 export const isPicture = <T extends Partial<Embedded>>(file: T): file is T & Embedded => !!file.data && !!file.mediaType?.startsWith('image/');
 const isDocument = <T extends Partial<Embedded>>(file: T): file is T & Embedded => !!file.data && !isPicture(file);
 const same = (a: Attachment, b: Attachment): boolean => (a.path || b.path ? a.path === b.path && a.from === b.from && a.to === b.to : a.data === b.data);

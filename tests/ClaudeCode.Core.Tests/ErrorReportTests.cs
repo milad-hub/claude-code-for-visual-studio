@@ -15,6 +15,32 @@ public sealed class ErrorReportTests
         new() { Severity = ErrorSeverity.Warning, Code = "X1", Text = "Elsewhere", File = @"D:\Shared\Tax.cs" },
     ];
 
+    [Fact]
+    public void PickedRowsNameTheirFileWhenItIsThere()
+    {
+        var picked = ErrorReport.Picked([.. Rows, new() { Severity = ErrorSeverity.Warning, Code = "CS2029", Text = "Odd", File = @"C:\Work\Shop\CSC", Line = 1 }, new() { Severity = ErrorSeverity.Warning, Code = "CS2030", Text = "Odd too", File = "CSC" }], path => !path.Contains("Tax") && !path.EndsWith("CSC"));
+        Assert.Equal(0, (int)picked["more"]!);
+        Assert.Equal(
+        [
+            "error: Package not found | |",
+            @"error CS0103: The name 'a' does not exist | C:\Work\Shop\src\BigOrder.cs 7-7 |",
+            @"error CS0103: The name 'b' does not exist | C:\Work\Shop\src\Order.cs 20-20 |",
+            "warning CS2029: Odd | |",
+            @"warning CS0168: Never used | C:\Work\Shop\src\Order.cs 3-3 |",
+            "warning CS2030: Odd too | |",
+            "warning X1: Elsewhere | | Tax.cs",
+            @"message IDE0005: Using is unnecessary | C:\Work\Shop\src\Order.cs 1-1 |",
+        ], picked["items"]!.AsArray().Select(i => $"{i!["text"]} | {(i["file"] is { } f ? $"{f["path"]} {f["from"]}-{f["to"]} " : "")}| {i["missing"]}".TrimEnd()));
+    }
+
+    [Fact]
+    public void AtMostFiftyRowsArePicked()
+    {
+        var picked = ErrorReport.Picked(Enumerable.Range(1, 70).Select(i => new ErrorRow { Text = new string('x', 3000), File = @"C:\Work\a.cs", Line = i }), _ => true);
+        Assert.Equal((50, 20), (picked["items"]!.AsArray().Count, (int)picked["more"]!));
+        Assert.True(((string)picked["items"]![0]!["text"]!).Length <= 2001);
+    }
+
     private static string[] Read(string input = "{}", bool open = true, bool building = false, ErrorRow[]? rows = null) =>
         ErrorReport.Create(rows ?? Rows, JsonNode.Parse(input)!.AsObject(), @"C:\Work\Shop", open, building).ToString().Split('\n');
 

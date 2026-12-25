@@ -3,7 +3,7 @@ import { choiceCard, flaggedCard, isEdit, isFlagged, requestCard, type Choice } 
 import { byId, calm, h, spanText } from './dom.ts';
 import { listen, post, type CliEvent, type HostMessage, type Session } from './host.ts';
 import { icon, type IconName } from './icons.ts';
-import { add, isPicture, join, maxEmbedded, ranged, toCli, token, used, type Attachment, type Message } from './attachments.ts';
+import { add, inert, isPicture, join, maxEmbedded, ranged, toCli, token, used, type Attachment, type Message } from './attachments.ts';
 import { openTarget } from './markdown.ts';
 import { closeDialog, dialogName } from './dialog.ts';
 import { openUsage, redrawUsage, tokensText, usage } from './context.ts';
@@ -85,7 +85,7 @@ const preferences: Preferences = readPreferences();
 const attached: Attachment[] = [];
 interface Queued extends Message { id: string; sent: boolean; recalled?: () => void }
 const queue: Queued[] = [];
-const asked: Extract<HostMessage, { kind: 'code' }>[] = [];
+const asked: Extract<HostMessage, { kind: 'code' | 'errors' }>[] = [];
 const askText = { explain: 'Explain this code:', fix: 'Find and fix the problem in this code:' };
 let dismissedLimit = 0;
 const requests = new Map<string, CliEvent>();
@@ -209,15 +209,26 @@ function submit(): void {
 
 function takeAsked(): void {
   if (!state.ready || state.restoring) return;
-  for (const { action, files } of asked.splice(0)) {
-    const marked = files.map(ranged);
+  for (const message of asked.splice(0)) {
+    const { action } = message;
     if (state.away) showNotice('Continue the session here first.');
-    else if (action === 'add') attach(marked);
-    else if (leftRewind()) {
+    else if (action === 'add') {
+      insert(`${askedText(message, attached)}${message.kind === 'errors' && message.items.length > 1 ? '\n' : ' '}`);
+      render();
+    } else if (leftRewind()) {
       const own: Attachment[] = [];
-      hand({ text: [askText[action], ...marked.map((file) => token(add(own, file)))].join(' '), files: own });
+      const text = askedText(message, own);
+      hand({ text: message.kind === 'code' ? `${askText[action]} ${text}` : message.items.length > 1 ? `Fix these errors:\n${text}` : `Fix this error: ${text}`, files: own });
     }
   }
+}
+
+function askedText(message: (typeof asked)[number], files: Attachment[]): string {
+  const link = (file: Attachment): string => token(add(files, ranged(file)));
+  if (message.kind === 'code') return message.files.map(link).join(' ');
+  const lines = message.items.map(({ text, file, missing }) => `${inert(text)}${file ? ` ${link(file)}` : missing ? ` (${inert(missing)} is missing)` : ''}`);
+  if (message.more) lines.push(`${message.more} more selected rows were left out.`);
+  return lines.join('\n');
 }
 
 function hand(message: Message): void {
@@ -838,6 +849,7 @@ function onHost(message: HostMessage): void {
       onNotSent(message.id, message.text);
       break;
     case 'code':
+    case 'errors':
       asked.push(message);
       takeAsked();
       break;
