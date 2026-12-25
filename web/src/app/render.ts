@@ -1,0 +1,97 @@
+import { rememberSession } from '../chat/kept.ts';
+import { retryText } from '../chat/retry.ts';
+import { tokensText } from '../panels/context.ts';
+import { byId, h, spanText } from '../ui/dom.ts';
+import { icon } from '../ui/icons.ts';
+import { draft, drawChips, drawTint, suggestion } from './composer.ts';
+import { drafts } from './folder.ts';
+import { drawPerch, stir } from './idle.ts';
+import { effortNames, model, modelName, modes, preferences, requests, state } from './state.ts';
+import { cards, composer, input, modeButton, pill, send, title, transcript, working } from './view.ts';
+
+const words = ['Thinking', 'Working', 'Pondering', 'Reading', 'Sketching', 'Connecting', 'Weighing', 'Untangling', 'Assembling', 'Polishing', 'Exploring', 'Piecing'];
+const clock = byId('clock');
+
+export function drawActive(): void {
+  const { active } = state;
+  const button = byId('active');
+  button.hidden = !active || !state.ready || state.away;
+  if (!active) return;
+  const on = preferences.share !== false;
+  const count = active.from ? active.to! - active.from + 1 : 0;
+  const text = count ? `${count} ${count === 1 ? 'line' : 'lines'} selected` : active.name;
+  const place = count ? `${active.name}:${active.from}${count > 1 ? `-${active.to}` : ''}` : active.name;
+  button.replaceChildren(icon(on ? 'eye' : 'hidden', 14), h('span', {}, text));
+  button.classList.toggle('off', !on);
+  button.setAttribute('aria-pressed', String(on));
+  button.setAttribute('aria-label', `Share ${place} with Claude`);
+  button.dataset.tip = on ? `Claude sees ${place} with your next message` : `Claude does not see ${place}`;
+  button.dataset.hint = on ? 'Click to stop sharing the open file and selection.' : 'Click to share the open file and selection.';
+}
+
+export function render(): void {
+  drawTint();
+  if (state.ready && state.folder) {
+    drafts.save(state.folder, state.sessionId, draft());
+    if (state.sessionId && !transcript.empty) rememberSession(state.folder, state.sessionId);
+  }
+  drawActive();
+  drawChips();
+  title.textContent = state.title || 'New session';
+  byId('welcome').hidden = !transcript.empty || !state.ready;
+  byId('wordmark').dataset.tip = state.folder ?? '';
+  if (state.busy || cards.firstChild) stir();
+  drawPerch();
+  const showEffort = !!model()?.supportedEffortLevels && !!state.effort;
+  pill.replaceChildren(h('span', {}, modelName()), ...(showEffort ? [h('span', { class: 'effort' }, effortNames[state.effort] ?? state.effort)] : []));
+  const mode = modes.find((m) => m.value === state.mode) ?? modes[0]!;
+  composer.dataset.mode = mode.value;
+  modeButton.dataset.tip = `${mode.detail} (Shift+Tab)`;
+  if (modeButton.dataset.shown !== mode.value) {
+    const symbol = icon(mode.icon);
+    if (modeButton.dataset.shown) symbol.classList.add('swap');
+    modeButton.dataset.shown = mode.value;
+    modeButton.replaceChildren(symbol, mode.label);
+  }
+  const suggested = suggestion();
+  const ghost = byId('suggestion');
+  ghost.hidden = !suggested;
+  ghost.querySelector('span')!.textContent = suggested;
+  input.ariaDescription = suggested ? `Suggestion: ${suggested}. Press Tab to use it.` : null;
+  input.placeholder = suggested ? '' : state.away ? 'Open in a terminal' : state.busy ? 'Queue another message…' : 'Ask Claude';
+  input.disabled = !state.ready || state.away;
+  const stop = state.busy && !input.value.trim();
+  const symbol = stop ? 'stop' : 'send';
+  if (send.dataset.shown !== symbol) {
+    send.dataset.shown = symbol;
+    send.replaceChildren(icon(symbol));
+    send.firstElementChild!.classList.add('swap');
+  }
+  send.setAttribute('aria-label', stop ? 'Stop' : state.busy ? 'Queue message' : 'Send message');
+  send.dataset.tip = send.ariaLabel!;
+  send.disabled = !state.ready || state.away || (!stop && !input.value.trim());
+  working.hidden = !state.busy || requests.size > 0;
+  if (!state.busy) {
+    state.word = '';
+    state.retry = null;
+  }
+  drawTime();
+}
+
+export function drawTime(): void {
+  if (state.busy) {
+    const seconds = Math.floor((Date.now() - state.since) / 1000);
+    working.querySelector('.seconds')!.textContent = state.retry ? retryText(state.retry, Date.now()) : `${spanText(seconds * 1000)}${state.thinking ? ` · thinking${state.thinkingTokens ? ` · ${tokensText(state.thinkingTokens)} tokens` : ''}` : ''}`;
+    const next = state.retry ? state.retry.reason : words[Math.floor(state.since / 1000 + seconds / 5) % words.length]!;
+    if (next !== state.word) {
+      state.word = next;
+      const word = h('span', { class: 'word new' }, state.retry ? next : `${next}…`);
+      working.querySelector('.word')!.replaceWith(word);
+    }
+  }
+  const fresh = state.cacheEnds > Date.now();
+  const left = state.busy ? state.cacheMinutes : Math.ceil((state.cacheEnds - Date.now()) / 60_000);
+  clock.hidden = !fresh;
+  pill.dataset.hint = clock.dataset.tip = clock.ariaLabel = fresh ? `Prompt cache expires in about ${left} min.` : '';
+  clock.replaceChildren(icon('clock'), `${left}m`);
+}
