@@ -12,3 +12,7 @@ Taken over from Claude Code up to 2.1.358:
 - “No” to a subagent's question no longer throws away the subagent's work.
 - A session opened again keeps its own Plan or Manual mode instead of the mode picked last in another chat.
 - The MCP card says why a server failed, and names servers that were skipped because of a mistake in the settings.
+
+Fixed:
+
+- The panel no longer stays blank when its browser part cannot start or stops. It says why and offers Retry, and the open session comes back.

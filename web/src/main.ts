@@ -177,6 +177,12 @@ function openSession(session: Pick<Session, 'id' | 'title'>, reveal = ''): void 
   render();
 }
 
+function restore(id: string): void {
+  openSession({ id, title: '' });
+  post({ kind: 'title', id });
+  post({ kind: 'listSessions' });
+}
+
 function submit(): void {
   const text = input.value.trim();
   if (!text || !state.ready) return;
@@ -822,7 +828,8 @@ function onState(message: Extract<HostMessage, { kind: 'state' }>): void {
   notice.hidden = true;
   if (!state.ready || moved) {
     state.ready = true;
-    newSession();
+    if (message.resume) restore(message.resume);
+    else newSession();
     checkUpdate();
   }
 }

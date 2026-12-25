@@ -49,7 +49,7 @@ export interface McpProblem { name: string | null; scope: string; text: string }
 export interface Saved { request: number; change: string; panel: string; name: string | null; error?: string }
 
 export type HostMessage =
-  | { kind: 'state'; folder: string | null; trusted: boolean; installed: boolean }
+  | { kind: 'state'; folder: string | null; trusted: boolean; installed: boolean; resume?: string | null }
   | { kind: 'focus' }
   | { kind: 'folderChanged'; folder: string | null }
   | { kind: 'cli'; run: number; event: CliEvent }

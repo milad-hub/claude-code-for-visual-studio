@@ -26,13 +26,18 @@ namespace ClaudeCode.VisualStudio
     {
         private const string Origin = "https://claude-code.invalid/";
         private static readonly string[] EditingItems = { "undo", "redo", "cut", "copy", "paste", "selectAll", "copyLinkLocation" };
+        private const string LogSource = "Claude Code";
         private const int MaxEmbedded = 5 * 1024 * 1024;
-        private readonly WebView2CompositionControl web = new WebView2CompositionControl();
         private readonly ConcurrentQueue<string> outgoing = new ConcurrentQueue<string>();
         private readonly FolderTrust trust = new FolderTrust();
         private readonly ChatController chat;
         private readonly DiffWindows diffs = new DiffWindows();
+        private WebView2CompositionControl web = new WebView2CompositionControl();
+        private CoreWebView2? page;
+        private StartProblem? problem;
         private string? chosen;
+        private string? interrupted;
+        private bool reloaded;
         private string preview = "";
         private int sending;
         private bool disposed;
@@ -40,9 +45,56 @@ namespace ClaudeCode.VisualStudio
         public ChatView()
         {
             chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore());
+            SolutionEvents.OnAfterOpenSolution += SolutionChanged;
+            SolutionEvents.OnAfterCloseSolution += SolutionChanged;
+            SolutionEvents.OnAfterOpenFolder += SolutionChanged;
+            SolutionEvents.OnAfterCloseFolder += SolutionChanged;
+            VSColorTheme.ThemeChanged += ThemeChanged;
+            Open();
+        }
+
+        private void Open()
+        {
             web.PreviewKeyDown += ShortcutRouter.Offer;
             Children.Add(web);
-            ThreadHelper.JoinableTaskFactory.RunAsync(StartAsync).FileAndForget("claudeCode/start");
+            ThreadHelper.JoinableTaskFactory.RunAsync(OpenAsync).FileAndForget("claudeCode/start");
+        }
+
+        private async Task OpenAsync()
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            try
+            {
+                await StartAsync();
+            }
+            catch (Exception error)
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                ActivityLog.TryLogError(LogSource, error.ToString());
+                Show(StartProblem.From(error, Retry, OpenLink));
+            }
+        }
+
+        private void Show(StartProblem shown)
+        {
+            if (disposed || problem != null) return;
+            var focused = IsKeyboardFocusWithin;
+            page = null;
+            Children.Remove(web);
+            web.Dispose();
+            Children.Add(problem = shown);
+            if (focused) shown.FocusRetry();
+        }
+
+        private void Retry()
+        {
+            var focused = IsKeyboardFocusWithin;
+            Children.Remove(problem);
+            problem = null;
+            reloaded = false;
+            web = new WebView2CompositionControl();
+            Open();
+            if (focused) web.Focus();
         }
 
         public void Dispose()
@@ -62,13 +114,17 @@ namespace ClaudeCode.VisualStudio
 
         public void FocusInput()
         {
+            if (problem != null)
+            {
+                problem.FocusRetry();
+                return;
+            }
             web.Focus();
-            if (web.CoreWebView2 != null) Post("{\"kind\":\"focus\"}");
+            if (page != null) Post("{\"kind\":\"focus\"}");
         }
 
         private async Task StartAsync()
         {
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             web.DefaultBackgroundColor = VSColorTheme.GetThemedColor(EnvironmentColors.ToolWindowBackgroundColorKey);
             var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudeCodeUnofficial", "WebView2");
             await web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, data));
@@ -85,13 +141,31 @@ namespace ClaudeCode.VisualStudio
             core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
             core.ContextMenuRequested += KeepEditingItems;
             core.WebMessageReceived += Received;
+            core.ProcessFailed += ProcessFailed;
             core.SetVirtualHostNameToFolderMapping("claude-code.invalid", Path.Combine(Path.GetDirectoryName(typeof(ChatView).Assembly.Location)!, "web"), CoreWebView2HostResourceAccessKind.Deny);
-            SolutionEvents.OnAfterOpenSolution += SolutionChanged;
-            SolutionEvents.OnAfterCloseSolution += SolutionChanged;
-            SolutionEvents.OnAfterOpenFolder += SolutionChanged;
-            SolutionEvents.OnAfterCloseFolder += SolutionChanged;
-            VSColorTheme.ThemeChanged += ThemeChanged;
+            page = core;
             core.Navigate(Origin + "index.html");
+        }
+
+        private void ProcessFailed(object sender, CoreWebView2ProcessFailedEventArgs e)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var browser = e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited;
+            if (page == null || !browser && e.ProcessFailedKind != CoreWebView2ProcessFailedKind.RenderProcessExited) return;
+            ActivityLog.TryLogError(LogSource, $"{e.ProcessFailedKind}, {e.Reason}, exit code {e.ExitCode}");
+            interrupted = chat.Session ?? interrupted;
+            var again = !browser && !reloaded;
+            if (!again) page = null;
+            ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(alwaysYield: true);
+                if (!again) Show(StartProblem.Stopped(Retry, OpenLink));
+                else if (page != null)
+                {
+                    reloaded = true;
+                    page.Reload();
+                }
+            }).FileAndForget("claudeCode/stopped");
         }
 
         private static void KeepEditingItems(object sender, CoreWebView2ContextMenuRequestedEventArgs e)
@@ -206,12 +280,12 @@ namespace ClaudeCode.VisualStudio
 
         private void Deliver(string message)
         {
-            if (disposed) return;
+            if (disposed || page == null) return;
             try
             {
-                web.CoreWebView2.PostWebMessageAsJson(message);
+                page.PostWebMessageAsJson(message);
             }
-            catch (ArgumentException)
+            catch (Exception error) when (error is ArgumentException || error is InvalidOperationException || error is COMException)
             {
             }
         }
@@ -221,13 +295,17 @@ namespace ClaudeCode.VisualStudio
         private void SendState()
         {
             ThreadHelper.ThrowIfNotOnUIThread();
+            var before = chat.Folder;
             chat.Folder = chosen ?? SolutionFolder();
+            var resume = chat.Folder == before ? interrupted : null;
+            interrupted = null;
             Send(new JsonObject
             {
                 ["kind"] = "state",
                 ["folder"] = chat.Folder,
                 ["trusted"] = chat.Folder != null && trust.IsTrusted(chat.Folder),
                 ["installed"] = ClaudeLocator.Find() != null,
+                ["resume"] = resume,
             });
         }
 

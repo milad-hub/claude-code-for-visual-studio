@@ -25,8 +25,9 @@ if ($Vsix) {
     $null = $update.WaitForExit(60000)
 }
 Get-ChildItem env: | Where-Object Name -Like 'CLAUDE*' | ForEach-Object { Remove-Item "env:$($_.Name)" }
+$env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $state.FullName 'webview2'
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$Port"
-$process = Start-Process (Join-Path $ide 'devenv.exe') -ArgumentList '/rootsuffix', $RootSuffix, "`"$((Resolve-Path $Target).Path)`"" -PassThru
+$process = Start-Process (Join-Path $ide 'devenv.exe') -ArgumentList '/rootsuffix', $RootSuffix, '/log', "`"$(Join-Path $state.FullName 'activity.xml')`"", "`"$((Resolve-Path $Target).Path)`"" -PassThru
 Set-Content $pidFile $process.Id
 $until = (Get-Date).AddSeconds(60)
 do { Start-Sleep 2; $process.Refresh() } while (-not $process.MainWindowTitle -and (Get-Date) -lt $until)
