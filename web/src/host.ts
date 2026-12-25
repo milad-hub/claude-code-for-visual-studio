@@ -42,6 +42,7 @@ export type Command =
   | { kind: 'setModel' | 'setEffort' | 'setMode'; value: string }
   | { kind: 'usage'; full?: boolean }
   | { kind: 'attention' }
+  | { kind: 'readFiles'; paths: string[] }
   | { kind: 'setFastMode' | 'setSwitchOnFlag' | 'setSaveAll' | 'setUltracode'; on: boolean }
   | { kind: 'files'; query: string }
   | { kind: 'openFile'; path: string; line?: number; to?: number }
@@ -69,6 +70,7 @@ export type HostMessage =
   | { kind: 'title'; id: string; title: string }
   | { kind: 'handedOff'; id: string }
   | { kind: 'changes'; id: string; items: { path: string; added: number; removed: number }[] }
+  | { kind: 'filesRead'; files: Attachment[] }
   | { kind: 'turnChanges'; id: string; prompt: string; items: TurnChange[] }
   | { kind: 'undone'; id: string; prompt: string; problem?: string | null }
   | { kind: 'files'; query: string; items: string[] }

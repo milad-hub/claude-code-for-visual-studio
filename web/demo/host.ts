@@ -533,6 +533,9 @@ function handle(command: Command): void {
     case 'title':
       emit({ kind: 'title', id: command.id, title: 'Fix the order total' });
       break;
+    case 'readFiles':
+      emit({ kind: 'filesRead', files: command.paths.map((path) => ({ name: path.split('\\').pop()!, path, mediaType: 'image/png', data: 'iVBORw0KGgo=' })) });
+      break;
     case 'sideQuestion':
       setTimeout(() => (command.question.includes('fail') ? cli({ type: 'control_response', response: { subtype: 'error', request_id: `sideQuestion-${command.number}-1`, error: 'Overloaded' } }) : reply(`sideQuestion-${command.number}-1`, { response: `About **${command.question}**: 11 of 20 steps.`, synthetic: false })), 700);
       break;
