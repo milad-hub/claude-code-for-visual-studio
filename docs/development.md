@@ -77,6 +77,7 @@ node tools/vs/live/start.mjs
 | `forms.mjs` | Answers a form of a sample MCP server |
 | `restart.mjs` | Checks that unsent text and the last session come back after a restart |
 | `debugger.mjs` | Stops a sample program on an exception and checks what Claude can read |
+| `exception.mjs` | Stops a sample program on an exception and presses **Ask Claude Code** in the exception window |
 | `mascot.mjs` | Installs the given package and plays some acts of the character |
 | `updates.mjs` | Checks the improvements taken over from Claude Code |
 | `trust.mjs` | Opens a folder that is not trusted and checks that no session starts there |
@@ -86,6 +87,7 @@ node tools/vs/live/start.mjs
 | `start.ps1` | Installs the package if given, then starts the test Visual Studio with remote debugging for the chat page. `-VisualStudio` sets another install folder |
 | `command.ps1` | Runs a Visual Studio command there, such as `View.ClaudeCode`, opens another solution with `-Solution`, or says with `-Building` whether a build runs |
 | `problem.ps1` | Reads the message shown when the chat cannot start, and presses its **Retry** button with `-Retry` |
+| `exception.ps1` | Says whether the exception window has **Ask Claude Code** and whether it is the first button, lists the buttons with `-List`, or presses it with `-Click` |
 | `code.ps1` | Opens a file, selects lines, types text without saving, replaces text in a proposed edit with `-Find` and `-Replace`, lists the open documents, lists the Claude Code menu of the editor, or closes the chat |
 | `error-list.ps1` | Hides or shows the rows of the Error List, with `-Rows hide` or `-Rows show` |
 | `rows.ps1` | Lists the rows of the Error List, or selects the ones that match `-Match` |

@@ -75,6 +75,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 
 ## Debugger
 
+- **Ask Claude Code** is the first button in the window that Visual Studio shows for an exception. It sends the type of the exception, a link to the line and the call stack to the chat you used last. The message and the variables are not sent
 - Ask **why did it crash?** while debugging: Claude reads the type of the exception, the threads and the call stack from the debugger. Values and the exception message are not part of it. This is off until you switch on **Let Claude read the debugger** in the Command menu, and Claude does not have the tool before that
 - With the same switch, Claude can ask to read the variables of one frame: arguments, local variables and the exception message, three levels deep and at most 200 values. You are asked every time, whatever your permission rules say, and the card names the frame. No code of the program is run: properties that only return a field are read, together with the contents of lists and dictionaries, and all other properties are only named. Values are hidden when their name looks like a password, token, key or secret, and so is every other value that contains one of them
 

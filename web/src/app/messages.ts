@@ -107,6 +107,7 @@ export function onHost(message: HostMessage): void {
       break;
     case 'code':
     case 'errors':
+    case 'crash':
       onAsked(message);
       break;
     case 'theme':

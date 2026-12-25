@@ -13,7 +13,7 @@ import { leave, newSession, start } from './session.ts';
 import { attached, preferences, queue, state } from './state.ts';
 import { aside, input, transcript } from './view.ts';
 
-const asked: Extract<HostMessage, { kind: 'code' | 'errors' }>[] = [];
+const asked: Extract<HostMessage, { kind: 'code' | 'errors' | 'crash' }>[] = [];
 const askText = { explain: 'Explain this code:', fix: 'Find and fix the problem in this code:' };
 
 export function submit(): void {
@@ -48,17 +48,26 @@ export function submit(): void {
 export function takeAsked(): void {
   if (!state.ready || state.restoring) return;
   for (const message of asked.splice(0)) {
-    const { action } = message;
     if (state.away) showNotice('Continue the session here first.');
-    else if (action === 'add') {
+    else if (message.kind === 'crash') {
+      if (!leftRewind()) continue;
+      const own: Attachment[] = [];
+      hand({ text: crashText(message, own), files: own });
+    } else if (message.action === 'add') {
       insert(`${askedText(message, attached)}${message.kind === 'errors' && message.items.length > 1 ? '\n' : ' '}`);
       render();
     } else if (leftRewind()) {
       const own: Attachment[] = [];
       const text = askedText(message, own);
-      hand({ text: message.kind === 'code' ? `${askText[action]} ${text}` : message.items.length > 1 ? `Fix these errors:\n${text}` : `Fix this error: ${text}`, files: own });
+      hand({ text: message.kind === 'code' ? `${askText[message.action]} ${text}` : message.items.length > 1 ? `Fix these errors:\n${text}` : `Fix this error: ${text}`, files: own });
     }
   }
+}
+
+function crashText({ exception, file, stack, more }: Extract<HostMessage, { kind: 'crash' }>, files: Attachment[]): string {
+  const place = file ? ` at ${token(add(files, ranged(file)))}` : '';
+  const calls = stack.length ? `\n\nCall stack, newest first:\n${stack.map(inert).join('\n')}${more ? '\nOlder calls were left out.' : ''}` : '';
+  return `Why did my program stop with ${exception ? inert(exception) : 'an exception'}${place}?${calls}`;
 }
 
 export function onAsked(message: (typeof asked)[number]): void {
@@ -66,7 +75,7 @@ export function onAsked(message: (typeof asked)[number]): void {
   takeAsked();
 }
 
-function askedText(message: (typeof asked)[number], files: Attachment[]): string {
+function askedText(message: Exclude<(typeof asked)[number], { kind: 'crash' }>, files: Attachment[]): string {
   const link = (file: Attachment): string => token(add(files, ranged(file)));
   if (message.kind === 'code') return message.files.map(link).join(' ');
   const lines = message.items.map(({ text, file, missing }) => `${inert(text)}${file ? ` ${link(file)}` : missing ? ` (${inert(missing)} is missing)` : ''}`);

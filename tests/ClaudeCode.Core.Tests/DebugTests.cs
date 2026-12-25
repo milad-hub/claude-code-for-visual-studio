@@ -43,6 +43,16 @@ public sealed class DebugTests
     }
 
     [Fact]
+    public void AQuestionAboutAnExceptionNamesTheFirstFileThatExists()
+    {
+        var frames = new List<DebugFrame> { new DebugFrame { Function = "System.Convert.ToInt32(string)" }, new DebugFrame { Function = "Lib.Parse(string)", File = @"C:\build\Lib.cs", Line = 7 }, new DebugFrame { Function = "Shop.Total()", File = @"C:\Shop\Tax.cs", Line = 26 } };
+        var asked = DebugReport.Asked("System.FormatException", frames, path => path == @"C:\Shop\Tax.cs");
+        Assert.Equal("""{"kind":"crash","exception":"System.FormatException","file":{"name":"Tax.cs","path":"C:\\Shop\\Tax.cs","from":26,"to":26},"stack":["System.Convert.ToInt32(string)","Lib.Parse(string) in Lib.cs:7","Shop.Total() in Tax.cs:26"],"more":false}""", asked.ToJsonString());
+        var many = DebugReport.Asked("", Enumerable.Repeat(frames[0], 21).ToList(), _ => true);
+        Assert.Equal((20, true, true), (many["stack"]!.AsArray().Count, (bool)many["more"]!, many["file"] == null));
+    }
+
+    [Fact]
     public void TheThreadMustBeANumber()
     {
         Assert.Null(DebugReport.Thread([]));
