@@ -63,6 +63,21 @@ public sealed class ChangesTests : IDisposable
     }
 
     [Fact]
+    public void PickedPartsReplaceOnlyTheNewText()
+    {
+        var file = Save("a.cs", "one\ntwo\nthree\n");
+        var input = Input(new { file_path = file, old_string = "one\ntwo\nthree", new_string = "1\ntwo\n3" });
+        var picked = FileChanges.Picked("Edit", input, "1\ntwo\nthree")!;
+        Assert.Equal((file, "one\ntwo\nthree", "1\ntwo\nthree"), ((string?)picked["file_path"], (string?)picked["old_string"], (string?)picked["new_string"]));
+        Assert.Equal("1\ntwo\nthree\n", FileChanges.Proposed("Edit", picked)!.After);
+        var none = FileChanges.Proposed("Edit", FileChanges.Picked("Edit", input, "one\ntwo\nthree")!)!;
+        Assert.Equal(none.Before, none.After);
+        Assert.Null(FileChanges.Picked("Edit", Input(new { file_path = file, old_string = "a", new_string = "b", replace_all = true }), "c"));
+        Assert.Null(FileChanges.Picked("Write", Input(new { file_path = file, content = "a" }), "c"));
+        Assert.Null(FileChanges.Picked("Bash", Input(new { command = "dir" }), "del"));
+    }
+
+    [Fact]
     public void AChangeIsRefusedWhenTheFileIsNotAsShown()
     {
         var file = Save("a.cs", "one\ntwo\n");

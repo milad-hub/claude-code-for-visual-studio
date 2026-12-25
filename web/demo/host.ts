@@ -141,7 +141,7 @@ function work(): void {
     later(1500, () => {
       output('t1', Array.from({ length: 24 }, (_, i) => `Passed test ${i + 1}`).join('\n'));
       tool('t2', 'Edit', { file_path: 'src/OrderTotal.cs', old_string: 'a', new_string: 'b' });
-      cli({ type: 'control_request', request_id: 'p1', request: { subtype: 'can_use_tool', tool_name: 'Edit', input: { file_path: 'src/OrderTotal.cs', old_string: 'var total = price * (1 + taxRate) - discount;\nreturn total * (1 + taxRate);', new_string: 'return (price - discount) * (1 + taxRate);' }, permission_suggestions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] } });
+      cli({ type: 'control_request', request_id: 'p1', request: { subtype: 'can_use_tool', tool_name: 'Edit', input: location.hash.includes('parts') ? threeParts : { file_path: 'src/OrderTotal.cs', old_string: 'var total = price * (1 + taxRate) - discount;\nreturn total * (1 + taxRate);', new_string: 'return (price - discount) * (1 + taxRate);' }, permission_suggestions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] } });
     }),
   );
 }
@@ -248,6 +248,7 @@ function switched(): void {
 const refused = "Nothing was sent: this session can't continue on your current sign-in. To keep your current sign-in, start a new session, or run /fork to continue in a copy.";
 let updated = false;
 let moved = false;
+const threeParts = { file_path: 'src/OrderTotal.cs', old_string: 'var price = 1;\nvar rate = 2;\nvar tax = 3;\nvar total = 4;\nreturn total;', new_string: 'var price = 10;\nvar rate = 2;\nvar tax = 30;\nvar total = 4;\nLog(total);\nreturn total;', replace_all: location.hash.includes('all') };
 function handle(command: Command): void {
   switch (command.kind) {
     case 'ready':

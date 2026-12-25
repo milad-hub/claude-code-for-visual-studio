@@ -46,6 +46,7 @@ namespace ClaudeCode.VisualStudio
         private bool reloaded;
         private string preview = "";
         private int sending;
+        private int picks;
         private bool disposed;
 
         public ChatView()
@@ -230,6 +231,12 @@ namespace ClaudeCode.VisualStudio
                     var problem = TakeTyped(id);
                     if (problem == null) chat.Handle(command);
                     Send(new JsonObject { ["kind"] = "answered", ["id"] = id, ["problem"] = problem });
+                    return;
+                }
+                if (Text(command, "kind") == "pick")
+                {
+                    chat.Handle(command);
+                    FollowPicks(Text(command, "id") ?? "");
                     return;
                 }
                 if (chat.Handle(command)) return;
@@ -524,15 +531,35 @@ namespace ClaudeCode.VisualStudio
             }
         }
 
+        private void FollowPicks(string id)
+        {
+            var turn = ++picks;
+            ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+            {
+                try
+                {
+                    var change = await Task.Run(() => chat.Proposed(id));
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                    if (!disposed && change != null && preview == id && turn == picks) diffs.Follow("edit:" + id, change);
+                }
+                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is COMException || error is ArgumentException)
+                {
+                    SendError($"Could not update the changes. {error.Message}");
+                }
+            }).FileAndForget("claudeCode/pick");
+        }
+
         private void ShowDiff(string key, string id, string? path) =>
             ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
             {
+                var picked = picks;
                 try
                 {
                     var change = await Task.Run(() => path == null ? chat.Proposed(id) : chat.Changes(id).FirstOrDefault(c => c.Path == path));
                     await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                     if (disposed || change == null || (path == null && preview != id)) return;
                     diffs.Show(key, change, path == null);
+                    if (path == null && picked != picks) FollowPicks(id);
                 }
                 catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is COMException || error is JsonException || error is ArgumentException)
                 {

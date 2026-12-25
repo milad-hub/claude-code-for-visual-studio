@@ -25,6 +25,13 @@ namespace ClaudeCode.VisualStudio
             return open.TryGetValue(key, out var shown) && ErrorHandler.Succeeded(shown.Frame.Show());
         }
 
+        public void Follow(string key, FileChange change)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (!open.TryGetValue(key, out var shown) || shown.Changed) return;
+            if (!shown.Follow(change)) Show(key, change, true);
+        }
+
         public (FileChange Shown, string Text)? Typed(string key) =>
             open.TryGetValue(key, out var shown) && shown.Changed ? (shown.Change, shown.Text) : ((FileChange, string)?)null;
 
@@ -117,7 +124,7 @@ namespace ClaudeCode.VisualStudio
             private readonly string key;
             private readonly IVsPersistDocData2? data;
             private readonly ITextBuffer? buffer;
-            private readonly string first = "";
+            private string first = "";
             private readonly uint cookie;
 
             public Window(DiffWindows owner, string key, IVsWindowFrame frame, string folder, FileChange change, IVsPersistDocData2? data)
@@ -140,9 +147,24 @@ namespace ClaudeCode.VisualStudio
 
             public IVsWindowFrame Frame { get; }
             public string Folder { get; }
-            public FileChange Change { get; }
+            public FileChange Change { get; private set; }
             public bool Changed { get; private set; }
             public string Text => buffer!.CurrentSnapshot.GetText();
+
+            public bool Follow(FileChange change)
+            {
+                if (buffer == null || change.After == null || change.Before != Change.Before) return false;
+                var (now, next) = (Text, change.After);
+                var most = Math.Min(now.Length, next.Length);
+                var start = 0;
+                while (start < most && now[start] == next[start]) start++;
+                var end = 0;
+                while (end < most - start && now[now.Length - 1 - end] == next[next.Length - 1 - end]) end++;
+                Change = change;
+                first = next;
+                buffer.Replace(new Span(start, now.Length - start - end), next.Substring(start, next.Length - start - end));
+                return Text == next;
+            }
 
             public void Leave()
             {

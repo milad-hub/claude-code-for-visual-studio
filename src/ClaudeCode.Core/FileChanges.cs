@@ -72,6 +72,14 @@ namespace ClaudeCode.Core
             }
         }
 
+        public static JsonObject? Picked(string tool, JsonObject input, string text)
+        {
+            if (tool != "Edit" || input["replace_all"] is JsonValue all && all.TryGetValue<bool>(out var every) && every || Text(input["old_string"]) == null || Text(input["new_string"]) == null) return null;
+            var picked = (JsonObject)input.DeepClone();
+            picked["new_string"] = text;
+            return picked;
+        }
+
         public static bool Same(string one, string other) => Lines(one) == Lines(other);
 
         public static IReadOnlyList<FileChange> InSession(IEnumerable<string> records)

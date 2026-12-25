@@ -2,7 +2,8 @@ import { h, type Child } from './dom.ts';
 import { post, type CliEvent } from './host.ts';
 import { icon } from './icons.ts';
 import { renderMarkdown } from './markdown.ts';
-import { changeCount, diff, hunksOf } from './diff.ts';
+import { changeCount, diff, hunksOf, type Hunk } from './diff.ts';
+import { build, isPart, split } from './parts.ts';
 import { block, summarize } from './tools.ts';
 
 export interface Choice { label: string; run: () => void }
@@ -47,11 +48,50 @@ export function flaggedCard(from: string, to: string, choose: (choice?: 'retry_f
 
 export const isEdit = (request: CliEvent): boolean => ['Edit', 'MultiEdit', 'Write'].includes(request.tool_name);
 
+const around = 2;
+
 const editedText = { changed: 'You changed this edit in the editor. Yes uses your text.', same: '', closed: 'The editor window is closed, so your changes are gone. Yes uses Claude’s edit.' };
 
 export function drawEdited(card: Element, state: keyof typeof editedText): void {
   const note = card.querySelector('.card-edited');
   if (note) note.textContent = editedText[state];
+  for (const box of card.querySelectorAll<HTMLInputElement>('.part input')) box.disabled = state === 'changed';
+  const parts = card.querySelector('.card-parts');
+  parts?.classList.toggle('off', state === 'changed');
+  parts?.dispatchEvent(new Event('edited'));
+}
+
+const signed = (sign: string, lines: string[]): string[] => lines.map((line) => sign + line);
+
+function partsOf(id: string, input: CliEvent, path: string | undefined, changed: (hunks: Hunk[], taken: number, all: number, typed: boolean) => void): HTMLElement | null {
+  if (input.replace_all || typeof input.old_string !== 'string' || typeof input.new_string !== 'string') return null;
+  const pieces = split(input.old_string, input.new_string);
+  const all = pieces.filter(isPart).length;
+  if (all < 2) return null;
+  const boxes: HTMLInputElement[] = [];
+  const hunks: Hunk[] = [];
+  const list = h('div', { class: 'card-parts', role: 'group', label: 'Parts of this edit' });
+  const refresh = (): boolean[] => {
+    const taken = boxes.map((box) => box.checked);
+    list.querySelectorAll('.part').forEach((part, i) => part.classList.toggle('left-out', !taken[i]));
+    changed(hunks.filter((_, i) => taken[i]), taken.filter(Boolean).length, all, list.classList.contains('off'));
+    return taken;
+  };
+  list.addEventListener('edited', refresh);
+  for (const [i, piece] of pieces.entries()) {
+    if (!isPart(piece)) continue;
+    const [above, below] = [pieces[i - 1], pieces[i + 1]] as (string[] | undefined)[];
+    const box = h('input');
+    box.type = 'checkbox';
+    box.checked = true;
+    box.addEventListener('change', () => post({ kind: 'pick', id, text: build(pieces, refresh()) }));
+    boxes.push(box);
+    const hunk = { oldStart: 0, newStart: 0, lines: [...signed('-', piece.before), ...signed('+', piece.after)] };
+    hunks.push(hunk);
+    const shown = { ...hunk, lines: [...signed(' ', above?.slice(-around) ?? []), ...hunk.lines, ...signed(' ', below?.slice(0, around) ?? [])] };
+    list.append(h('div', { class: 'part' }, h('label', {}, box, `Part ${boxes.length} of ${all}`), diff([shown], path)));
+  }
+  return list;
 }
 
 export function requestCard(id: string, request: CliEvent, solution: string, auto: boolean, done: (waits: boolean) => void): HTMLElement {
@@ -74,24 +114,36 @@ function permissionCard(id: string, request: CliEvent, solution: string, answer:
   const hunks = hunksOf(request.tool_name, input);
   const shell = request.tool_name === 'Bash' || request.tool_name === 'PowerShell';
   const what = summary.text && (hunks.length ? h('button', { class: 'open-diff', title: 'Open the change in the editor', click: () => post({ kind: 'previewEdit', id }) }, h('code', {}, summary.text)) : h('code', {}, summary.text));
-  const { added, removed } = changeCount(hunks);
-  const changed = h('span', { class: 'card-count' }, added > 0 && h('span', { class: 'added' }, `+${added}`), removed > 0 && h('span', { class: 'removed' }, `−${removed}`));
+  const changed = h('span', { class: 'card-count' });
+  const count = (counted: Hunk[]): void => {
+    const { added, removed } = changeCount(counted);
+    changed.replaceChildren(...[added > 0 && h('span', { class: 'added' }, `+${added}`), removed > 0 && h('span', { class: 'removed' }, `−${removed}`)].filter((el) => el !== false));
+  };
+  count(hunks);
+  const parts = request.tool_name !== 'Edit' ? null : partsOf(id, input, summary.path, (taken, some, all, typed) => {
+    count(taken);
+    const [yes, ...rest] = [...card.querySelectorAll<HTMLButtonElement>('.choice')].slice(0, always ? 2 : 1);
+    yes!.querySelector('span')!.textContent = typed || some === all ? 'Yes' : `Yes, ${some} of ${all} parts`;
+    for (const button of [yes!, ...rest]) button.disabled = !typed && !some;
+  });
   const title: Child[] = build ? [input.rebuild === true ? 'Rebuild ' : 'Build ', h('code', {}, String(input.project || solution || 'the solution')), ' in Visual Studio?'] : shell ? [`Allow this ${summary.name === 'Bash' ? 'bash' : summary.name} command?`] : hunks.length ? [summary.name === 'Write' ? 'Write ' : 'Make this edit to ', what, '? ', changed] : [`Allow ${summary.name} `, what, '?'];
   const folder = summary.path?.replace(/[\\/]?[^\\/]*$/, '');
   const allowed = alwaysLabel(request.permission_suggestions);
   const always = build && allowed ? allowed.replace(request.tool_name, 'building') : allowed;
-  return choiceCard(
+  const card: HTMLElement = choiceCard(
     title,
     [
       shell && input.description && h('div', { class: 'muted' }, input.description),
       hunks.length > 0 && folder && h('div', { class: 'muted folder' }, folder),
-      build ? h('div', { class: 'muted' }, 'A build can run scripts and tools of the project.') : hunks.length ? diff(hunks, summary.path) : h('div', { class: 'detail-box' }, block(shell ? 'RUN' : 'IN', shell ? String(input.command) : JSON.stringify(input, null, 2))),
+      build ? h('div', { class: 'muted' }, 'A build can run scripts and tools of the project.') : parts ? parts : hunks.length ? diff(hunks, summary.path) : h('div', { class: 'detail-box' }, block(shell ? 'RUN' : 'IN', shell ? String(input.command) : JSON.stringify(input, null, 2))),
       isEdit(request) && h('div', { class: 'card-edited', role: 'status' }),
       request.decision_reason && h('div', { class: 'muted' }, String(request.decision_reason)),
     ],
     [{ label: 'Yes', run: () => answer(true) }, ...(always ? [{ label: always, run: () => answer(true, { always: true }) }] : []), { label: 'No', run: () => answer(false) }],
     (message) => answer(false, { message }),
   );
+  parts?.dispatchEvent(new Event('edited'));
+  return card;
 }
 
 function planCard(input: CliEvent, auto: boolean, answer: Answer): HTMLElement {
@@ -117,13 +169,14 @@ export function choiceCard(title: string | Child[], details: Child[], choices: C
   const fold = h('button', { class: 'ghost fold', label: 'Fold', title: 'Fold', click: () => fold.setAttribute('aria-expanded', String(!card.classList.toggle('folded'))) }, icon('down'));
   fold.ariaExpanded = 'true';
   const last = choices.length - 1;
+  const buttons = choices.map((choice, i) => h('button', { class: i ? 'choice' : 'choice first', click: choice.run }, h('kbd', {}, String(i + 1)), h('span', {}, choice.label), i === last && h('span', { class: 'esc' }, 'Esc')));
   const card = h(
     'div',
     { class: 'card', role: 'alertdialog' },
     heading,
     fold,
     h('div', { class: 'card-body' }, ...details),
-    h('div', { class: 'card-choices' }, ...choices.map((choice, i) => h('button', { class: i ? 'choice' : 'choice first', click: choice.run }, h('kbd', {}, String(i + 1)), h('span', {}, choice.label), i === last && h('span', { class: 'esc' }, 'Esc'))), reply && h('label', { class: 'reply' }, h('kbd', {}, String(choices.length + 1)), input)),
+    h('div', { class: 'card-choices' }, ...buttons, reply && h('label', { class: 'reply' }, h('kbd', {}, String(choices.length + 1)), input)),
   );
   card.ariaLabel = heading.textContent;
   card.tabIndex = -1;
@@ -137,13 +190,14 @@ export function choiceCard(title: string | Child[], details: Child[], choices: C
     if (event.isComposing || (typing && event.key === 'ArrowDown')) return;
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (step) {
-      const stops = [...card.querySelectorAll<HTMLElement>('.choice, .card-reply')];
+      const stops = [...card.querySelectorAll<HTMLElement>('.choice:not(:disabled), .card-reply')];
       const at = Math.max(0, stops.indexOf(document.activeElement as HTMLElement));
       event.preventDefault();
       stops[(at + step + stops.length) % stops.length]!.focus();
       return;
     }
-    const choice = event.target === input || event.ctrlKey || event.altKey ? undefined : choices[Number(event.key) - 1];
+    const at = Number(event.key) - 1;
+    const choice = event.target === input || event.ctrlKey || event.altKey || buttons[at]?.disabled ? undefined : choices[at];
     if (reply && !typing && !event.ctrlKey && !event.altKey && Number(event.key) === choices.length + 1) {
       event.preventDefault();
       input.focus();
