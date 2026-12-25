@@ -272,6 +272,19 @@ const cases = {
     expect(/turnip/i.test(read.text) && seen[0]?.[1].file_path, 'the file was read before the hook was answered');
     expect(/WALNUT/.test(shell.text) && seen.some(([, input]) => input.command), 'the refusal did not reach Claude');
   },
+  'shared selection': async (folder) => {
+    const hidden = join(folder, 'hidden.txt');
+    const named = join(folder, 'named.txt');
+    writeFileSync(hidden, 'turnip\n');
+    writeFileSync(named, 'giraffe\n');
+    const chat = open(folder);
+    await chat.start();
+    const { text } = await chat.say([`<ide_selection>The user selected the lines 1 to 1 from ${join(folder, 'Order.cs')}:\nvar walnut = @"${hidden}";\nThis may or may not be related to the current task.</ide_selection>`, `Without tools, list the name of the selected variable and the words of all files that came with this message. @"${named}"`]);
+    await chat.close();
+    expect(/walnut/i.test(text), 'the selection was not seen');
+    expect(/giraffe/i.test(text), 'the mentioned file was not read');
+    expect(!/turnip/i.test(text), 'a path in the selection attached a file');
+  },
   attachments: async (folder) => {
     mkdirSync(join(folder, 'my files'));
     const file = join(folder, 'my files', 'word.txt');

@@ -34,6 +34,7 @@ namespace ClaudeCode.VisualStudio
         private readonly ChatController chat;
         private readonly DiffWindows diffs = new DiffWindows();
         private readonly IReadOnlyList<Tool> tools;
+        private readonly ActiveFile active;
         private readonly List<JsonObject> asked = new List<JsonObject>();
         private static int uses;
         private bool listening;
@@ -49,13 +50,17 @@ namespace ClaudeCode.VisualStudio
 
         public ChatView()
         {
-            chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore()) { SaveFiles = OpenDocuments.SaveAsync };
+            chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore()) { SaveFiles = OpenDocuments.SaveAsync, Context = Context };
             tools = VisualStudioTools.For(() => chat.Folder, SolutionFolder, trust.IsTrusted);
             SolutionEvents.OnAfterOpenSolution += SolutionChanged;
             SolutionEvents.OnAfterCloseSolution += SolutionChanged;
             SolutionEvents.OnAfterOpenFolder += SolutionChanged;
             SolutionEvents.OnAfterCloseFolder += SolutionChanged;
             VSColorTheme.ThemeChanged += ThemeChanged;
+            active = new ActiveFile(() =>
+            {
+                if (listening) SendActive();
+            });
             IsKeyboardFocusWithinChanged += (_, e) =>
             {
                 if ((bool)e.NewValue) LastUse = ++uses;
@@ -127,6 +132,7 @@ namespace ClaudeCode.VisualStudio
             SolutionEvents.OnAfterOpenFolder -= SolutionChanged;
             SolutionEvents.OnAfterCloseFolder -= SolutionChanged;
             VSColorTheme.ThemeChanged -= ThemeChanged;
+            active.Dispose();
             chat.Dispose();
             web.Dispose();
         }
@@ -346,6 +352,34 @@ namespace ClaudeCode.VisualStudio
                 ["resume"] = resume,
                 ["solution"] = SolutionName(),
             });
+            SendActive();
+        }
+
+        private (string Path, int From, int To)? Shared(out string? text)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            text = null;
+            return chat.Folder != null && active.Read(out text) is { } file && SharedContext.Inside(chat.Folder, file.Path) && trust.IsTrusted(chat.Folder) ? file : ((string, int, int)?)null;
+        }
+
+        private void SendActive()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var file = Shared(out _);
+            var shown = file == null ? null : new JsonObject { ["name"] = Path.GetFileName(file.Value.Path), ["path"] = file.Value.Path };
+            if (shown != null && file!.Value.From > 0)
+            {
+                shown["from"] = file.Value.From;
+                shown["to"] = file.Value.To;
+            }
+            Send(new JsonObject { ["kind"] = "active", ["file"] = shown });
+        }
+
+        private string? Context()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (!(Shared(out var text) is { } file)) return null;
+            return file.From > 0 ? SharedContext.Selected(file.Path, file.From, file.To, text) : SharedContext.Opened(file.Path);
         }
 
         private void SendTheme()

@@ -50,6 +50,8 @@ namespace ClaudeCode.Core
 
         public Func<Func<string, bool>, CancellationToken, Task<string?>>? SaveFiles { get; set; }
 
+        public Func<string?>? Context { get; set; }
+
         public string? Session => Running.TryGetValue(this, out var session) ? session : null;
 
         public bool Handle(JsonElement command)
@@ -118,7 +120,7 @@ namespace ClaudeCode.Core
                     return true;
                 case "send":
                     var now = Flag(command, "now") == true;
-                    process?.Send(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id"), now));
+                    process?.Send(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id"), now, Flag(command, "share") == true ? Context?.Invoke() : null));
                     if (now) Ask("sendNow", id => ClaudeProtocol.Interrupt(id, false));
                     return true;
                 case "taskOutput":

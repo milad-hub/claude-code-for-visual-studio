@@ -1,6 +1,6 @@
 import { isBookmarked, toggleBookmark } from './bookmarks.ts';
 import { calm, h, spanText, timeText, type Child } from './dom.ts';
-import { fromCli, isPicture, pieces, token, type Attachment, type Embedded } from './attachments.ts';
+import { fromCli, isPicture, pieces, token, typedText, type Attachment, type Embedded } from './attachments.ts';
 import type { CliEvent } from './host.ts';
 import { icon } from './icons.ts';
 import { copyText, openTarget, renderMarkdown } from './markdown.ts';
@@ -399,7 +399,8 @@ export class Transcript {
       return;
     }
     const parts: CliEvent[] = typeof content === 'string' ? [{ type: 'text', text: content }] : (content ?? []);
-    const raw = parts.filter((p) => p.type === 'text').map((p) => p.text as string).join('\n');
+    const blocks = parts.filter((p) => p.type === 'text').map((p) => p.text as string);
+    const raw = typedText(blocks);
     if (interruptions.test(raw)) {
       this.interrupted();
       return;

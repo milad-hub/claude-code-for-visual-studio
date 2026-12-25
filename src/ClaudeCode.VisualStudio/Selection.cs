@@ -39,13 +39,19 @@ namespace ClaudeCode.VisualStudio
                 return null;
             }
             var file = new JsonObject { ["name"] = Path.GetFileName(path), ["path"] = path };
+            if (wholeFile && view.Selection.IsEmpty || !(Lines(view, document) is { } lines)) return file;
+            file["from"] = lines.From;
+            file["to"] = lines.To;
+            return file;
+        }
+
+        internal static (int From, int To)? Lines(ITextView view, ITextDocument document)
+        {
             var span = view.Selection.StreamSelectionSpan;
-            if (wholeFile && view.Selection.IsEmpty || !(Line(view, document, span.Start.Position) is { } first) || !(Line(view, document, span.End.Position) is { } last)) return file;
+            if (!(Line(view, document, span.Start.Position) is { } first) || !(Line(view, document, span.End.Position) is { } last)) return null;
             var from = first.Line.LineNumber + 1;
             var to = last.Line.LineNumber + 1;
-            file["from"] = from;
-            file["to"] = to > from && last.Column == 0 ? to - 1 : to;
-            return file;
+            return (from, to > from && last.Column == 0 ? to - 1 : to);
         }
 
         private static (ITextSnapshotLine Line, int Column)? Line(ITextView view, ITextDocument document, SnapshotPoint point)
@@ -62,7 +68,7 @@ namespace ClaudeCode.VisualStudio
             return (Package.GetGlobalService(typeof(SComponentModel)) as IComponentModel)?.GetService<IVsEditorAdaptersFactoryService>().GetWpfTextView(view);
         }
 
-        private static ITextDocument? Document(ITextView? view) =>
+        internal static ITextDocument? Document(ITextView? view) =>
             view != null && view.TextDataModel.DocumentBuffer.Properties.TryGetProperty(typeof(ITextDocument), out ITextDocument document) && File.Exists(document.FilePath) ? document : null;
     }
 }

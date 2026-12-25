@@ -58,6 +58,12 @@ export function join(...messages: Message[]): Message {
   return { text: texts.filter(Boolean).join('\n'), files };
 }
 
+export const typedText = (blocks: string[]): string => blocks.filter((text, i) => i === blocks.length - 1 || !/^<ide_(?:opened_file|selection)>/.test(text)).join('\n');
+
+export function shares(active: Attachment | null, { text, files }: Message): boolean {
+  return !!active && !text.startsWith('/') && !files.some((file) => file.path === active.path && (!active.from || same(file, active)));
+}
+
 const mentions = (text: string): string[] => [...text.matchAll(/(?:^|\s)@(?:"([^"]+)"|([^\s"]+))/g)].map(([, quoted, plain]) => (quoted ?? plain)!.replace(/#L\d+(?:-\d+)?$/, ''));
 
 export function toCli({ text, files }: Message, folder = ''): { text: string; images: Embedded[]; paths?: string[] } {
