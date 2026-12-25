@@ -20,7 +20,7 @@ const drawn: Record<string, number> = { greet: 2400, stroll: 11_000, work: 10_00
 const parts: Record<string, string> = { all: '.mascot-all', hop: '.mascot-hop', top: '.mascot-top', left: '.mascot-arm:not(.right)', right: '.mascot-arm.right', eyes: '.mascot-eye', odd: '.mascot-leg:nth-child(odd)', even: '.mascot-leg:nth-child(even)' };
 const rest: Required<Pose> = { x: 0, y: 0, r: 0, sx: 1, sy: 1, o: 1 };
 
-export type Stage = 'welcome' | 'chat' | null;
+type Stage = 'welcome' | 'chat' | null;
 const scripted: Record<string, Act> = { ...entrances, ...acts, ...occasions };
 export const names = [...Object.keys(drawn), ...Object.keys(scripted)];
 export const timeOf = (name: string): number => scripted[name]?.time ?? drawn[name]!;
@@ -50,7 +50,7 @@ function drawProp({ at: [x, y], art, origin = [x + art[0]!.length / 2, y + art.l
   return g;
 }
 
-export function frames({ keys, smooth }: Track, time: number, hidden: boolean): Keyframe[][] {
+function frames({ keys, smooth }: Track, time: number, hidden: boolean): Keyframe[][] {
   const base = { ...rest, o: hidden ? 0 : 1 };
   const used = new Set(keys.flatMap(([, pose]) => Object.keys(pose)));
   const kinds: [string[], (pose: Required<Pose>) => Keyframe][] = [

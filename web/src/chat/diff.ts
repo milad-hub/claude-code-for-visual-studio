@@ -145,7 +145,7 @@ function markText(el: HTMLElement, marks: [number, number][]): void {
   }
 }
 
-export interface DiffOptions { later?: boolean; width?: number; split?: boolean }
+interface DiffOptions { later?: boolean; width?: number; split?: boolean }
 
 export function diff(hunks: Hunk[], path?: string, { later = false, width = 0, split = false }: DiffOptions = {}): HTMLElement {
   const language = languageOf(path);

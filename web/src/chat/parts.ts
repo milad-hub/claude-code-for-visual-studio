@@ -1,5 +1,5 @@
 export interface Part { before: string[]; after: string[] }
-export type Piece = string[] | Part;
+type Piece = string[] | Part;
 
 const largest = 250_000;
 

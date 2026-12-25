@@ -46,7 +46,7 @@ export const clearTasks = (): void => {
 };
 export const activeTasks = (): Task[] => [...tasks.values()].filter((t) => t.status === 'running' && !t.ambient && (t.background || t.type === 'local_agent'));
 export const backgroundTasks = (): Task[] => activeTasks().filter((t) => t.background);
-export const isShell = (task: Task): boolean => task.type !== 'local_agent' && task.type !== 'local_workflow';
+const isShell = (task: Task): boolean => task.type !== 'local_agent' && task.type !== 'local_workflow';
 
 function add(event: CliEvent): Task {
   const task: Task = { id: event.task_id, tool: event.tool_use_id ?? '', type: event.task_type ?? '', agent: event.subagent_type ?? '', title: event.description || 'Task', prompt: event.prompt ?? '', background: !!event.is_backgrounded, ambient: !!event.ambient, status: 'running', started: Date.now(), ended: 0, doing: '', tokens: 0, uses: 0, summary: '', stopping: false };

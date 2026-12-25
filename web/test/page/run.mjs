@@ -5,7 +5,7 @@ import { availableParallelism } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const folder = fileURLToPath(new URL('.', import.meta.url));
+const folder = fileURLToPath(new URL('./checks/', import.meta.url));
 const demo = fileURLToPath(new URL('../../tmp/demo/', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const limit = 120_000;
@@ -23,9 +23,9 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const site = `http://127.0.0.1:${server.address().port}`;
 
 const wanted = process.argv.slice(2);
-const files = (await readdir(folder)).filter((file) => /^check.*\.mjs$/.test(file) && (!wanted.length || wanted.some((name) => file === `check${name}.mjs`)));
+const files = (await readdir(folder)).filter((file) => !wanted.length || wanted.some((name) => file.startsWith(name)));
 if (!files.length) throw new Error('No matching checks.');
-files.sort((a, b) => parseInt(b.slice(5)) - parseInt(a.slice(5)));
+files.sort((a, b) => Number(b.startsWith('mascot')) - Number(a.startsWith('mascot')));
 
 function check(file, port) {
   return new Promise((resolve) => {

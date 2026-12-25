@@ -1,0 +1,17 @@
+import { ok, sleep, start } from '../check.mjs';
+const p = await start(620, 700, false, '#moved'); const { js, until } = p; const edited = async (state, id = 'p1') => { await js(`demoHost.emit(${JSON.stringify({ kind: 'edited', id, state })})`); return js(`(()=>{const n=document.querySelector('.card-edited');return n.innerText.trim()})()`); };
+const answers = () => js(`demoHost.log.filter(x=>x.kind==='answer').length`);
+await until(`!document.getElementById('input').disabled`);
+await js(`(()=>{const i=document.getElementById('input');i.value='fix';i.dispatchEvent(new Event('input'));document.getElementById('send').click()})()`);
+ok('the card is there, without a note', (await until(`!!document.querySelector('.card-edited')`)) && (await js(`getComputedStyle(document.querySelector('.card-edited')).display`)) === 'none');
+ok('typing in the editor shows a note', /You changed this edit/.test(await edited('changed'))); await p.shot('changed');
+ok('the note of another edit does not count', /You changed/.test(await edited('same', 'other')));
+ok('typing it back removes it', (await edited('same')) === '');
+ok('a closed window is named', /is closed/.test(await edited('closed'))); await edited('changed');
+await sleep(500); await js(`document.querySelector('.card .choice').click()`);
+ok('the card waits for the editor', await js(`!!document.querySelector('.card')?.inert`)); await p.key('1', 'Digit1', 49); ok('and takes no second answer', (await answers()) === 1, await answers());
+ok('when nothing was written, the card stays and says why', (await until(`/changed after this proposal/.test(document.getElementById('notice').innerText)`)) && (await js(`!document.querySelector('.card').inert&&/You changed/.test(document.querySelector('.card-edited').innerText)&&document.activeElement===document.querySelector('.card')`)), await js(`document.body.innerText.slice(-400)`)); await p.shot('refused');
+ok('the diff stays open', await js(`!demoHost.log.some(x=>x.kind==='closePreview')`));
+const before = await answers(); await js(`document.querySelector('.card .choice').click()`);
+ok('a second Yes goes through', (await until(`!document.querySelector('.card')`)) && (await answers()) === before + 1);
+await p.finish();

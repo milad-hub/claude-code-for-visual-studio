@@ -1,0 +1,11 @@
+import { ok, sleep, start } from '../check.mjs';
+const p = await start(700, 800); const { js, log } = p; await sleep(500); const dialog = () => js(`document.querySelector('.dialog')?.innerText ?? ''`);
+await p.click('.recent'); await sleep(600); await p.click('#context'); await sleep(200); let d = await dialog();
+ok('head', /Opus 5\.5\n143k \/ 1M tokens \(14%\)/.test(d), d); ok('one decimal', /Messages\s+98\.3k\s+9\.8%/.test(d) && /System prompt\s+3\.1k\s+0\.3%/.test(d), d); ok('no deferred rows, buffer last', !/deferred/.test(d) && d.indexOf('Free space') < d.indexOf('Autocompact buffer'));
+ok('every row has its own colour', await js(`new Set([...document.querySelectorAll('.context-table .swatch')].map(e=>getComputedStyle(e).backgroundColor)).size===8`)); ok('home folder is short', /~\\.claude\\CLAUDE\.md\s+3\.4k/.test(d), d);
+ok('five agents, largest first', /linter\s+160/.test(d) && !/reviewer/.test(d) && /Show 2 more/.test(d), d); await p.shot('page'); await js(`document.querySelector('.context-list .dialog-link').click()`); await sleep(60); ok('shows all', /reviewer/.test(await dialog()) && /Show fewer/.test(await dialog()));
+await js(`document.querySelector('.context-command').click()`); await sleep(150); ok('/memory opens memory', /Memory/.test(await dialog()) && !/Custom agents/.test(await dialog()), await dialog()); await js(`document.querySelector('.dialog-close').click()`);
+await p.click('#context'); await sleep(100); await js(`document.querySelector('.context-top button').click()`); await sleep(100); ok('Compact sends /compact and closes', (await log('send')).at(-1)?.text === '/compact' && !(await dialog()));
+await p.click('#context'); await sleep(100); ok('off while working', await js(`document.querySelector('.context-top button').disabled`));
+await js(`document.documentElement.dataset.theme='light'`); await p.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 500, deviceScaleFactor: 1, mobile: false }); await sleep(100); ok('fits a narrow window', await js(`(()=>{const b=document.querySelector('.dialog-body');return b.scrollWidth<=b.clientWidth&&b.scrollHeight>b.clientHeight})()`));
+await p.finish();

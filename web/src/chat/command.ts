@@ -6,7 +6,7 @@ const badLine = /^\s*(?:fatal|error)\b.*:/i;
 const backgroundLine = /^.*Command (?:running in background|was .*backgrounded.*?) with ID: ([\w-]+)\b.*$/m;
 const marks = '↳\n'.repeat(60);
 
-export interface CommandView {
+interface CommandView {
   command: string;
   power: boolean;
   folder: string;
@@ -39,7 +39,7 @@ function commandLines(view: CommandView): HTMLElement {
   }));
 }
 
-export function outputLines(text: string, failed: boolean): Node[] {
+function outputLines(text: string, failed: boolean): Node[] {
   return fold(text.replace(/\s+$/, '').split('\n'), 3, 5, (line) => h('div', { class: failed && badLine.test(line) ? 'output-line bad' : 'output-line' }, line || ' '));
 }
 
