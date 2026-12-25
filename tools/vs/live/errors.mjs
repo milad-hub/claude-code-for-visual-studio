@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { connect, forget, openChat, script, sleep } from '../chat.mjs';
@@ -26,9 +27,13 @@ const command = async (...args) => {
     }
 };
 
+const strange = mkdtempSync(join(tmpdir(), 'error-check-'));
 mkdirSync(project, { recursive: true });
 writeFileSync(join(project, 'Check.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n');
 writeFileSync(code, 'namespace Check;\n\npublic static class Order\n{\n    public static int Total(int price)\n    {\n        int unused;\n        return price * taxRate;\n    }\n}\n');
+writeFileSync(join(strange, 'Strange.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n');
+writeFileSync(join(strange, 'Strange.cs'), 'class Strange { int Value = secretName; }\n');
+writeFileSync(join(strange, 'Strange.slnx'), '<Solution><Project Path="Strange.csproj" /></Solution>\n');
 writeFileSync(solution, '<Solution><Project Path="tmp/error-check/Check.csproj" /></Solution>\n');
 const made = [];
 let chat;
@@ -80,13 +85,23 @@ try {
   } finally {
     console.log(script('error-list', '-Rows', 'show'));
   }
+  console.log(script('command', '-Solution', join(strange, 'Strange.slnx')));
+  await sleep(6000);
+  await command('File.OpenFile', '-Arguments', join(strange, 'Strange.cs'));
+  await sleep(6000);
+  ok('the chat stays in its folder', await run(`/This chat stays in/.test(document.getElementById('notice').innerText)`));
+  turn = await ask('Read the errors once more and tell me what you got. Ask me nothing.');
+  ok('a solution in a folder that is not trusted is not read', turn.done && turn.tool.length > 0 && /has not trusted/.test(turn.list) && !/secretName|Strange/.test(turn.list), JSON.stringify(turn).slice(0, 900));
   ok('the step has a readable name', await run(`/Read the Error List/.test(document.getElementById('content').innerText)`));
 } finally {
   if (chat && made.length) {
+    script('command', '-Solution', solution);
+    await sleep(3000);
     await forget(chat, made);
     chat.close();
   }
   console.log(script('close'));
   rmSync(solution, { force: true });
+  rmSync(strange, { recursive: true, force: true });
 }
 process.exit(failed ? 1 : 0);

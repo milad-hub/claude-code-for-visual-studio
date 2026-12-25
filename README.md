@@ -127,7 +127,7 @@ node tools/vs/live/errors.mjs
 | Script in `tools/vs` | Use |
 |---|---|
 | `start.ps1` | Installs the package if given, then starts the test Visual Studio with remote debugging for the chat page. `-VisualStudio` sets another install folder |
-| `command.ps1` | Runs a Visual Studio command there, such as `View.ClaudeCode` |
+| `command.ps1` | Runs a Visual Studio command there, such as `View.ClaudeCode`, or opens another solution with `-Solution` |
 | `problem.ps1` | Reads the message shown when the chat cannot start, and presses its **Retry** button with `-Retry` |
 | `error-list.ps1` | Hides or shows the rows of the Error List, with `-Rows hide` or `-Rows show` |
 | `close.ps1` | Closes the test Visual Studio without saving |

@@ -47,7 +47,7 @@ namespace ClaudeCode.VisualStudio
         public ChatView()
         {
             chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore());
-            tools = VisualStudioTools.For(() => chat.Folder, SolutionFolder);
+            tools = VisualStudioTools.For(() => chat.Folder, SolutionFolder, trust.IsTrusted);
             SolutionEvents.OnAfterOpenSolution += SolutionChanged;
             SolutionEvents.OnAfterCloseSolution += SolutionChanged;
             SolutionEvents.OnAfterOpenFolder += SolutionChanged;

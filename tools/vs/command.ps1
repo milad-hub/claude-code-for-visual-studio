@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Command, [string]$Arguments = '')
+param([string]$Command, [string]$Arguments = '', [string]$Solution)
 $source = @'
 using System;
 using System.Runtime.InteropServices;
@@ -26,4 +26,9 @@ Add-Type -TypeDefinition $source
 $id = [int](Get-Content (Join-Path $PSScriptRoot '..\..\tmp\test-vs.pid'))
 $studio = [RunningVisualStudio]::Find($id)
 if (-not $studio) { throw 'The test Visual Studio is not running or not ready.' }
-$studio.ExecuteCommand($Command, $Arguments)
+if ($Solution) {
+    $studio.Solution.Close($false)
+    $studio.Solution.Open($Solution)
+    $studio.Solution.FullName
+}
+else { $studio.ExecuteCommand($Command, $Arguments) }
