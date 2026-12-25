@@ -31,6 +31,25 @@ namespace ClaudeCode.VisualStudio
             AddCodeCommand(menu, 0x0110, "add");
             AddCodeCommand(menu, 0x0111, "explain");
             AddCodeCommand(menu, 0x0112, "fix");
+            AddErrorCommand(menu, 0x0120, "fix");
+            AddErrorCommand(menu, 0x0121, "add");
+        }
+
+        private void AddErrorCommand(OleMenuCommandService menu, int id, string action)
+        {
+            var command = new OleMenuCommand((_, _) => SendErrors(action), new CommandID(Commands, id));
+            command.BeforeQueryStatus += (_, _) => command.Visible = command.Enabled = ErrorList.HasSelection;
+            menu.AddCommand(command);
+        }
+
+        private void SendErrors(string action)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (!ErrorList.HasSelection) return;
+            var picked = ErrorList.Picked();
+            picked["kind"] = "errors";
+            picked["action"] = action;
+            Show(LastUsed(), picked);
         }
 
         private void AddCodeCommand(OleMenuCommandService menu, int id, string action)

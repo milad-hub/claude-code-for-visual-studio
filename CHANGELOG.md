@@ -12,6 +12,7 @@ Added:
 - Claude can build the open solution or one project in Visual Studio, after a question, and gets the errors back.
 - Right-click code to add it to the chat (Alt+K), or to let Claude explain or fix it.
 - Open files are saved right before Claude reads or edits them, with a setting to save all files before commands.
+- Right-click rows in the Error List to let Claude fix them or to add them to the chat.
 
 Taken over from Claude Code up to 2.1.358:
 

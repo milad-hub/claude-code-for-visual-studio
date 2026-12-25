@@ -19,6 +19,9 @@
       <Group guid="guidCommands" id="CodeWindowGroup" priority="0x0110">
         <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_CODEWIN" />
       </Group>
+      <Group guid="guidCommands" id="ErrorGroup" priority="0x0110">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_ERRORLIST" />
+      </Group>
       <Group guid="guidCommands" id="CodeGroup" priority="0x0100">
         <Parent guid="guidCommands" id="CodeMenu" />
       </Group>
@@ -71,6 +74,28 @@
           <LocCanonicalName>ClaudeCode.Fix</LocCanonicalName>
         </Strings>
       </Button>
+      <Button guid="guidCommands" id="FixErrors" priority="0x0100" type="Button">
+        <Parent guid="guidCommands" id="ErrorGroup" />
+        <Icon guid="guidIcons" id="Claude" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings>
+          <ButtonText>Fix with Claude</ButtonText>
+          <CommandName>ClaudeCode.FixErrors</CommandName>
+          <LocCanonicalName>ClaudeCode.FixErrors</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidCommands" id="AddErrors" priority="0x0101" type="Button">
+        <Parent guid="guidCommands" id="ErrorGroup" />
+        <Icon guid="guidIcons" id="Claude" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings>
+          <ButtonText>Add to Claude Code Chat</ButtonText>
+          <CommandName>ClaudeCode.AddErrorsToChat</CommandName>
+          <LocCanonicalName>ClaudeCode.AddErrorsToChat</LocCanonicalName>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
   <KeyBindings>
@@ -92,6 +117,9 @@
       <IDSymbol name="AddCode" value="0x0110" />
       <IDSymbol name="ExplainCode" value="0x0111" />
       <IDSymbol name="FixCode" value="0x0112" />
+      <IDSymbol name="ErrorGroup" value="0x1023" />
+      <IDSymbol name="FixErrors" value="0x0120" />
+      <IDSymbol name="AddErrors" value="0x0121" />
     </GuidSymbol>
     <GuidSymbol name="guidTextEditor" value="{8B382828-6202-11D1-8870-0000F87579D2}" />
   </Symbols>

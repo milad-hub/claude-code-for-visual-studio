@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio;
@@ -39,6 +41,27 @@ namespace ClaudeCode.VisualStudio
                 if (i > 0 && rows.Count == before) break;
             }
             return rows;
+        }
+
+        public static bool HasSelection
+        {
+            get
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                return Selected().Any();
+            }
+        }
+
+        public static JsonObject Picked()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return ErrorReport.Picked(Selected().Select(Row).ToList(), File.Exists);
+        }
+
+        private static IEnumerable<ITableEntryHandle> Selected()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return (Package.GetGlobalService(typeof(SVsErrorList)) as IErrorList)?.TableControl.SelectedEntries ?? Enumerable.Empty<ITableEntryHandle>();
         }
 
         private static ErrorRow Row(ITableEntryHandle entry) => new ErrorRow
