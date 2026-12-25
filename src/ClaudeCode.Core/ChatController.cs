@@ -27,6 +27,7 @@ namespace ClaudeCode.Core
         private readonly ProjectFiles files = new ProjectFiles();
         private readonly ConcurrentDictionary<string, JsonObject> pending = new ConcurrentDictionary<string, JsonObject>();
         private ClaudeProcess? process;
+        private ToolServer? server;
         private int run;
         private int request;
         private Task saves = Task.CompletedTask;
@@ -43,6 +44,8 @@ namespace ClaudeCode.Core
         }
 
         public string? Folder { get; set; }
+
+        public IReadOnlyList<Tool> Tools { get; set; } = Array.Empty<Tool>();
 
         public string? Session => Running.TryGetValue(this, out var session) ? session : null;
 
@@ -62,6 +65,8 @@ namespace ClaudeCode.Core
         public void Stop()
         {
             Interlocked.Increment(ref run);
+            server?.Dispose();
+            server = null;
             process?.Dispose();
             process = null;
             lock (SessionGate) Running.TryRemove(this, out _);
@@ -308,17 +313,23 @@ namespace ClaudeCode.Core
             var arguments = ClaudeProtocol.Arguments(options);
             post(new JsonObject { ["kind"] = "started", ["run"] = current }.ToJsonString());
             if (options.ResumeId is { } resumed && !options.Fork) Claim(current, resumed);
+            var tools = Tools;
+            ClaudeProcess? started = null;
+            var serving = server = new ToolServer(tools, line => started?.Send(line));
             try
             {
-                var started = new ClaudeProcess(executable, arguments, Folder, line => Received(current, line), (code, error) => Exited(current, code, error));
-                process = started;
+                process = started = new ClaudeProcess(executable, arguments, Folder, line => Received(current, serving, line), (code, error) =>
+                {
+                    serving.Dispose();
+                    Exited(current, code, error);
+                });
             }
             catch (Win32Exception error)
             {
                 Exited(current, -1, $"The claude command could not start. {error.Message}");
                 return;
             }
-            Ask("initialize", ClaudeProtocol.Initialize);
+            Ask("initialize", id => ClaudeProtocol.Initialize(id, tools.Count > 0));
             if (switchOnFlag is { } on) Ask("setSwitchOnFlag", id => ClaudeProtocol.SetSwitchOnFlag(id, on));
             Ask("settings", ClaudeProtocol.Settings);
         }
@@ -421,15 +432,15 @@ namespace ClaudeCode.Core
             Exited(run, -1, error);
         }
 
-        private void Received(int from, string line)
+        private void Received(int from, ToolServer tools, string line)
         {
             if (from != Volatile.Read(ref run) || line[0] != '{') return;
             if (line.Contains("\"subtype\":\"init\"") && SessionStore.TryParse(line, out var init) && Text(init, "type") == "system" && Text(init, "session_id") is { } session) Claim(from, session);
-            var shown = line.Contains("\"control_") ? Control(line) : line;
+            var shown = line.Contains("\"control_") ? Control(tools, line) : line;
             if (shown != null) post($"{{\"kind\":\"cli\",\"run\":{from},\"event\":{shown}}}");
         }
 
-        private string? Control(string line)
+        private string? Control(ToolServer tools, string line)
         {
             JsonObject? message;
             try
@@ -444,6 +455,7 @@ namespace ClaudeCode.Core
             switch (message?["type"]?.ToString())
             {
                 case "control_request":
+                    if (message["request"] is JsonObject asked && tools.Handle(id, asked)) return null;
                     if (message["request"] is JsonObject body && (IsPermission(body) || IsFlagged(body)))
                     {
                         pending[id] = body;
@@ -453,6 +465,7 @@ namespace ClaudeCode.Core
                     return null;
                 case "control_cancel_request":
                     pending.TryRemove(id, out _);
+                    tools.Cancel(id);
                     return line;
                 case "control_response":
                     if (message["response"] is JsonObject servers && servers["request_id"]?.ToString().StartsWith("mcp_status-", StringComparison.Ordinal) == true && (servers["response"] as JsonObject)?["mcpServers"] is JsonArray list)

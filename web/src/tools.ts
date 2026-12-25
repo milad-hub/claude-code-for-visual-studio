@@ -12,7 +12,9 @@ const planFile = /[\\/]\.claude[^\\/]*[\\/]plans[\\/][^\\/]+\.md$/;
 export const isPlanFile = (path?: string): boolean => !!path && planFile.test(path);
 const fileName = (path: string): string => path.split(/[\\/]/).pop() ?? path;
 
-export function summarize(name: string, input: CliEvent): Summary {
+const ownTools: Record<string, string> = { get_errors: 'Read the Error List', build: 'Build' };
+
+export function summarize(name: string, input: CliEvent, own = true): Summary {
   const text = (key: string): string => (typeof input[key] === 'string' ? input[key] : '');
   switch (name) {
     case 'Bash':
@@ -52,6 +54,7 @@ export function summarize(name: string, input: CliEvent): Summary {
   }
   const mcp = mcpName.exec(name);
   if (!mcp) return { name, text: ['pattern', 'query', 'url', 'skill', 'subject', 'description', 'prompt', 'path'].map(text).find(Boolean) ?? '' };
+  if (own && mcp[1] === 'visual-studio' && Object.hasOwn(ownTools, mcp[2]!)) return { name: 'Visual Studio', text: ownTools[mcp[2]!]! };
   const server = mcp[1]!.replace(/^plugin_[^_]+_|^claude_ai_/, '').replaceAll('_', ' ');
   const known = Object.entries(input).filter(([, value]) => typeof value === 'number' || (typeof value === 'string' && value));
   const about = known.find(([key]) => /^(?:query|pattern|url|text|title|name|path|comment|content|description)$/.test(key)) ?? known.find(([key]) => /id$/i.test(key));

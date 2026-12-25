@@ -103,8 +103,15 @@ namespace ClaudeCode.Core
         public const string FlaggedDialog = "refusal_fallback_prompt";
         public static readonly IReadOnlyCollection<string> FlaggedChoices = new[] { "retry_fallback", "edit_prompt" };
 
-        public static string Initialize(string id) =>
-            Control(id, "initialize", "supportedDialogKinds", new JsonArray(FlaggedDialog));
+        public static string Initialize(string id, bool tools)
+        {
+            var request = new JsonObject { ["subtype"] = "initialize", ["supportedDialogKinds"] = new JsonArray(FlaggedDialog) };
+            if (tools) request["sdkMcpServers"] = new JsonArray(ToolServer.Name);
+            return Request(id, request);
+        }
+
+        public static string McpReply(string requestId, JsonObject message) =>
+            Response(new JsonObject { ["subtype"] = "success", ["request_id"] = requestId, ["response"] = new JsonObject { ["mcp_response"] = message } });
 
         public static string Interrupt(string id, bool cancelQueued) => Control(id, "interrupt", "cancel_queued", cancelQueued);
 
