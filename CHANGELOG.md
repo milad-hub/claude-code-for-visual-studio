@@ -4,7 +4,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-First version, not released yet. The [README](README.md#what-works) lists what works.
+First version, not released yet. [docs/features.md](docs/features.md) lists what works.
 
 Added:
 

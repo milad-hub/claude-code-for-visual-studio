@@ -1,0 +1,14 @@
+root = true
+
+[{src,tests,tools,web}/**]
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[{src,tests,tools}/**.{cs,ps1}]
+indent_size = 4
+
+[{src,tests}/**.cs]
+csharp_style_namespace_declarations = file_scoped
+dotnet_sort_system_directives_first = true

@@ -4,7 +4,7 @@
 
 You need Windows, Visual Studio 2026 with the **Visual Studio extension development** workload, the .NET 11 SDK, the .NET 10 runtime, Node.js 24 or later and Microsoft Edge for the page checks.
 
-The commands to build, test and try the extension are in the README under [Build](README.md#build). Build the page before the package, because the package contains it.
+The commands to build, test and try the extension are in [docs/development.md](docs/development.md). Build the page before the package, because the package contains it.
 
 ## Rules
 
@@ -17,6 +17,6 @@ The commands to build, test and try the extension are in the README under [Build
 
 ## Pull requests
 
-Branch from `main` and keep the change small. Start commit messages with `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `ci:` or `chore:`. Update the README and the Unreleased part of [CHANGELOG.md](CHANGELOG.md).
+Branch from `main` and keep the change small. Start commit messages with `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `ci:` or `chore:`. Update [docs/features.md](docs/features.md) and the Unreleased part of [CHANGELOG.md](CHANGELOG.md).
 
 These checks must pass: `web`, `windows` and `secrets`.
