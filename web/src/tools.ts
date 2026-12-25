@@ -12,7 +12,7 @@ const planFile = /[\\/]\.claude[^\\/]*[\\/]plans[\\/][^\\/]+\.md$/;
 export const isPlanFile = (path?: string): boolean => !!path && planFile.test(path);
 const fileName = (path: string): string => path.split(/[\\/]/).pop() ?? path;
 
-const ownTools: Record<string, (input: CliEvent) => string> = { get_errors: () => 'Read the Error List', get_debug_state: () => 'Read where the debugger stopped', build: (input) => (input.rebuild === true ? 'Rebuild' : 'Build') };
+const ownTools: Record<string, (input: CliEvent) => string> = { get_errors: () => 'Read the Error List', get_debug_state: () => 'Read where the debugger stopped', get_debug_values: () => 'Read variables in the debugger', build: (input) => (input.rebuild === true ? 'Rebuild' : 'Build') };
 
 export function summarize(name: string, input: CliEvent, own = true): Summary {
   const text = (key: string): string => (typeof input[key] === 'string' ? input[key] : '');

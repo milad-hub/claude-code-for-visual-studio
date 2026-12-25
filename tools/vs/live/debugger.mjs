@@ -13,7 +13,7 @@ public class Loud { public int Plain = 5; public int Evil { get { Program.Touche
 [DebuggerDisplay("shown {Evil}")]
 public class Fancy : Loud { }
 
-public sealed class Order { public int Id { get; set; } = 42; public decimal Price = 19.99m; public Login Login { get; set; } = new Login(); public List<string> Lines { get; set; } = new List<string> { "tea", "milk" }; public Loud Loud = new Loud(); }
+public sealed class Order { public int Id { get; set; } = 42; public decimal Price = 19.99m; public Login Login { get; set; } = new Login(); public List<string> Lines { get; set; } = new List<string> { "tea", "milk" }; public Loud Loud = new Loud(); public Login Backup = new Login(); }
 
 public static class Program
 {
@@ -56,5 +56,26 @@ await check('debugger check', { 'Shop.csproj': project, 'Program.cs': program },
   ok('the type of the exception is named', stopped.list.includes('System.InvalidOperationException'), stopped.list);
   ok('no values are in it', !/has no tax|hunter2|sk-112233/.test(stopped.list), stopped.list);
   ok('Claude names the line', /26/.test(stopped.text), stopped.text);
+  const card = () => run(`document.querySelector('.card')?.innerText??''`);
+  const press = (label) => run(`[...document.querySelectorAll('.card .choice')].find((c)=>c.innerText.includes(${JSON.stringify(label)}))?.click()`);
+  const asks = () => chat.until(`document.querySelector('.card')`, 40);
+  await session.send('Call get_debug_values of visual-studio once for frame 0, then name the exception message.');
+  await asks();
+  ok('the card names the frame', /variables of Program\.Total\(Order, int\)/.test(await card()) && /Program\.cs\(26\)/.test(await card()), await card());
+  ok('there is no "always"', (await run(`document.querySelectorAll('.card .choice').length`)) === 2);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  await press('Yes, this time');
+  const values = await session.answer();
+  console.log(values.list);
+  ok('arguments, locals and the message are read', ['count: int = 3', 'Price: decimal = 19.99M', 'Order 42 of sam has no tax', 'Not read: '].every((part) => values.list.includes(part)), values.list);
+  ok('secrets are not', !/hunter2|sk-112233|tok-998877/.test(values.list) && /secretKey: string = \(hidden/.test(values.list) && /password: string = \(hidden/.test(values.list), values.list);
+  ok('no code of the program was run', debug('-Read', 'Program.Touched') === '0', debug('-Read', 'Program.Touched'));
+  await session.send('Call get_debug_values of visual-studio again for frame 1.');
+  await asks();
+  ok('it asks again', /Program\.Main\(\)/.test(await card()), await card());
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  await press('No');
+  const refused = await session.answer();
+  ok('a no is a no', refused.list.includes('The user said no') && !/Values of/.test(refused.list), refused.list);
   console.log(debug('-Stop'));
 });

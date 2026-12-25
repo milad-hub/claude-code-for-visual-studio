@@ -1,4 +1,4 @@
-param([switch]$Start, [switch]$Stop, [switch]$Mode)
+param([switch]$Start, [switch]$Stop, [switch]$Mode, [string]$Read)
 $ErrorActionPreference = 'Stop'
 $source = @'
 using System;
@@ -43,6 +43,7 @@ Add-Type -TypeDefinition $source
 $id = [int](Get-Content (Join-Path $PSScriptRoot '..\..\tmp\test-vs.pid'))
 $studio = [RunningVisualStudio]::Find($id)
 if (-not $studio) { throw 'The test Visual Studio is not running or not ready.' }
+if ($Read) { $studio.Debugger.GetExpression($Read, $false, 3000).Value; return }
 if ($Start) { $studio.Debugger.Go($false) }
 if ($Stop) { $studio.Debugger.Stop($false) }
 @{ 1 = 'off'; 2 = 'stopped'; 3 = 'running' }[[int]$studio.Debugger.CurrentMode]

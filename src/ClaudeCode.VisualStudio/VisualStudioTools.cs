@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.Shell;
 using ClaudeCode.Core;
 
@@ -7,13 +10,19 @@ namespace ClaudeCode.VisualStudio
 {
     internal static class VisualStudioTools
     {
-        public static IReadOnlyList<Tool> For(Func<string?> folder, Func<string?> solution, Func<string, bool> trusted, Func<bool> readsDebugger)
+        public static IReadOnlyList<Tool> For(Func<string?> folder, Func<string?> solution, Func<string, bool> trusted, Func<bool> readsDebugger, Func<string, JsonObject, CancellationToken, Task<string?>> confirm)
         {
             string? Trusted()
             {
                 var open = solution();
                 if (open != null && !trusted(open)) throw new InvalidOperationException("Visual Studio now has a solution open in a folder the user has not trusted, so nothing was read or built. The user can start a new chat there and trust the folder.");
                 return open;
+            }
+
+            void Debugged()
+            {
+                Trusted();
+                if (!readsDebugger()) throw new InvalidOperationException("The user switched reading the debugger off.");
             }
 
             void Own()
@@ -45,9 +54,17 @@ namespace ClaudeCode.VisualStudio
                     Properties = BuildReport.Properties,
                 },
                 new Tool("get_debug_state", "Reads where the debugger of this Visual Studio window stopped: the reason, the type of the exception, the threads and the call stack with file and line. It has no values. Use it when the user asks why the program stopped or crashed while debugging.", (input, cancel) =>
-                    DebuggerWatch.StateAsync(() => Trusted(), DebugReport.Thread(input), folder(), cancel))
+                    DebuggerWatch.StateAsync(Debugged, DebugReport.Thread(input), folder(), cancel))
                 {
                     Properties = DebugReport.Properties,
+                    ReadOnly = true,
+                    WithoutAsking = true,
+                    Offered = readsDebugger,
+                },
+                new Tool(DebugValues.Tool, "Reads the arguments, local variables and exception message of one frame while the debugger of this Visual Studio window is stopped. The user is asked every time, so call it only when the call stack of get_debug_state and the code do not explain the problem.", (input, cancel) =>
+                    DebuggerWatch.ValuesAsync(Debugged, DebugReport.Thread(input), DebugValues.Frame(input), folder(), (about, stop) => confirm(DebugValues.Tool, about, stop), cancel))
+                {
+                    Properties = DebugValues.Properties,
                     ReadOnly = true,
                     WithoutAsking = true,
                     Offered = readsDebugger,

@@ -35,6 +35,7 @@ namespace ClaudeCode.Core
         private volatile JsonObject[]? catalog;
         private volatile bool saveAll;
         private volatile bool readsDebugger;
+        private readonly ConcurrentDictionary<string, TaskCompletionSource<string?>> questions = new ConcurrentDictionary<string, TaskCompletionSource<string?>>();
 
         public ChatController(Action<string> post, Func<string?> locate, SessionStore store, ClaudeSettings? settings = null, UpdateCheck? updates = null)
         {
@@ -552,10 +553,43 @@ namespace ClaudeCode.Core
             process.Send(ClaudeProtocol.FormAnswer(id, Text(command, "action"), content));
         }
 
+        public async Task<string?> ConfirmAsync(string tool, JsonObject about, CancellationToken cancel)
+        {
+            var id = $"own-{Interlocked.Increment(ref request)}";
+            var from = Volatile.Read(ref run);
+            var body = new JsonObject { ["subtype"] = "can_use_tool", ["tool_name"] = ToolServer.Prefix + tool, ["input"] = about, ["mcp_server"] = new JsonObject { ["name"] = ToolServer.Name, ["source"] = "sdk" } };
+            var question = questions[id] = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            pending[id] = body;
+            void Show(JsonObject shown) => post(new JsonObject { ["kind"] = "cli", ["run"] = from, ["event"] = shown }.ToJsonString());
+            Show(new JsonObject { ["type"] = "control_request", ["request_id"] = id, ["request"] = body.DeepClone() });
+            using (cancel.Register(() => question.TrySetCanceled()))
+            {
+                try
+                {
+                    return await question.Task.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    Show(new JsonObject { ["type"] = "control_cancel_request", ["request_id"] = id });
+                    throw;
+                }
+                finally
+                {
+                    questions.TryRemove(id, out _);
+                    pending.TryRemove(id, out _);
+                }
+            }
+        }
+
         private void Answer(JsonElement command)
         {
             var id = Text(command, "id") ?? "";
             if (process == null || !pending.TryGetValue(id, out var asked) || IsForm(asked) || !pending.TryRemove(id, out _)) return;
+            if (questions.TryRemove(id, out var question))
+            {
+                question.TrySetResult(Flag(command, "allow") == true ? null : Text(command, "message") ?? "The user said no. Stop and wait for their next message.");
+                return;
+            }
             if (IsFlagged(asked))
             {
                 var choice = Text(command, "choice");

@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio;
@@ -13,6 +16,10 @@ namespace ClaudeCode.VisualStudio
     internal sealed class DebuggerWatch : IDebugEventCallback2
     {
         private const uint Stopping = 2;
+        private const uint CallTime = 1000;
+        private const enum_DEBUGPROP_INFO_FLAGS ValueFlags = enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_NAME | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_TYPE | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_VALUE | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_ATTRIB | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_PROP
+            | (enum_DEBUGPROP_INFO_FLAGS)(enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_NOFUNCEVAL | enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_NOSIDEEFFECTS | enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_VALUE_NO_TOSTRING | enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_VALUE_RAW);
+        private static readonly Guid LocalsAndArguments = new Guid("e74721bb-10c0-40f5-807f-920d37f95419");
         private const enum_FRAMEINFO_FLAGS FrameFlags = enum_FRAMEINFO_FLAGS.FIF_FRAME | enum_FRAMEINFO_FLAGS.FIF_FUNCNAME | enum_FRAMEINFO_FLAGS.FIF_FUNCNAME_ARGS | enum_FRAMEINFO_FLAGS.FIF_FUNCNAME_ARGS_TYPES | enum_FRAMEINFO_FLAGS.FIF_FILTER_NON_USER_CODE;
         private static readonly Guid ExceptionEvent = typeof(IDebugExceptionEvent2).GUID;
         private static readonly Dictionary<Guid, string> Reasons = new Dictionary<Guid, string>
@@ -25,6 +32,7 @@ namespace ClaudeCode.VisualStudio
         private static DebuggerWatch? watch;
         private IDebugProgram2? program;
         private IDebugThread2? thread;
+        private int stops;
         private string reason = "";
         private string exception = "";
 
@@ -44,6 +52,26 @@ namespace ClaudeCode.VisualStudio
             return DebugReport.Create(mode, mode == DebugMode.Stopped ? Known().Read(wanted) : null, folder);
         }
 
+        public static async Task<ToolResult> ValuesAsync(Action check, int? wanted, int number, string? folder, Func<JsonObject, CancellationToken, Task<string?>> confirm, CancellationToken cancel)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancel);
+            check();
+            if (Mode() != DebugMode.Stopped) throw new InvalidOperationException("The program is not stopped in the debugger, so there are no values to read.");
+            var known = Known();
+            var stop = known.stops;
+            var frames = Frames(known.Chosen(wanted, out _, out _)).ToList();
+            if (number >= frames.Count) throw new ArgumentException($"There is no frame {number}. The call stack has {frames.Count}.");
+            var frame = Shown(frames[number]);
+            var place = frame.File.Length > 0 ? $"{ErrorReport.Shown(frame.File, folder)}({frame.Line})" : "";
+            var refusal = await confirm(new JsonObject { ["function"] = frame.Function, ["place"] = place }, cancel);
+            if (refusal != null) throw new InvalidOperationException(refusal);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancel);
+            check();
+            if (Mode() != DebugMode.Stopped || known.stops != stop) throw new InvalidOperationException("The program went on while the question was open, so nothing was read.");
+            var time = Stopwatch.StartNew();
+            return DebugValues.Create($"Values of {frame.Function}{(place.Length > 0 ? " at " + place : "")}.", Values(frames[number].m_pFrame), () => time.Elapsed > DebugValues.Limit);
+        }
+
         public int Event(IDebugEngine2 engine, IDebugProcess2 process, IDebugProgram2 from, IDebugThread2 at, IDebugEvent2 what, ref Guid kind, uint attributes)
         {
             if (kind == typeof(IDebugSessionDestroyEvent2).GUID)
@@ -55,6 +83,7 @@ namespace ClaudeCode.VisualStudio
             {
                 program = from;
                 thread = at;
+                stops++;
                 reason = Reasons.TryGetValue(kind, out var known) ? known : "in the debugger";
                 exception = kind == ExceptionEvent ? ExceptionType(what) : "";
             }
@@ -123,6 +152,40 @@ namespace ClaudeCode.VisualStudio
             }
             return frame;
         }
+
+        private static IEnumerable<DebugValue> Values(IDebugStackFrame2? frame)
+        {
+            var filter = LocalsAndArguments;
+            return frame != null && frame.EnumProperties(ValueFlags, 10, ref filter, CallTime, out _, out var all) == VSConstants.S_OK && all != null ? Read(all) : Enumerable.Empty<DebugValue>();
+        }
+
+        private static IEnumerable<DebugValue> Children(IDebugProperty2 property)
+        {
+            var filter = Guid.Empty;
+            return property.EnumChildren(ValueFlags, 10, ref filter, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_ALL, null, CallTime, out var all) == VSConstants.S_OK && all != null ? Read(all) : Enumerable.Empty<DebugValue>();
+        }
+
+        private static IEnumerable<DebugValue> Read(IEnumDebugPropertyInfo2 all)
+        {
+            var one = new DEBUG_PROPERTY_INFO[1];
+            while (all.Next(1, one, out var got) == VSConstants.S_OK && got == 1)
+            {
+                var found = one[0];
+                if (Has(found, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_CLASS)) continue;
+                string type = found.bstrType ?? "", value = found.bstrValue ?? "";
+                var opens = Has(found, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_OBJ_IS_EXPANDABLE) && value != "null" ? found.pProperty : null;
+                yield return new DebugValue
+                {
+                    Name = found.bstrName ?? "",
+                    Type = type,
+                    Value = opens == null || type.EndsWith("]", StringComparison.Ordinal) ? value : "",
+                    Unread = Has(found, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_VALUE_ERROR),
+                    Open = opens == null ? (Func<IEnumerable<DebugValue>>?)null : () => Children(opens),
+                };
+            }
+        }
+
+        private static bool Has(DEBUG_PROPERTY_INFO found, enum_DBG_ATTRIB_FLAGS flag) => ((ulong)found.dwAttrib & (ulong)flag) == (ulong)flag;
 
         private static int Id(IDebugThread2 thread) => thread.GetThreadId(out var id) == VSConstants.S_OK ? (int)id : 0;
 

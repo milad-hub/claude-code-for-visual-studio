@@ -60,7 +60,7 @@ namespace ClaudeCode.Core
     public sealed class ToolServer : IDisposable
     {
         public const string Name = "visual-studio";
-        private const string Prefix = "mcp__" + Name + "__";
+        internal const string Prefix = "mcp__" + Name + "__";
         private const int UnknownMethod = -32601;
         private const int WrongArguments = -32602;
         private readonly IReadOnlyList<Tool> tools;
