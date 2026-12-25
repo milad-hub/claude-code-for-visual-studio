@@ -71,6 +71,8 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 | `src/ClaudeCode.VisualStudio` | Tool window, web view, shortcuts, theme, file opening |
 | `web` | Chat page in TypeScript, plus a demo host in `web/demo` |
 | `tests/ClaudeCode.Core.Tests` | xunit tests, some with a fake CLI. They need Node.js |
+| `web/test` | Tests of the page logic, and page checks in headless Edge |
+| `tools` | Scripts for the test Visual Studio, and the list of files allowed in the package |
 
 Each chat keeps one `claude -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio` process. The host passes its JSON lines to the page. The page sends back a fixed set of commands, which the host validates. Permission answers always use the request the CLI sent, never input from the page.
 
@@ -79,6 +81,8 @@ The extension reads sessions from `~/.claude/projects`. The CLI writes them; the
 The update check is the only request the extension itself makes to the internet. At most once a day it reads the public version list of `@anthropic-ai/claude-code` from `registry.npmjs.org` and sends nothing about you or the project. It follows `autoUpdatesChannel` in your user settings and does not run when `DISABLE_UPDATES` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set.
 
 ## Build
+
+[CONTRIBUTING.md](CONTRIBUTING.md) lists what you need to install.
 
 ```powershell
 cd web; npm ci; npm run typecheck; npm test; npm run build; cd ..
