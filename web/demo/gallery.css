@@ -1,5 +1,9 @@
 body.gallery { color-scheme: light dark; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 22px; height: auto; margin: 0; padding: 24px; overflow: auto; background: #282a36; color: #f8f8f2; font: 13px/1.5 'Segoe UI', sans-serif; }
 .gallery figure { margin: 0; padding: 112px 0 12px; overflow: hidden; }
 .gallery .box { height: 30px; border: 1px solid #55586a; border-radius: 12px; background: #30323f; }
+.gallery header { grid-column: 1 / -1; }
+.gallery h2 { margin: 0; font-size: 18px; line-height: 1.4; font-weight: 600; }
+.gallery header p { margin: 2px 0 0; opacity: .75; }
+.gallery small { display: block; font-size: 12px; opacity: .75; }
 .gallery figcaption { margin-top: 8px; text-align: center; }
 @media (prefers-color-scheme: light) { body.gallery { background: #fff; color: #1e1e1e; } .gallery .box { border-color: #c9cbd3; background: #f6f6f8; } }
