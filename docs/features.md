@@ -1,0 +1,102 @@
+# Features
+
+Everything the panel does today. The [README](../README.md) has the short version.
+
+## Chat
+
+- Chat with streaming replies, tool steps, diffs, tables and coloured code. Finished edits of up to 60 lines show their diff
+- Queue messages while Claude works. Claude reads them after the current step. Point at a queued message to remove it, edit it or send it now; Stop puts the queue back in the message box
+- Suggested next message in the empty message box. Tab accepts it. Switch it off with Command menu > Settings > Suggest the next message
+- Type the next message while a question or permission card is open. The Up arrow moves to the card
+- Stop a reply, resume after a crash. When a request fails and waits for another try, the chat says why, when and which attempt
+- “No” to a subagent stops only that step, so its other work is kept
+- Ask a side question with `/btw`, also while Claude works. Claude answers from the conversation so far, without tools, in a panel above the message box. Neither question nor answer becomes part of the session
+- Find text in the chat with **Ctrl+F**, or **Find in chat** in the command menu. Enter and Shift+Enter move between matches. Folded steps are not searched, and older messages after **Show older messages**. Everywhere else in Visual Studio, Ctrl+F stays as it is
+- Jump to bottom button when the chat is scrolled up, with a dot when new messages arrived
+- Date lines, a “Compacted” line that opens the summary, and **Show older messages** in long sessions
+- Several chats side by side, in the Visual Studio theme colours
+
+## Files and mentions
+
+- `/` commands, `@` file mentions, bookmarks
+- Every attached file, of any type and from any folder, is a link with its name in your message, such as `Look [@screenshot.jpg], it should match [@rules.pdf]`. Claude gets the files in that order. Pasted and dropped pictures work the same way. Backspace removes a whole link
+- Browse the web: the first message with `@browser` restarts the CLI with `--chrome` and resumes the session. Needs the Claude in Chrome extension
+
+## Approve and review
+
+- Approve or refuse edits and commands, once or for the session
+- Answer questions and review plans
+- Question cards with the Claude Code character, an orange border while they have the keyboard and an outline on the chosen answer
+- See each edit as a Visual Studio diff before you answer. The line count in the header opens the changes of the whole session, without changes by shell commands and subagents
+- Changes show side by side in wide windows, with the changed words marked and the folder next to the file name
+- Change an edit before you approve it: type in the **Proposed** side of the diff window, then answer **Yes** in the chat. The card says when your text is used, and Claude is told that you changed it. If the file changed in the meantime, or has unsaved text in the editor, nothing is written. Closing the diff window drops what you typed. Files that are not saved as UTF-8 or UTF-16 cannot be changed this way
+- Accept only some parts of an edit: when Claude's edit changes separate places, each one has a tick box in the card, and **Yes** says how many parts it writes. New files, whole-file writes and “replace all” are all or nothing
+- Undo one file of a reply: **3 files changed** under the reply lists them. **Undo** writes back the exact old file, and a file Claude created goes to the Recycle Bin after a second click. It works inside the folder of the chat, and is refused when the file was changed since or has unsaved text. Changes by commands and subagents are not listed
+- Rewind code, conversation or both to before any message. Shell command and subagent changes are not undone
+
+## Commands and tasks
+
+- Command steps show the folder, live output, the exit code of a failed command and **Run in background**. Long commands and output fold in the middle
+- Agent map: click the running tasks to see the main agent, subagents and background commands. A task page shows its command, live output and Stop
+
+## Sessions
+
+- Session history, shared with the `claude` command line
+- Open a recent session from the empty screen, or right-click it for the same menu as in the session list. A folder without sessions shows a tip there, and a card names models that are new in your `claude`
+- Manage sessions in the session list:
+  - Right-click a session (or select it and press Shift+F10; F2 renames) to open, resume in a terminal, pin, lock, hide, rename, copy its ID or resume command, show its file, export, archive or delete it
+  - Icons beside the search: archived sessions, hidden sessions, import, refresh, delete unlocked sessions older than a chosen age, delete all unlocked sessions
+  - The bulk deletes keep locked, pinned and hidden sessions, the open one and those used in the last 10 minutes. A session that is open in any chat of this extension, or changed since the list was loaded, is never deleted
+  - The archive is `~/.claude/agent-session-archive`, the same folder the Agent Session extension for VS Code uses. Import and export never replace a file. Pins, locks and hidden sessions are kept by this extension only
+- A session opened again keeps Plan or Manual mode. Automatic edits come back only if they are also your own last choice
+- Fork a session from any message. The original session stays as it was
+- `/fork` continues the session in a copy, also when the session belongs to another sign-in
+- After a restart, unsent text comes back with its attached files, and **Continue** opens the session that was open last. Pasted pictures are not kept. With several chats on one folder, the text typed last comes back in the first chat that opens
+- Remote Control (`/remote-control` or `/rc`): `claude` can start it only from a terminal, so after a confirmation the chat stops here and the same session opens in a terminal with `--remote-control`. Close it there, then press Continue here
+
+## Models and usage
+
+- Model, effort, fast mode and permission mode. The model list comes from the installed `claude`
+- **Ultracode** switch under Effort in the model menu and the `/` menu (when your model supports it), for the running session only
+- Switch models when a message is flagged. When off, the chat pauses and asks. The choice is kept by the extension; your `claude` settings file is not changed
+- Context ring: hover for the space left, click for what uses it, the memory files, the custom agents and Compact
+- A usage bar in the header: the fullest limit, with reset times and pace in its tooltip. Click it for the account dialog
+- Usage limit warning, prompt cache time
+
+## Visual Studio
+
+- The label under the message box shows the open file, or how many lines you selected. Claude gets the file's path or the selected text, also text that is not saved yet, with your next message. Click the label to stop sharing; the choice is remembered. Files outside the folder of the chat are never shared this way, `/` commands go alone, and of a selection over 20,000 characters only the line numbers go along
+- Right-click code, then **Claude Code**: **Add to Chat** (Alt+K) puts a link such as `[@Order.cs:12-18]` in the message box, **Explain** and **Fix** send at once. Without a selection, Add to Chat takes the whole file, the others the current line. It goes to the chat you used last, or opens one. The file is saved first, and a click on the link selects the lines again
+- Claude sees what you typed, also before you save: an open file is saved right before Claude reads or edits it, before you send a message that names it, and before simple commands such as `cat`. Other files stay unsaved. If saving fails, Claude or you get the reason. Other commands and searches see the text on disk, unless you turn on **Save all files before commands** in the `/` menu
+- Claude reads the Error List of this Visual Studio when you ask about errors or a failed build: errors, warnings and messages with file and line, also rows your filter hides. In trusted folders it does this without asking. Rows come from the last build and from open files
+- Right-click rows in the Error List: **Fix with Claude** sends them at once, **Add to Claude Code Chat** puts them in the message box, each with a link to its file and line. Up to 50 rows at a time
+- Claude builds the open solution or one project in this Visual Studio and gets the errors back, so “build it and fix the errors” works. It asks first, with “always allow”. Stop in the chat stops the build. It does not start one while another build or the debugger runs
+
+## Debugger
+
+- Ask **why did it crash?** while debugging: Claude reads the type of the exception, the threads and the call stack from the debugger. Values and the exception message are not part of it. This is off until you switch on **Let Claude read the debugger** in the Command menu, and Claude does not have the tool before that
+- With the same switch, Claude can ask to read the variables of one frame: arguments, local variables and the exception message, three levels deep and at most 200 values. You are asked every time, whatever your permission rules say, and the card names the frame. No code of the program is run: properties that only return a field are read, together with the contents of lists and dictionaries, and all other properties are only named. Values are hidden when their name looks like a password, token, key or secret, and so is every other value that contains one of them
+
+## Command menu and MCP
+
+- Command menu groups like the VS Code panel:
+  - Customize: MCP servers (add, remove, sign in, reconnect, turn off for this project, and why one failed or was skipped because of a mistake in its settings), plugins (search, install, update, configure, turn on or off and uninstall, plus Built-in and Marketplaces tabs, all through `claude plugin`), slash commands (On, Name only, User only or Off, saved as `skillOverrides` in `.claude/settings.local.json`), hooks (add, edit and remove in user, project or local settings; others are read only), instructions (opens or creates `CLAUDE.md`), memory with the auto-memory switch (user settings), output style (saved for this project; Build a custom style writes the Markdown file and restarts the session to load it), permission rules (add and remove in user, project or local settings), sandbox, and Open Claude in Terminal (Windows Terminal, else `cmd`)
+  - The extension never rewrites a settings file it cannot read, such as one with comments, or one that is a link
+  - New MCP servers go to `claude mcp add-json` through standard input, so keys do not appear in the command line. A removed server stays in sessions that are already open
+  - Settings: `~/.claude/settings.json`, Focus view (hides tool steps), Claude in Chrome with an Enabled by default switch for sessions of this extension only (`claude` has no supported way to change its own `claudeInChromeDefaultEnabled` from outside a terminal)
+  - Account: account, usage limits and what is using them (day or week, with a Fix button that drafts the suggested message), Switch account and Sign out (both run `claude auth` in a terminal; Sign out asks first)
+  - Support: status, help docs and the CLI version
+  - Typing `/usage`, `/mcp`, `/plugins`, `/skills`, `/hooks`, `/memory`, `/permissions`, `/sandbox`, `/chrome`, `/status`, `/output-style`, `/context`, `/login` or `/logout` opens the same card instead of sending the command
+  - Not included: Report a problem, the new-look switch and VS Code extension settings
+- When an MCP server asks for something, its form is shown as a card: text, numbers, yes or no, and choices, checked before they are sent. A link shows its full address and opens only after a click, `https` only. A form with an unknown kind of field can only be declined
+
+## Notices and updates
+
+- The taskbar button flashes three times and stays lit when a reply is done or a question waits while another program is in front. Turn it off with **Flash when Claude needs you** in the command menu
+- Update notice when a newer `claude` is out. **Update** runs `claude update` in a terminal; nothing updates without a click. Switch it off with Command menu > Settings > Check for Claude updates
+- When the chat cannot start or its browser part stops, the panel says why and offers **Retry**, which also brings the open session back. A reply that was still running is stopped
+
+## Character and motion
+
+- The Claude Code character lands with a parachute when the panel first opens, waves and says “Hi” in a pixel bubble, once. Then it keeps itself busy with 36 short acts, such as a coffee break, rubber duck debugging, a bug hunt, a server on fire, a puppy or a rocket launch; it rests for 20 seconds before each one, and the acts that need more height, such as the rocket, play once. Click it to see another one. 24 special days have an act of their own on the welcome screen, by the date of the computer: New Year, Lunar New Year, Valentine’s Day, Leap Day, Pi Day, St. Patrick’s Day, Chaharshanbe Suri, Nowruz, Sizdah Bedar, Eid, Easter, April Fools’ Day, Earth Day, Moon Day, Programmers’ Day, Talk Like a Pirate Day, Mid-Autumn Festival, Diwali, Halloween, Thanksgiving, Hanukkah, Yalda Night, Christmas and every Friday the 13th. Such an act comes right after the entrance, and again when you show the panel or start a new session. Hover the character on such a day to see its name. In a chat it peeks over the message box after 30 quiet seconds and leaves when you type, scroll or click. It stands still when Windows animations are off
+- Short animations for messages, steps, menus, cards and switches. They turn off when Windows animation effects are off

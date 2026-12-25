@@ -1,0 +1,91 @@
+# Development
+
+[CONTRIBUTING.md](../CONTRIBUTING.md) has the rules and what you need to install.
+
+## Code map
+
+| Folder | Content |
+|---|---|
+| `src/ClaudeCode.Core` | CLI process, protocol, sessions, folder trust, and the server for tools that run inside Visual Studio. No Visual Studio dependency |
+| `src/ClaudeCode.VisualStudio` | Tool window, web view, shortcuts, theme, file opening |
+| `web` | Chat page in TypeScript, plus a demo host in `web/demo` |
+| `tests/ClaudeCode.Core.Tests` | xunit tests, some with a fake CLI. They need Node.js |
+| `web/test` | Tests of the page logic, and page checks in headless Edge |
+| `tools` | Scripts for the test Visual Studio, the review of Claude Code updates, and the list of files allowed in the package |
+| `docs` | The list of features, this page, and what is taken over from new Claude Code versions |
+
+Each chat keeps one `claude -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio` process. The host passes its JSON lines to the page. The page sends back a fixed set of commands, which the host validates. Permission answers always use the request the CLI sent, never input from the page.
+
+## Build
+
+Open `ClaudeCode.slnx` in Visual Studio, or build from a Developer PowerShell:
+
+```powershell
+cd web; npm ci; npm run typecheck; npm test; npm run build; cd ..
+dotnet test tests\ClaudeCode.Core.Tests
+MSBuild.exe src\ClaudeCode.VisualStudio\ClaudeCode.VisualStudio.csproj -restore -p:Configuration=Release
+```
+
+The package is `src\ClaudeCode.VisualStudio\bin\Release\ClaudeCode.VisualStudio.vsix`.
+
+`npm run demo` writes a browser version with sample data to `web/tmp/demo`. `gallery.html` in that folder shows every act of the character side by side.
+
+`npm run test:page` builds that version and runs every page check in headless Edge, up to four at a time. After that, `node test/page/run.mjs 12 20` in `web` runs only those two. Pictures go to `web/tmp/page/shots`. `SLOW=8` in the environment slows the browser down eight times, to find checks that depend on a fast computer.
+
+## Test inside Visual Studio
+
+A root suffix keeps the test apart from your normal Visual Studio. Close the test window by itself; the scripts never touch other windows. The test one keeps its browser data in `tmp/webview2`, so your normal Visual Studio can stay open.
+
+```powershell
+pwsh tools/vs/start.ps1 -Target <solution or folder> -Vsix src/ClaudeCode.VisualStudio/bin/Release/ClaudeCode.VisualStudio.vsix
+node tools/vs/live/start.mjs
+```
+
+| Check in `tools/vs/live` | What it does |
+|---|---|
+| `start.mjs` | Opens the chat and prints whether it is ready |
+| `problem.mjs` | Starts the test Visual Studio itself, makes the chat fail in several ways and checks the message and **Retry**. It sends one short message with the haiku model and deletes that session |
+| `errors.mjs` | Opens a small solution with a mistake in it and checks that Claude reads the Error List |
+| `error-menu.mjs` | Selects rows in the Error List and checks both commands there |
+| `build.mjs` | Opens a small solution with three projects and checks building, stopping and refusing |
+| `code.mjs` | Checks the right-click commands on code with two chats |
+| `save.mjs` | Types text without saving and checks that Claude sees it |
+| `active.mjs` | Opens files, selects lines, sends messages with sharing on and off, and restarts the test Visual Studio to check that the choice stays |
+| `proposal.mjs` | Types in the diff window of a proposed edit and checks what is written |
+| `parts.mjs` | Takes only some parts of an edit and checks the diff window and what is written |
+| `undo.mjs` | Undoes single files of a reply and checks that all others stay |
+| `find.mjs` | Searches in a running chat |
+| `side-question.mjs` | Asks with `/btw` during a reply and checks that the saved session does not have it |
+| `flash.mjs` | Minimises the test Visual Studio and waits for the flash |
+| `forms.mjs` | Answers a form of a sample MCP server |
+| `restart.mjs` | Checks that unsent text and the last session come back after a restart |
+| `debugger.mjs` | Stops a sample program on an exception and checks what Claude can read |
+| `mascot.mjs` | Installs the given package and plays some acts of the character |
+| `updates.mjs` | Checks the improvements taken over from Claude Code |
+
+| Script in `tools/vs` | Use |
+|---|---|
+| `start.ps1` | Installs the package if given, then starts the test Visual Studio with remote debugging for the chat page. `-VisualStudio` sets another install folder |
+| `command.ps1` | Runs a Visual Studio command there, such as `View.ClaudeCode`, opens another solution with `-Solution`, or says with `-Building` whether a build runs |
+| `problem.ps1` | Reads the message shown when the chat cannot start, and presses its **Retry** button with `-Retry` |
+| `code.ps1` | Opens a file, selects lines, types text without saving, replaces text in a proposed edit with `-Find` and `-Replace`, lists the open documents, lists the Claude Code menu of the editor, or closes the chat |
+| `error-list.ps1` | Hides or shows the rows of the Error List, with `-Rows hide` or `-Rows show` |
+| `rows.ps1` | Lists the rows of the Error List, or selects the ones that match `-Match` |
+| `close.ps1` | Closes the test Visual Studio without saving |
+| `chat.mjs` | Opens the chat, reads the page and sends messages, for live checks |
+| `flashes.ps1` | Minimises the test Visual Studio and reports whether its taskbar button flashes |
+| `setup.mjs` | Makes a small solution, opens it in the test Visual Studio, runs one live check and cleans up |
+| `menu.ps1` | Lists the items of an open right-click menu |
+| `file-dialog.ps1` | Picks a file in an open file window |
+
+After an install, `start.ps1` runs `/updateconfiguration`. Without that step, reinstalling the same version leaves the window blank.
+
+## Follow Claude Code
+
+```powershell
+node tools/updates/review.mjs
+node tools/updates/compatibility.mjs
+node --test tools/updates/review.test.mjs
+```
+
+`review.mjs` lists the public changelog after the version noted in [docs/claude-code-tracking.md](claude-code-tracking.md). A weekly workflow puts the same list into one issue. `compatibility.mjs` checks that the installed `claude` still speaks the format the panel uses. It takes a few seconds, needs your sign-in and uses a little of your plan, so it does not run in CI.
