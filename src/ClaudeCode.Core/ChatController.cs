@@ -44,6 +44,8 @@ namespace ClaudeCode.Core
 
         public string? Folder { get; set; }
 
+        public string? Session => Running.TryGetValue(this, out var session) ? session : null;
+
         public bool Handle(JsonElement command)
         {
             try

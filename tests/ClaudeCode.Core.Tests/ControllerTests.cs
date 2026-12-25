@@ -23,6 +23,7 @@ public sealed class ControllerTests : IDisposable
           if (text === 'subagent') out({ type: 'control_request', request_id: 'p1', request: { subtype: 'can_use_tool', tool_name: 'Write', agent_id: 'a1', input: { file_path: 'a' } } });
           if (text === 'hook') out({ type: 'control_request', request_id: 'h1', request: { subtype: 'hook_callback' } });
           if (text === 'flag') out({ type: 'control_request', request_id: 'd1', request: { subtype: 'request_user_dialog', dialog_kind: 'refusal_fallback_prompt', payload: {} } });
+          if (text === 'init') out({ type: 'system', subtype: 'init', session_id: '4f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f' });
           if (text === 'crash') { console.error('boom'); process.exit(2); }
         });
         """;
@@ -179,6 +180,22 @@ public sealed class ControllerTests : IDisposable
         Do("""{"kind":"panel","name":"mcp_status"}""");
         var problem = Next(m => (string?)m["kind"] == "mcpProblems")["items"]!.AsArray().Single()!;
         Assert.Equal(("docs", "project"), ((string?)problem["name"], (string?)problem["scope"]));
+    }
+
+    [Fact]
+    public void KnowsWhichSessionIsOpen()
+    {
+        const string first = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f", second = "4f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";
+        Assert.Null(chat.Session);
+        Do($$"""{"kind":"start","resume":"{{first}}"}""");
+        Assert.Equal(first, chat.Session);
+        Do("""{"kind":"start"}""");
+        Assert.Null(chat.Session);
+        Do("""{"kind":"send","text":"init"}""");
+        Next(m => (string?)m["event"]?["subtype"] == "init");
+        Assert.Equal(second, chat.Session);
+        chat.Stop();
+        Assert.Null(chat.Session);
     }
 
     [Fact]

@@ -57,6 +57,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
   - Not included: Report a problem, the new-look switch and VS Code extension settings
 - Remote Control (`/remote-control` or `/rc`): `claude` can start it only from a terminal, so after a confirmation the chat stops here and the same session opens in a terminal with `--remote-control`. Close it there, then press Continue here
 - Several chats side by side, in the Visual Studio theme colours
+- When the chat cannot start or its browser part stops, the panel says why and offers **Retry**, which also brings the open session back. A reply that was still running is stopped
 - Short animations for messages, steps, menus, cards and switches. They turn off when Windows animation effects are off
 
 ## Use
@@ -111,17 +112,21 @@ node --test tools/updates/review.test.mjs
 
 ### Test inside Visual Studio
 
-A root suffix keeps the test apart from your normal Visual Studio. Close the test window by itself; the scripts never touch other windows.
+A root suffix keeps the test apart from your normal Visual Studio. Close the test window by itself; the scripts never touch other windows. The test one keeps its browser data in `tmp/webview2`, so your normal Visual Studio can stay open.
 
 ```powershell
 pwsh tools/vs/start.ps1 -Target <solution or folder> -Vsix src/ClaudeCode.VisualStudio/bin/Release/ClaudeCode.VisualStudio.vsix
 node tools/vs/live/start.mjs
+node tools/vs/live/problem.mjs <solution or folder>
 ```
+
+`problem.mjs` starts the test Visual Studio itself, makes the chat fail in several ways and checks the message and **Retry**. It sends one short message with the haiku model and deletes that session.
 
 | Script in `tools/vs` | Use |
 |---|---|
 | `start.ps1` | Installs the package if given, then starts the test Visual Studio with remote debugging for the chat page. `-VisualStudio` sets another install folder |
 | `command.ps1` | Runs a Visual Studio command there, such as `View.ClaudeCode` |
+| `problem.ps1` | Reads the message shown when the chat cannot start, and presses its **Retry** button with `-Retry` |
 | `chat.mjs` | Opens the chat, reads the page and sends messages, for live checks |
 | `menu.ps1` | Lists the items of an open right-click menu |
 | `file-dialog.ps1` | Picks a file in an open file window |
