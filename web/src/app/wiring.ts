@@ -26,6 +26,7 @@ export function startButtons(): void {
   byId('commands').append(icon('slash'));
   byId('dictate').append(icon('mic'));
 
+  byId('place').addEventListener('click', () => post({ kind: 'moveChat', editor: !state.inEditorArea }));
   byId('new').addEventListener('click', () => leave(newSession));
   byId('history').addEventListener('click', () => sessions.toggle());
   changes.addEventListener('click', () => (panel.kind ? panel.close() : post({ kind: 'changes', id: state.sessionId })));

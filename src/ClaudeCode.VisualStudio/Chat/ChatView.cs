@@ -33,9 +33,11 @@ internal sealed class ChatView : Grid, IDisposable
     private readonly FileOpener files;
     private readonly EditReview review;
     private readonly ActiveFile active;
+    private readonly Action<bool> move;
     private readonly List<JsonObject> asked = new List<JsonObject>();
     private static int uses;
     private bool listening;
+    private bool inEditorArea;
     private WebView2CompositionControl web = new WebView2CompositionControl();
     private CoreWebView2? page;
     private StartProblem? problem;
@@ -45,8 +47,9 @@ internal sealed class ChatView : Grid, IDisposable
     private int sending;
     private bool disposed;
 
-    public ChatView()
+    public ChatView(Action<bool> move)
     {
+        this.move = move;
         chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore()) { SaveFiles = OpenDocuments.SaveAsync, Context = Context };
         launcher = new Launcher(() => chat.Folder, Fail);
         files = new FileOpener(() => chat.Folder, Fail);
@@ -75,6 +78,13 @@ internal sealed class ChatView : Grid, IDisposable
     {
         if (listening) Send(message);
         else asked.Add(message);
+    }
+
+    public void ShowPlace(bool editor)
+    {
+        if (inEditorArea == editor) return;
+        inEditorArea = editor;
+        if (listening) SendPlace();
     }
 
     public void FocusInput()
@@ -246,6 +256,7 @@ internal sealed class ChatView : Grid, IDisposable
             case "ready":
                 review.Close();
                 SendTheme();
+                SendPlace();
                 SendState();
                 listening = true;
                 foreach (var message in asked) Send(message);
@@ -254,6 +265,14 @@ internal sealed class ChatView : Grid, IDisposable
             case "trust":
                 if (chat.Folder != null) trust.Trust(chat.Folder);
                 SendState();
+                break;
+            case "moveChat":
+                var editor = Flag(command, "editor") == true;
+                ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+                {
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(alwaysYield: true);
+                    if (!disposed) move(editor);
+                }).FileAndForget("claudeCode/move");
                 break;
             case "chooseFolder":
                 ChooseFolder();
@@ -380,6 +399,8 @@ internal sealed class ChatView : Grid, IDisposable
         });
         SendActive();
     }
+
+    private void SendPlace() => Send(new JsonObject { ["kind"] = "place", ["editor"] = inEditorArea });
 
     private void SendTheme()
     {

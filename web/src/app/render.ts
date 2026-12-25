@@ -12,6 +12,15 @@ import { cards, composer, input, modeButton, pill, send, title, transcript, work
 const words = ['Thinking', 'Working', 'Pondering', 'Reading', 'Sketching', 'Connecting', 'Weighing', 'Untangling', 'Assembling', 'Polishing', 'Exploring', 'Piecing'];
 const clock = byId('clock');
 
+export function drawPlace(editor: boolean): void {
+  state.inEditorArea = editor;
+  const button = byId('place');
+  button.hidden = false;
+  button.replaceChildren(icon(editor ? 'shrink' : 'expand'));
+  button.dataset.tip = editor ? 'Move back to the side' : 'Open in the editor area';
+  button.setAttribute('aria-label', button.dataset.tip);
+}
+
 export function drawActive(): void {
   const { active } = state;
   const button = byId('active');

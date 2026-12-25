@@ -259,6 +259,7 @@ const threeParts = { file_path: 'src/OrderTotal.cs', old_string: 'var price = 1;
 function handle(command: Command): void {
   switch (command.kind) {
     case 'ready':
+      emit({ kind: 'place', editor: false });
       emit({ kind: 'state', folder: 'C:\\Work\\Shop', trusted: !location.hash.includes('trust'), installed: !location.hash.includes('missing'), ...(location.hash.includes('restore') ? { resume: chats[1]?.id } : {}), solution: 'Shop' });
       break;
     case 'trust':
@@ -284,6 +285,9 @@ function handle(command: Command): void {
       break;
     case 'liveOutput':
       reply('liveOutput-1', { task_id: command.id, output: 'Building…\nPassed test 1\n', total_bytes: 20, truncated: false });
+      break;
+    case 'moveChat':
+      emit({ kind: 'place', editor: command.editor });
       break;
     case 'moveToBackground':
       later(100, () => {

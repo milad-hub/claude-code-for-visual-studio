@@ -13,7 +13,7 @@ import { onCli } from './events.ts';
 import { onFolderChanged, onState } from './folder.ts';
 import { onHandedOff } from './handover.ts';
 import { showNotice } from './notice.ts';
-import { drawActive, render } from './render.ts';
+import { drawActive, drawPlace, render } from './render.ts';
 import { onAnswered } from './requests.ts';
 import { onExit, onHistory, onSessions } from './session.ts';
 import { attached, state } from './state.ts';
@@ -110,6 +110,9 @@ export function onHost(message: HostMessage): void {
     case 'errors':
     case 'crash':
       onAsked(message);
+      break;
+    case 'place':
+      drawPlace(message.editor);
       break;
     case 'theme':
       for (const name of ['background', 'text', 'link', 'highlight', 'button'] as const) document.documentElement.style.setProperty(`--${name}`, message[name]);

@@ -1,0 +1,22 @@
+import { ok, sleep, start } from '../check.mjs';
+const p = await start(330, 640, false); const { js, until } = p;
+await until(`!document.getElementById('input').disabled`);
+const tip = () => js(`document.getElementById('place').dataset.tip`);
+const previews = () => js(`demoHost.log.filter(x=>x.kind==='previewEdit').length`);
+const ask = async () => {
+  await js(`(()=>{const i=document.getElementById('input');i.value='fix';i.dispatchEvent(new Event('input'));document.getElementById('send').click()})()`);
+  return until(`!!document.querySelector('.card .choice')`);
+};
+ok('the button offers the editor area', (await tip()) === 'Open in the editor area' && await js(`document.getElementById('place').getClientRects().length>0`));
+ok('the header still fits', await js(`document.querySelector('header').scrollWidth<=innerWidth&&document.getElementById('new').getBoundingClientRect().right<=innerWidth`));
+await p.shot('side');
+await js(`document.getElementById('place').click()`);
+ok('it moves the chat', (await js(`demoHost.log.at(-1).kind==='moveChat'&&demoHost.log.at(-1).editor`)) && (await tip()) === 'Move back to the side', await tip());
+await ask();
+ok('there the diff does not cover the chat', (await previews()) === 0 && await js(`!!document.querySelector('.card .open-diff')`));
+await js(`document.querySelector('.card .open-diff').click()`);
+ok('but opens on a click', (await previews()) === 1);
+await js(`document.getElementById('place').click()`);
+await sleep(100);
+ok('and back', (await tip()) === 'Open in the editor area' && await js(`demoHost.log.at(-1).editor===false`), await tip());
+await p.finish();

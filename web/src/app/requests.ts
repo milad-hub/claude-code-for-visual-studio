@@ -42,7 +42,7 @@ let previewed = '';
 function previewEdit(id: string): void {
   if (id === previewed) return;
   if (previewed && !id) post({ kind: 'closePreview', id: previewed });
-  if (id) post({ kind: 'previewEdit', id });
+  if (id && !state.inEditorArea) post({ kind: 'previewEdit', id });
   previewed = id;
 }
 

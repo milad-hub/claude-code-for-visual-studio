@@ -15,6 +15,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - Jump to bottom button when the chat is scrolled up, with a dot when new messages arrived
 - Date lines, a “Compacted” line that opens the summary, and **Show older messages** in long sessions
 - Several chats side by side, in the Visual Studio theme colours
+- Open the chat in the editor area as a wide tab, or move it back to the side, with the arrows button in the header. A new chat opens where the last used one is. As a tab, the chat keeps sharing the file you had open last, and a proposed edit is shown in its card; click the change in the card for the diff window
 
 ## Files and mentions
 

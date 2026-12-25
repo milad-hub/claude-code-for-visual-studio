@@ -62,6 +62,7 @@ export const state = {
   thinkingTokens: 0,
   fork: false,
   away: false,
+  inEditorArea: false,
   lastOpen: '',
   titleAsked: 0,
   rewinding: null as { prompt: Prompt; conversation: boolean; edit: boolean; restoring?: boolean } | null,
