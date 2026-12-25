@@ -5,3 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 First version, not released yet. The [README](README.md#what-works) lists what works.
+
+Taken over from Claude Code up to 2.1.358:
+
+- A failed request that waits for another try is shown, with the reason, the time left and the attempt.
+- “No” to a subagent's question no longer throws away the subagent's work.
+- A session opened again keeps its own Plan or Manual mode instead of the mode picked last in another chat.
+- The MCP card says why a server failed, and names servers that were skipped because of a mistake in the settings.

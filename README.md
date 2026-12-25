@@ -12,7 +12,9 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 - Chat with streaming replies, tool steps, diffs, tables and coloured code. Finished edits of up to 60 lines show their diff
 - Approve or refuse edits and commands, once or for the session
 - Answer questions and review plans
-- Stop a reply, resume after a crash
+- Stop a reply, resume after a crash. When a request fails and waits for another try, the chat says why, when and which attempt
+- “No” to a subagent stops only that step, so its other work is kept
+- A session opened again keeps Plan or Manual mode. Automatic edits come back only if they are also your own last choice
 - Queue messages while Claude works. Claude reads them after the current step. Point at a queued message to remove it, edit it or send it now; Stop puts the queue back in the message box
 - Suggested next message in the empty message box. Tab accepts it. Switch it off with Command menu > Settings > Suggest the next message
 - `/fork` continues the session in a copy, also when the session belongs to another sign-in
@@ -45,7 +47,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
   - The archive is `~/.claude/agent-session-archive`, the same folder the Agent Session extension for VS Code uses. Import and export never replace a file. Pins, locks and hidden sessions are kept by this extension only
 - Switch models when a message is flagged. When off, the chat pauses and asks. The choice is kept by the extension; your `claude` settings file is not changed
 - Command menu groups like the VS Code panel:
-  - Customize: MCP servers (add, remove, sign in, reconnect, turn off for this project), plugins (search, install, update, configure, turn on or off and uninstall, plus Built-in and Marketplaces tabs, all through `claude plugin`), slash commands (On, Name only, User only or Off, saved as `skillOverrides` in `.claude/settings.local.json`), hooks (add, edit and remove in user, project or local settings; others are read only), instructions (opens or creates `CLAUDE.md`), memory with the auto-memory switch (user settings), output style (saved for this project; Build a custom style writes the Markdown file and restarts the session to load it), permission rules (add and remove in user, project or local settings), sandbox, and Open Claude in Terminal (Windows Terminal, else `cmd`)
+  - Customize: MCP servers (add, remove, sign in, reconnect, turn off for this project, and why one failed or was skipped because of a mistake in its settings), plugins (search, install, update, configure, turn on or off and uninstall, plus Built-in and Marketplaces tabs, all through `claude plugin`), slash commands (On, Name only, User only or Off, saved as `skillOverrides` in `.claude/settings.local.json`), hooks (add, edit and remove in user, project or local settings; others are read only), instructions (opens or creates `CLAUDE.md`), memory with the auto-memory switch (user settings), output style (saved for this project; Build a custom style writes the Markdown file and restarts the session to load it), permission rules (add and remove in user, project or local settings), sandbox, and Open Claude in Terminal (Windows Terminal, else `cmd`)
   - The extension never rewrites a settings file it cannot read, such as one with comments, or one that is a link
   - New MCP servers go to `claude mcp add-json` through standard input, so keys do not appear in the command line. A removed server stays in sessions that are already open
   - Settings: `~/.claude/settings.json`, Focus view (hides tool steps), Claude in Chrome with an Enabled by default switch for sessions of this extension only (`claude` has no supported way to change its own `claudeInChromeDefaultEnabled` from outside a terminal)

@@ -151,4 +151,33 @@ public sealed class SettingsTests : IDisposable
         Assert.Throws<ArgumentException>(() => McpServers.Definition("http", "file:///c:/x", ""));
         Assert.Throws<ArgumentException>(() => McpServers.Definition("stdio", "node \"a", ""));
     }
+
+    [Fact]
+    public void McpMistakesAreNamedWithTheirReason()
+    {
+        var folder = Directory.CreateTempSubdirectory("claude-mcp-").FullName;
+        try
+        {
+            var account = Path.Combine(folder, "account.json");
+            File.WriteAllText(Path.Combine(folder, ".mcp.json"), """{"mcpServers":{"good":{"command":"node"},"web":{"type":"http","url":"https://a.b"},"notype":{"url":"https://a.b"},"odd":{"type":"httpp","url":"https://a.b"},"empty":{},"text":"x"}}""");
+            File.WriteAllText(account, new JsonObject { ["mcpServers"] = new JsonObject { ["mine"] = new JsonObject { ["url"] = "https://a.b" } }, ["projects"] = new JsonObject { [folder.Replace('\\', '/')] = new JsonObject { ["mcpServers"] = new JsonObject { ["here"] = new JsonObject { ["type"] = "stdio" } } }, ["C:/other"] = new JsonObject { ["mcpServers"] = new JsonObject { ["elsewhere"] = new JsonObject() } } } }.ToJsonString());
+            var found = McpServers.Problems(folder, account).Select(p => $"{p!["scope"]} {p["name"]}: {p["text"]}").ToList();
+            Assert.Equal(new[]
+            {
+                "project notype: It has an address but no \"type\". Add \"type\": \"http\".",
+                "project odd: The type \"httpp\" is unknown. Use stdio, http, sse or ws.",
+                "project empty: It has no \"command\" and no \"url\".",
+                "project text: It is not written as an object.",
+                "user mine: It has an address but no \"type\". Add \"type\": \"http\".",
+                "local here: It has no \"command\".",
+            }, found);
+            File.WriteAllText(Path.Combine(folder, ".mcp.json"), "{\n  \"mcpServers\": {,\n");
+            var broken = McpServers.Problems(folder, Path.Combine(folder, "missing.json")).Single()!;
+            Assert.Equal((null, "The file .mcp.json is not valid JSON (line 2), so none of its servers load."), ((string?)broken["name"], (string?)broken["text"]));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
 }

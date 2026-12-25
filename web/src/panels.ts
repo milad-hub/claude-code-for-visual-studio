@@ -1,6 +1,6 @@
 import { closeDialog, dialogName, type Dialog, link, matches, note, redrawDialog, row, section, showDialog, toggle } from './dialog.ts';
 import { h, timeText, type Child } from './dom.ts';
-import { post, type CliEvent, type Command, type PluginAction, type Saved } from './host.ts';
+import { post, type CliEvent, type Command, type McpProblem, type PluginAction, type Saved } from './host.ts';
 import { icon } from './icons.ts';
 
 export const info = {
@@ -23,6 +23,7 @@ const removedServers = new Set<string>();
 const removing = new Set<string>();
 const busyPlugins = new Set<string>();
 let plugins: CliEvent[] | null = null;
+let mcpProblems: McpProblem[] = [];
 let markets: CliEvent[] = [];
 let found: { query: string; total: number; items: CliEvent[] } | null = null;
 let searched: string | null = null;
@@ -84,6 +85,11 @@ export function onPanelReply(kind: string, response: CliEvent): boolean {
   if (kind === 'mcp_status') busyServers.clear();
   redraw();
   return true;
+}
+
+export function onMcpProblems(items: McpProblem[]): void {
+  mcpProblems = items;
+  redraw();
 }
 
 export function onPlugins(items: CliEvent[], sources: CliEvent[]): void {
@@ -440,6 +446,7 @@ function serverRow(server: CliEvent): HTMLElement {
       'div',
       { class: 'dialog-more' },
       facts ? h('div', { class: 'dialog-detail' }, facts) : null,
+      server.status === 'failed' && server.error ? note(String(server.error), 'bad') : null,
       h('div', { class: 'dialog-buttons' }, server.status === 'needs-auth' ? button('Sign in', login, 'dialog-button primary', false, `sign-in:${name}`) : null, off ? null : button('Reconnect', act('mcpReconnect'), 'dialog-button', busy, `reconnect:${name}`), button(off ? 'Enable in this project' : 'Disable in this project', act('mcpToggle', off), 'dialog-button', busy, `switch:${name}`), own ? button(confirming === name ? 'Remove for good?' : 'Remove', remove, `dialog-button${confirming === name ? ' danger' : ''}`, busy, `remove:${name}`) : null),
     ),
   );
@@ -455,8 +462,11 @@ function drawMcp(query: string): Child[] {
     groups.set(title, [...(groups.get(title) ?? []), server]);
   }
   const error = replies.get('mcp_error')?.text;
+  const names = new Set((data.mcpServers as CliEvent[]).map((s) => s.name));
+  const skipped = mcpProblems.filter((p) => !p.name || (!names.has(p.name) && matches(query, p.name)));
   return [
     error ? note(error, 'bad') : null,
+    skipped.length ? section(`Not loaded (${skipped.length})`, ...skipped.map((p) => note(p.name ? `${p.name} (${scopes[p.scope]}): ${p.text}` : p.text, 'bad'))) : null,
     ...[...groups].filter(([, list]) => list.length).map(([title, list]) => section(`${title} (${list.length})`, ...list.map(serverRow))),
     servers.length ? null : note(query ? 'No servers match.' : 'No MCP servers yet.', 'quiet'),
     data.connectorsPending ? note('Loading claude.ai connectors…', 'quiet') : null,

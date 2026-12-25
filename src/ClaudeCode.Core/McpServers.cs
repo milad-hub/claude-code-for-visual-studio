@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace ClaudeCode.Core
@@ -42,6 +44,56 @@ namespace ClaudeCode.Core
             var remote = new JsonObject { ["type"] = transport, ["url"] = target.Trim() };
             if (pairs.Count > 0) remote["headers"] = pairs;
             return remote.ToJsonString();
+        }
+
+        public static JsonArray Problems(string folder, string accountFile)
+        {
+            var found = new JsonArray();
+            try
+            {
+                Check(Load(Path.Combine(folder, ".mcp.json"))?["mcpServers"], "project", found);
+            }
+            catch (JsonException error)
+            {
+                found.Add(Problem(null, "project", $"The file .mcp.json is not valid JSON (line {error.LineNumber + 1}), so none of its servers load."));
+            }
+            try
+            {
+                var account = Load(accountFile);
+                Check(account?["mcpServers"], "user", found);
+                foreach (var project in (account?["projects"] as JsonObject ?? new JsonObject()).Where(p => SamePath(p.Key, folder)))
+                    Check((project.Value as JsonObject)?["mcpServers"], "local", found);
+            }
+            catch (JsonException)
+            {
+            }
+            return found;
+        }
+
+        private static JsonObject? Load(string file) =>
+            File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file)) as JsonObject : null;
+
+        private static bool SamePath(string a, string b) =>
+            string.Equals(a.Replace('/', '\\').TrimEnd('\\'), b.Replace('/', '\\').TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+
+        private static void Check(JsonNode? servers, string scope, JsonArray found)
+        {
+            foreach (var server in servers as JsonObject ?? new JsonObject())
+                if (Mistake(server.Value) is { } text) found.Add(Problem(server.Key, scope, text));
+        }
+
+        private static JsonNode Problem(string? name, string scope, string text) =>
+            new JsonObject { ["name"] = name, ["scope"] = scope, ["text"] = text };
+
+        private static string? Mistake(JsonNode? definition)
+        {
+            if (!(definition is JsonObject server)) return "It is not written as an object.";
+            var type = server["type"]?.ToString();
+            bool command = server["command"] != null, url = server["url"] != null;
+            if (type == null) return command ? null : url ? "It has an address but no \"type\". Add \"type\": \"http\"." : "It has no \"command\" and no \"url\".";
+            if (type == "stdio") return command ? null : "It has no \"command\".";
+            if (type == "http" || type == "sse" || type == "ws") return url ? null : "It has no \"url\".";
+            return $"The type \"{type}\" is unknown. Use stdio, http, sse or ws.";
         }
 
         public static IReadOnlyList<string> Words(string line)

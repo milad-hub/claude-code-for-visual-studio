@@ -48,6 +48,7 @@ namespace ClaudeCode.Core
 
         private const int HeadSize = 256 * 1024;
         private const int TailSize = 512 * 1024;
+        private const int MaxModeSearch = 64 * 1024 * 1024;
         private const int MaxEncodedName = 200;
         private static readonly string[] AttachedFiles = { "<attached_files>" };
         private static readonly Regex Uuid = new Regex(@"\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -58,10 +59,12 @@ namespace ClaudeCode.Core
             Config = configFolder ?? DefaultConfigFolder();
             projects = Path.Combine(Config, "projects");
             Archive = Path.Combine(Config, "agent-session-archive");
+            AccountFile = configFolder == null ? FolderTrust.DefaultAccountFile() : Path.Combine(configFolder, ".claude.json");
         }
 
         internal string Config { get; }
         internal string Archive { get; }
+        internal string AccountFile { get; }
         internal string Projects => projects;
 
         internal static string Version(FileInfo file) => $"{file.LastWriteTimeUtc.Ticks}:{file.Length}";
@@ -124,6 +127,28 @@ namespace ClaudeCode.Core
                 }
             }
             return lines;
+        }
+
+        public string? LastMode(string folder, string id)
+        {
+            var project = ProjectFolder(folder);
+            if (project == null || !IsSessionId(id)) return null;
+            try
+            {
+                using (var stream = Open(Path.Combine(project, id + ".jsonl")))
+                    for (long size = TailSize; ; size *= 8)
+                    {
+                        var count = (int)Math.Min(Math.Min(size, stream.Length), MaxModeSearch);
+                        foreach (var line in Enumerable.Reverse(Read(stream, stream.Length - count, count).Split('\n')))
+                            if (line.Contains("\"permissionMode\"") && TryParse(line, out var record) && Text(record, "type") == "user" && !Flag(record, "isSidechain") && Text(record, "permissionMode") is { } mode)
+                                return mode;
+                        if (count == stream.Length || count == MaxModeSearch) return null;
+                    }
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
 
         public string? MessageBefore(string folder, string id, string prompt)
