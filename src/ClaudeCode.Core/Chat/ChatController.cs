@@ -1,0 +1,425 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+using static ClaudeCode.Core.JsonFields;
+
+namespace ClaudeCode.Core;
+
+public sealed class ChatController : IDisposable
+{
+    private const int MaxHistory = 16 * 1024 * 1024;
+    private const int MaxImages = 20;
+    private static readonly HashSet<string> ImageTypes = new HashSet<string> { "image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf" };
+    private readonly Action<string> post;
+    private readonly Func<string?> locate;
+    private readonly SessionStore store;
+    private readonly SessionActions sessions;
+    private readonly SettingsCommands settings;
+    private readonly BackgroundWork background;
+    private readonly PermissionRequests requests = new PermissionRequests();
+    private readonly UpdateCheck updates;
+    private readonly ProjectFiles files = new ProjectFiles();
+    private ClaudeProcess? process;
+    private ToolServer? server;
+    private int run;
+    private int request;
+    private volatile bool saveAll;
+    private volatile bool readsDebugger;
+
+    public ChatController(Action<string> post, Func<string?> locate, SessionStore store, ClaudeSettings? settings = null, UpdateCheck? updates = null)
+    {
+        this.post = post;
+        this.locate = locate;
+        this.store = store;
+        background = new BackgroundWork(() => Folder, post);
+        sessions = new SessionActions(store, background, post, title => Ask("renameSession", id => ClaudeProtocol.RenameSession(id, title)));
+        this.settings = new SettingsCommands(() => Folder, post, settings ?? new ClaudeSettings(), background, Executable, AskLater);
+        this.updates = updates ?? new UpdateCheck();
+    }
+
+    public string? Folder { get; set; }
+
+    public bool ReadsDebugger => readsDebugger;
+
+    public IReadOnlyList<Tool> Tools { get; set; } = Array.Empty<Tool>();
+
+    public Func<Func<string, bool>, CancellationToken, Task<string?>>? SaveFiles { get; set; }
+
+    public Func<string?>? Context { get; set; }
+
+    public string? Session => sessions.Current;
+
+    public bool Handle(JsonElement command)
+    {
+        try
+        {
+            return Talk(command) || Configure(command) || settings.Handle(command) || Look(command);
+        }
+        catch (ArgumentException error)
+        {
+            background.Fail(error.Message);
+            return true;
+        }
+    }
+
+    public void Stop()
+    {
+        Interlocked.Increment(ref run);
+        server?.Dispose();
+        server = null;
+        process?.Dispose();
+        process = null;
+        sessions.Free();
+        requests.Clear();
+    }
+
+    public Task<bool> Release(TimeSpan limit)
+    {
+        var ending = process?.Ended ?? Task.CompletedTask;
+        Stop();
+        return Finished(ending, limit);
+    }
+
+    public void Dispose() => Stop();
+
+    public FileChange? Proposed(string id) => requests.Proposed(id);
+
+    public void Change(string id, FileChange shown, string text) => requests.Change(id, shown, text);
+
+    public IReadOnlyList<TurnChange> TurnChanges(string session, string prompt, string? next) =>
+        Folder is { } folder ? FileChanges.InTurn(folder, store.Turn(folder, session, prompt, next), store.Backups(folder, session)) : Array.Empty<TurnChange>();
+
+    public IReadOnlyList<FileChange> Changes(string session) =>
+        Folder is { } folder ? FileChanges.InSession(store.Transcript(folder, session)) : Array.Empty<FileChange>();
+
+    public string? SessionFile(string id, bool archived) => sessions.PathOf(Folder, id, archived);
+
+    public void Export(string id, bool archived, string target) => sessions.Export(id, archived, target);
+
+    public void Import(IReadOnlyList<string> files) => sessions.Import(files);
+
+    public Task<string?> ConfirmAsync(string tool, JsonObject about, CancellationToken cancel)
+    {
+        var from = Volatile.Read(ref run);
+        return requests.ConfirmAsync($"own-{Interlocked.Increment(ref request)}", tool, about, shown => post(new JsonObject { ["kind"] = "cli", ["run"] = from, ["event"] = shown }.ToJsonString()), cancel);
+    }
+
+    private bool Talk(JsonElement command)
+    {
+        switch (Text(command, "kind"))
+        {
+            case "start":
+                Start(command);
+                return true;
+            case "send":
+                var now = Flag(command, "now") == true;
+                process?.Send(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id"), now, Flag(command, "share") == true ? Context?.Invoke() : null));
+                if (now) Ask("sendNow", id => ClaudeProtocol.Interrupt(id, false));
+                return true;
+            case "taskOutput":
+            case "liveOutput":
+                Ask(Text(command, "kind")!, id => ClaudeProtocol.TaskOutput(id, Text(command, "id") ?? ""));
+                return true;
+            case "stopTask":
+                Ask("stopTask", id => ClaudeProtocol.StopTask(id, Text(command, "id") ?? ""));
+                return true;
+            case "moveToBackground":
+                Ask("moveToBackground", id => ClaudeProtocol.MoveToBackground(id, Text(command, "id") ?? ""));
+                return true;
+            case "cancelQueued":
+                Ask("cancelQueued", id => ClaudeProtocol.CancelQueued(id, Text(command, "id") ?? ""));
+                return true;
+            case "pick":
+                if (Text(command, "text") is { } picked) requests.Pick(Text(command, "id") ?? "", picked);
+                return true;
+            case "sideQuestion":
+                if (Text(command, "question")?.Trim() is { Length: > 0 } question && command.TryGetProperty("number", out var number) && number.TryGetInt32(out var turn)) Ask($"sideQuestion-{turn}", id => ClaudeProtocol.SideQuestion(id, question));
+                return true;
+            case "answer":
+                if (process is { } asking && requests.Answer(command) is { } answer) asking.Send(answer);
+                return true;
+            case "answerForm":
+                if (process is { } waiting && requests.AnswerForm(command) is { } form) waiting.Send(form);
+                return true;
+            case "rewindPreview":
+            case "rewindFiles":
+                var kind = Text(command, "kind")!;
+                Ask(kind, id => ClaudeProtocol.RewindFiles(id, Text(command, "id") ?? "", kind == "rewindPreview"));
+                return true;
+            case "interrupt":
+                Ask("interrupt", id => ClaudeProtocol.Interrupt(id, true));
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private bool Configure(JsonElement command)
+    {
+        switch (Text(command, "kind"))
+        {
+            case "setModel":
+                var model = Text(command, "value");
+                Ask("setModel", id => ClaudeProtocol.SetModel(id, model == "default" ? null : model));
+                return true;
+            case "setEffort":
+                Ask("setEffort", id => ClaudeProtocol.SetEffort(id, Text(command, "value") ?? ""));
+                return true;
+            case "setMode":
+                Ask("setMode", id => ClaudeProtocol.SetMode(id, Text(command, "value") ?? ""));
+                return true;
+            case "setFastMode":
+                Ask("setFastMode", id => ClaudeProtocol.SetFastMode(id, Flag(command, "on") == true));
+                return true;
+            case "setSwitchOnFlag":
+                Ask("setSwitchOnFlag", id => ClaudeProtocol.SetSwitchOnFlag(id, Flag(command, "on") == true));
+                return true;
+            case "setSaveAll":
+                saveAll = Flag(command, "on") == true;
+                return true;
+            case "setReadDebugger":
+                readsDebugger = Flag(command, "on") == true;
+                if (Tools.Count > 0) Ask("tools", ClaudeProtocol.ToolsChanged);
+                return true;
+            case "settings":
+                Ask("settings", ClaudeProtocol.Settings);
+                return true;
+            case "setUltracode":
+                Ask("setUltracode", id => ClaudeProtocol.SetUltracode(id, Flag(command, "on") == true));
+                return true;
+            case "usage":
+                Ask("usage", id => ClaudeProtocol.Usage(id, Flag(command, "full") == true));
+                return true;
+            case "context":
+                Ask("context", ClaudeProtocol.Context);
+                return true;
+            case "panel":
+                var panel = Text(command, "name") ?? "";
+                Ask(panel, id => ClaudeProtocol.Panel(id, panel));
+                if (panel == "mcp_status") background.Run(folder => new JsonObject { ["kind"] = "mcpProblems", ["items"] = McpServers.Problems(folder, store.AccountFile) }.ToJsonString());
+                return true;
+            case "mcpReconnect":
+                var reconnect = Text(command, "name") ?? "";
+                Ask("mcpReconnect", id => ClaudeProtocol.McpReconnect(id, reconnect));
+                return true;
+            case "mcpToggle":
+                var toggle = Text(command, "name") ?? "";
+                Ask("mcpToggle", id => ClaudeProtocol.McpToggle(id, toggle, Flag(command, "on") == true));
+                return true;
+            case "setOutputStyle":
+                var style = Text(command, "value") ?? "";
+                Ask("setOutputStyle", id => ClaudeProtocol.SetOutputStyle(id, style));
+                return true;
+            case "checkUpdate":
+                if (locate() is { } claude)
+                    background.Run(_ => updates.Check(claude) is { } found ? new JsonObject { ["kind"] = "update", ["current"] = found.Current, ["newer"] = found.Newer }.ToJsonString() : null);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private bool Look(JsonElement command)
+    {
+        switch (Text(command, "kind"))
+        {
+            case "listSessions":
+                var archived = Flag(command, "archived") == true;
+                background.Run(folder => sessions.Listed(folder, archived));
+                return true;
+            case "sessionAction":
+                sessions.Run(command);
+                return true;
+            case "title":
+                var titled = Text(command, "id") ?? "";
+                background.Run(folder => store.Title(folder, titled) is { } name ? new JsonObject { ["kind"] = "title", ["id"] = titled, ["title"] = name }.ToJsonString() : null);
+                return true;
+            case "changes":
+                var reviewed = Text(command, "id") ?? "";
+                background.Run(folder => new JsonObject { ["kind"] = "changes", ["id"] = reviewed, ["items"] = new JsonArray(Changes(reviewed).Select(c => (JsonNode?)new JsonObject { ["path"] = c.Path, ["added"] = c.Added, ["removed"] = c.Removed }).ToArray()) }.ToJsonString());
+                return true;
+            case "turnChanges":
+                string of = Text(command, "id") ?? "", prompt = Text(command, "prompt") ?? "";
+                var next = Text(command, "next");
+                background.Run(folder => new JsonObject { ["kind"] = "turnChanges", ["id"] = of, ["prompt"] = prompt, ["items"] = new JsonArray(TurnChanges(of, prompt, next).Select(c => (JsonNode?)new JsonObject { ["path"] = c.Change.Path, ["added"] = c.Change.Added, ["removed"] = c.Change.Removed, ["created"] = c.Created, ["note"] = c.Note }).ToArray()) }.ToJsonString());
+                return true;
+            case "history":
+                var session = Text(command, "id") ?? "";
+                background.Run(folder => History(session, store.Transcript(folder, session)));
+                return true;
+            case "files":
+                var query = Text(command, "query") ?? "";
+                background.Run(folder => new JsonObject { ["kind"] = "files", ["query"] = query, ["items"] = new JsonArray(files.Find(folder, query).Select(f => (JsonNode?)f).ToArray()) }.ToJsonString());
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void Start(JsonElement command)
+    {
+        saveAll = Flag(command, "saveAll") == true;
+        readsDebugger = Flag(command, "readDebugger") == true;
+        var resume = Text(command, "resume");
+        string? resumeAt = null;
+        if (resume != null && Folder != null && Text(command, "rewindTo") is { } rewindTo && (resumeAt = store.MessageBefore(Folder, resume, rewindTo)) == null)
+        {
+            Stop();
+            FailStart("That message was not found in the session, so the conversation was not rewound.");
+            return;
+        }
+        Start(new StartOptions
+        {
+            Suggestions = Flag(command, "suggestions") != false,
+            ResumeAt = resumeAt,
+            ResumeId = resume,
+            Fork = Flag(command, "fork") == true,
+            Model = Text(command, "model"),
+            Effort = Text(command, "effort"),
+            Mode = Flag(command, "reopened") == true && resume != null && Folder != null ? Reopened(store.LastMode(Folder, resume), Text(command, "mode")) : Text(command, "mode"),
+            Browser = Flag(command, "browser") == true,
+        }, Flag(command, "switchOnFlag"));
+    }
+
+    private static string? Reopened(string? used, string? preferred) =>
+        used == null || used == preferred && ClaudeProtocol.Modes.Contains(used) ? preferred
+        : used == "plan" || used == "default" ? used
+        : preferred == null ? null : "default";
+
+    private void Start(StartOptions options, bool? switchOnFlag)
+    {
+        Stop();
+        var current = run;
+        var executable = locate();
+        if (executable == null || Folder == null || !Directory.Exists(Folder))
+        {
+            FailStart(executable == null ? "The claude command was not found." : "The folder for this chat no longer exists.");
+            return;
+        }
+        var arguments = ClaudeProtocol.Arguments(options);
+        post(new JsonObject { ["kind"] = "started", ["run"] = current }.ToJsonString());
+        if (options.ResumeId is { } resumed && !options.Fork) sessions.Claim(resumed, () => current == Volatile.Read(ref run));
+        var tools = Tools;
+        ClaudeProcess? started = null;
+        var saver = SaveFiles;
+        var serving = server = new ToolServer(tools, line => started?.Send(line), saver == null ? null : (about, cancel) =>
+            SaveHook.Wanted(about, saveAll) is { } wanted ? saver(wanted, cancel) : Task.FromResult<string?>(null));
+        try
+        {
+            process = started = new ClaudeProcess(executable, arguments, Folder, line => Received(current, serving, line), (code, error) =>
+            {
+                serving.Dispose();
+                Exited(current, code, error);
+            });
+        }
+        catch (Win32Exception error)
+        {
+            Exited(current, -1, $"The claude command could not start. {error.Message}");
+            return;
+        }
+        Ask("initialize", id => ClaudeProtocol.Initialize(id, tools.Count > 0, saver != null));
+        if (switchOnFlag is { } on) Ask("setSwitchOnFlag", id => ClaudeProtocol.SetSwitchOnFlag(id, on));
+        Ask("settings", ClaudeProtocol.Settings);
+    }
+
+    private void FailStart(string error)
+    {
+        post(new JsonObject { ["kind"] = "started", ["run"] = run }.ToJsonString());
+        Exited(run, -1, error);
+    }
+
+    private void Received(int from, ToolServer tools, string line)
+    {
+        if (from != Volatile.Read(ref run) || line[0] != '{') return;
+        if (line.Contains("\"subtype\":\"init\"") && SessionStore.TryParse(line, out var init) && Text(init, "type") == "system" && Text(init, "session_id") is { } session) sessions.Claim(session, () => from == Volatile.Read(ref run));
+        var shown = line.Contains("\"control_") ? Control(tools, line) : line;
+        if (shown != null) post($"{{\"kind\":\"cli\",\"run\":{from},\"event\":{shown}}}");
+    }
+
+    private string? Control(ToolServer tools, string line)
+    {
+        JsonObject? message;
+        try
+        {
+            message = JsonNode.Parse(line) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        var id = (message?["request_id"] as JsonValue)?.ToString() ?? "";
+        switch (message?["type"]?.ToString())
+        {
+            case "control_request":
+                if (message["request"] is JsonObject asked && tools.Handle(id, asked)) return null;
+                if (message["request"] is JsonObject body && PermissionRequests.Supports(body))
+                {
+                    requests.Add(id, body);
+                    return line;
+                }
+                process?.Send(ClaudeProtocol.Refuse(id, "Not supported by this client."));
+                return null;
+            case "control_cancel_request":
+                requests.Remove(id);
+                tools.Cancel(id);
+                return line;
+            case "control_response":
+                if (message["response"] is JsonObject servers && servers["request_id"]?.ToString().StartsWith("mcp_status-", StringComparison.Ordinal) == true && (servers["response"] as JsonObject)?["mcpServers"] is JsonArray list)
+                    foreach (var server in list.OfType<JsonObject>()) server.Remove("config");
+                if (message["response"] is JsonObject response && response["request_id"]?.ToString().StartsWith("settings-", StringComparison.Ordinal) == true && response["response"] is JsonObject settings)
+                    response["response"] = new JsonObject { ["applied"] = settings["applied"]?.DeepClone(), ["switchOnFlag"] = (settings["effective"] as JsonObject)?["switchModelsOnFlag"]?.DeepClone(), ["outputStyle"] = (settings["effective"] as JsonObject)?["outputStyle"]?.DeepClone() };
+                return message.ToJsonString();
+            default:
+                return line;
+        }
+    }
+
+    private void Exited(int from, int code, string error)
+    {
+        if (from != Volatile.Read(ref run)) return;
+        sessions.Free();
+        requests.Clear();
+        post(new JsonObject { ["kind"] = "exit", ["run"] = from, ["code"] = code, ["error"] = error }.ToJsonString());
+    }
+
+    private void Ask(string name, Func<string, string> build) =>
+        process?.Send(build($"{name}-{Interlocked.Increment(ref request)}"));
+
+    private Action<string, Func<string, string>> AskLater()
+    {
+        var started = Volatile.Read(ref run);
+        return (name, build) =>
+        {
+            if (started == Volatile.Read(ref run)) Ask(name, build);
+        };
+    }
+
+    private string Executable() => locate() ?? throw new IOException("The claude command was not found.");
+
+    private static async Task<bool> Finished(Task ending, TimeSpan limit) =>
+        await Task.WhenAny(ending, Task.Delay(limit)).ConfigureAwait(false) == ending;
+
+    private static IReadOnlyCollection<ImageAttachment> Images(JsonElement command)
+    {
+        if (!command.TryGetProperty("images", out var images) || images.ValueKind != JsonValueKind.Array) return Array.Empty<ImageAttachment>();
+        return images.EnumerateArray()
+            .Where(i => i.ValueKind == JsonValueKind.Object && ImageTypes.Contains(Text(i, "mediaType") ?? "") && Text(i, "data") != null)
+            .Take(MaxImages)
+            .Select(i => new ImageAttachment(Text(i, "mediaType")!, Text(i, "data")!))
+            .ToList();
+    }
+
+    private static string History(string session, IReadOnlyList<string> records)
+    {
+        var first = records.Count;
+        var size = 0;
+        while (first > 0 && size + records[first - 1].Length <= MaxHistory) size += records[--first].Length;
+        return $"{{\"kind\":\"history\",\"id\":{JsonSerializer.Serialize(session)},\"partial\":{(first > 0 ? "true" : "false")},\"records\":[{string.Join(",", records.Skip(first))}]}}";
+    }
+}

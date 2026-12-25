@@ -1,0 +1,476 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Windows.Controls;
+using Microsoft.VisualStudio.PlatformUI;
+using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Events;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+using Microsoft.Win32;
+using ClaudeCode.Core;
+using static ClaudeCode.Core.JsonFields;
+using Task = System.Threading.Tasks.Task;
+
+namespace ClaudeCode.VisualStudio;
+
+internal sealed class ChatView : Grid, IDisposable
+{
+    private const string Origin = "https://claude-code.invalid/";
+    private static readonly string[] EditingItems = { "undo", "redo", "cut", "copy", "paste", "selectAll", "copyLinkLocation" };
+    private const string LogSource = "Claude Code";
+    private readonly ConcurrentQueue<string> outgoing = new ConcurrentQueue<string>();
+    private readonly FolderTrust trust = new FolderTrust();
+    private readonly ChatController chat;
+    private readonly Launcher launcher;
+    private readonly FileOpener files;
+    private readonly EditReview review;
+    private readonly IReadOnlyList<Tool> tools;
+    private readonly ActiveFile active;
+    private readonly List<JsonObject> asked = new List<JsonObject>();
+    private static int uses;
+    private bool listening;
+    private WebView2CompositionControl web = new WebView2CompositionControl();
+    private CoreWebView2? page;
+    private StartProblem? problem;
+    private string? chosen;
+    private string? interrupted;
+    private bool reloaded;
+    private int sending;
+    private bool disposed;
+
+    public ChatView()
+    {
+        chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore()) { SaveFiles = OpenDocuments.SaveAsync, Context = Context };
+        launcher = new Launcher(() => chat.Folder, Fail);
+        files = new FileOpener(() => chat.Folder, Fail);
+        review = new EditReview(chat, Send, Fail);
+        tools = VisualStudioTools.For(() => chat.Folder, Solution.Folder, trust.IsTrusted, () => chat.ReadsDebugger, chat.ConfirmAsync);
+        DebuggerWatch.Start();
+        SolutionEvents.OnAfterOpenSolution += SolutionChanged;
+        SolutionEvents.OnAfterCloseSolution += SolutionChanged;
+        SolutionEvents.OnAfterOpenFolder += SolutionChanged;
+        SolutionEvents.OnAfterCloseFolder += SolutionChanged;
+        VSColorTheme.ThemeChanged += ThemeChanged;
+        active = new ActiveFile(() =>
+        {
+            if (listening) SendActive();
+        });
+        IsKeyboardFocusWithinChanged += (_, e) =>
+        {
+            if ((bool)e.NewValue) LastUse = ++uses;
+        };
+        Open();
+    }
+
+    public int LastUse { get; private set; }
+
+    public void Ask(JsonObject message)
+    {
+        if (listening) Send(message);
+        else asked.Add(message);
+    }
+
+    public void FocusInput()
+    {
+        LastUse = ++uses;
+        if (problem != null)
+        {
+            problem.FocusRetry();
+            return;
+        }
+        web.Focus();
+        if (page != null) Post("{\"kind\":\"focus\"}");
+    }
+
+    public void Dispose()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (disposed) return;
+        disposed = true;
+        review.Dispose();
+        SolutionEvents.OnAfterOpenSolution -= SolutionChanged;
+        SolutionEvents.OnAfterCloseSolution -= SolutionChanged;
+        SolutionEvents.OnAfterOpenFolder -= SolutionChanged;
+        SolutionEvents.OnAfterCloseFolder -= SolutionChanged;
+        VSColorTheme.ThemeChanged -= ThemeChanged;
+        active.Dispose();
+        chat.Dispose();
+        web.Dispose();
+    }
+
+    private void Open()
+    {
+        web.PreviewKeyDown += ShortcutRouter.Offer;
+        Children.Add(web);
+        ThreadHelper.JoinableTaskFactory.RunAsync(OpenAsync).FileAndForget("claudeCode/start");
+    }
+
+    private async Task OpenAsync()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        try
+        {
+            await StartAsync();
+        }
+        catch (Exception error)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            ActivityLog.TryLogError(LogSource, error.ToString());
+            Show(StartProblem.From(error, Retry, launcher.OpenLink));
+        }
+    }
+
+    private void Show(StartProblem shown)
+    {
+        if (disposed || problem != null) return;
+        var focused = IsKeyboardFocusWithin;
+        page = null;
+        listening = false;
+        Children.Remove(web);
+        web.Dispose();
+        Children.Add(problem = shown);
+        if (focused) shown.FocusRetry();
+    }
+
+    private void Retry()
+    {
+        var focused = IsKeyboardFocusWithin;
+        Children.Remove(problem);
+        problem = null;
+        reloaded = false;
+        web = new WebView2CompositionControl();
+        Open();
+        if (focused) web.Focus();
+    }
+
+    private async Task StartAsync()
+    {
+        web.DefaultBackgroundColor = ThemeColors.Background;
+        var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudeCodeUnofficial", "WebView2");
+        await web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, data));
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        if (disposed) return;
+        var core = web.CoreWebView2;
+        core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+        core.Settings.AreHostObjectsAllowed = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.IsGeneralAutofillEnabled = false;
+        core.Settings.IsPasswordAutosaveEnabled = false;
+        core.NavigationStarting += (_, e) => e.Cancel = !e.Uri.StartsWith(Origin, StringComparison.Ordinal);
+        core.NewWindowRequested += (_, e) => e.Handled = true;
+        core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+        core.ContextMenuRequested += KeepEditingItems;
+        core.WebMessageReceived += Received;
+        core.ProcessFailed += ProcessFailed;
+        core.SetVirtualHostNameToFolderMapping("claude-code.invalid", Path.Combine(Path.GetDirectoryName(typeof(ChatView).Assembly.Location)!, "web"), CoreWebView2HostResourceAccessKind.Deny);
+        page = core;
+        core.Navigate(Origin + "index.html");
+    }
+
+    private void ProcessFailed(object sender, CoreWebView2ProcessFailedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var browser = e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited;
+        if (page == null || !browser && e.ProcessFailedKind != CoreWebView2ProcessFailedKind.RenderProcessExited) return;
+        ActivityLog.TryLogError(LogSource, $"{e.ProcessFailedKind}, {e.Reason}, exit code {e.ExitCode}");
+        interrupted = chat.Session ?? interrupted;
+        listening = false;
+        var again = !browser && !reloaded;
+        if (!again) page = null;
+        ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(alwaysYield: true);
+            if (!again) Show(StartProblem.Stopped(Retry, launcher.OpenLink));
+            else if (page != null)
+            {
+                reloaded = true;
+                page.Reload();
+            }
+        }).FileAndForget("claudeCode/stopped");
+    }
+
+    private static void KeepEditingItems(object sender, CoreWebView2ContextMenuRequestedEventArgs e)
+    {
+        for (var i = e.MenuItems.Count - 1; i >= 0; i--)
+            if (!EditingItems.Contains(e.MenuItems[i].Name)) e.MenuItems.RemoveAt(i);
+        e.Handled = e.MenuItems.Count == 0;
+    }
+
+    private void Received(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (!e.Source.StartsWith(Origin, StringComparison.Ordinal)) return;
+        using (var document = JsonDocument.Parse(e.WebMessageAsJson))
+        {
+            var command = document.RootElement;
+            if (NeedsTrust(Text(command, "kind")) && (chat.Folder == null || !trust.IsTrusted(chat.Folder)))
+            {
+                Fail("Trust this folder first.");
+                return;
+            }
+            if (Text(command, "kind") == "start") chat.Tools = chat.Folder != null && trust.IsTrusted(chat.Folder) ? tools : Array.Empty<Tool>();
+            if (Text(command, "kind") == "send" && Unsaved(command) is { } unsaved)
+            {
+                Send(new JsonObject { ["kind"] = "notSent", ["id"] = Text(command, "id"), ["text"] = unsaved + " Save it, then send the message again." });
+                return;
+            }
+            if (Text(command, "kind") == "answer" && Flag(command, "allow") == true)
+            {
+                var id = Text(command, "id") ?? "";
+                var problem = review.TakeTyped(id);
+                if (problem == null) chat.Handle(command);
+                Send(new JsonObject { ["kind"] = "answered", ["id"] = id, ["problem"] = problem });
+                return;
+            }
+            if (Text(command, "kind") == "pick")
+            {
+                chat.Handle(command);
+                review.FollowPicks(Text(command, "id") ?? "");
+                return;
+            }
+            if (!chat.Handle(command)) Act(command);
+        }
+    }
+
+    private void Act(JsonElement command)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        switch (Text(command, "kind"))
+        {
+            case "ready":
+                review.Close();
+                SendTheme();
+                SendState();
+                listening = true;
+                foreach (var message in asked) Send(message);
+                asked.Clear();
+                break;
+            case "trust":
+                if (chat.Folder != null) trust.Trust(chat.Folder);
+                SendState();
+                break;
+            case "chooseFolder":
+                ChooseFolder();
+                break;
+            case "attach":
+                Attach();
+                break;
+            case "readFiles":
+                ReadAgain(command);
+                break;
+            case "attention":
+                Taskbar.Flash();
+                break;
+            case "dictate":
+                Dictation.Start();
+                break;
+            case "openFile":
+                files.Open(Text(command, "path") ?? "", Number(command, "line"), Number(command, "to"));
+                break;
+            case "previewEdit":
+                review.Preview(Text(command, "id") ?? "");
+                break;
+            case "closePreview":
+                review.Close();
+                break;
+            case "openChange":
+                review.ShowChange(Text(command, "id") ?? "", Text(command, "path") ?? "");
+                break;
+            case "openTurnChange":
+            case "undoChange":
+                review.ReviewTurn(command, Text(command, "kind") == "undoChange");
+                break;
+            case "openLink":
+                launcher.OpenLink(Text(command, "url") ?? "");
+                break;
+            case "openTerminal":
+                launcher.OpenTerminal(Text(command, "account"), Text(command, "mcp"), Flag(command, "update") == true);
+                break;
+            case "remoteControl":
+                HandOff(command);
+                break;
+            case "resumeTerminal":
+                if (chat.SessionFile(Text(command, "id") ?? "", false) != null && launcher.Terminal(" --resume " + Text(command, "id"), true) is { } resume) launcher.Start(resume);
+                break;
+            case "revealSession":
+                if (chat.SessionFile(Text(command, "id") ?? "", Flag(command, "archived") == true) is { } shown) launcher.Reveal(shown);
+                break;
+            case "exportSession":
+                ExportSession(Text(command, "id") ?? "", Flag(command, "archived") == true);
+                break;
+            case "importSessions":
+                var chosenFiles = new OpenFileDialog { Multiselect = true, Title = "Import Claude Code sessions", Filter = "Claude Code sessions (*.jsonl)|*.jsonl" };
+                if (chosenFiles.ShowDialog() == true) chat.Import(chosenFiles.FileNames);
+                break;
+            case "openClaudeFile":
+                files.OpenClaudeFile(Text(command, "which"));
+                break;
+            case "openFolder":
+                launcher.OpenFolder(Text(command, "path") ?? "");
+                break;
+        }
+    }
+
+    private string? Unsaved(JsonElement command)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        return SaveHook.These(chat.Folder, Attachments.Paths(command).ToArray()) is { } wanted ? OpenDocuments.Save(wanted) : null;
+    }
+
+    private static bool NeedsTrust(string? kind) => new[] { "plugins", "pluginChange", "pluginOptions", "setPluginOptions", "pluginSearch", "openTerminal", "remoteControl", "resumeTerminal", "addRule", "removeRule", "saveHook", "removeHook", "addStyle", "setSkill", "setAutoMemory", "addMcp", "removeMcp", "undoChange" }.Contains(kind);
+
+    private void Post(string message)
+    {
+        outgoing.Enqueue(message);
+        if (Interlocked.Exchange(ref sending, 1) == 0) ThreadHelper.JoinableTaskFactory.RunAsync(FlushAsync).FileAndForget("claudeCode/post");
+    }
+
+    private async Task FlushAsync()
+    {
+        while (true)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(alwaysYield: true);
+            var slice = Stopwatch.StartNew();
+            while (slice.ElapsedMilliseconds < 15 && outgoing.TryDequeue(out var message)) Deliver(message);
+            if (outgoing.IsEmpty)
+            {
+                Interlocked.Exchange(ref sending, 0);
+                if (outgoing.IsEmpty || Interlocked.Exchange(ref sending, 1) != 0) return;
+            }
+            await Task.Delay(5);
+        }
+    }
+
+    private void Deliver(string message)
+    {
+        if (disposed || page == null) return;
+        try
+        {
+            page.PostWebMessageAsJson(message);
+        }
+        catch (Exception error) when (error is ArgumentException || error is InvalidOperationException || error is COMException)
+        {
+        }
+    }
+
+    private void Send(JsonObject message) => Post(message.ToJsonString());
+    private void Fail(string text) => Send(new JsonObject { ["kind"] = "error", ["text"] = text });
+
+    private void SendState()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var before = chat.Folder;
+        chat.Folder = chosen ?? Solution.Folder();
+        var resume = chat.Folder == before ? interrupted : null;
+        interrupted = null;
+        Send(new JsonObject
+        {
+            ["kind"] = "state",
+            ["folder"] = chat.Folder,
+            ["trusted"] = chat.Folder != null && trust.IsTrusted(chat.Folder),
+            ["installed"] = ClaudeLocator.Find() != null,
+            ["resume"] = resume,
+            ["solution"] = Solution.Name(),
+        });
+        SendActive();
+    }
+
+    private void SendTheme()
+    {
+        web.DefaultBackgroundColor = ThemeColors.Background;
+        Send(ThemeColors.Message());
+    }
+
+    private void SendActive()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var file = Shared(out _);
+        var shown = file == null ? null : new JsonObject { ["name"] = Path.GetFileName(file.Value.Path), ["path"] = file.Value.Path };
+        if (shown != null && file!.Value.From > 0)
+        {
+            shown["from"] = file.Value.From;
+            shown["to"] = file.Value.To;
+        }
+        Send(new JsonObject { ["kind"] = "active", ["file"] = shown });
+    }
+
+    private (string Path, int From, int To)? Shared(out string? text)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        text = null;
+        return chat.Folder != null && active.Read(out text) is { } file && SharedContext.Inside(chat.Folder, file.Path) && trust.IsTrusted(chat.Folder) ? file : ((string, int, int)?)null;
+    }
+
+    private string? Context()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (!(Shared(out var text) is { } file)) return null;
+        return file.From > 0 ? SharedContext.Selected(file.Path, file.From, file.To, text) : SharedContext.Opened(file.Path);
+    }
+
+    private void ThemeChanged(ThemeChangedEventArgs e) => SendTheme();
+
+    private void SolutionChanged(object sender, EventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        chosen = null;
+        Send(new JsonObject { ["kind"] = "folderChanged", ["folder"] = Solution.Folder(), ["solution"] = Solution.Name() });
+    }
+
+    private void ChooseFolder()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        using (var dialog = new System.Windows.Forms.FolderBrowserDialog { SelectedPath = chat.Folder ?? "", Description = "Choose the folder for this chat" })
+            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+            {
+                chosen = dialog.SelectedPath;
+                SendState();
+            }
+    }
+
+    private void Attach()
+    {
+        var dialog = new OpenFileDialog { Multiselect = true, InitialDirectory = chat.Folder ?? "" };
+        if (dialog.ShowDialog() != true) return;
+        Send(new JsonObject { ["kind"] = "attached", ["files"] = Attachments.Read(dialog.FileNames, Fail) });
+    }
+
+    private void ReadAgain(JsonElement command) =>
+        Send(new JsonObject { ["kind"] = "filesRead", ["files"] = Attachments.Read(Attachments.Again(command), Fail) });
+
+    private void ExportSession(string id, bool archived)
+    {
+        if (chat.SessionFile(id, archived) == null) return;
+        var dialog = new SaveFileDialog { Title = "Export Claude Code session", FileName = id + ".jsonl", Filter = "Claude Code sessions (*.jsonl)|*.jsonl", OverwritePrompt = false };
+        if (dialog.ShowDialog() == true) chat.Export(id, archived, dialog.FileName);
+    }
+
+    private void HandOff(JsonElement command)
+    {
+        string id = Text(command, "id") ?? "", extra;
+        try
+        {
+            extra = " " + ClaudeProtocol.RemoteArguments(new StartOptions { ResumeId = id, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode"), Browser = Flag(command, "browser") == true });
+        }
+        catch (ArgumentException error)
+        {
+            Fail(error.Message);
+            return;
+        }
+        if (!(launcher.Terminal(extra, true) is { } start)) return;
+        Send(new JsonObject { ["kind"] = "handedOff", ["id"] = id });
+        ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+        {
+            if (await chat.Release(TimeSpan.FromSeconds(6))) launcher.Start(start);
+            else Fail("The chat did not stop in time, so no terminal was opened. Continue here, then try again.");
+        }).FileAndForget("claudeCode/handoff");
+    }
+}

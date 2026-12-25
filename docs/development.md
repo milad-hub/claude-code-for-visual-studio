@@ -6,8 +6,18 @@
 
 | Folder | Content |
 |---|---|
-| `src/ClaudeCode.Core` | CLI process, protocol, sessions, folder trust, and the server for tools that run inside Visual Studio. No Visual Studio dependency |
-| `src/ClaudeCode.VisualStudio` | Tool window, web view, shortcuts, theme, file opening |
+| `src/ClaudeCode.Core` | Everything that does not need Visual Studio |
+| `…Core/Chat` | One chat. `ChatController` runs the session and passes commands on; permission requests, background work and project files have their own classes |
+| `…Core/Cli` | Finding, starting and talking to the `claude` command, and the check for a new version |
+| `…Core/Sessions` | Saved sessions: list, history, rename, archive, delete, export and import |
+| `…Core/Changes` | What Claude changed in files, and undoing it |
+| `…Core/Settings` | Claude's settings files, plugins, MCP servers, output styles and trusted folders |
+| `…Core/Tools` | The server for tools that run inside Visual Studio, and their reports |
+| `src/ClaudeCode.VisualStudio` | Everything that needs Visual Studio. `ClaudeCodePackage.cs` has the menu commands |
+| `…VisualStudio/Chat` | The tool window. `ChatView` hosts the page and answers its messages; `EditReview` shows and undoes edits |
+| `…VisualStudio/Editor` | Open documents, the selection, opening files and diff windows |
+| `…VisualStudio/Tools` | Build, Error List and debugger for Claude |
+| `…VisualStudio/Shell` | Solution, theme colours, shortcuts, taskbar, dictation, and starting terminals and links |
 | `web/src` | Chat page in TypeScript. `main.ts` starts it, `host.ts` lists every message between page and extension |
 | `web/src/app` | What the page does: session, queue, rewind, models, commands and message box, one module each |
 | `web/src/chat` | Messages, steps, diffs, cards, attachments and search |
