@@ -262,6 +262,9 @@ namespace ClaudeCode.VisualStudio
                     case "attach":
                         Attach();
                         break;
+                    case "attention":
+                        Taskbar.Flash();
+                        break;
                     case "dictate":
                         Dictation.Start();
                         break;

@@ -41,6 +41,7 @@ export type Command =
   | { kind: 'sideQuestion'; number: number; question: string }
   | { kind: 'setModel' | 'setEffort' | 'setMode'; value: string }
   | { kind: 'usage'; full?: boolean }
+  | { kind: 'attention' }
   | { kind: 'setFastMode' | 'setSwitchOnFlag' | 'setSaveAll' | 'setUltracode'; on: boolean }
   | { kind: 'files'; query: string }
   | { kind: 'openFile'; path: string; line?: number; to?: number }
