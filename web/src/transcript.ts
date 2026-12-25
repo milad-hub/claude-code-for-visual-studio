@@ -27,12 +27,14 @@ function olderEnd(records: CliEvent[], end: number): number {
 
 interface ToolRow { el: HTMLElement; head: HTMLButtonElement; count: HTMLElement; detail: HTMLElement; name: string; input: CliEvent; output?: string; result?: CliEvent; doing?: string; live: HTMLElement; action: HTMLButtonElement; writing?: number; task?: Task }
 export interface Prompt { id: string; text: string; files: Attachment[]; el: HTMLElement; first: boolean; line?: HTMLElement; dayBefore: number }
+export interface Turn { prompt: string; next?: string; others: boolean }
 interface TextRow { el: HTMLElement; text: string; id: string }
 interface Stream { kind: string; text: string; row?: TextRow; step?: HTMLElement; started: number; tool?: string }
 
 const longestOpenDiff = 60;
 const written: Record<string, string> = { Bash: 'command', PowerShell: 'command', Write: 'file', Edit: 'edit', MultiEdit: 'edits', NotebookEdit: 'edit', Agent: 'prompt', Task: 'prompt' };
 const isCommand = (row: ToolRow): boolean => row.name === 'Bash' || row.name === 'PowerShell';
+const changedFile = (row: ToolRow): boolean => row.el.classList.contains('done') && !isPlanFile(row.input.file_path) && hunksOf(row.name, row.input, row.result).length > 0;
 const hiddenTools = new Set(['ToolSearch']);
 const refusals = /^The user (?:said no|doesn't want to)/;
 const interruptions = /^\[Request interrupted by user/;
@@ -61,6 +63,7 @@ export class Transcript {
     private readonly rewind: (prompt: Prompt) => void,
     private readonly folder: () => string,
     private readonly toBackground: (tool: string) => void,
+    private readonly review: (turn: Turn, line: HTMLElement) => void,
   ) {
     new ResizeObserver(() => {
       const wide = this.el.clientWidth >= wideWidth;
@@ -75,7 +78,7 @@ export class Transcript {
   }
 
   get edited(): boolean {
-    return [...this.tools.values()].some((row) => row.el.classList.contains('done') && !isPlanFile(row.input.file_path) && hunksOf(row.name, row.input, row.result).length > 0);
+    return [...this.tools.values()].some(changedFile);
   }
 
   get empty(): boolean {
@@ -132,6 +135,7 @@ export class Transcript {
     back.hidden = !id;
     this.body = h('div', { class: 'turn-body' });
     this.turn = h('section', { class: 'turn' }, h('div', { class: 'bubble-row' }, back, bubble), this.body);
+    if (id) this.turn.dataset.prompt = id;
     if (!this.loading) this.turn.classList.add('enter');
     const prompt: Prompt = { id, text, files, el: this.turn, first: !this.prompts.length && !this.older.length, line, dayBefore };
     this.prompts.push(prompt);
@@ -663,7 +667,24 @@ export class Transcript {
     this.body.append(el);
   }
 
+  private markChanges(): void {
+    const { body } = this;
+    if (!body) return;
+    body.querySelector('.turn-changes')?.remove();
+    const rows = [...this.tools.values()].filter((row) => body.contains(row.el));
+    const files = new Set(rows.filter(changedFile).map((row) => String(row.input.file_path).replaceAll('\\', '/').toLowerCase())).size;
+    if (!files) return;
+    const others = rows.some((row) => isCommand(row) || row.name === 'Agent' || row.name === 'Task');
+    const line = h('button', { class: 'turn-changes', title: 'Review or undo these changes', click: () => {
+      const turns = [...this.el.querySelectorAll<HTMLElement>('[data-prompt]')];
+      const at = turns.findLastIndex((turn) => turn.contains(line) || turn.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING);
+      if (at >= 0) this.review({ prompt: turns[at]!.dataset.prompt!, next: turns[at + 1]?.dataset.prompt, others }, line);
+    } }, icon('file', 13), `${files} file${files === 1 ? '' : 's'} changed`, icon('right', 11));
+    body.append(line);
+  }
+
   private closeTurn(time?: number): void {
+    this.markChanges();
     const row = this.lastText;
     this.lastText = null;
     if (!row?.text || !this.body) return;

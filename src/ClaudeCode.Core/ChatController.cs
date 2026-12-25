@@ -120,6 +120,9 @@ namespace ClaudeCode.Core
 
         private static JsonObject? Input(JsonObject asked) => (asked[Chosen] ?? asked["input"]) as JsonObject;
 
+        public IReadOnlyList<TurnChange> TurnChanges(string session, string prompt, string? next) =>
+            Folder is { } folder ? FileChanges.InTurn(folder, store.Turn(folder, session, prompt, next), store.Backups(folder, session)) : Array.Empty<TurnChange>();
+
         public IReadOnlyList<FileChange> Changes(string session) =>
             Folder is { } folder ? FileChanges.InSession(store.Transcript(folder, session)) : Array.Empty<FileChange>();
 
@@ -314,6 +317,11 @@ namespace ClaudeCode.Core
                 case "changes":
                     var reviewed = Text(command, "id") ?? "";
                     Background(folder => new JsonObject { ["kind"] = "changes", ["id"] = reviewed, ["items"] = new JsonArray(Changes(reviewed).Select(c => (JsonNode?)new JsonObject { ["path"] = c.Path, ["added"] = c.Added, ["removed"] = c.Removed }).ToArray()) }.ToJsonString());
+                    return true;
+                case "turnChanges":
+                    string of = Text(command, "id") ?? "", prompt = Text(command, "prompt") ?? "";
+                    var next = Text(command, "next");
+                    Background(folder => new JsonObject { ["kind"] = "turnChanges", ["id"] = of, ["prompt"] = prompt, ["items"] = new JsonArray(TurnChanges(of, prompt, next).Select(c => (JsonNode?)new JsonObject { ["path"] = c.Change.Path, ["added"] = c.Change.Added, ["removed"] = c.Change.Removed, ["created"] = c.Created, ["note"] = c.Note }).ToArray()) }.ToJsonString());
                     return true;
                 case "history":
                     var session = Text(command, "id") ?? "";

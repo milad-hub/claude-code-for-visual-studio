@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Windows.Controls;
+using Microsoft.VisualBasic.FileIO;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
@@ -280,6 +281,10 @@ namespace ClaudeCode.VisualStudio
                     case "openChange":
                         ShowDiff("change:" + Text(command, "path"), Text(command, "id") ?? "", Text(command, "path") ?? "");
                         break;
+                    case "openTurnChange":
+                    case "undoChange":
+                        ReviewTurn(command, Text(command, "kind") == "undoChange");
+                        break;
                     case "openLink":
                         OpenLink(Text(command, "url") ?? "");
                         break;
@@ -549,6 +554,41 @@ namespace ClaudeCode.VisualStudio
             }).FileAndForget("claudeCode/pick");
         }
 
+        private void ReviewTurn(JsonElement command, bool undo)
+        {
+            string id = Text(command, "id") ?? "", prompt = Text(command, "prompt") ?? "", path = Text(command, "path") ?? "", key = "turn:" + prompt + path;
+            var next = Text(command, "next");
+            ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+            {
+                TurnChange? found = null;
+                string? problem = null;
+                try
+                {
+                    found = await Task.Run(() => chat.TurnChanges(id, prompt, next).FirstOrDefault(c => c.Change.Path == path));
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                    if (disposed) return;
+                    var name = Path.GetFileName(path);
+                    if (found == null) problem = $"Nothing is left of the change to {name}.";
+                    else if (!undo) diffs.Show(key, found.Change, false, true);
+                    else if (OpenDocuments.IsUnsaved(path)) problem = $"{name} was not undone: it has unsaved changes in the editor.";
+                    else
+                    {
+                        diffs.Close(key);
+                        found.Undo(file => FileSystem.DeleteFile(file, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin));
+                    }
+                    if (undo && problem != null && found != null) diffs.Show(key, found.Change, false, true);
+                }
+                catch (Exception error) when (error is InvalidOperationException || error is IOException || error is UnauthorizedAccessException || error is OperationCanceledException || error is COMException || error is JsonException || error is ArgumentException)
+                {
+                    problem = error.Message;
+                }
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (disposed) return;
+                if (undo) Send(new JsonObject { ["kind"] = "undone", ["id"] = id, ["prompt"] = prompt, ["problem"] = problem });
+                else if (problem != null) SendError($"Could not show the changes. {problem}");
+            }).FileAndForget("claudeCode/turn");
+        }
+
         private void ShowDiff(string key, string id, string? path) =>
             ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
             {
@@ -580,7 +620,7 @@ namespace ClaudeCode.VisualStudio
             }
         }
 
-        private static bool NeedsTrust(string? kind) => new[] { "plugins", "pluginChange", "pluginOptions", "setPluginOptions", "pluginSearch", "openTerminal", "remoteControl", "resumeTerminal", "addRule", "removeRule", "saveHook", "removeHook", "addStyle", "setSkill", "setAutoMemory", "addMcp", "removeMcp" }.Contains(kind);
+        private static bool NeedsTrust(string? kind) => new[] { "plugins", "pluginChange", "pluginOptions", "setPluginOptions", "pluginSearch", "openTerminal", "remoteControl", "resumeTerminal", "addRule", "removeRule", "saveHook", "removeHook", "addStyle", "setSkill", "setAutoMemory", "addMcp", "removeMcp", "undoChange" }.Contains(kind);
 
         private static string Config => SessionStore.DefaultConfigFolder();
 

@@ -33,6 +33,8 @@ export type Command =
   | ({ kind: 'start' } & StartOptions)
   | { kind: 'history' | 'title' | 'changes' | 'previewEdit' | 'closePreview' | 'cancelQueued' | 'taskOutput' | 'liveOutput' | 'stopTask' | 'moveToBackground'; id: string }
   | { kind: 'openChange'; id: string; path: string }
+  | { kind: 'turnChanges'; id: string; prompt: string; next?: string }
+  | { kind: 'openTurnChange' | 'undoChange'; id: string; prompt: string; next?: string; path: string }
   | { kind: 'send'; id: string; text: string; images: Embedded[]; paths?: string[]; share?: boolean; now?: boolean }
   | { kind: 'answer'; id: string; allow: boolean; choice?: string; always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
   | { kind: 'pick'; id: string; text: string }
@@ -46,6 +48,7 @@ export type Command =
 
 export type CliEvent = Record<string, any>;
 
+export interface TurnChange { path: string; added: number; removed: number; created: boolean; note: string }
 export interface McpProblem { name: string | null; scope: string; text: string }
 export interface Saved { request: number; change: string; panel: string; name: string | null; error?: string }
 
@@ -64,6 +67,8 @@ export type HostMessage =
   | { kind: 'title'; id: string; title: string }
   | { kind: 'handedOff'; id: string }
   | { kind: 'changes'; id: string; items: { path: string; added: number; removed: number }[] }
+  | { kind: 'turnChanges'; id: string; prompt: string; items: TurnChange[] }
+  | { kind: 'undone'; id: string; prompt: string; problem?: string | null }
   | { kind: 'files'; query: string; items: string[] }
   | { kind: 'mcpProblems'; items: McpProblem[] }
   | { kind: 'plugins'; items: CliEvent[]; markets: CliEvent[] }

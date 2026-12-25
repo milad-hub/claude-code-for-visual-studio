@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -52,6 +53,7 @@ namespace ClaudeCode.Core
         private const int MaxEncodedName = 200;
         private static readonly string[] AttachedFiles = { "<attached_files>" };
         private static readonly Regex Uuid = new Regex(@"\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex BackupName = new Regex(@"\A[0-9a-f]+@v[0-9]+\z", RegexOptions.CultureInvariant);
         private readonly string projects;
 
         public SessionStore(string? configFolder = null)
@@ -127,6 +129,37 @@ namespace ClaudeCode.Core
                 }
             }
             return lines;
+        }
+
+        public IReadOnlyList<string> Turn(string folder, string id, string prompt, string? next)
+        {
+            var records = Transcript(folder, id);
+            bool Is(string line, string? wanted) => wanted != null && line.Contains(wanted) && TryParse(line, out var record) && (Text(record, "uuid") == wanted || record.TryGetProperty("attachment", out var queued) && queued.ValueKind == JsonValueKind.Object && Text(queued, "source_uuid") == wanted);
+            return records.SkipWhile(line => !Is(line, prompt)).Skip(1).TakeWhile(line => !Is(line, next)).ToList();
+        }
+
+        public IReadOnlyList<Backup> Backups(string folder, string id)
+        {
+            var found = new List<Backup>();
+            var project = ProjectFolder(folder);
+            if (project == null || !IsSessionId(id) || !File.Exists(Path.Combine(project, id + ".jsonl"))) return found;
+            void Add(string path, JsonElement backup)
+            {
+                var name = Text(backup, "backupFileName");
+                var full = ProjectFiles.OnDrive(Path.IsPathRooted(path) ? path : Path.Combine(folder, path));
+                if (full == null || name != null && !BackupName.IsMatch(name) || !DateTimeOffset.TryParse(Text(backup, "backupTime"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)) return;
+                found.Add(new Backup(full, time, name == null ? null : Path.Combine(Config, "file-history", id, name)));
+            }
+            using (var reader = new StreamReader(Open(Path.Combine(project, id + ".jsonl")), Encoding.UTF8))
+                while (reader.ReadLine() is { } line)
+                {
+                    if (!line.Contains("\"file-history-") || !TryParse(line, out var record)) continue;
+                    if (Text(record, "type") == "file-history-delta" && Text(record, "trackingPath") is { } tracked && record.TryGetProperty("backup", out var one) && one.ValueKind == JsonValueKind.Object) Add(tracked, one);
+                    else if (Text(record, "type") == "file-history-snapshot" && record.TryGetProperty("snapshot", out var snapshot) && snapshot.ValueKind == JsonValueKind.Object && snapshot.TryGetProperty("trackedFileBackups", out var all) && all.ValueKind == JsonValueKind.Object)
+                        foreach (var file in all.EnumerateObject())
+                            if (file.Value.ValueKind == JsonValueKind.Object) Add(file.Name, file.Value);
+                }
+            return found;
         }
 
         public string? LastMode(string folder, string id)

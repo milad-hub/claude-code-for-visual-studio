@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -86,13 +87,8 @@ namespace ClaudeCode.Core
         {
             var found = new Dictionary<string, (string Before, int Added, int Removed)>(StringComparer.OrdinalIgnoreCase);
             var order = new List<string>();
-            var edits = records.Where(r => r.Contains("\"originalFile\"")).Select(r => JsonNode.Parse(r)).OfType<JsonObject>().OrderBy(r => Text(r["timestamp"]) ?? "", StringComparer.Ordinal);
-            foreach (var line in edits)
+            foreach (var (path, original, result, _) in Edits(records))
             {
-                if (!(line["toolUseResult"] is JsonObject result)) continue;
-                var path = ProjectFiles.OnDrive(Text(result["filePath"]));
-                var original = Text(result["originalFile"]) ?? (Text(result["type"]) == "create" ? "" : null);
-                if (path == null || PlanFile.IsMatch(path)) continue;
                 if (!found.TryGetValue(path, out var change))
                 {
                     if (original == null) continue;
@@ -112,6 +108,58 @@ namespace ClaudeCode.Core
                 if (Lines(current ?? "") != Lines(before)) changes.Add(new FileChange(path, Like(current, Lines(before)), exists ? null : "", added, removed));
             }
             return changes;
+        }
+
+        public static IReadOnlyList<TurnChange> InTurn(string folder, IEnumerable<string> records, IReadOnlyList<Backup> backups) =>
+            Edits(records).GroupBy(e => e.Path, StringComparer.OrdinalIgnoreCase).Select(g => InTurn(folder, g.Key, g.ToList(), backups)).OfType<TurnChange>().ToList();
+
+        private static TurnChange? InTurn(string folder, string path, List<(string Path, string? Original, JsonObject Result, DateTimeOffset Time)> edits, IReadOnlyList<Backup> backups)
+        {
+            var before = edits[0].Original is { } first ? Clean(first) : null;
+            string? left = before;
+            var mixed = false;
+            int added = 0, removed = 0;
+            foreach (var (_, text, result, _) in edits)
+            {
+                mixed |= text == null || left != Clean(text);
+                left = Left(text, result);
+                var count = Count(result);
+                added += count.Added;
+                removed += count.Removed;
+            }
+            if (before != null && before == left && !mixed) return null;
+            var created = Text(edits[0].Result["type"]) == "create";
+            var saved = backups.Where(b => string.Equals(b.Path, path, StringComparison.OrdinalIgnoreCase) && b.Time <= edits[0].Time).OrderBy(b => b.Time).LastOrDefault();
+            var original = saved?.File == null ? null : Bytes(saved.File);
+            var current = Bytes(path);
+            var now = current == null ? null : Decode(current);
+            var known = created ? saved != null && saved.File == null : original != null && Clean(Decode(original)) == before;
+            var note = before == null || File.Exists(path) && now == null ? "too large"
+                : now == null ? created ? "undone" : "deleted since"
+                : Clean(now) == before && !created ? "undone"
+                : mixed || left == null ? "also changed by something else"
+                : Clean(now) != left ? "changed since"
+                : !known ? "no backup" : SharedContext.Inside(folder, path) ? "" : "outside this folder";
+            var shown = original == null || !known ? Like(now, before ?? "") : Decode(original);
+            return new TurnChange(new FileChange(path, shown, now != null && Clean(now) == left || left == null ? null : Like(now, left), added, removed), created, note, original, current);
+        }
+
+        private static string? Left(string? original, JsonObject result)
+        {
+            if (Text(result["content"]) is { } content) return Clean(content);
+            return original == null ? null : Replace(Clean(original), new JsonObject { ["old_string"] = Text(result["oldString"]), ["new_string"] = Text(result["newString"]), ["replace_all"] = result["replaceAll"]?.DeepClone() });
+        }
+
+        private static IEnumerable<(string Path, string? Original, JsonObject Result, DateTimeOffset Time)> Edits(IEnumerable<string> records)
+        {
+            var edits = records.Where(r => r.Contains("\"originalFile\"")).Select(r => JsonNode.Parse(r)).OfType<JsonObject>().OrderBy(r => Text(r["timestamp"]) ?? "", StringComparer.Ordinal);
+            foreach (var line in edits)
+            {
+                if (!(line["toolUseResult"] is JsonObject result)) continue;
+                var path = ProjectFiles.OnDrive(Text(result["filePath"]));
+                if (path == null || PlanFile.IsMatch(path)) continue;
+                yield return (path, Text(result["originalFile"]) ?? (Text(result["type"]) == "create" ? "" : null), result, DateTimeOffset.TryParse(Text(line["timestamp"]), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) ? time : default);
+            }
         }
 
         private static string? Apply(string tool, JsonObject input, string text)
@@ -147,10 +195,27 @@ namespace ClaudeCode.Core
 
         private static string? Read(string path)
         {
+            return Bytes(path) is { } bytes ? Decode(bytes) : null;
+        }
+
+        private static byte[]? Bytes(string path)
+        {
             if (!File.Exists(path) || new FileInfo(path).Length > MaxSize) return null;
-            using (var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), Encoding.UTF8))
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var copy = new MemoryStream())
+            {
+                stream.CopyTo(copy);
+                return copy.ToArray();
+            }
+        }
+
+        private static string Decode(byte[] bytes)
+        {
+            using (var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8))
                 return reader.ReadToEnd();
         }
+
+        private static string Clean(string text) => Lines(text).TrimStart('\uFEFF');
 
         private static string Lines(string text) => text.Replace("\r\n", "\n");
 

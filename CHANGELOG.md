@@ -16,6 +16,7 @@ Added:
 - Claude knows the open file and the selected lines. A label under the message box shows them, and a click stops sharing.
 - Type in the diff window to change Claude's edit before you approve it.
 - Accept only some parts of an edit, with tick boxes in the approval card. An open diff window follows them.
+- “3 files changed” after a reply lists its files, and each one can be compared or undone alone.
 
 Taken over from Claude Code up to 2.1.358:
 
