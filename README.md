@@ -1,11 +1,17 @@
 # Claude Code (Unofficial)
 
 [![CI](https://github.com/milad-hub/claude-code-for-visual-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/milad-hub/claude-code-for-visual-studio/actions/workflows/ci.yml)
+
 > **This is not the official Claude Code extension.** It is an independent project, not made, endorsed or supported by Anthropic. “Claude” and “Claude Code”, their logos and the Claude Code character belong to Anthropic; this extension shows them because the chat you use here is Claude Code itself.
 
 The Claude Code chat panel, inside Visual Studio. It uses the `claude` command line tool you already have installed and signed in to.
 
-**Status: prototype.** Not published.
+**Status: prototype.** There is no download yet; you can build it yourself.
+
+<p>
+  <img src="docs/pictures/approve.png" width="49%" alt="Claude asks before it changes OrderTotal.cs and shows the lines it wants to replace">
+  <img src="docs/pictures/answer.png" width="49%" alt="The finished reply: the changed lines, a short explanation, a table and the list of changed files">
+</p>
 
 ## What it does
 
@@ -13,17 +19,20 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 - **You decide about every edit:** see it as a Visual Studio diff, change it before you approve it, accept only some parts, or undo one file afterwards
 - **Knows your Visual Studio:** Claude sees the open file and your selection, reads the Error List, builds the solution and works with text you have not saved yet
 - **Right-click code or errors:** add them to the chat, or let Claude explain or fix them
-- **Helps while debugging:** when you allow it, Claude reads where the program stopped and asks before it reads variables
+- **Helps while debugging:** **Ask Claude Code** in the exception window sends the exception and the call stack. When you allow it, Claude reads the debugger itself and asks before it reads variables
 - **Your sessions:** the same history as the `claude` command line, with search, pins, archive, export, fork and rewind
 - **Your setup:** models, effort, permission modes, MCP servers, plugins, hooks and memory, all from the command menu
 
-[docs/features.md](docs/features.md) lists everything in detail.
+![The exception window of Visual Studio with Ask Claude Code as its first button](docs/pictures/exception.png)
+
+[docs/features.md](docs/features.md) lists everything in detail. The pictures show sample data.
 
 ## Use
 
-1. Install `claude` and sign in once in a terminal.
-2. Open a solution or folder in Visual Studio 2022 17.14 or later. Only Visual Studio 2026 Community has been tested.
-3. Press Ctrl+Alt+K, Ctrl+Alt+P, or choose **Claude Code** at the top of the **View** menu.
+1. Install [`claude`](https://code.claude.com/docs/en/setup) and sign in once in a terminal.
+2. Build the package as described in [docs/development.md](docs/development.md), close Visual Studio and open the `.vsix` file.
+3. Open a solution or folder in Visual Studio 2022 17.14 or later. Only Visual Studio 2026 Community has been tested.
+4. Press Ctrl+Alt+K, Ctrl+Alt+P, or choose **Claude Code** at the top of the **View** menu.
 
 ## Your data
 
@@ -37,7 +46,7 @@ The update check is the only request the extension itself makes to the internet.
 
 - [Report a bug or suggest something](https://github.com/milad-hub/claude-code-for-visual-studio/issues), or [report a security problem in private](SECURITY.md)
 - [docs/development.md](docs/development.md): code map, build and tests
-- [CONTRIBUTING.md](CONTRIBUTING.md): how to take part
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to take part, with a [code of conduct](CODE_OF_CONDUCT.md)
 - [CHANGELOG.md](CHANGELOG.md): what changed
 
 [MIT licence](LICENSE).
