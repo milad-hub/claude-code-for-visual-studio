@@ -1,5 +1,7 @@
 # Contributing
 
+By taking part you agree to the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Set up
 
 You need Windows, Visual Studio 2026 with the **Visual Studio extension development** workload, the .NET 11 SDK, the .NET 10 runtime, Node.js 24 or later and Microsoft Edge for the page checks.
