@@ -11,6 +11,7 @@ Added:
 - Claude can read the Error List of Visual Studio, without a question in trusted folders.
 - Claude can build the open solution or one project in Visual Studio, after a question, and gets the errors back.
 - Right-click code to add it to the chat (Alt+K), or to let Claude explain or fix it.
+- Open files are saved right before Claude reads or edits them, with a setting to save all files before commands.
 
 Taken over from Claude Code up to 2.1.358:
 

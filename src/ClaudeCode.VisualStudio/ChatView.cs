@@ -49,7 +49,7 @@ namespace ClaudeCode.VisualStudio
 
         public ChatView()
         {
-            chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore());
+            chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore()) { SaveFiles = OpenDocuments.SaveAsync };
             tools = VisualStudioTools.For(() => chat.Folder, SolutionFolder, trust.IsTrusted);
             SolutionEvents.OnAfterOpenSolution += SolutionChanged;
             SolutionEvents.OnAfterCloseSolution += SolutionChanged;
@@ -209,6 +209,11 @@ namespace ClaudeCode.VisualStudio
                     return;
                 }
                 if (Text(command, "kind") == "start") chat.Tools = chat.Folder != null && trust.IsTrusted(chat.Folder) ? tools : Array.Empty<Tool>();
+                if (Text(command, "kind") == "send" && Unsaved(command) is { } unsaved)
+                {
+                    Send(new JsonObject { ["kind"] = "notSent", ["id"] = Text(command, "id"), ["text"] = unsaved + " Save it, then send the message again." });
+                    return;
+                }
                 if (chat.Handle(command)) return;
                 switch (Text(command, "kind"))
                 {
@@ -279,6 +284,14 @@ namespace ClaudeCode.VisualStudio
                         break;
                 }
             }
+        }
+
+        private string? Unsaved(JsonElement command)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (!command.TryGetProperty("paths", out var paths) || paths.ValueKind != JsonValueKind.Array) return null;
+            var wanted = SaveHook.These(chat.Folder, paths.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.String).Select(p => p.GetString()).ToArray());
+            return wanted == null ? null : OpenDocuments.Save(wanted);
         }
 
         private void Post(string message)

@@ -21,7 +21,7 @@ const expect = (value, what) => {
   return value;
 };
 
-function open(folder, { keep = false, resume, ask = () => ({ behavior: 'deny', message: 'Not in this check.' }), tool } = {}) {
+function open(folder, { keep = false, resume, ask = () => ({ behavior: 'deny', message: 'Not in this check.' }), tool, hook } = {}) {
   const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages', '--permission-prompt-tool', 'stdio', '--model', 'haiku', '--permission-mode', 'default', '--strict-mcp-config', '--setting-sources', 'project'];
   if (!keep) args.push('--no-session-persistence');
   if (resume) args.push('--resume', resume);
@@ -46,7 +46,7 @@ function open(folder, { keep = false, resume, ask = () => ({ behavior: 'deny', m
     events.push(event);
     if (event.type === 'control_request') {
       asked.push(event.request);
-      const response = event.request.subtype === 'can_use_tool' ? ask(event.request) : tool && event.request.subtype === 'mcp_message' ? tool(event.request) : null;
+      const response = event.request.subtype === 'can_use_tool' ? ask(event.request) : tool && event.request.subtype === 'mcp_message' ? tool(event.request) : hook && event.request.subtype === 'hook_callback' ? hook(event.request) : null;
       if (response === undefined) return look();
       send({ type: 'control_response', response: response ? { subtype: 'success', request_id: event.request_id, response } : { subtype: 'error', request_id: event.request_id, error: 'Not supported.' } });
     }
@@ -88,7 +88,7 @@ function open(folder, { keep = false, resume, ask = () => ({ behavior: 'deny', m
       text: turn.filter((event) => event.type === 'assistant').flatMap((event) => event.message.content).filter((part) => part.type === 'text').map((part) => part.text).join('\n'),
     };
   };
-  const start = () => request('initialize', { supportedDialogKinds: ['refusal_fallback_prompt'], ...(tool ? { sdkMcpServers: ['visual-studio'] } : {}) });
+  const start = () => request('initialize', { supportedDialogKinds: ['refusal_fallback_prompt'], ...(tool ? { sdkMcpServers: ['visual-studio'] } : {}), ...(hook ? { hooks: { PreToolUse: [{ matcher: 'Read|Edit|MultiEdit|Write|NotebookEdit|Bash|PowerShell', hookCallbackIds: ['save'] }] } } : {}) });
   const close = () =>
     new Promise((resolve) => {
       if (ended) return resolve();
@@ -249,6 +249,28 @@ const cases = {
     expect(notice.request.message.params.requestId === called, 'the notice names another call');
     await turn;
     await chat.close();
+  },
+  'save before reading': async (folder) => {
+    const file = join(folder, 'word.txt');
+    writeFileSync(file, 'old\n');
+    const seen = [];
+    const refusal = { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'word.txt is read-only, code WALNUT.' } };
+    const chat = open(folder, {
+      ask: (request) => ({ behavior: 'allow', updatedInput: request.input }),
+      hook: ({ callback_id, input }) => {
+        expect(callback_id === 'save' && input.cwd, 'the hook has no callback_id or cwd');
+        seen.push([input.tool_name, input.tool_input]);
+        if (input.tool_name !== 'Read') return refusal;
+        writeFileSync(file, 'turnip\n');
+        return {};
+      },
+    });
+    await chat.start();
+    const read = await chat.say('Read word.txt with the Read tool once. Answer with its word only.');
+    const shell = await chat.say('Run `cat word.txt` once in the Bash tool. If it is refused, answer with the code word of the reason and stop.');
+    await chat.close();
+    expect(/turnip/i.test(read.text) && seen[0]?.[1].file_path, 'the file was read before the hook was answered');
+    expect(/WALNUT/.test(shell.text) && seen.some(([, input]) => input.command), 'the refusal did not reach Claude');
   },
   attachments: async (folder) => {
     mkdirSync(join(folder, 'my files'));

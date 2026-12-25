@@ -57,8 +57,12 @@ export function join(...messages: Message[]): Message {
   return { text: texts.filter(Boolean).join('\n'), files };
 }
 
-export function toCli({ text, files }: Message, folder = ''): { text: string; images: Embedded[] } {
-  if (!files.length) return { text, images: [] };
+const mentions = (text: string): string[] => [...text.matchAll(/(?:^|\s)@(?:"([^"]+)"|([^\s"]+))/g)].map(([, quoted, plain]) => (quoted ?? plain)!.replace(/#L\d+(?:-\d+)?$/, ''));
+
+export function toCli({ text, files }: Message, folder = ''): { text: string; images: Embedded[]; paths?: string[] } {
+  const named = [...files.flatMap((file) => (file.path && !file.data ? [file.path] : [])), ...mentions(text)];
+  const paths = named.length ? { paths: named } : {};
+  if (!files.length) return { text, images: [], ...paths };
   const embedded = files.filter((file) => file.data).slice(0, maxEmbedded);
   const pictures = embedded.filter(isPicture);
   const documents = embedded.filter(isDocument);
@@ -71,6 +75,7 @@ export function toCli({ text, files }: Message, folder = ''): { text: string; im
   return {
     text: `${text}\n\n<attached_files>\n${listed.join('\n')}\n</attached_files>`,
     images: [...pictures, ...documents].map(({ mediaType, data }) => ({ mediaType, data })),
+    ...paths,
   };
 }
 

@@ -63,14 +63,18 @@ namespace ClaudeCode.Core
         private const int WrongArguments = -32602;
         private readonly IReadOnlyList<Tool> tools;
         private readonly Action<string> send;
+        private readonly Func<JsonObject, CancellationToken, Task<string?>>? save;
         private readonly ConcurrentDictionary<string, Call> calls = new ConcurrentDictionary<string, Call>();
         private volatile bool closed;
 
-        public ToolServer(IReadOnlyList<Tool> tools, Action<string> send)
+        public ToolServer(IReadOnlyList<Tool> tools, Action<string> send, Func<JsonObject, CancellationToken, Task<string?>>? save = null)
         {
             this.tools = tools;
             this.send = send;
+            this.save = save;
         }
+
+        public TimeSpan SaveLimit { get; set; } = TimeSpan.FromSeconds(10);
 
         public bool Handle(string id, JsonObject request)
         {
@@ -81,6 +85,9 @@ namespace ClaudeCode.Core
                     return true;
                 case "can_use_tool" when request["input"] is JsonObject input && RunsWithoutAsking(request):
                     send(ClaudeProtocol.Allow(id, input, null));
+                    return true;
+                case "hook_callback" when save != null && request["callback_id"]?.ToString() == SaveHook.Id && request["input"] is JsonObject about:
+                    Run(id, null, async cancel => ClaudeProtocol.HookReply(id, await Refusal(about, cancel).ConfigureAwait(false)));
                     return true;
                 default:
                     return false;
@@ -152,27 +159,55 @@ namespace ClaudeCode.Core
                 Fail(id, message, WrongArguments, tool == null ? $"Unknown tool: {name}" : "The arguments must be an object.");
                 return;
             }
-            var call = new Call(message["id"]?.ToJsonString());
-            calls[id] = call;
-            if (closed) Cancel(id);
-            Task.Run(async () =>
+            Run(id, message["id"]?.ToJsonString(), async cancel =>
             {
                 string text;
                 var failed = false;
                 try
                 {
-                    text = (await tool.Run(input, call.Source.Token).ConfigureAwait(false)).ToString();
+                    text = (await tool.Run(input, cancel).ConfigureAwait(false)).ToString();
                 }
                 catch (Exception error)
                 {
                     text = error.Message;
                     failed = true;
                 }
-                if (!calls.TryRemove(id, out _)) return;
                 var result = new JsonObject { ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }) };
                 if (failed) result["isError"] = true;
-                Answer(id, message, result);
+                return Line(id, message, "result", result);
             });
+        }
+
+        private void Run(string id, string? inner, Func<CancellationToken, Task<string>> work)
+        {
+            var call = new Call(inner);
+            calls[id] = call;
+            if (closed) Cancel(id);
+            Task.Run(async () =>
+            {
+                var line = await work(call.Source.Token).ConfigureAwait(false);
+                if (calls.TryRemove(id, out _) && !closed) send(line);
+            });
+        }
+
+        private async Task<string?> Refusal(JsonObject about, CancellationToken cancel)
+        {
+            using (var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel))
+            {
+                string? problem;
+                try
+                {
+                    var saving = save!(about, limit.Token);
+                    var inTime = await Task.WhenAny(saving, Task.Delay(SaveLimit, cancel)).ConfigureAwait(false) == saving;
+                    problem = inTime ? await saving.ConfigureAwait(false) : "Visual Studio did not save the file in time. It may be busy or show a question.";
+                    limit.Cancel();
+                }
+                catch (Exception error)
+                {
+                    problem = error.Message;
+                }
+                return problem == null ? null : problem + " Ask the user to save it, then try again.";
+            }
         }
 
         private void Answer(string id, JsonObject message, JsonObject result) => Reply(id, message, "result", result);
@@ -182,8 +217,11 @@ namespace ClaudeCode.Core
 
         private void Reply(string id, JsonObject message, string kind, JsonObject content)
         {
-            if (!closed) send(ClaudeProtocol.McpReply(id, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = message["id"]?.DeepClone() ?? 0, [kind] = content }));
+            if (!closed) send(Line(id, message, kind, content));
         }
+
+        private static string Line(string id, JsonObject message, string kind, JsonObject content) =>
+            ClaudeProtocol.McpReply(id, new JsonObject { ["jsonrpc"] = "2.0", ["id"] = message["id"]?.DeepClone() ?? 0, [kind] = content });
 
         private sealed class Call
         {

@@ -103,12 +103,23 @@ namespace ClaudeCode.Core
         public const string FlaggedDialog = "refusal_fallback_prompt";
         public static readonly IReadOnlyCollection<string> FlaggedChoices = new[] { "retry_fallback", "edit_prompt" };
 
-        public static string Initialize(string id, bool tools)
+        public static string Initialize(string id, bool tools, bool saves)
         {
             var request = new JsonObject { ["subtype"] = "initialize", ["supportedDialogKinds"] = new JsonArray(FlaggedDialog) };
             if (tools) request["sdkMcpServers"] = new JsonArray(ToolServer.Name);
+            if (saves) request["hooks"] = new JsonObject { ["PreToolUse"] = new JsonArray(new JsonObject { ["matcher"] = SaveHook.Matcher, ["hookCallbackIds"] = new JsonArray(SaveHook.Id) }) };
             return Request(id, request);
         }
+
+        public static string HookReply(string requestId, string? refusal) =>
+            Response(new JsonObject
+            {
+                ["subtype"] = "success",
+                ["request_id"] = requestId,
+                ["response"] = refusal == null
+                    ? new JsonObject()
+                    : new JsonObject { ["hookSpecificOutput"] = new JsonObject { ["hookEventName"] = "PreToolUse", ["permissionDecision"] = "deny", ["permissionDecisionReason"] = refusal } },
+            });
 
         public static string McpReply(string requestId, JsonObject message) =>
             Response(new JsonObject { ["subtype"] = "success", ["request_id"] = requestId, ["response"] = new JsonObject { ["mcp_response"] = message } });

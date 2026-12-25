@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.ComponentModelHost;
@@ -32,13 +31,14 @@ namespace ClaudeCode.VisualStudio
                 problem = "Claude Code: only code of a file on disk can go to the chat.";
                 return null;
             }
-            if (!Saved(document))
+            var path = document.FilePath;
+            problem = OpenDocuments.Save(open => open.Equals(path, StringComparison.OrdinalIgnoreCase));
+            if (problem != null)
             {
-                problem = $"Claude Code: {Path.GetFileName(document.FilePath)} was not saved, so it did not go to the chat.";
+                problem = $"Claude Code: {problem} Save it first.";
                 return null;
             }
-            problem = null;
-            var file = new JsonObject { ["name"] = Path.GetFileName(document.FilePath), ["path"] = document.FilePath };
+            var file = new JsonObject { ["name"] = Path.GetFileName(path), ["path"] = path };
             var span = view.Selection.StreamSelectionSpan;
             if (wholeFile && view.Selection.IsEmpty || !(Line(view, document, span.Start.Position) is { } first) || !(Line(view, document, span.End.Position) is { } last)) return file;
             var from = first.Line.LineNumber + 1;
@@ -53,21 +53,6 @@ namespace ClaudeCode.VisualStudio
             if (!(view.BufferGraph.MapDownToBuffer(point, PointTrackingMode.Positive, document.TextBuffer, PositionAffinity.Successor) is { } mapped)) return null;
             var line = mapped.GetContainingLine();
             return (line, mapped.Position - line.Start.Position);
-        }
-
-        private static bool Saved(ITextDocument document)
-        {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            if (!document.IsDirty) return true;
-            try
-            {
-                VsShellUtilities.SaveFileIfDirty(ServiceProvider.GlobalProvider, document.FilePath);
-            }
-            catch (Exception error) when (error is COMException || error is IOException || error is UnauthorizedAccessException)
-            {
-                return false;
-            }
-            return !document.IsDirty;
         }
 
         private static ITextView? View()

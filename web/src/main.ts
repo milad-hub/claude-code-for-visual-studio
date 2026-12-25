@@ -21,7 +21,7 @@ import { picture, Transcript, type Prompt } from './transcript.ts';
 
 interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean; supportsAutoMode?: boolean }
 interface SlashCommand { name: string; description: string; argumentHint?: string }
-interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; focusView?: boolean; updateCheck?: boolean; browserDefault?: boolean; skippedUpdate?: string }
+interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; saveAll?: boolean; focusView?: boolean; updateCheck?: boolean; browserDefault?: boolean; skippedUpdate?: string }
 
 const modes: { value: string; label: string; detail: string; icon: IconName }[] = [
   { value: 'default', label: 'Manual', detail: 'Asks before edits and most commands', icon: 'hand' },
@@ -380,6 +380,21 @@ function onRecalled(data: CliEvent): void {
     if (state.between && !queue.some((m) => m.sent)) rest();
   }
   drawQueue();
+}
+
+function onNotSent(id: string, reason: string): void {
+  const prompt = transcript.rewindable.find((p) => p.id === id);
+  if (prompt) {
+    transcript.cut(prompt);
+    setDraft(join(prompt, draft()));
+    if (transcript.empty) state.title = '';
+    settle();
+  } else {
+    giveBack((m) => m.id === id);
+    if (state.between && !queue.some((m) => m.sent)) rest();
+  }
+  render();
+  showNotice(reason);
 }
 
 function sendNow(item: Queued): void {
@@ -819,6 +834,9 @@ function onHost(message: HostMessage): void {
     case 'attached':
       attach(message.files);
       break;
+    case 'notSent':
+      onNotSent(message.id, message.text);
+      break;
     case 'code':
       asked.push(message);
       takeAsked();
@@ -1149,6 +1167,7 @@ function commandGroups(): Group[] {
         { label: 'Claude settings', detail: 'settings.json', run: () => post({ kind: 'openClaudeFile', which: 'settings' }) },
         { label: 'Focus view', detail: 'Hide tool calls', tip: 'Show only messages and results', right: knob(!!preferences.focusView), keepOpen: true, run: toggleFocusView },
         { label: 'Suggest the next message', detail: 'Tab accepts it', tip: 'Show a likely next message in the empty box', right: knob(preferences.suggestions !== false), keepOpen: true, run: toggleSuggestions },
+        { label: 'Save all files before commands', tip: 'Otherwise shell commands may see the old text of unsaved files', right: knob(!!preferences.saveAll), keepOpen: true, run: toggleSaveAll },
         { label: 'Check for Claude updates', right: knob(preferences.updateCheck !== false), keepOpen: true, run: toggleUpdateCheck },
         { label: 'Claude in Chrome', run: () => openPanel('chrome') },
       ],
@@ -1222,6 +1241,13 @@ function toggleSuggestions(): void {
     prefer({ suggestions: preferences.suggestions === false });
     state.suggestion = '';
     render();
+  });
+}
+
+function toggleSaveAll(): void {
+  flip(() => {
+    prefer({ saveAll: !preferences.saveAll });
+    post({ kind: 'setSaveAll', on: !!preferences.saveAll });
   });
 }
 
