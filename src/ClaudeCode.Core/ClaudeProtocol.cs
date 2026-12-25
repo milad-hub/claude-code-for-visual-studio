@@ -103,6 +103,7 @@ namespace ClaudeCode.Core
 
         public const string FlaggedDialog = "refusal_fallback_prompt";
         public static readonly IReadOnlyCollection<string> FlaggedChoices = new[] { "retry_fallback", "edit_prompt" };
+        private static readonly string[] FormActions = { "accept", "decline", "cancel" };
 
         public static string Initialize(string id, bool tools, bool saves)
         {
@@ -210,6 +211,13 @@ namespace ClaudeCode.Core
                     ? new JsonObject { ["behavior"] = "cancelled" }
                     : new JsonObject { ["behavior"] = "completed", ["result"] = Checked(choice, FlaggedChoices.Contains) },
             });
+
+        public static string FormAnswer(string requestId, string? action, JsonObject? content)
+        {
+            var answer = new JsonObject { ["action"] = FormActions.Contains(action) ? action : "cancel" };
+            if (action == "accept" && content != null) answer["content"] = content;
+            return Response(new JsonObject { ["subtype"] = "success", ["request_id"] = requestId, ["response"] = answer });
+        }
 
         public static string Refuse(string requestId, string error) =>
             Response(new JsonObject { ["subtype"] = "error", ["request_id"] = requestId, ["error"] = error });

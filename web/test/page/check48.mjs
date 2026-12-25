@@ -1,0 +1,38 @@
+import { open, sleep } from './browser.mjs';
+const r = []; const ok = (n, v, x = '') => { r.push(!!v); console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : x); };
+const p = await open(620, 820, false); const js = (s) => p.run(s);
+for (let t = 0; t < 80; t++) { if (await js(`!document.getElementById('input').disabled&&!!window.demoHost`).catch(() => false)) break; await sleep(100); }
+const ask = async (id, request) => { await js(`demoHost.emit({kind:'cli',run:1,event:${JSON.stringify({ type: 'control_request', request_id: id, request: { subtype: 'elicitation', mcp_server_name: 'forms', mode: 'form', ...request } })}})`); await sleep(550); };
+const card = () => js(`document.querySelector('.card')?.innerText??''`);
+const choices = () => js(`[...document.querySelectorAll('.choice')].map(c=>c.querySelector('span').innerText).join()`);
+const press = async (label) => { await js(`[...document.querySelectorAll('.choice')].find(c=>c.innerText.includes(${JSON.stringify(label)})).click()`); await sleep(150); };
+const last = (kind) => js(`JSON.stringify(demoHost.log.findLast(x=>x.kind===${JSON.stringify(kind)})??null)`).then(JSON.parse);
+const set = (name, value) => js(`(()=>{const f=document.querySelector('.form-field[aria-label="${name}"]').querySelector('input,select');f.focus();f.value=${JSON.stringify(value)};f.dispatchEvent(new Event('input',{bubbles:true}))})()`);
+const requested_schema = { type: 'object', required: ['name', 'size'], properties: { size: { type: 'string', title: 'Size', enum: ['s', 'm'], enumNames: ['Small', 'Medium'] }, name: { type: 'string', title: 'Shop name', description: 'Shown on the invoice', minLength: 2 }, mail: { type: 'string', title: 'Contact', format: 'email' }, count: { type: 'integer', title: 'Employees', minimum: 1, maximum: 500, default: 3 }, open: { type: 'boolean', title: 'Open on Sunday', default: true }, days: { type: 'array', title: 'Days', items: { type: 'string', enum: ['Mon', 'Tue'] } } } };
+await ask('f1', { message: 'Which shop is this for?\n<b>x</b>', requested_schema, property_order: ['name', 'mail', 'count', 'open', 'size', 'days'] });
+ok('the card names the server and shows its text as text', /forms asks you something/.test(await card()) && /Which shop is this for\?\n<b>x<\/b>/.test(await card()), await card());
+ok('fields are in the order of the server', (await js(`[...document.querySelectorAll('.form-field')].map(f=>f.ariaLabel).join()`)) === 'Shop name,Contact,Employees,Open on Sunday,Size,Days'); await p.shot('s48-form');
+await press('Send');
+ok('missing answers are named and nothing is sent', (await js(`document.querySelectorAll('.form-problem:not(:empty)').length`)) === 2 && (await last('answerForm')) === null, await card());
+ok('the first wrong field has the focus', await js(`document.activeElement.closest('.form-field')?.ariaLabel==='Shop name'`)); await p.shot('s48-problems');
+await set('Shop name', '1'); await set('Size', '1'); await set('Contact', 'nobody'); await set('Employees', '2.5'); await press('Send');
+ok('wrong answers are refused too', (await js(`document.querySelectorAll('.form-problem:not(:empty)').length`)) === 3 && (await last('answerForm')) === null, await card());
+await set('Shop name', 'Corner 1'); await set('Contact', ''); await set('Employees', '12');
+await js(`document.querySelector('.form-field[aria-label="Days"] input').click()`);
+await js(`document.querySelector('.form-field[aria-label="Shop name"] input').focus()`); await p.key('2', 'Digit2', 50, 0, '2'); await sleep(100);
+ok('a digit in a field is text, not a choice', await js(`document.querySelector('.form-field[aria-label="Shop name"] input').value.includes('2')`) && (await last('answerForm')) === null);
+await set('Shop name', 'Corner'); await p.key('Enter', 'Enter', 13); await sleep(150);
+ok('Enter sends the answers with their types', JSON.stringify(await last('answerForm')) === JSON.stringify({ kind: 'answerForm', id: 'f1', action: 'accept', content: { name: 'Corner', count: 12, open: true, size: 'm', days: ['Mon'] } }), await last('answerForm'));
+ok('and the card is gone', (await card()) === '');
+await ask('f2', { message: 'More?', requested_schema }); await press('Decline'); ok('decline', (await last('answerForm')).action === 'decline' && !(await last('answerForm')).content);
+await ask('f3', { message: 'More?', requested_schema }); await js(`document.querySelector('.form-field input').focus()`); await p.key('Escape', 'Escape', 27); await sleep(150); ok('Esc cancels', (await last('answerForm')).id === 'f3' && (await last('answerForm')).action === 'cancel', await last('answerForm'));
+await ask('f4', { message: 'Go on?', requested_schema: { type: 'object', properties: {} } }); ok('a question without fields can be accepted', (await choices()) === 'Accept,Decline,Cancel', await choices()); await press('Accept');
+await ask('f5', { message: 'Odd', requested_schema: { type: 'object', properties: { odd: { type: 'object' } } } }); ok('an unknown field can only be declined', (await choices()) === 'Decline' && /Odd/.test(await card()), await choices()); await press('Decline');
+const opened = () => js(`demoHost.log.filter(x=>x.kind==='openLink').length`);
+await ask('l1', { mode: 'url', message: 'Please sign in.', url: 'https://example.com/sign-in?shop=1' });
+ok('a link shows its full address and is not opened', /https:\/\/example\.com\/sign-in\?shop=1/.test((await card()).replace(/\n/g, '')) && (await opened()) === 0, await card()); await p.shot('s48-link');
+await press('Open example.com'); ok('one click opens it and tells the server', (await last('openLink'))?.url === 'https://example.com/sign-in?shop=1' && (await last('answerForm')).id === 'l1' && (await last('answerForm')).action === 'accept');
+for (const url of ['http://example.com/', 'https://bank.com@evil.com/', 'javascript:alert(1)']) { await ask(`bad${url}`, { mode: 'url', message: 'Open this', url }); ok(`${url} can only be declined`, (await choices()) === 'Decline' && (await card()).includes(url), await choices()); await press('Decline'); }
+ok('no other address was opened', (await opened()) === 1);
+await ask('f6', { message: 'Withdrawn', requested_schema }); await js(`demoHost.emit({kind:'cli',run:1,event:{type:'control_cancel_request',request_id:'f6'}})`); await sleep(100); ok('a withdrawn question disappears', (await card()) === '');
+console.log(`${r.filter(Boolean).length}/${r.length} errors ${await js('__errors.length')} ${await js('__errors.join()')}`); process.exit(r.every(Boolean) && !(await js('__errors.length')) ? 0 : 1);

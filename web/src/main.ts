@@ -4,6 +4,7 @@ import { byId, calm, h, spanText } from './dom.ts';
 import { AsidePanel, sideQuestion } from './aside.ts';
 import { FindBar } from './find.ts';
 import { DraftKeeper, lastSession, onlyChat, readKept, rememberSession } from './kept.ts';
+import { formCard, isForm } from './form.ts';
 import { listen, post, type CliEvent, type HostMessage, type Session, type TurnChange } from './host.ts';
 import { icon, type IconName } from './icons.ts';
 import { add, inert, isPicture, join, maxEmbedded, ranged, shares, toCli, token, used, type Attachment, type Message } from './attachments.ts';
@@ -1639,6 +1640,14 @@ function drawCards(): void {
   cards.dataset.id = id;
   const card: HTMLElement = isFlagged(request)
     ? flaggedCard(nameOf(request.payload?.originalModel), nameOf(request.payload?.fallbackModel), (choice) => answerFlagged(id, request, choice))
+    : isForm(request)
+    ? formCard(request, (action, content, link) => {
+        if (link) post({ kind: 'openLink', url: link });
+        post({ kind: 'answerForm', id, action, content });
+        requests.delete(id);
+        drawCards();
+        render();
+      })
     : requestCard(id, request, state.solution, !!model()?.supportsAutoMode, (waits) => {
         if (waits) {
           card.inert = true;

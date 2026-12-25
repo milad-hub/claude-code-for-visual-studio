@@ -190,6 +190,23 @@ public sealed class ControllerTests : IDisposable
     }
 
     [Theory]
+    [InlineData("form", "accept", """{"action":"accept","content":{"name":"Corner"}}""")]
+    [InlineData("form", "decline", """{"action":"decline"}""")]
+    [InlineData("form", "other", """{"action":"cancel"}""")]
+    [InlineData("url", "accept", """{"action":"accept"}""")]
+    public void AnswersAFormWithItsOwnFieldsOnly(string mode, string action, string expected)
+    {
+        var schema = mode == "form" ? ""","requested_schema":{"type":"object","properties":{"name":{"type":"string"}}}""" : "";
+        Do("""{"kind":"start"}""");
+        Do(new JsonObject { ["kind"] = "send", ["text"] = """raw {"type":"control_request","request_id":"f1","request":{"subtype":"elicitation","mode":"MODE"SCHEMA}}""".Replace("MODE", mode).Replace("SCHEMA", schema) }.ToJsonString());
+        Next(m => (string?)m["event"]?["request"]?["subtype"] == "elicitation");
+        Do("""{"kind":"answer","id":"f1","allow":true}""");
+        Do(new JsonObject { ["kind"] = "answerForm", ["id"] = "f1", ["action"] = action, ["content"] = new JsonObject { ["name"] = "Corner", ["extra"] = 1 } }.ToJsonString());
+        var answer = Next(m => (string?)m["event"]?["message"]?["type"] == "control_response" && (string?)m["event"]!["message"]!["response"]!["request_id"] == "f1");
+        Assert.Equal(expected, answer["event"]!["message"]!["response"]!["response"]!.ToJsonString());
+    }
+
+    [Theory]
     [InlineData("ask", "", true)]
     [InlineData("ask", ",\"message\":\"Use tabs\"", false)]
     [InlineData("subagent", "", false)]
