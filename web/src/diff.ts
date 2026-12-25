@@ -2,6 +2,7 @@ import { fold } from './command.ts';
 import { h } from './dom.ts';
 import { languageOf, paint, whenSeen } from './highlight.ts';
 import type { CliEvent } from './host.ts';
+import { table } from './parts.ts';
 
 const maxLines = 400;
 const maxPairing = 60;
@@ -53,12 +54,6 @@ function likeness(first: string[], second: string[]): number {
     counts.set(word, left - 1);
   }
   return first.length + second.length ? (2 * shared) / (first.length + second.length) : 1;
-}
-
-function table(rows: number, columns: number, score: (row: number, column: number) => number): number[][] {
-  const best = Array.from({ length: rows + 1 }, () => new Array<number>(columns + 1).fill(0));
-  for (let i = rows - 1; i >= 0; i--) for (let j = columns - 1; j >= 0; j--) best[i]![j] = Math.max(score(i, j) + best[i + 1]![j + 1]!, best[i + 1]![j]!, best[i]![j + 1]!);
-  return best;
 }
 
 function markWords(before: Line, after: Line): void {

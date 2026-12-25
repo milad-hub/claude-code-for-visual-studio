@@ -15,6 +15,7 @@ namespace ClaudeCode.Core
     {
         private const int MaxHistory = 16 * 1024 * 1024;
         private const int MaxImages = 20;
+        private const string Chosen = "chosen_input";
         private static readonly HashSet<string> ImageTypes = new HashSet<string> { "image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf" };
         private readonly Action<string> post;
         private readonly Func<string?> locate;
@@ -97,15 +98,27 @@ namespace ClaudeCode.Core
         public void Dispose() => Stop();
 
         public FileChange? Proposed(string id) =>
-            pending.TryGetValue(id, out var asked) && asked["input"] is JsonObject input ? FileChanges.Proposed(asked["tool_name"]?.ToString() ?? "", input) : null;
+            pending.TryGetValue(id, out var asked) && Input(asked) is { } input ? FileChanges.Proposed(asked["tool_name"]?.ToString() ?? "", input) : null;
 
         public void Change(string id, FileChange shown, string text)
         {
-            if (FileChanges.Same(text, shown.After ?? "") || !pending.TryGetValue(id, out var asked) || !(asked["input"] is JsonObject input)) return;
+            if (FileChanges.Same(text, shown.After ?? "") || !pending.TryGetValue(id, out var asked) || !(Input(asked) is { } input)) return;
+            Take(id, asked, FileChanges.Changed(asked["tool_name"]?.ToString() ?? "", input, shown, text));
+        }
+
+        private void Pick(string id, string text)
+        {
+            if (pending.TryGetValue(id, out var asked) && asked["input"] is JsonObject input && FileChanges.Picked(asked["tool_name"]?.ToString() ?? "", input, text) is { } picked) Take(id, asked, picked);
+        }
+
+        private void Take(string id, JsonObject asked, JsonObject input)
+        {
             var changed = (JsonObject)asked.DeepClone();
-            changed["input"] = FileChanges.Changed(asked["tool_name"]?.ToString() ?? "", input, shown, text);
+            changed[Chosen] = input;
             pending.TryUpdate(id, changed, asked);
         }
+
+        private static JsonObject? Input(JsonObject asked) => (asked[Chosen] ?? asked["input"]) as JsonObject;
 
         public IReadOnlyList<FileChange> Changes(string session) =>
             Folder is { } folder ? FileChanges.InSession(store.Transcript(folder, session)) : Array.Empty<FileChange>();
@@ -143,6 +156,9 @@ namespace ClaudeCode.Core
                     return true;
                 case "cancelQueued":
                     Ask("cancelQueued", id => ClaudeProtocol.CancelQueued(id, Text(command, "id") ?? ""));
+                    return true;
+                case "pick":
+                    if (Text(command, "text") is { } picked) Pick(Text(command, "id") ?? "", picked);
                     return true;
                 case "answer":
                     Answer(command);
@@ -522,7 +538,7 @@ namespace ClaudeCode.Core
                 return;
             }
             var tool = asked["tool_name"]?.ToString();
-            var input = (JsonObject)asked["input"]!.DeepClone();
+            var input = (JsonObject)Input(asked)!.DeepClone();
             if (tool == "AskUserQuestion" && command.TryGetProperty("answers", out var answers) && answers.ValueKind == JsonValueKind.Object)
                 input["answers"] = JsonNode.Parse(answers.GetRawText());
             JsonNode? permissions = null;

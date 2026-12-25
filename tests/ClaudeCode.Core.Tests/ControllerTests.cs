@@ -122,6 +122,20 @@ public sealed class ControllerTests : IDisposable
     }
 
     [Fact]
+    public void AnAnswerUsesThePartsThatWerePicked()
+    {
+        Do("""{"kind":"start"}""");
+        FromCli("e1", """{"subtype":"can_use_tool","tool_name":"Edit","input":{"file_path":"C:\\a.cs","old_string":"one\ntwo","new_string":"1\n2"}}""");
+        Next(m => (string?)m["event"]?["type"] == "control_request");
+        Do("""{"kind":"pick","id":"forged","text":"x"}""");
+        Do("""{"kind":"pick","id":"e1","text":"one\n2"}""");
+        Do("""{"kind":"pick","id":"e1","text":"one\ntwo"}""");
+        Do("""{"kind":"pick","id":"e1","text":"1\ntwo"}""");
+        Do("""{"kind":"answer","id":"e1","allow":true}""");
+        Assert.Equal("""{"file_path":"C:\\a.cs","old_string":"one\ntwo","new_string":"1\ntwo"}""", Echo("control_response")["response"]!["response"]!["updatedInput"]!.ToJsonString());
+    }
+
+    [Fact]
     public void AnswersUseTheRequestTheCliSent()
     {
         Do("""{"kind":"start"}""");
