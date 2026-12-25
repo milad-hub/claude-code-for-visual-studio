@@ -3,7 +3,7 @@ const r = []; const ok = (n, v, x = '') => { r.push(!!v); console.log(v ? 'ok  '
 const p = await open(620, 700, false); const js = (s) => p.run(s);
 for (let t = 0; t < 80; t++) { if (await js(`!document.getElementById('input').disabled&&!!window.demoHost`).catch(() => false)) break; await sleep(100); }
 const event = (e) => js(`demoHost.emit({kind:'cli',run:1,event:${JSON.stringify(e)}})`);
-const ask = async (id, input, source = 'sdk') => { await event({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: 'mcp__visual-studio__get_debug_values', input, mcp_server: { name: 'visual-studio', source }, permission_suggestions: [{ type: 'addRules', behavior: 'allow', destination: 'localSettings', rules: [{ toolName: 'mcp__visual-studio__get_debug_values' }] }] } }); await sleep(550); };
+const ask = async (id, input, source = 'sdk') => { await event({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: 'mcp__visual-studio__get_debug_values', input, mcp_server: { name: 'visual-studio', source }, permission_suggestions: [{ type: 'addRules', behavior: 'allow', destination: 'localSettings', rules: [{ toolName: 'mcp__visual-studio__get_debug_values' }] }] } }); for (let t = 0; t < 80 && !(await card()); t++) await sleep(100); await sleep(550); };
 const card = () => js(`document.querySelector('.card')?.innerText??''`);
 const labels = () => js(`[...document.querySelectorAll('.choice')].map(c=>c.querySelector('span').innerText).join()`);
 const answer = () => js(`JSON.stringify(demoHost.log.findLast(x=>x.kind==='answer')??null)`).then(JSON.parse);
