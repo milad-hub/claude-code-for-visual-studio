@@ -18,6 +18,33 @@ public sealed class DebugValuesTests
     }
 
     [Fact]
+    public void ASecretIsHiddenWhereverItsTextAppears()
+    {
+        var text = Read(
+            new DebugValue { Name = "$exception", Open = () => [Value("_message", "\"no entry for hunter2\"")] },
+            Value("shown", "\"sam:hunter2\""),
+            Object("login", Value("password", "\"hunter2\""), Value("User", "\"sam\"")),
+            Object("pin", Value("Key", "\"a\"")),
+            Value("other", "\"banana\""));
+        Assert.DoesNotContain("hunter2", text);
+        Assert.Contains("User: string = \"sam\"", text);
+        Assert.Contains("other: string = \"banana\"", text);
+    }
+
+    [Fact]
+    public void ListsAndDictionariesShowTheirContents()
+    {
+        DebugValue Entry(string key, string value, string next = "-1") => Object("[0]", Value("hashCode", "7"), Value("next", next), Value("key", key), Value("value", value));
+        DebugValue Of(string name, string type, params DebugValue[] fields) => new() { Name = name, Type = type, Open = () => fields };
+        var text = Read(
+            Of("lines", "System.Collections.Generic.IList<string> {System.Collections.Generic.List<string>}", Value("Count", "2"), new() { Name = "Non-Public members", Open = () => [Object("_items", Value("[0]", "\"tea\""), Value("[1]", "\"milk\""), Value("[2]", "null")), Value("_size", "2"), Value("_version", "9")] }),
+            Of("names", "System.Collections.Generic.Dictionary<string, string>", new() { Name = "Count", Type = "int", Value = "not read", Unread = true }, Value("_count", "4"), Value("_freeCount", "1"), Object("_entries", Entry("\"city\"", "\"Rome\""), Entry("\"gone\"", "\"old\"", "-5"), Entry("\"password\"", "\"hunter2\""), Entry("\"copy of hunter2\"", "\"x\""), Entry("\"slack\"", "\"s\""))));
+        Assert.Contains(" = Count = 2\n  [0]: string = \"tea\"\n  [1]: string = \"milk\"\nnames", text);
+        Assert.Contains(" = Count = 3\n  [\"city\"]: string = \"Rome\"\n  [\"password\"]: string = (hidden", text);
+        foreach (var absent in new[] { "hunter2", "gone", "slack", "_version", "[2]" }) Assert.DoesNotContain(absent, text);
+    }
+
+    [Fact]
     public void NamesOnlyAFewUnreadProperties()
     {
         DebugValue Unread(string name) => new() { Name = name, Unread = true };
