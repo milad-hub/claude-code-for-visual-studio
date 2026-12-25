@@ -1,4 +1,4 @@
-param([string]$Command, [string]$Arguments = '', [string]$Solution)
+param([string]$Command, [string]$Arguments = '', [string]$Solution, [switch]$Building)
 $source = @'
 using System;
 using System.Runtime.InteropServices;
@@ -31,4 +31,5 @@ if ($Solution) {
     $studio.Solution.Open($Solution)
     $studio.Solution.FullName
 }
+elseif ($Building) { $studio.Solution.SolutionBuild.BuildState -eq 2 }
 else { $studio.ExecuteCommand($Command, $Arguments) }

@@ -9,6 +9,7 @@ First version, not released yet. The [README](README.md#what-works) lists what w
 Added:
 
 - Claude can read the Error List of Visual Studio, without a question in trusted folders.
+- Claude can build the open solution or one project in Visual Studio, after a question, and gets the errors back.
 
 Taken over from Claude Code up to 2.1.358:
 

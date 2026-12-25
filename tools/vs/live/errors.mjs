@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { connect, forget, openChat, script, sleep } from '../chat.mjs';
+import { connect, forget, openChat, script, sleep, talk } from '../chat.mjs';
 
 const vsix = process.argv[2];
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -35,34 +35,16 @@ writeFileSync(join(strange, 'Strange.csproj'), '<Project Sdk="Microsoft.NET.Sdk"
 writeFileSync(join(strange, 'Strange.cs'), 'class Strange { int Value = secretName; }\n');
 writeFileSync(join(strange, 'Strange.slnx'), '<Solution><Project Path="Strange.csproj" /></Solution>\n');
 writeFileSync(solution, '<Solution><Project Path="tmp/error-check/Check.csproj" /></Solution>\n');
-const made = [];
+let sessions = [];
 let chat;
 try {
   console.log(execFileSync('pwsh', ['-NoProfile', '-File', fileURLToPath(new URL('../start.ps1', import.meta.url)), '-Target', solution, ...(vsix ? ['-Vsix', vsix] : [])], { encoding: 'utf8' }).trim());
   await openChat();
   chat = await connect();
-  const { run, until, say } = chat;
-  const post = (message) => run(`window.chrome.webview.postMessage(${JSON.stringify(message)})`);
-  const events = (test) => run(`__live.filter((m)=>${test})`);
+  const { run, until } = chat;
   ok('the chat is ready', await until(`!document.getElementById('input').disabled`, 40));
-  await run(`window.__live=[];window.chrome.webview.addEventListener('message',(e)=>__live.push(e.data))`);
-  await run(`document.getElementById('new').click()`);
-  await until(`__live.some((m)=>m.kind==='cli'&&String(m.event.response?.request_id).startsWith('initialize'))`, 30);
-  await post({ kind: 'setModel', value: 'haiku' });
-  const ask = async (text) => {
-    await run(`__live.length=0`);
-    await say(text);
-    const done = await until(`__live.some((m)=>m.kind==='cli'&&m.event.type==='result')`, 60);
-    const id = (await events(`m.kind==='cli'&&m.event.subtype==='init'`)).at(-1)?.event.session_id;
-    if (id && !made.includes(id)) made.push(id);
-    return {
-      done,
-      asked: await run(`__live.some((m)=>m.kind==='cli'&&m.event.type==='control_request')`),
-      tool: (await events(`m.kind==='cli'&&m.event.type==='assistant'`)).flatMap((m) => m.event.message.content).filter((part) => part.type === 'tool_use').map((part) => part.name),
-      list: (await events(`m.kind==='cli'&&m.event.type==='user'`)).flatMap((m) => m.event.message.content).filter((part) => part.type === 'tool_result').map((part) => (typeof part.content === 'string' ? part.content : part.content.map((c) => c.text).join('\n'))).join('\n---\n'),
-      text: (await events(`m.kind==='cli'&&m.event.type==='result'`)).at(-1)?.event.result ?? '',
-    };
-  };
+  const { ask, made, post } = await talk(chat);
+  sessions = made;
   const good = (turn) => turn.done && !turn.asked && turn.tool.length > 0 && turn.tool.every((name) => name === 'mcp__visual-studio__get_errors') && /tmp\\error-check\\Order\.cs\(8,24\): error CS0103/.test(turn.list) && /Order\.cs/.test(turn.text) && /\b8\b/.test(turn.text);
 
   await command('File.OpenFile', '-Arguments', code);
@@ -94,10 +76,10 @@ try {
   ok('a solution in a folder that is not trusted is not read', turn.done && turn.tool.length > 0 && /has not trusted/.test(turn.list) && !/secretName|Strange/.test(turn.list), JSON.stringify(turn).slice(0, 900));
   ok('the step has a readable name', await run(`/Read the Error List/.test(document.getElementById('content').innerText)`));
 } finally {
-  if (chat && made.length) {
+  if (sessions.length) {
     script('command', '-Solution', solution);
     await sleep(3000);
-    await forget(chat, made);
+    await forget(chat, sessions);
     chat.close();
   }
   console.log(script('close'));

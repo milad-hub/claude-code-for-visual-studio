@@ -250,7 +250,7 @@ let updated = false;
 function handle(command: Command): void {
   switch (command.kind) {
     case 'ready':
-      emit({ kind: 'state', folder: 'C:\\Work\\Shop', trusted: !location.hash.includes('trust'), installed: !location.hash.includes('missing'), ...(location.hash.includes('restore') ? { resume: chats[1]?.id } : {}) });
+      emit({ kind: 'state', folder: 'C:\\Work\\Shop', trusted: !location.hash.includes('trust'), installed: !location.hash.includes('missing'), ...(location.hash.includes('restore') ? { resume: chats[1]?.id } : {}), solution: 'Shop' });
       break;
     case 'trust':
       emit({ kind: 'state', folder: 'C:\\Work\\Shop', trusted: true, installed: true });

@@ -14,12 +14,31 @@ namespace ClaudeCode.VisualStudio
 {
     internal static class ErrorList
     {
-        public static async Task<IReadOnlyList<ErrorRow>> ReadAsync(CancellationToken cancel)
+        private const int Tries = 6;
+        private const int Pause = 500;
+
+        public static async Task<IReadOnlyList<ErrorRow>> ReadAsync(Action check, CancellationToken cancel)
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancel);
             if (!(Package.GetGlobalService(typeof(SVsErrorList)) is IErrorList list)) throw new InvalidOperationException("The Error List is not available.");
+            check();
             var update = await list.TableControl.ForceUpdateAsync();
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancel);
+            check();
             return update.AllEntries.Where(entry => !IsSuppressed(entry)).Select(Row).ToList();
+        }
+
+        public static async Task<IReadOnlyList<ErrorRow>> ReadSettledAsync(Action check, CancellationToken cancel)
+        {
+            var rows = await ReadAsync(check, cancel);
+            for (var i = 0; i < Tries; i++)
+            {
+                await Task.Delay(Pause, cancel);
+                var before = rows.Count;
+                rows = await ReadAsync(check, cancel);
+                if (i > 0 && rows.Count == before) break;
+            }
+            return rows;
         }
 
         private static ErrorRow Row(ITableEntryHandle entry) => new ErrorRow

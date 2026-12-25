@@ -65,6 +65,7 @@ const state = {
   browser: false,
   context: null as CliEvent | null,
   version: '',
+  solution: '',
   styles: [] as string[],
   style: 'default',
   stylesDir: '',
@@ -745,6 +746,7 @@ function onHost(message: HostMessage): void {
       if (!dialogName()) (cards.querySelector<HTMLElement>('.card') ?? input).focus();
       break;
     case 'folderChanged':
+      state.solution = message.solution ?? '';
       onFolderChanged(message.folder);
       break;
     case 'started':
@@ -812,6 +814,7 @@ function onHost(message: HostMessage): void {
 function onState(message: Extract<HostMessage, { kind: 'state' }>): void {
   const moved = state.folder !== null && state.folder !== message.folder;
   state.folder = message.folder;
+  state.solution = message.solution ?? '';
   const ready = message.installed && message.trusted && !!message.folder;
   if (moved || !ready) {
     closeDialog(false);
@@ -1421,7 +1424,7 @@ function drawCards(): void {
   cards.dataset.id = id;
   const card = isFlagged(request)
     ? flaggedCard(nameOf(request.payload?.originalModel), nameOf(request.payload?.fallbackModel), (choice) => answerFlagged(id, request, choice))
-    : requestCard(id, request, !!model()?.supportsAutoMode, () => {
+    : requestCard(id, request, state.solution, !!model()?.supportsAutoMode, () => {
         requests.delete(id);
         drawCards();
         render();
