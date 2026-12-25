@@ -24,7 +24,7 @@ Added:
 - Forms and links that MCP servers send are shown as a card with **Send**, **Decline** and **Cancel**.
 - With **Let Claude read the debugger** switched on, Claude can see where the program stopped: the type of the exception, the threads and the call stack. It is off by default.
 - With the same switch, Claude can ask to read the variables of one frame. You are asked every time, no code of the program is run, and values that look like secrets are hidden. Simple properties and the contents of lists and dictionaries are read too.
-- The Claude Code character has two entrances, 34 new acts and 24 acts for special days such as New Year, Nowruz or Halloween with a tooltip that names the day, and visits a chat that has been quiet for a minute.
+- The Claude Code character has two entrances, 34 new acts and 24 acts for special days such as New Year, Nowruz or Halloween with a tooltip that names the day, and visits a chat that has been quiet for 30 seconds.
 
 Taken over from Claude Code up to 2.1.358:
 

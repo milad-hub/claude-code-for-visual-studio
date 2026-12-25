@@ -13,6 +13,8 @@ const laptop: [Box, string][] = [[[-6.000, 4, 1, 1.200], 'lid'], [[-5.300, 5, 1,
 const bubble: Box[] = [[1, 0, 9, 9], [0, 1, 11, 7], [3, 9, 3, 1], [3, 10, 1, 1]];
 const hi: Box[] = [[3, 2, 1, 5], [4, 4, 1, 1], [5, 2, 1, 5], [7, 2, 1, 1], [7, 4, 1, 3]];
 const unit = 2.25;
+const entrance = ['arrive', 'greet', 'peek'];
+const pause = 20_000;
 const margin = 22;
 const drawn: Record<string, number> = { greet: 2400, stroll: 11_000, work: 10_000 };
 const parts: Record<string, string> = { all: '.mascot-all', hop: '.mascot-hop', top: '.mascot-top', left: '.mascot-arm:not(.right)', right: '.mascot-arm.right', eyes: '.mascot-eye', odd: '.mascot-leg:nth-child(odd)', even: '.mascot-leg:nth-child(even)' };
@@ -98,9 +100,11 @@ export function perch(place: HTMLElement): (stage: Stage) => void {
   const doll = mascot();
   let stage: Stage = null;
   let turn = 0;
-  let landed = false;
+  const entered = new Set<string>();
   let deck: string[] = [];
   let played = 0;
+  let tall = false;
+  let special = 0;
   let clear = (): void => {};
   const label = (): void => {
     const today = daysOn(new Date()).map((name) => about[name]!);
@@ -143,23 +147,40 @@ export function perch(place: HTMLElement): (stage: Stage) => void {
     };
   });
   const next = (): string => {
-    const today = stage === 'welcome' && ++played % 3 === 0 && occasion(new Date(), played / 3);
+    const today = stage === 'welcome' && ++played % 3 === 0 && occasion(new Date(), special++);
     if (today) return today;
-    deck = deck.filter((name) => stage === 'welcome' || !acts[name]?.high);
-    if (!deck.length) deck = shuffled([...Object.keys(acts), 'stroll', 'work'].filter((name) => stage === 'welcome' || !acts[name]?.high));
+    if (stage === 'welcome' && !tall) {
+      tall = true;
+      return shuffled(Object.keys(acts).filter((name) => acts[name]!.high))[0]!;
+    }
+    if (!deck.length) deck = shuffled([...Object.keys(acts).filter((name) => !acts[name]!.high), 'stroll', 'work']);
     return deck.pop()!;
   };
   const live = async (...first: string[]): Promise<void> => {
     stop();
     const mine = turn;
-    for (let count = 0; mine === turn; count++) {
+    const wait = (time: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, time));
+    let rested = first.length > 0;
+    while (mine === turn) {
       if (document.hidden || calm()) {
-        await new Promise((resolve) => setTimeout(resolve, 3000));
-        continue;
+        if (first.some((name) => entered.has(name))) first.length = 0;
+        rested = first.length > 0;
+        await wait(1000);
+      } else if (!rested) {
+        rested = true;
+        await wait(pause);
+      } else {
+        const name = first.shift() ?? next();
+        if (entrance.includes(name)) for (const other of [name, ...first]) entered.add(other);
+        rested = first.length > 0;
+        await play(name);
       }
-      await play(first.shift() ?? next());
-      if (mine === turn && !first.length) await new Promise((resolve) => setTimeout(resolve, Math.min(3000 + count * 1500, 30_000) + Math.random() * 3000));
     }
+  };
+  const begin = (): void => {
+    played = 0;
+    const today = stage === 'welcome' && occasion(new Date(), special++);
+    void live(...(stage === 'chat' ? ['peek'] : ['arrive', 'greet']).filter((name) => !entered.has(name)), ...(today ? [today] : []));
   };
   const cheer = (): void => {
     if (calm() || place.dataset.act || doll.getAnimations({ subtree: true }).some((a) => a.id === 'cheer')) return;
@@ -169,17 +190,15 @@ export function perch(place: HTMLElement): (stage: Stage) => void {
   doll.addEventListener('pointerenter', cheer);
   doll.addEventListener('click', () => void (calm() || live(next())));
   place.addEventListener('act', (event) => void live((event as CustomEvent<string>).detail));
-  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => stage && void live());
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => stage && begin());
+  document.addEventListener('visibilitychange', () => stage && !document.hidden && !place.dataset.act && begin());
   place.replaceChildren(doll);
   return (now) => {
     if (now === stage) return;
     stage = now;
     place.hidden = !now;
     if (!now) return stop();
-    played = 0;
     label();
-    const today = occasion(new Date());
-    void live(...(now === 'chat' ? ['peek'] : [landed ? 'peek' : 'arrive', 'greet', ...(today ? [today] : [])]));
-    landed = true;
+    begin();
   };
 }

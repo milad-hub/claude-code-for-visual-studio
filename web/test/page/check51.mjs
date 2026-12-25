@@ -6,7 +6,7 @@ const place = `document.getElementById('perch')`; const act = () => js(`${place}
 const play = (name) => js(`${place}.dispatchEvent(new CustomEvent('act',{detail:'${name}'}))`);
 const reload = async () => { await p.send('Page.reload'); await sleep(200); await until(`document.readyState==='complete'&&window.demoHost`); };
 
-await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `{const real=window.setTimeout;window.setTimeout=(run,time,...rest)=>real(run,time===60000?1500:time,...rest);}` });
+await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `{const real=window.setTimeout;window.setTimeout=(run,time,...rest)=>real(run,time===30000?1500:time,...rest);}` });
 await reload();
 ok('lands with a parachute', await until(`${place}.dataset.act==='arrive'`), await act());
 ok('then says hi', await until(`${place}.dataset.act==='greet'`), await act());
