@@ -189,6 +189,22 @@ public sealed class ControllerTests : IDisposable
         Assert.Equal(behavior == "completed" ? choice : null, (string?)answer["result"]);
     }
 
+    [Fact]
+    public void TheDebuggerSwitchChangesTheToolsWithoutARestart()
+    {
+        chat.Tools = [new Tool("seen", "", (_, _) => Task.FromResult(new ToolResult(""))) { Offered = () => chat.ReadsDebugger }];
+        Do("""{"kind":"start"}""");
+        Assert.False(chat.ReadsDebugger);
+        Do("""{"kind":"setReadDebugger","on":true}""");
+        Assert.True(chat.ReadsDebugger);
+        var notice = Next(m => (string?)m["event"]?["message"]?["request"]?["subtype"] == "mcp_message")["event"]!["message"]!["request"]!;
+        Assert.Equal(("visual-studio", "notifications/tools/list_changed"), ((string?)notice["server_name"], (string?)notice["message"]!["method"]));
+        Do("""{"kind":"start"}""");
+        Assert.False(chat.ReadsDebugger);
+        Do("""{"kind":"start","readDebugger":true}""");
+        Assert.True(chat.ReadsDebugger);
+    }
+
     [Theory]
     [InlineData("form", "accept", """{"action":"accept","content":{"name":"Corner"}}""")]
     [InlineData("form", "decline", """{"action":"decline"}""")]

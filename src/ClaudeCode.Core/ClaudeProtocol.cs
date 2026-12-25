@@ -126,6 +126,12 @@ namespace ClaudeCode.Core
         public static string McpReply(string requestId, JsonObject message) =>
             Response(new JsonObject { ["subtype"] = "success", ["request_id"] = requestId, ["response"] = new JsonObject { ["mcp_response"] = message } });
 
+        public static string ToolsChanged(string id)
+        {
+            var control = new JsonObject { ["subtype"] = "mcp_message", ["server_name"] = ToolServer.Name, ["message"] = new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "notifications/tools/list_changed" } };
+            return new JsonObject { ["type"] = "control_request", ["request_id"] = id, ["request"] = control }.ToJsonString();
+        }
+
         public static string Interrupt(string id, bool cancelQueued) => Control(id, "interrupt", "cancel_queued", cancelQueued);
 
         public static string CancelQueued(string id, string message) =>

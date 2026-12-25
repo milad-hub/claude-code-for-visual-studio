@@ -53,6 +53,8 @@ namespace ClaudeCode.Core
         public string Properties { get; set; } = "{}";
         public bool ReadOnly { get; set; }
         public bool WithoutAsking { get; set; }
+        public Func<bool>? Offered { get; set; }
+        internal bool IsOffered => Offered == null || Offered();
     }
 
     public sealed class ToolServer : IDisposable
@@ -107,7 +109,7 @@ namespace ClaudeCode.Core
 
         private bool RunsWithoutAsking(JsonObject request) =>
             request["mcp_server"] is JsonObject server && server["source"]?.ToString() == "sdk" && server["name"]?.ToString() == Name
-            && tools.Any(t => t.WithoutAsking && Prefix + t.Name == request["tool_name"]?.ToString());
+            && tools.Any(t => t.WithoutAsking && t.IsOffered && Prefix + t.Name == request["tool_name"]?.ToString());
 
         private void Receive(string id, JsonObject message)
         {
@@ -118,12 +120,12 @@ namespace ClaudeCode.Core
                     Answer(id, message, new JsonObject
                     {
                         ["protocolVersion"] = asked?["protocolVersion"]?.DeepClone(),
-                        ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
+                        ["capabilities"] = new JsonObject { ["tools"] = new JsonObject { ["listChanged"] = true } },
                         ["serverInfo"] = new JsonObject { ["name"] = Name, ["version"] = "1" },
                     });
                     break;
                 case "tools/list":
-                    Answer(id, message, new JsonObject { ["tools"] = new JsonArray(tools.Select(Listed).ToArray()) });
+                    Answer(id, message, new JsonObject { ["tools"] = new JsonArray(tools.Where(t => t.IsOffered).Select(Listed).ToArray()) });
                     break;
                 case "tools/call":
                     Start(id, message, asked);
@@ -152,7 +154,7 @@ namespace ClaudeCode.Core
         private void Start(string id, JsonObject message, JsonObject? asked)
         {
             var name = asked?["name"]?.ToString();
-            var tool = tools.FirstOrDefault(t => t.Name == name);
+            var tool = tools.FirstOrDefault(t => t.Name == name && t.IsOffered);
             var arguments = asked?["arguments"] ?? new JsonObject();
             if (tool == null || !(arguments is JsonObject input))
             {
