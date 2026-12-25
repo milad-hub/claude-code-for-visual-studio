@@ -248,6 +248,12 @@ function switched(): void {
 const refused = "Nothing was sent: this session can't continue on your current sign-in. To keep your current sign-in, start a new session, or run /fork to continue in a copy.";
 let updated = false;
 let moved = false;
+const turnFiles = [
+  { path: 'C:\\Work\\Shop\\src\\OrderTotal.cs', added: 1, removed: 2, created: false, note: '' },
+  { path: 'C:\\Work\\Shop\\src\\Tax.cs', added: 3, removed: 0, created: false, note: '' },
+  { path: 'C:\\Work\\Shop\\tests\\OrderTotalTests.cs', added: 24, removed: 0, created: true, note: '' },
+  { path: 'C:\\Work\\Shop\\data\\prices.json', added: 1, removed: 1, created: false, note: 'too large' },
+];
 const threeParts = { file_path: 'src/OrderTotal.cs', old_string: 'var price = 1;\nvar rate = 2;\nvar tax = 3;\nvar total = 4;\nreturn total;', new_string: 'var price = 10;\nvar rate = 2;\nvar tax = 30;\nvar total = 4;\nLog(total);\nreturn total;', replace_all: location.hash.includes('all') };
 function handle(command: Command): void {
   switch (command.kind) {
@@ -512,6 +518,16 @@ function handle(command: Command): void {
     case 'changes': {
       const one = [{ path: 'C:\\Work\\Shop\\src\\OrderTotal.cs', added: 1, removed: 2 }];
       emit({ kind: 'changes', id: command.id, items: location.hash.includes('one') ? one : [...one, { path: 'C:\\Work\\Shop\\tests\\OrderTotalTests.cs', added: 24, removed: 0 }] });
+      break;
+    }
+    case 'turnChanges':
+      emit({ kind: 'turnChanges', id: command.id, prompt: command.prompt, items: turnFiles });
+      break;
+    case 'undoChange': {
+      const file = turnFiles.find((f) => f.path === command.path)!;
+      const problem = file.path.endsWith('Tax.cs') ? 'Tax.cs was not undone: changed since.' : null;
+      file.note = problem ? 'changed since' : 'undone';
+      emit({ kind: 'undone', id: command.id, prompt: command.prompt, problem });
       break;
     }
     case 'title':

@@ -252,6 +252,15 @@ main { flex: 1; min-height: 0; overflow-y: auto; scrollbar-color: var(--thumb) t
 .more-options { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; font-size: 12px; }
 .more-options:hover { text-decoration: underline; }
 .note.error { padding: 8px 12px; border: 1px solid var(--red); border-radius: 8px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.turn-changes { display: flex; align-items: center; gap: 6px; width: fit-content; margin: 8px 0 4px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--soft); font-size: 12px; }
+.turn-changes:hover, .turn-changes.active { background: var(--selected); color: var(--text); }
+.change-right { display: flex; align-items: center; gap: 8px; }
+.change-note { color: var(--muted); }
+.change-hint { padding: 6px 12px 0; color: var(--muted); font-size: 12px; }
+.undo-change { padding: 1px 8px; border-radius: 4px; background: var(--pressed); color: var(--text); }
+.undo-change:hover { filter: brightness(1.12); }
+.undo-change.sure { color: var(--red); }
+.undo-change:disabled { opacity: .5; }
 .footer { display: flex; align-items: center; height: 24px; margin: 3px 0 0 -5px; color: var(--muted); }
 .footer .ghost { min-width: 24px; height: 24px; }
 .footer .ghost.on .icon { fill: var(--accent); stroke: var(--accent); }

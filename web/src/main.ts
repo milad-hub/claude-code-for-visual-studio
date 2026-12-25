@@ -1,7 +1,7 @@
 import { bookmarks } from './bookmarks.ts';
 import { choiceCard, drawEdited, flaggedCard, isEdit, isFlagged, requestCard, type Choice } from './cards.ts';
 import { byId, calm, h, spanText } from './dom.ts';
-import { listen, post, type CliEvent, type HostMessage, type Session } from './host.ts';
+import { listen, post, type CliEvent, type HostMessage, type Session, type TurnChange } from './host.ts';
 import { icon, type IconName } from './icons.ts';
 import { add, inert, isPicture, join, maxEmbedded, ranged, shares, toCli, token, used, type Attachment, type Message } from './attachments.ts';
 import { openTarget } from './markdown.ts';
@@ -17,7 +17,7 @@ import { findLimit, type Limit } from './limits.ts';
 import { SessionList } from './sessions.ts';
 import { startTips } from './tips.ts';
 import { drawModelNews, drawTip } from './welcome.ts';
-import { picture, Transcript, type Prompt } from './transcript.ts';
+import { picture, Transcript, type Prompt, type Turn } from './transcript.ts';
 
 interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean; supportsAutoMode?: boolean }
 interface SlashCommand { name: string; description: string; argumentHint?: string }
@@ -110,7 +110,7 @@ const send = byId<HTMLButtonElement>('send');
 const working = byId('working');
 const menu = new Menu(byId('menu-place'));
 const panel = new Menu(byId('panel-place'));
-const transcript = new Transcript(() => ({ id: state.sessionId, title: state.title }), previewRewind, () => state.folder ?? '', (tool) => post({ kind: 'moveToBackground', id: tool }));
+const transcript = new Transcript(() => ({ id: state.sessionId, title: state.title }), previewRewind, () => state.folder ?? '', (tool) => post({ kind: 'moveToBackground', id: tool }), reviewTurn);
 byId('content').prepend(transcript.el);
 
 function readPreferences(): Preferences {
@@ -845,6 +845,14 @@ function onHost(message: HostMessage): void {
     case 'changes':
       if (message.id === state.sessionId) onChanges(message.items);
       break;
+    case 'turnChanges':
+      if (message.id === state.sessionId && message.prompt === reviewed?.prompt) onTurnChanges(message.items);
+      break;
+    case 'undone':
+      if (message.id !== state.sessionId) break;
+      if (message.problem) showNotice(message.problem);
+      if (reviewed?.shown && reviewed.prompt === message.prompt) askTurnChanges();
+      break;
     case 'title':
       if (message.id === state.sessionId) state.title = message.title;
       render();
@@ -1348,13 +1356,58 @@ function exportSession(): void {
   void navigator.clipboard.writeText(transcript.asText()).then(() => showNotice('Session copied to the clipboard.'));
 }
 
+const inFolder = (path: string): string => (state.folder && path.toLowerCase().startsWith(`${state.folder.toLowerCase()}\\`) ? path.slice(state.folder.length + 1) : path);
+
 function onChanges(items: { path: string; added: number; removed: number }[]): void {
   const id = state.sessionId;
   const show = (path: string): void => post({ kind: 'openChange', id, path });
   if (!items.length) return showNotice('No file changes to review in this session.');
   if (items.length === 1) return show(items[0]!.path);
-  const short = (path: string): string => (state.folder && path.toLowerCase().startsWith(`${state.folder.toLowerCase()}\\`) ? path.slice(state.folder.length + 1) : path);
-  panel.open({ kind: 'changes', label: 'Changes', groups: [{ items: items.map((c): Item => ({ label: short(c.path).split('\\').pop()!, detail: short(c.path), right: counts(c.added, c.removed), run: () => show(c.path) })) }], tab: `${items.length} changed files`, filter: 'Search files…', empty: 'No matching files' }, changes);
+  panel.open({ kind: 'changes', label: 'Changes', groups: [{ items: items.map((c): Item => ({ label: inFolder(c.path).split('\\').pop()!, detail: inFolder(c.path), right: counts(c.added, c.removed), run: () => show(c.path) })) }], tab: `${items.length} changed files`, filter: 'Search files…', empty: 'No matching files' }, changes);
+}
+
+let reviewed: (Turn & { line: HTMLElement; shown?: boolean }) | null = null;
+
+function reviewTurn(turn: Turn, line: HTMLElement): void {
+  if (panel.kind === 'changes') return panel.close();
+  reviewed = { ...turn, line };
+  askTurnChanges();
+}
+
+function askTurnChanges(): void {
+  post({ kind: 'turnChanges', id: state.sessionId, prompt: reviewed!.prompt, next: reviewed!.next });
+}
+
+function onTurnChanges(items: TurnChange[]): void {
+  const turn = reviewed!;
+  const { prompt, next } = turn;
+  const id = state.sessionId;
+  if (!items.length && !turn.shown) return showNotice('Nothing is left of these changes.');
+  const undo = (change: TurnChange): HTMLElement => {
+    const button = h('button', { class: 'undo-change', click: (event: Event) => {
+      event.stopPropagation();
+      if (state.busy) return showNotice('Stop the reply before you undo a change.');
+      if (change.created && !button.classList.contains('sure')) {
+        button.classList.add('sure');
+        button.textContent = 'Move to Recycle Bin?';
+        return;
+      }
+      button.disabled = true;
+      post({ kind: 'undoChange', id, prompt, next, path: change.path });
+    } }, 'Undo');
+    return button;
+  };
+  const groups = [{ items: items.map((c): Item => ({
+    label: inFolder(c.path).split('\\').pop()!,
+    detail: inFolder(c.path),
+    right: h('span', { class: 'change-right' }, c.note ? h('span', { class: 'change-note' }, c.note) : null, counts(c.added, c.removed), c.note ? null : undo(c)),
+    keepOpen: true,
+    tip: c.note === 'too large' ? 'This file is too large to compare' : 'Compare',
+    run: c.note === 'too large' ? undefined : () => post({ kind: 'openTurnChange', id, prompt, next, path: c.path }),
+  })) }];
+  if (turn.shown) return panel.update(groups);
+  panel.open({ kind: 'changes', label: 'Changes of this reply', groups, top: turn.others ? h('div', { class: 'change-hint' }, 'Changes by commands and subagents are not included.') : undefined, tab: `${items.length} changed file${items.length === 1 ? '' : 's'}`, filter: 'Search files…', empty: 'No matching files', closed: () => void (turn.shown = false) }, turn.line);
+  turn.shown = true;
 }
 
 function openBookmarks(): void {

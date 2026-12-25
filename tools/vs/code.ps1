@@ -1,4 +1,4 @@
-param([string]$File, [int]$From, [int]$To, [string]$Insert, [switch]$Menu, [switch]$CloseChats, [string]$Find, [string]$Replace)
+param([string]$File, [int]$From, [int]$To, [string]$Insert, [switch]$Menu, [switch]$CloseChats, [switch]$Documents, [string]$Find, [string]$Replace)
 $ErrorActionPreference = 'Stop'
 $source = @'
 using System;
@@ -45,6 +45,10 @@ $studio = [RunningVisualStudio]::Find($id)
 if (-not $studio) { throw 'The test Visual Studio is not running or not ready.' }
 if ($CloseChats) {
     $studio.Windows.Item('{4C1D7C7E-0D56-4E0B-8B57-3E7B5B2F6A11}').Close(2)
+}
+if ($Documents) {
+    $studio.Documents | ForEach-Object FullName
+    return
 }
 if ($Menu) {
     $studio.CommandBars.Item('Code Window').Controls | Where-Object Caption -eq 'Claude Code' | ForEach-Object { $_.Controls } | Where-Object Visible | ForEach-Object Caption

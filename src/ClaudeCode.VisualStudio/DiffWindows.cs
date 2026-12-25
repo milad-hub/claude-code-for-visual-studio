@@ -35,7 +35,7 @@ namespace ClaudeCode.VisualStudio
         public (FileChange Shown, string Text)? Typed(string key) =>
             open.TryGetValue(key, out var shown) && shown.Changed ? (shown.Change, shown.Text) : ((FileChange, string)?)null;
 
-        public void Show(string key, FileChange change, bool proposed)
+        public void Show(string key, FileChange change, bool proposed, bool turn = false)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             Close(key);
@@ -51,7 +51,7 @@ namespace ClaudeCode.VisualStudio
                 if (change.After != null) right = Save(Path.Combine(own, "after"), name, change.After, signed, !proposed || !change.Editable);
                 var state = __VSNEWDOCUMENTSTATE.NDS_Provisional | (proposed ? __VSNEWDOCUMENTSTATE.NDS_NoActivate : 0);
                 using (new NewDocumentStateScope(state, VSConstants.NewDocumentStateReason.Navigation))
-                    frame = service.OpenComparisonWindow2(left, right, proposed ? $"{name} (proposed)" : $"{name} (session changes)", change.Path, proposed ? "Now" : "Before this session", proposed ? "Proposed" : "Now", null, null, 0);
+                    frame = service.OpenComparisonWindow2(left, right, proposed ? $"{name} (proposed)" : turn ? $"{name} (changes of a reply)" : $"{name} (session changes)", change.Path, proposed ? "Now" : turn ? "Before this reply" : "Before this session", proposed ? "Proposed" : turn && change.After != null ? "After this reply" : "Now", null, null, 0);
             }
             finally
             {
