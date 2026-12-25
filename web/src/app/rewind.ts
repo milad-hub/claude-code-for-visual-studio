@@ -1,21 +1,17 @@
 import { join } from '../chat/attachments.ts';
 import { type Choice, choiceCard } from '../chat/cards.ts';
-import { type Prompt } from '../chat/transcript.ts';
+import { type Prompt } from '../chat/prompt.ts';
 import { type CliEvent, post } from '../host.ts';
 import { byId, h } from '../ui/dom.ts';
 import { type Item } from '../ui/menu.ts';
-import { draft, setDraft } from './composer.ts';
+import { draft } from './draft.ts';
 import { showNotice } from './notice.ts';
-import { drawCards } from './requests.ts';
-import { newSession, start } from './session.ts';
+import { setDraft } from './render.ts';
+import { closeRewind, drawCards } from './requests.ts';
+import { newSession } from './session.ts';
 import { requests, state } from './state.ts';
+import { start } from './turn.ts';
 import { cards, input, menu, panel, transcript } from './view.ts';
-
-export function leftRewind(): boolean {
-  if (state.rewinding?.restoring) showNotice('Wait until the files are restored.');
-  else if (state.rewinding) closeRewind();
-  return !state.rewinding;
-}
 
 export function previewRewind(prompt: Prompt, edit = false): void {
   if (state.away) return showNotice('Continue the session here before you rewind.');
@@ -27,11 +23,6 @@ export function previewRewind(prompt: Prompt, edit = false): void {
   if (!state.alive) start(state.sessionId);
   state.rewinding = { prompt, conversation: false, edit };
   post({ kind: 'rewindPreview', id: prompt.id });
-}
-
-function closeRewind(): void {
-  state.rewinding = null;
-  drawCards();
 }
 
 export function showRewind(data: CliEvent, error = ''): void {

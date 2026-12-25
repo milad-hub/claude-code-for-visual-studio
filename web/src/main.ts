@@ -11,8 +11,9 @@ import { startScroll } from './app/scroll.ts';
 import { applyFocusView } from './app/settings.ts';
 import { startUpdates } from './app/updates.ts';
 import { find, menu, panel } from './app/view.ts';
-import { connectPanels, startButtons } from './app/wiring.ts';
+import { connectPanels, connectView, startButtons } from './app/wiring.ts';
 
+connectView();
 startUsage();
 startIdle();
 startButtons();

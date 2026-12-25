@@ -1,12 +1,12 @@
+import { type Message } from '../chat/attachments.ts';
 import { rememberSession } from '../chat/kept.ts';
 import { retryText } from '../chat/retry.ts';
 import { tokensText } from '../panels/context.ts';
 import { byId, h, spanText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
-import { draft, drawChips, drawTint, suggestion } from './composer.ts';
-import { drafts } from './folder.ts';
+import { draft, drafts, drawChips, drawTint, suggestion } from './draft.ts';
 import { drawPerch, stir } from './idle.ts';
-import { effortNames, model, modelName, modes, preferences, requests, state } from './state.ts';
+import { attached, effortNames, model, modelName, modes, preferences, requests, state } from './state.ts';
 import { cards, composer, input, modeButton, pill, send, title, transcript, working } from './view.ts';
 
 const words = ['Thinking', 'Working', 'Pondering', 'Reading', 'Sketching', 'Connecting', 'Weighing', 'Untangling', 'Assembling', 'Polishing', 'Exploring', 'Piecing'];
@@ -29,6 +29,12 @@ export function drawActive(): void {
   button.dataset.hint = on ? 'Click to stop sharing the open file and selection.' : 'Click to share the open file and selection.';
 }
 
+export function setDraft({ text, files }: Message): void {
+  input.value = text;
+  attached.splice(0, attached.length, ...files);
+  render();
+}
+
 export function render(): void {
   drawTint();
   if (state.ready && state.folder) {
@@ -36,7 +42,7 @@ export function render(): void {
     if (state.sessionId && !transcript.empty) rememberSession(state.folder, state.sessionId);
   }
   drawActive();
-  drawChips();
+  drawChips(setDraft);
   title.textContent = state.title || 'New session';
   byId('welcome').hidden = !transcript.empty || !state.ready;
   byId('wordmark').dataset.tip = state.folder ?? '';

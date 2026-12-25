@@ -1,6 +1,6 @@
 import { type Attachment, type Message } from '../chat/attachments.ts';
 import { type Retry } from '../chat/retry.ts';
-import { type Prompt } from '../chat/transcript.ts';
+import { type Prompt } from '../chat/prompt.ts';
 import { type CliEvent } from '../host.ts';
 import { type IconName } from '../ui/icons.ts';
 
@@ -62,6 +62,7 @@ export const state = {
   thinkingTokens: 0,
   fork: false,
   away: false,
+  lastOpen: '',
   titleAsked: 0,
   rewinding: null as { prompt: Prompt; conversation: boolean; edit: boolean; restoring?: boolean } | null,
 };

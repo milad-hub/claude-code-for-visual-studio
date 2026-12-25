@@ -4,11 +4,9 @@ import { onPanelReply } from '../panels/panels.ts';
 import { info, redrawPanels } from '../panels/shared.ts';
 import { onLiveOutput, onStopFailed, onTaskOutput } from '../panels/tasks.ts';
 import { drawChanges } from './changes.ts';
-import { updateCommands } from './commands.ts';
+import { onInterrupted, onRecalled } from './deliver.ts';
 import { drawContext, onUsage } from './meters.ts';
-import { modelGroups } from './models.ts';
 import { showNotice } from './notice.ts';
-import { onInterrupted, onRecalled } from './queue.ts';
 import { render } from './render.ts';
 import { onRewound, showRewind } from './rewind.ts';
 import { model, preferences, queue, type SlashCommand, state } from './state.ts';
@@ -72,8 +70,7 @@ export function onReply(response: CliEvent): void {
     if (typeof data.outputStyle === 'string') state.style = data.outputStyle;
     if (applied.effort) state.effort = applied.effort;
     if (applied.model && model()?.resolvedModel !== applied.model) state.model = state.models.find((m) => m.resolvedModel === applied.model)?.value ?? state.model;
-    if (menu.kind === 'commands') updateCommands();
-    if (menu.kind === 'model') menu.update(modelGroups());
+    menu.refresh();
   } else if (kind === 'context') {
     if (typeof data.percentage === 'number') drawContext(data);
   } else if (kind === 'usage') {

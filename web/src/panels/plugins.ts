@@ -1,7 +1,6 @@
 import { type CliEvent, type PluginAction, post } from '../host.ts';
 import { dialogName, link, matches, note, row, section, toggle } from '../ui/dialog.ts';
 import { type Child, h } from '../ui/dom.ts';
-import { openPanel } from './panels.ts';
 import { button, dialogState, doneTexts, field, first, formButtons, https, labelled, redrawPanels, save, scopes, select, show } from './shared.ts';
 
 export const busyPlugins = new Set<string>();
@@ -246,11 +245,11 @@ export function openOptionsForm(name: string, options: CliEvent): void {
   const send = (): void => {
     if (dialogState.request) return;
     const values = Object.fromEntries(inputs.filter((i) => i.el.value !== i.value).map((i) => [i.key, i.el.value]));
-    if (!Object.keys(values).length) return openPanel('plugins');
+    if (!Object.keys(values).length) return showPlugins();
     dialogState.request = save({ kind: 'setPluginOptions', name, values });
     doneTexts.set(dialogState.request, 'The options are saved.');
     redrawPanels();
   };
   if (inputs[0]) first(inputs[0].el);
-  show({ name: 'plugin-options', title: `${options.displayName ?? pluginName(name)} options`, draw: () => [...inputs.map((i) => i.form), inputs.length ? null : note('This plugin has no options.', 'quiet'), formButtons('Save', send, () => openPanel('plugins'))] });
+  show({ name: 'plugin-options', title: `${options.displayName ?? pluginName(name)} options`, draw: () => [...inputs.map((i) => i.form), inputs.length ? null : note('This plugin has no options.', 'quiet'), formButtons('Save', send, showPlugins)] });
 }

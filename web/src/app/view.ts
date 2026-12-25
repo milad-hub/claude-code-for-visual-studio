@@ -1,20 +1,25 @@
 import { AsidePanel } from '../chat/aside.ts';
 import { FindBar } from '../chat/find.ts';
 import { Transcript } from '../chat/transcript.ts';
-import { post } from '../host.ts';
+import { type Prompt, type Turn } from '../chat/prompt.ts';
+import { post, type Session } from '../host.ts';
 import { SessionList } from '../panels/sessions.ts';
 import { byId } from '../ui/dom.ts';
 import { Menu } from '../ui/menu.ts';
-import { reviewTurn } from './changes.ts';
 import { showNotice } from './notice.ts';
-import { previewRewind } from './rewind.ts';
-import { drawRecent, leave, openSession, start } from './session.ts';
 import { state } from './state.ts';
+
+export const links = {
+  rewind: (_prompt: Prompt): void => {},
+  review: (_turn: Turn, _line: HTMLElement): void => {},
+  start: (_resume?: string): void => {},
+  open: (_session: Session): void => {},
+  drawRecent: (): void => {},
+};
 
 export const scroller = byId('scroller');
 export const title = byId('title');
 export const changes = byId('changes');
-export const notice = byId('notice');
 export const cards = byId('cards');
 export const composer = byId('composer');
 export const input = byId<HTMLTextAreaElement>('input');
@@ -24,11 +29,11 @@ export const send = byId<HTMLButtonElement>('send');
 export const working = byId('working');
 export const menu = new Menu(byId('menu-place'));
 export const panel = new Menu(byId('panel-place'));
-export const transcript = new Transcript(() => ({ id: state.sessionId, title: state.title }), (prompt) => previewRewind(prompt), () => state.folder ?? '', (tool) => post({ kind: 'moveToBackground', id: tool }), (turn, line) => reviewTurn(turn, line));
+export const transcript = new Transcript(() => ({ id: state.sessionId, title: state.title }), (prompt) => links.rewind(prompt), () => state.folder ?? '', (tool) => post({ kind: 'moveToBackground', id: tool }), (turn, line) => links.review(turn, line));
 export const find = new FindBar(transcript.el, byId('scroller'), () => (transcript.hasOlder ? () => transcript.showOlder() : undefined), () => input.focus());
 
 export const aside = new AsidePanel((number, question) => {
-  if (!state.alive) start(state.sessionId || undefined);
+  if (!state.alive) links.start(state.sessionId || undefined);
   post({ kind: 'sideQuestion', number, question });
 }, () => input.focus());
 
@@ -39,8 +44,8 @@ export const sessions = new SessionList({
   notice: (text) => showNotice(text),
   current: () => state.sessionId,
   isCurrent: (id) => !state.fork && id === state.sessionId,
-  open: (session) => leave(() => openSession(session)),
-  changed: () => drawRecent(),
+  open: (session) => links.open(session),
+  changed: () => links.drawRecent(),
 });
 
 byId('content').prepend(transcript.el);

@@ -19,8 +19,8 @@
 | `…VisualStudio/Tools` | Build, Error List and debugger for Claude |
 | `…VisualStudio/Shell` | Solution, theme colours, shortcuts, taskbar, dictation, and starting terminals and links |
 | `web/src` | Chat page in TypeScript. `main.ts` starts it, `host.ts` lists every message between page and extension |
-| `web/src/app` | What the page does: session, queue, rewind, models, commands and message box, one module each |
-| `web/src/chat` | Messages, steps, diffs, cards, attachments and search |
+| `web/src/app` | What the page does: session, queue, rewind, models, commands and message box, one module each. `state.ts` and `view.ts` are at the bottom, `wiring.ts` and `messages.ts` at the top |
+| `web/src/chat` | Messages, steps, diffs, cards, attachments and search. `transcript.ts` keeps the order of a chat; `step.ts` is one tool call, `prompt.ts` a message of the user, `lines.ts` the small lines and `records.ts` reads saved sessions |
 | `web/src/panels` | Dialogs and lists: sessions, settings, account, context and tasks |
 | `web/src/character` | The Claude Code character and its acts |
 | `web/src/ui` | Shared parts: menus, dialogs, tooltips, icons and Markdown |

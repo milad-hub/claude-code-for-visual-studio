@@ -1,0 +1,44 @@
+import { type Attachment, isPicture, type Message, token, used } from '../chat/attachments.ts';
+import { DraftKeeper } from '../chat/kept.ts';
+import { picture } from '../chat/prompt.ts';
+import { byId, h } from '../ui/dom.ts';
+import { icon } from '../ui/icons.ts';
+import { attached, preferences, state } from './state.ts';
+import { cards, input } from './view.ts';
+
+const chips = byId('chips');
+const tint = byId('tint');
+export const drafts = new DraftKeeper();
+export const draft = (): Message => ({ text: input.value, files: used(input.value, attached) });
+export const suggestion = (): string => (preferences.suggestions === false || state.busy || state.away || !state.ready || input.value || cards.firstChild ? '' : state.suggestion);
+
+export function insert(text: string): void {
+  if (!text) return;
+  const before = input.value.slice(0, input.selectionStart);
+  input.setRangeText(before && !/\s$/.test(before) ? ` ${text}` : text, input.selectionStart, input.selectionEnd, 'end');
+  input.focus();
+}
+
+let shownChips: Attachment[] = [];
+
+export function drawChips(change: (message: Message) => void): void {
+  const { files } = draft();
+  if (files.length === shownChips.length && files.every((file, i) => file === shownChips[i])) return;
+  const remove = (file: Attachment): void => {
+    change({ text: input.value.replaceAll(`${token(file.name)} `, '').replaceAll(token(file.name), ''), files: attached.filter((other) => other !== file) });
+    input.focus();
+  };
+  chips.hidden = !files.length;
+  chips.replaceChildren(
+    ...files.map((file) => h('span', { class: shownChips.includes(file) ? 'chip' : 'chip added-now' }, isPicture(file) ? picture(file) : icon('file', 14), h('span', { class: 'chip-name' }, file.name), h('button', { class: 'ghost', label: `Remove ${file.name}`, click: () => remove(file) }, icon('close', 12)))),
+  );
+  shownChips = files;
+}
+
+export function drawTint(): void {
+  tint.hidden = !/^\/btw(?:\s|$)/.test(input.value) || input.scrollTop > 4;
+  if (tint.hidden) return;
+  const { paddingLeft, paddingTop } = getComputedStyle(input);
+  tint.style.left = `${input.offsetLeft + parseFloat(paddingLeft)}px`;
+  tint.style.top = `${input.offsetTop + parseFloat(paddingTop) - input.scrollTop}px`;
+}

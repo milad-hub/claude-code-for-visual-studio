@@ -1,8 +1,7 @@
 import { type CliEvent, post } from '../host.ts';
 import { closeDialog, link, matches, note, row, section } from '../ui/dialog.ts';
 import { type Child, h } from '../ui/dom.ts';
-import { openPanel } from './panels.ts';
-import { button, dialogState, field, first, formButtons, headButton, labelled, loaded, places, redrawPanels, save, select, show, waiting } from './shared.ts';
+import { ask, button, dialogState, field, first, formButtons, headButton, labelled, loaded, places, redrawPanels, save, select, show, waiting } from './shared.ts';
 
 function openRuleForm(behavior: 'allow' | 'ask' | 'deny'): void {
   const rule = field('rule', 'Bash(npm test *)');
@@ -21,12 +20,12 @@ function openRuleForm(behavior: 'allow' | 'ask' | 'deny'): void {
     labelled('Save in', source),
   ];
   first(rule);
-  show({ name: 'rule-add', title: `Add ${behavior} rule`, draw: () => [...form, formButtons('Add rule', send, () => openPanel('permissions'))] });
+  show({ name: 'rule-add', title: `Add ${behavior} rule`, draw: () => [...form, formButtons('Add rule', send, showPermissions)] });
 }
 
 const sources: Record<string, string> = { userSettings: 'User', projectSettings: 'Project', localSettings: 'Local', policySettings: 'Managed', flagSettings: 'Session', cliArg: 'Command line', session: 'Session' };
 
-export function drawPermissions(query: string): Child[] {
+function drawPermissions(query: string): Child[] {
   const data = loaded('list_permission_rules');
   const rules = data?.state?.rules as CliEvent[] | undefined;
   if (!rules) return waiting('list_permission_rules');
@@ -59,4 +58,9 @@ export function drawPermissions(query: string): Child[] {
       closeDialog(false);
     }),
   ];
+}
+
+export function showPermissions(): void {
+  ask('list_permission_rules');
+  show({ name: 'permissions', title: 'Permission rules', filter: 'Filter rules…', draw: drawPermissions });
 }

@@ -1,10 +1,9 @@
 import { post } from '../host.ts';
-import { openUsage } from '../panels/context.ts';
 import { openPanel } from '../panels/panels.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { type Group, type Item } from '../ui/menu.ts';
-import { insert, typed } from './composer.ts';
+import { insert } from './draft.ts';
 import { forkBlock, forkSession, remoteBlock, startRemote } from './handover.ts';
 import { effortItem, openModels, ultracodeItem } from './models.ts';
 import { render } from './render.ts';
@@ -15,31 +14,9 @@ import { knob, openStyles, toggleFast, toggleFlash, toggleFocusView, toggleReadD
 import { model, modelName, preferences, type SlashCommand, state } from './state.ts';
 import { find, input, menu, transcript } from './view.ts';
 
-export const commandPanels: Record<string, (() => void) | undefined> = {
-  __proto__: null as never,
-  usage: () => openPanel('account'),
-  mcp: () => openPanel('mcp'),
-  plugin: () => openPanel('plugins'),
-  plugins: () => openPanel('plugins'),
-  skills: () => openPanel('skills'),
-  hooks: () => openPanel('hooks'),
-  memory: () => openPanel('memory'),
-  permissions: () => openPanel('permissions'),
-  sandbox: () => openPanel('sandbox'),
-  chrome: () => openPanel('chrome'),
-  status: () => openPanel('status'),
-  'output-style': () => openStyles(),
-  context: () => openUsage(),
-  login: () => post({ kind: 'openTerminal', account: 'login' }),
-  logout: () => openPanel('signout'),
-  'remote-control': () => startRemote(),
-  rc: () => startRemote(),
-  fork: () => forkSession(),
-};
-
 export const contextItems = (): Item[] => [
   { label: 'Attach file', detail: 'From your computer', icon: 'upload', run: () => post({ kind: 'attach' }) },
-  { label: 'Mention file', detail: 'From this project', icon: 'file', run: () => (insert('@'), typed()) },
+  { label: 'Mention file', detail: 'From this project', icon: 'file', run: () => (insert('@'), input.dispatchEvent(new Event('input'))) },
   { label: 'Browse the web', detail: 'With Claude in Chrome', icon: 'globe', run: () => insert('@browser ') },
 ];
 
@@ -133,7 +110,7 @@ export const updateCommands = (): void => menu.update(commandGroups(), /^\/(\S*)
 
 export function openCommands(): void {
   if (menu.kind === 'commands') return menu.close();
-  menu.open({ kind: 'commands', label: 'Commands', groups: commandGroups(), filter: 'Filter commands…', closed: () => input.focus() }, byId('commands'));
+  menu.open({ kind: 'commands', label: 'Commands', groups: commandGroups(), refresh: updateCommands, filter: 'Filter commands…', closed: () => input.focus() }, byId('commands'));
 }
 
 function runCommand(command: SlashCommand): void {

@@ -2,15 +2,16 @@ import { retryOf } from '../chat/retry.ts';
 import { type CliEvent, post } from '../host.ts';
 import { findLimit } from '../panels/limits.ts';
 import { trackTask } from '../panels/tasks.ts';
+import { runQueue } from './deliver.ts';
 import { drawLimit, drawTasks } from './meters.ts';
-import { giveBack, onRead, onTurnStarted, runQueue } from './queue.ts';
+import { giveBack, onRead, onTurnStarted } from './queue.ts';
 import { render } from './render.ts';
 import { onReply } from './replies.ts';
 import { drawCards } from './requests.ts';
 import { previewRewind } from './rewind.ts';
 import { drawJump, nearBottom, scrollDown } from './scroll.ts';
-import { askTitle, settle } from './session.ts';
-import { preferences, queue, requests, state } from './state.ts';
+import { queue, requests, state } from './state.ts';
+import { askTitle, callUser, settle, trackCache } from './turn.ts';
 import { transcript } from './view.ts';
 
 export function onCli(event: CliEvent): void {
@@ -102,10 +103,6 @@ function onResult(event: CliEvent): void {
   if (!stopped && !state.busy && !queue.length) callUser();
 }
 
-export function callUser(): void {
-  if (preferences.flash !== false) post({ kind: 'attention' });
-}
-
 function onTask(event: CliEvent): void {
   const task = trackTask(event);
   if (event.subtype === 'task_progress' && event.description) transcript.busyWith(event.tool_use_id, event.description);
@@ -114,11 +111,4 @@ function onTask(event: CliEvent): void {
     transcript.busyWith(event.tool_use_id, '');
   }
   drawTasks();
-}
-
-export function trackCache(usage: CliEvent | undefined, at = Date.now()): void {
-  if (!usage) return;
-  if (usage.cache_creation?.ephemeral_1h_input_tokens) state.cacheMinutes = 60;
-  else if (usage.cache_creation?.ephemeral_5m_input_tokens) state.cacheMinutes = 5;
-  if (state.cacheMinutes) state.cacheEnds = at + state.cacheMinutes * 60_000;
 }

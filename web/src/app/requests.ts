@@ -4,10 +4,10 @@ import { flaggedCard, isEdit, isFlagged, requestCard } from '../chat/cards.ts';
 import { formCard, isForm } from '../chat/form.ts';
 import { type CliEvent, post } from '../host.ts';
 import { dialogName } from '../ui/dialog.ts';
-import { draft, setDraft } from './composer.ts';
+import { draft } from './draft.ts';
 import { showNotice } from './notice.ts';
 import { recall } from './queue.ts';
-import { render } from './render.ts';
+import { render, setDraft } from './render.ts';
 import { scrollDown } from './scroll.ts';
 import { model, nameOf, queue, requests, state } from './state.ts';
 import { cards, input, menu, transcript } from './view.ts';
@@ -81,4 +81,15 @@ export function drawCards(): void {
   cards.replaceChildren(card, ...(!isFlagged(request) && request.tool_name === 'AskUserQuestion' ? [mascot()] : []));
   if (!input.value && !dialogName()) card.focus();
   scrollDown();
+}
+
+export function closeRewind(): void {
+  state.rewinding = null;
+  drawCards();
+}
+
+export function leftRewind(): boolean {
+  if (state.rewinding?.restoring) showNotice('Wait until the files are restored.');
+  else if (state.rewinding) closeRewind();
+  return !state.rewinding;
 }
