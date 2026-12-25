@@ -17,7 +17,7 @@ namespace ClaudeCode.VisualStudio
     {
         private const uint Stopping = 2;
         private const uint CallTime = 1000;
-        private const enum_DEBUGPROP_INFO_FLAGS ValueFlags = enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_NAME | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_TYPE | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_VALUE | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_ATTRIB | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_PROP
+        private const enum_DEBUGPROP_INFO_FLAGS ValueFlags = enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_FULLNAME | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_NAME | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_TYPE | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_VALUE | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_ATTRIB | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_PROP
             | (enum_DEBUGPROP_INFO_FLAGS)(enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_NOFUNCEVAL | enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_NOSIDEEFFECTS | enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_VALUE_NO_TOSTRING | enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_VALUE_RAW);
         private static readonly Guid LocalsAndArguments = new Guid("e74721bb-10c0-40f5-807f-920d37f95419");
         private const enum_FRAMEINFO_FLAGS FrameFlags = enum_FRAMEINFO_FLAGS.FIF_FRAME | enum_FRAMEINFO_FLAGS.FIF_FUNCNAME | enum_FRAMEINFO_FLAGS.FIF_FUNCNAME_ARGS | enum_FRAMEINFO_FLAGS.FIF_FUNCNAME_ARGS_TYPES | enum_FRAMEINFO_FLAGS.FIF_FILTER_NON_USER_CODE;
@@ -63,13 +63,15 @@ namespace ClaudeCode.VisualStudio
             if (number >= frames.Count) throw new ArgumentException($"There is no frame {number}. The call stack has {frames.Count}.");
             var frame = Shown(frames[number]);
             var place = frame.File.Length > 0 ? $"{ErrorReport.Shown(frame.File, folder)}({frame.Line})" : "";
+            var modules = Modules(known.program!);
             var refusal = await confirm(new JsonObject { ["function"] = frame.Function, ["place"] = place }, cancel);
             if (refusal != null) throw new InvalidOperationException(refusal);
+            using var simple = await Task.Run(() => new SimpleProperties(modules), cancel);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancel);
             check();
             if (Mode() != DebugMode.Stopped || known.stops != stop) throw new InvalidOperationException("The program went on while the question was open, so nothing was read.");
             var time = Stopwatch.StartNew();
-            return DebugValues.Create($"Values of {frame.Function}{(place.Length > 0 ? " at " + place : "")}.", Values(frames[number].m_pFrame), () => time.Elapsed > DebugValues.Limit);
+            return DebugValues.Create($"Values of {frame.Function}{(place.Length > 0 ? " at " + place : "")}.", new Reader(frames[number].m_pFrame, simple).Values(), () => time.Elapsed > DebugValues.Limit);
         }
 
         public int Event(IDebugEngine2 engine, IDebugProcess2 process, IDebugProgram2 from, IDebugThread2 at, IDebugEvent2 what, ref Guid kind, uint attributes)
@@ -153,36 +155,18 @@ namespace ClaudeCode.VisualStudio
             return frame;
         }
 
-        private static IEnumerable<DebugValue> Values(IDebugStackFrame2? frame)
+        private static List<string> Modules(IDebugProgram2 from)
         {
-            var filter = LocalsAndArguments;
-            return frame != null && frame.EnumProperties(ValueFlags, 10, ref filter, CallTime, out _, out var all) == VSConstants.S_OK && all != null ? Read(all) : Enumerable.Empty<DebugValue>();
-        }
-
-        private static IEnumerable<DebugValue> Children(IDebugProperty2 property)
-        {
-            var filter = Guid.Empty;
-            return property.EnumChildren(ValueFlags, 10, ref filter, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_ALL, null, CallTime, out var all) == VSConstants.S_OK && all != null ? Read(all) : Enumerable.Empty<DebugValue>();
-        }
-
-        private static IEnumerable<DebugValue> Read(IEnumDebugPropertyInfo2 all)
-        {
-            var one = new DEBUG_PROPERTY_INFO[1];
-            while (all.Next(1, one, out var got) == VSConstants.S_OK && got == 1)
+            var found = new List<string>();
+            if (from.EnumModules(out var all) != VSConstants.S_OK || all == null) return found;
+            var one = new IDebugModule2[1];
+            uint got = 0;
+            while (all.Next(1, one, ref got) == VSConstants.S_OK && got == 1)
             {
-                var found = one[0];
-                if (Has(found, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_CLASS)) continue;
-                string type = found.bstrType ?? "", value = found.bstrValue ?? "";
-                var opens = Has(found, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_OBJ_IS_EXPANDABLE) && value != "null" ? found.pProperty : null;
-                yield return new DebugValue
-                {
-                    Name = found.bstrName ?? "",
-                    Type = type,
-                    Value = opens == null || type.EndsWith("]", StringComparison.Ordinal) ? value : "",
-                    Unread = Has(found, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_VALUE_ERROR),
-                    Open = opens == null ? (Func<IEnumerable<DebugValue>>?)null : () => Children(opens),
-                };
+                var info = new MODULE_INFO[1];
+                if (one[0].GetInfo(enum_MODULE_INFO_FIELDS.MIF_URL, info) == VSConstants.S_OK && ProjectFiles.OnDrive(info[0].m_bstrUrl ?? "") is { } path) found.Add(path);
             }
+            return found;
         }
 
         private static bool Has(DEBUG_PROPERTY_INFO found, enum_DBG_ATTRIB_FLAGS flag) => ((ulong)found.dwAttrib & (ulong)flag) == (ulong)flag;
@@ -194,6 +178,63 @@ namespace ClaudeCode.VisualStudio
             var found = new THREADPROPERTIES100[1];
             var name = thread is IDebugThread100 named && named.GetThreadProperties100((uint)enum_THREADPROPERTY_FIELDS100.TPF100_DISPLAY_NAME, found) == VSConstants.S_OK ? found[0].bstrDisplayName ?? "" : "";
             return name.StartsWith("<", StringComparison.Ordinal) ? "" : name;
+        }
+
+        private sealed class Reader
+        {
+            private readonly IDebugStackFrame2? frame;
+            private readonly SimpleProperties simple;
+            private readonly IDebugExpressionContext2? context;
+
+            public Reader(IDebugStackFrame2? frame, SimpleProperties simple)
+            {
+                this.frame = frame;
+                this.simple = simple;
+                if (frame != null && frame.GetExpressionContext(out var found) == VSConstants.S_OK) context = found;
+            }
+
+            public IEnumerable<DebugValue> Values()
+            {
+                var filter = LocalsAndArguments;
+                return frame != null && frame.EnumProperties(ValueFlags, 10, ref filter, CallTime, out _, out var all) == VSConstants.S_OK && all != null ? Read(all, null) : Enumerable.Empty<DebugValue>();
+            }
+
+            private IEnumerable<DebugValue> Children(IDebugProperty2 property, string type)
+            {
+                var filter = Guid.Empty;
+                return property.EnumChildren(ValueFlags, 10, ref filter, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_ALL, null, CallTime, out var all) == VSConstants.S_OK && all != null ? Read(all, type) : Enumerable.Empty<DebugValue>();
+            }
+
+            private IEnumerable<DebugValue> Read(IEnumDebugPropertyInfo2 all, string? parent)
+            {
+                var one = new DEBUG_PROPERTY_INFO[1];
+                while (all.Next(1, one, out var got) == VSConstants.S_OK && got == 1)
+                {
+                    var found = one[0];
+                    var name = found.bstrName ?? "";
+                    if (Has(found, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_CLASS)) continue;
+                    if (Has(found, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_VALUE_ERROR) && parent != null && simple.Has(parent, name)) found = Field(found);
+                    string type = found.bstrType ?? "", value = found.bstrValue ?? "";
+                    var opens = Has(found, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_OBJ_IS_EXPANDABLE) && value != "null" ? found.pProperty : null;
+                    yield return new DebugValue
+                    {
+                        Name = name,
+                        Type = type,
+                        Value = opens == null || type.EndsWith("]", StringComparison.Ordinal) ? value : "",
+                        Unread = Has(found, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_VALUE_ERROR),
+                        Open = opens == null ? (Func<IEnumerable<DebugValue>>?)null : () => Children(opens, type),
+                    };
+                }
+            }
+
+            private DEBUG_PROPERTY_INFO Field(DEBUG_PROPERTY_INFO unread)
+            {
+                var read = new DEBUG_PROPERTY_INFO[1];
+                return context != null
+                    && context.ParseText(unread.bstrFullName, enum_PARSEFLAGS.PARSE_EXPRESSION, 10, out var expression, out _, out _) == VSConstants.S_OK
+                    && expression.EvaluateSync(enum_EVALFLAGS.EVAL_NOSIDEEFFECTS, CallTime, null, out var result) == VSConstants.S_OK
+                    && result.GetPropertyInfo(ValueFlags, 10, CallTime, null, 0, read) == VSConstants.S_OK ? read[0] : unread;
+            }
         }
     }
 }

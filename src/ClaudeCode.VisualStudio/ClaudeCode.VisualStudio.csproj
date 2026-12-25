@@ -44,6 +44,7 @@
     <PackageReference Include="Microsoft.VisualStudio.SDK" Version="17.14.40265" ExcludeAssets="runtime" />
     <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="18.13.1091" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4129.50" />
+    <PackageReference Include="System.Reflection.Metadata" Version="8.0.0" ExcludeAssets="runtime" />
     <PackageReference Include="System.Text.Json" Version="9.0.0" ExcludeAssets="runtime" />
   </ItemGroup>
   <ItemGroup>
