@@ -1,6 +1,7 @@
 import { bookmarks } from './bookmarks.ts';
 import { choiceCard, drawEdited, flaggedCard, isEdit, isFlagged, requestCard, type Choice } from './cards.ts';
 import { byId, calm, h, spanText } from './dom.ts';
+import { AsidePanel, sideQuestion } from './aside.ts';
 import { FindBar } from './find.ts';
 import { listen, post, type CliEvent, type HostMessage, type Session, type TurnChange } from './host.ts';
 import { icon, type IconName } from './icons.ts';
@@ -115,6 +116,11 @@ const transcript = new Transcript(() => ({ id: state.sessionId, title: state.tit
 byId('content').prepend(transcript.el);
 const find = new FindBar(transcript.el, byId('scroller'), () => (transcript.hasOlder ? () => transcript.showOlder() : undefined), () => input.focus());
 byId('panel-place').after(find.el);
+const aside = new AsidePanel((number, question) => {
+  if (!state.alive) start(state.sessionId || undefined);
+  post({ kind: 'sideQuestion', number, question });
+}, () => input.focus());
+byId('queue').before(aside.el);
 
 function readPreferences(): Preferences {
   try {
@@ -149,6 +155,7 @@ function newSession(): void {
 }
 
 function resetConversation(): void {
+  aside.close(false);
   transcript.clear();
   rewinding = null;
   state.rewindTo = '';
@@ -203,6 +210,15 @@ function submit(): void {
   if (shown) {
     input.value = '';
     shown();
+    return;
+  }
+  const side = sideQuestion.exec(text);
+  if (side) {
+    if (state.away) return showNotice('Continue the session here first.');
+    if (used(text, attached).length) return showNotice('A side question cannot use attached files. Remove them, or send a normal message.');
+    setDraft({ text: '', files: [] });
+    if (side[1]) aside.ask(side[1]);
+    else aside.open();
     return;
   }
   if (!leftRewind()) return;
@@ -673,6 +689,7 @@ function onReply(response: CliEvent): void {
   const kind = String(response.request_id).split('-')[0]!;
   const data = response.response ?? {};
   if (kind === 'setModel' || kind === 'setEffort' || kind === 'setSwitchOnFlag' || kind === 'setUltracode' || kind === 'setOutputStyle') post({ kind: 'settings' });
+  if (kind === 'sideQuestion') return aside.answer(Number(String(response.request_id).split('-')[1]), response.subtype === 'error' ? `No answer. ${response.error}` : String(data.response || 'No answer.'), response.subtype === 'error' || !data.response);
   if (kind === 'renameSession') {
     if (response.subtype === 'error') showNotice(`The session was not renamed. ${response.error}`);
     return post({ kind: 'listSessions' });
@@ -945,6 +962,7 @@ function onFolderChanged(folder: string | null): void {
 function onExit(code: number, error: string): void {
   rewinding = null;
   const wasBusy = state.busy;
+  aside.stop('The chat ended before the answer came.');
   clearTasks();
   drawTasks();
   transcript.idle();
@@ -1252,10 +1270,11 @@ function commandGroups(): Group[] {
   }
   return [
     ...groups,
-    { title: 'Commands', items: state.commands.map((c): Item => ({ label: `/${c.name}`, detail: c.description, run: () => runCommand(c) })) },
+    { title: 'Slash commands', items: [...(state.commands.some((c) => c.name === 'btw') ? [] : [btw]), ...state.commands].map((c): Item => ({ label: `/${c.name}`, detail: c.description, run: () => runCommand(c) })) },
   ];
 }
 
+const btw: SlashCommand = { name: 'btw', description: 'Ask a quick side question without interrupting Claude', argumentHint: '<question>' };
 const updateCommands = (): void => menu.update(commandGroups(), /^\/(\S*)$/.exec(input.value)?.[1]);
 
 function openCommands(): void {
@@ -1593,6 +1612,7 @@ function interrupt(): void {
     return render();
   }
   state.stopping = state.askedStop = true;
+  aside.stop();
   post({ kind: 'interrupt' });
 }
 
@@ -1628,7 +1648,18 @@ function drawActive(): void {
   button.dataset.hint = on ? 'Click to stop sharing the open file and selection.' : 'Click to share the open file and selection.';
 }
 
+const tint = byId('tint');
+function drawTint(): void {
+  tint.hidden = !/^\/btw(?:\s|$)/.test(input.value) || input.scrollTop > 4;
+  if (tint.hidden) return;
+  const { paddingLeft, paddingTop } = getComputedStyle(input);
+  tint.style.left = `${input.offsetLeft + parseFloat(paddingLeft)}px`;
+  tint.style.top = `${input.offsetTop + parseFloat(paddingTop) - input.scrollTop}px`;
+}
+input.addEventListener('scroll', drawTint);
+
 function render(): void {
+  drawTint();
   drawActive();
   drawChips();
   title.textContent = state.title || 'New session';
