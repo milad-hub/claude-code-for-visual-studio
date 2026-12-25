@@ -28,6 +28,9 @@ namespace ClaudeCode.Core
         private const int MaxUnread = 12;
         private const string Hidden = "(hidden, because it looks like a secret)";
         private static readonly Regex SecretName = new Regex("passw|passphrase|pwd|secret|token|key|credential", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex Wrapping = new Regex("^(?:m_|[_<])+|>k__BackingField$", RegexOptions.CultureInvariant);
+        private static readonly string[] Labels = { "key", "name", "item1" };
+        private static readonly string[] Holders = { "value", "item2" };
         private static readonly Regex SecretText = new Regex("""(?:(?:passw|passphrase|pwd|secret|token|key|credential)\w*[\\"']*\s*[=:]|\bbearer\s)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         public static int Frame(JsonObject input)
@@ -60,10 +63,12 @@ namespace ClaudeCode.Core
                     items.Add(value);
                     if (!value.Unread) left--;
                 }
-                var secret = items.Any(v => v.Name.Equals("key", StringComparison.OrdinalIgnoreCase) && SecretName.IsMatch(v.Value));
+                var held = items.Where(v => !v.Unread && Holders.Contains(Plain(v.Name))).ToList();
+                var labels = held.Count == 0 ? new List<DebugValue>() : items.Where(v => !v.Unread && Labels.Contains(Plain(v.Name))).ToList();
+                var secret = labels.Any(v => SecretName.IsMatch(v.Value));
                 foreach (var value in items)
                 {
-                    var child = new Node(value, node.Depth + 1) { Hidden = secret && value.Name.Equals("value", StringComparison.OrdinalIgnoreCase) || !IsPairKey(value, items) && SecretName.IsMatch(value.Name) };
+                    var child = new Node(value, node.Depth + 1) { Hidden = secret && held.Contains(value) || !labels.Contains(value) && SecretName.IsMatch(value.Name) };
                     node.Children.Add(child);
                     if (!child.Hidden && !value.Unread && value.Open != null && child.Depth < MaxDepth) waiting.Enqueue(child);
                 }
@@ -83,8 +88,7 @@ namespace ClaudeCode.Core
             return new ToolResult(text.ToString());
         }
 
-        private static bool IsPairKey(DebugValue value, List<DebugValue> items) =>
-            value.Name.Equals("key", StringComparison.OrdinalIgnoreCase) && items.Any(v => v.Name.Equals("value", StringComparison.OrdinalIgnoreCase));
+        private static string Plain(string name) => Wrapping.Replace(name, "").ToLowerInvariant();
 
         private static void Write(Node node, StringBuilder text)
         {
