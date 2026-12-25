@@ -1,6 +1,7 @@
 import { bookmarks } from './bookmarks.ts';
 import { choiceCard, drawEdited, flaggedCard, isEdit, isFlagged, requestCard, type Choice } from './cards.ts';
 import { byId, calm, h, spanText } from './dom.ts';
+import { FindBar } from './find.ts';
 import { listen, post, type CliEvent, type HostMessage, type Session, type TurnChange } from './host.ts';
 import { icon, type IconName } from './icons.ts';
 import { add, inert, isPicture, join, maxEmbedded, ranged, shares, toCli, token, used, type Attachment, type Message } from './attachments.ts';
@@ -112,6 +113,8 @@ const menu = new Menu(byId('menu-place'));
 const panel = new Menu(byId('panel-place'));
 const transcript = new Transcript(() => ({ id: state.sessionId, title: state.title }), previewRewind, () => state.folder ?? '', (tool) => post({ kind: 'moveToBackground', id: tool }), reviewTurn);
 byId('content').prepend(transcript.el);
+const find = new FindBar(transcript.el, byId('scroller'), () => (transcript.hasOlder ? () => transcript.showOlder() : undefined), () => input.focus());
+byId('panel-place').after(find.el);
 
 function readPreferences(): Preferences {
   try {
@@ -1180,6 +1183,7 @@ function commandGroups(): Group[] {
         { label: 'Fork session', detail: '/fork', off: forkBlock(), run: forkSession },
         { label: 'Remote Control', detail: '/remote-control, /rc', off: remoteBlock(), run: startRemote },
         { label: 'Bookmarks', detail: 'Saved responses', run: openBookmarks },
+        { label: 'Find in chat', detail: 'Ctrl+F', run: () => find.open() },
         { label: 'Export session', detail: 'Copy as text', run: exportSession },
         { label: 'Clear session', detail: 'Start a new session', run: () => leave(newSession) },
       ],
@@ -1742,6 +1746,13 @@ input.addEventListener('paste', (event) => {
   if (!files.length) return;
   event.preventDefault();
   void addImages(files);
+});
+document.addEventListener('keydown', (event) => {
+  if (!event.ctrlKey || event.shiftKey || event.altKey || event.code !== 'KeyF' || !byId('dialog-place').hidden) return;
+  event.preventDefault();
+  menu.close();
+  panel.close();
+  find.open();
 });
 document.addEventListener('dragover', (event) => event.preventDefault());
 document.addEventListener('drop', (event) => {
