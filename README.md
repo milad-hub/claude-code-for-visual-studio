@@ -72,7 +72,8 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 | `web` | Chat page in TypeScript, plus a demo host in `web/demo` |
 | `tests/ClaudeCode.Core.Tests` | xunit tests, some with a fake CLI. They need Node.js |
 | `web/test` | Tests of the page logic, and page checks in headless Edge |
-| `tools` | Scripts for the test Visual Studio, and the list of files allowed in the package |
+| `tools` | Scripts for the test Visual Studio, the review of Claude Code updates, and the list of files allowed in the package |
+| `docs` | What is taken over from new Claude Code versions, and what stays different |
 
 Each chat keeps one `claude -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio` process. The host passes its JSON lines to the page. The page sends back a fixed set of commands, which the host validates. Permission answers always use the request the CLI sent, never input from the page.
 
@@ -95,6 +96,16 @@ Run `MSBuild.exe` from a Developer PowerShell. The package is `src\ClaudeCode.Vi
 `npm run demo` writes a browser version with sample data to `web/tmp/demo`.
 
 `npm run test:page` builds that version and runs every page check in headless Edge, up to four at a time. After that, `node test/page/run.mjs 12 20` in `web` runs only those two. Pictures go to `web/tmp/page/shots`.
+
+### Follow Claude Code
+
+```powershell
+node tools/updates/review.mjs
+node tools/updates/compatibility.mjs
+node --test tools/updates/review.test.mjs
+```
+
+`review.mjs` lists the public changelog after the version noted in [docs/claude-code-tracking.md](docs/claude-code-tracking.md). A weekly workflow puts the same list into one issue. `compatibility.mjs` checks that the installed `claude` still speaks the format the panel uses. It takes a few seconds, needs your sign-in and uses a little of your plan, so it does not run in CI.
 
 ### Test inside Visual Studio
 

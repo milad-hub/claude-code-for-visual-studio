@@ -1,0 +1,262 @@
+import { spawn, spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { deflateSync } from 'node:zlib';
+
+const limit = 60_000;
+const atOnce = 4;
+const panels = ['mcp_status', 'get_hooks_listing', 'get_memory_dialog', 'get_sandbox_dialog', 'get_skills_dialog', 'get_status', 'list_permission_rules', 'get_chrome_dialog', 'get_settings', 'get_context_usage', 'get_usage'];
+
+const claude = [join(homedir(), '.local', 'bin'), ...(process.env.PATH ?? '').split(delimiter)].map((folder) => join(folder, 'claude.exe')).find(existsSync);
+if (!claude) throw new Error('claude.exe was not found.');
+const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('CLAUDE') || name === 'CLAUDE_CONFIG_DIR'));
+const root = mkdtempSync(join(tmpdir(), 'claude-compatibility-'));
+const running = new Set();
+
+const expect = (value, what) => {
+  if (!value) throw new Error(what);
+  return value;
+};
+
+function open(folder, { keep = false, resume, ask = () => ({ behavior: 'deny', message: 'Not in this check.' }) } = {}) {
+  const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages', '--permission-prompt-tool', 'stdio', '--model', 'haiku', '--permission-mode', 'default', '--strict-mcp-config', '--setting-sources', 'project'];
+  if (!keep) args.push('--no-session-persistence');
+  if (resume) args.push('--resume', resume);
+  const child = spawn(claude, args, { cwd: folder, env, windowsHide: true });
+  running.add(child);
+  const events = [];
+  const asked = [];
+  const waiting = new Set();
+  let ended = false;
+  let errors = '';
+  const look = () => waiting.forEach((check) => check());
+  child.stderr.on('data', (data) => (errors += data));
+  child.stdin.on('error', () => {});
+  child.on('close', () => {
+    ended = true;
+    running.delete(child);
+    look();
+  });
+  const send = (message) => child.stdin.write(`${JSON.stringify(message)}\n`);
+  createInterface({ input: child.stdout }).on('line', (line) => {
+    const event = JSON.parse(line);
+    events.push(event);
+    if (event.type === 'control_request') {
+      asked.push(event.request);
+      const response = event.request.subtype === 'can_use_tool' ? ask(event.request) : null;
+      send({ type: 'control_response', response: response ? { subtype: 'success', request_id: event.request_id, response } : { subtype: 'error', request_id: event.request_id, error: 'Not supported.' } });
+    }
+    look();
+  });
+  const next = (matches, what, from = 0) =>
+    new Promise((resolve, reject) => {
+      const done = (finish, value) => {
+        clearTimeout(timer);
+        waiting.delete(check);
+        finish(value);
+      };
+      const check = () => {
+        const found = events.slice(from).find(matches);
+        if (found) done(resolve, found);
+        else if (ended) done(reject, new Error(`claude ended before: ${what}. ${errors.trim().slice(0, 200)}`));
+      };
+      const timer = setTimeout(() => done(reject, new Error(`no answer in time: ${what}`)), limit);
+      waiting.add(check);
+      check();
+    });
+  const request = async (subtype, fields = {}) => {
+    const id = randomUUID();
+    send({ type: 'control_request', request_id: id, request: { subtype, ...fields } });
+    const { response } = await next((event) => event.type === 'control_response' && event.response.request_id === id, subtype);
+    expect(response.subtype === 'success', `${subtype} was refused`);
+    return response.response ?? {};
+  };
+  const say = async (content) => {
+    const from = events.length;
+    const uuid = randomUUID();
+    send({ type: 'user', uuid, message: { role: 'user', content: [content].flat().map((part) => (typeof part === 'string' ? { type: 'text', text: part } : part)) } });
+    const result = await next((event) => event.type === 'result', 'the end of the reply', from);
+    const turn = events.slice(from);
+    return {
+      result,
+      turn,
+      uuid,
+      text: turn.filter((event) => event.type === 'assistant').flatMap((event) => event.message.content).filter((part) => part.type === 'text').map((part) => part.text).join('\n'),
+    };
+  };
+  const start = () => request('initialize', { supportedDialogKinds: ['refusal_fallback_prompt'] });
+  const close = () =>
+    new Promise((resolve) => {
+      if (ended) return resolve();
+      const timer = setTimeout(() => child.kill(), 10_000);
+      child.on('close', () => (clearTimeout(timer), resolve()));
+      child.stdin.end();
+    });
+  return { asked, close, events, next, request, say, send, start };
+}
+
+async function write(folder, ask) {
+  const chat = open(folder, { ask });
+  await chat.start();
+  const turn = await chat.say('Use the Write tool once to create note.txt with exactly this text: apple. If it is refused, do not try again. Then say done.');
+  await chat.close();
+  const asked = expect(chat.asked.find((request) => request.tool_name === 'Write'), 'no permission question for Write');
+  expect(asked.input?.file_path && asked.input.content !== undefined, 'the question has no file_path or content');
+  const file = join(folder, 'note.txt');
+  return { ...turn, asked, file: existsSync(file) ? readFileSync(file, 'utf8').trim() : null };
+}
+
+function picture() {
+  const size = 32;
+  const table = Array.from({ length: 256 }, (_, n) => Array.from({ length: 8 }).reduce((c) => (c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1), n) >>> 0);
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE((body.reduce((c, byte) => table[(c ^ byte) & 255] ^ (c >>> 8), 0xffffffff) ^ 0xffffffff) >>> 0);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    return Buffer.concat([length, body, sum]);
+  };
+  const header = Buffer.from([0, 0, 0, size, 0, 0, 0, size, 8, 2, 0, 0, 0]);
+  const row = Buffer.concat([Buffer.from([0]), ...Array.from({ length: size }, () => Buffer.from([255, 0, 0]))]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: size }, () => row)))), chunk('IEND', Buffer.alloc(0))]);
+}
+
+function pdf(word) {
+  const page = `BT /F1 48 Tf 40 100 Td (${word}) Tj ET`;
+  const objects = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>', `<</Length ${page.length}>>stream\n${page}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+  let text = '%PDF-1.4\n';
+  const places = objects.map((object, i) => {
+    const place = text.length;
+    text += `${i + 1} 0 obj${object}endobj\n`;
+    return place;
+  });
+  const table = text.length;
+  text += `xref\n0 6\n0000000000 65535 f \n${places.map((place) => `${String(place).padStart(10, '0')} 00000 n \n`).join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${table}\n%%EOF`;
+  return Buffer.from(text, 'latin1');
+}
+
+function forget(session) {
+  const projects = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'projects');
+  for (const project of readdirSync(projects)) {
+    const file = join(projects, project, `${session}.jsonl`);
+    if (!existsSync(file)) continue;
+    rmSync(file);
+    for (const folder of [join(projects, project, 'memory'), join(projects, project)])
+      if (existsSync(folder) && !readdirSync(folder).length) rmdirSync(folder);
+  }
+}
+
+const cases = {
+  'start, models and an answer': async (folder) => {
+    const chat = open(folder);
+    const first = await chat.start();
+    expect(first.models?.length && first.models.every((model) => model.value && model.displayName && model.resolvedModel), 'the model list has no value, displayName or resolvedModel');
+    expect(first.models.some((model) => model.supportedEffortLevels?.length), 'no model lists its effort levels');
+    expect(first.commands?.length && first.commands.every((command) => command.name), 'the command list is empty');
+    const { result, turn, text, uuid } = await chat.say('Answer with the single word pear.');
+    expect(result.subtype === 'success' && /pear/i.test(text), 'no answer');
+    expect(turn.some((event) => event.type === 'system' && event.subtype === 'init' && event.session_id && event.permissionMode), 'no init event with session_id and permissionMode');
+    expect(turn.some((event) => event.type === 'stream_event' && event.event.delta?.text), 'the text did not stream');
+    expect(turn.some((event) => event.type === 'user' && event.uuid === uuid), 'the message did not come back with its id');
+    await chat.close();
+  },
+  'requests behind the menus': async (folder) => {
+    const chat = open(folder);
+    await chat.start();
+    const refused = (await Promise.all(panels.map((name) => chat.request(name, name === 'get_usage' ? { skip_behaviors: true } : {}).then(() => null, (error) => error.message)))).filter(Boolean);
+    await chat.request('set_permission_mode', { mode: 'plan' });
+    await chat.request('set_model', { model: 'haiku' });
+    await chat.close();
+    expect(!refused.length, refused.join(', '));
+  },
+  'permission allowed': async (folder) => {
+    const { asked, file } = await write(folder, (request) => ({ behavior: 'allow', updatedInput: request.input }));
+    expect(file === 'apple', 'the file was not written');
+    expect(asked.permission_suggestions?.length, 'no suggestion for "allow all edits"');
+  },
+  'permission refused': async (folder) => {
+    const { file, turn } = await write(folder, () => ({ behavior: 'deny', message: 'The user said no.', interrupt: false }));
+    expect(file === null, 'the file was written');
+    expect(turn.some((event) => event.type === 'user' && JSON.stringify(event.message.content).includes('The user said no.')), 'Claude did not get the reason');
+  },
+  'permission changed': async (folder) => {
+    const { file } = await write(folder, (request) => ({ behavior: 'allow', updatedInput: { ...request.input, content: 'cherry' } }));
+    expect(file === 'cherry', 'the changed text was not written');
+  },
+  'stop, then go on': async (folder) => {
+    const chat = open(folder);
+    await chat.start();
+    const long = chat.say('Write the numbers from 1 to 600, one per line, nothing else.');
+    long.catch(() => {});
+    await chat.next((event) => event.type === 'stream_event' && event.event.delta?.text, 'the first text');
+    const since = Date.now();
+    await chat.request('interrupt', { cancel_queued: true });
+    const { text } = await long;
+    expect(Date.now() - since < 10_000 && !/^600$/m.test(text), 'the reply did not stop');
+    expect(/plum/i.test((await chat.say('Answer with the single word plum.')).text), 'no answer after the stop');
+    await chat.close();
+  },
+  'continue a session': async (folder) => {
+    let session;
+    try {
+      const first = open(folder, { keep: true });
+      await first.start();
+      session = (await first.say('Remember the word walrus. Answer ok.')).result.session_id;
+      await first.close();
+      const again = open(folder, { keep: true, resume: session });
+      await again.start();
+      const { text, result } = await again.say('Which word should you remember? Answer with that word only.');
+      await again.close();
+      expect(/walrus/i.test(text), 'the earlier message was forgotten');
+      expect(result.session_id === session, 'the session got another id');
+    } finally {
+      if (session) forget(session);
+    }
+  },
+  attachments: async (folder) => {
+    mkdirSync(join(folder, 'my files'));
+    const file = join(folder, 'my files', 'word.txt');
+    writeFileSync(file, 'The word is turnip.\n');
+    const chat = open(folder);
+    await chat.start();
+    const { text, turn } = await chat.say([
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: picture().toString('base64') } },
+      { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf('GIRAFFE').toString('base64') } },
+      `Without tools, answer in one line: the colour of the picture, the word in the PDF, and the word in [@word.txt].\n\n[@word.txt]: @"${file}"`,
+    ]);
+    await chat.close();
+    expect(/red/i.test(text), 'the picture was not seen');
+    expect(/giraffe/i.test(text), 'the PDF was not read');
+    expect(/turnip/i.test(text), 'the mentioned file was not read');
+    expect(!turn.some((event) => event.type === 'assistant' && event.message.content.some((part) => part.type === 'tool_use')), 'a tool was needed to read the attachments');
+  },
+};
+
+const wanted = process.argv.slice(2);
+const queue = Object.entries(cases).filter(([name]) => !wanted.length || wanted.some((part) => name.includes(part)));
+if (!queue.length) throw new Error(`No such check. There are: ${Object.keys(cases).join('; ')}`);
+const total = queue.length;
+const version = spawnSync(claude, ['--version'], { env, encoding: 'utf8' }).stdout.trim();
+const began = Date.now();
+let failed = 0;
+await Promise.all(
+  Array.from({ length: atOnce }, async (_, worker) => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const [name, run] = next;
+      const folder = join(root, `${worker}-${queue.length}`);
+      mkdirSync(folder);
+      const since = Date.now();
+      const problem = await run(folder).then(() => null, (error) => error.message);
+      if (problem) failed++;
+      console.log(`${problem ? 'FAIL' : 'ok  '} ${name} (${((Date.now() - since) / 1000).toFixed(0)} s)${problem ? `: ${problem}` : ''}`);
+    }
+  }),
+);
+for (const child of running) child.kill();
+rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+console.log(`${version}: ${total - failed} of ${total} checks passed in ${((Date.now() - began) / 1000).toFixed(0)} s`);
+process.exit(failed ? 1 : 0);
