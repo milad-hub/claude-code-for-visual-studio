@@ -3,7 +3,7 @@ import { choiceCard, flaggedCard, isEdit, isFlagged, requestCard, type Choice } 
 import { byId, calm, h, spanText } from './dom.ts';
 import { listen, post, type CliEvent, type HostMessage, type Session } from './host.ts';
 import { icon, type IconName } from './icons.ts';
-import { add, isPicture, join, maxEmbedded, ranged, toCli, token, used, type Attachment, type Message } from './attachments.ts';
+import { add, inert, isPicture, join, maxEmbedded, ranged, toCli, token, used, type Attachment, type Message } from './attachments.ts';
 import { openTarget } from './markdown.ts';
 import { closeDialog, dialogName } from './dialog.ts';
 import { openUsage, redrawUsage, tokensText, usage } from './context.ts';
@@ -226,7 +226,7 @@ function takeAsked(): void {
 function askedText(message: (typeof asked)[number], files: Attachment[]): string {
   const link = (file: Attachment): string => token(add(files, ranged(file)));
   if (message.kind === 'code') return message.files.map(link).join(' ');
-  const lines = message.items.map(({ text, file, missing }) => `${text}${file ? ` ${link(file)}` : missing ? ` (${missing} is missing)` : ''}`);
+  const lines = message.items.map(({ text, file, missing }) => `${inert(text)}${file ? ` ${link(file)}` : missing ? ` (${inert(missing)} is missing)` : ''}`);
   if (message.more) lines.push(`${message.more} more selected rows were left out.`);
   return lines.join('\n');
 }

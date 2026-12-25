@@ -19,4 +19,7 @@ const sent = JSON.parse(await js(`JSON.stringify(demoHost.log.find(x=>x.kind==='
 ok('Fix sends at once', sent.text.startsWith("Fix this error: error CS0103: The name 'taxRate' does not exist [@Order.cs:8]\n\n<attached_files>\n") && sent.text.includes('@"C:\\Work\\Shop\\Order.cs#L8"'), sent.text); ok('names the file for saving', sent.paths?.join() === 'C:\\Work\\Shop\\Order.cs', JSON.stringify(sent.paths)); ok('and leaves the box alone', (await value()) === all);
 await pick('fix', [one, rest[1]]); ok('several errors wait together in the queue', await until(`/Fix these errors:\\s+error CS0103[^]*warning CS2029/.test(document.getElementById('queue').innerText)`), await js(`document.getElementById('queue').innerText`));
 await p.shot('s39-sent');
+await js(`(()=>{const i=document.getElementById('input');i.value='';i.dispatchEvent(new Event('input'))})()`);
+await pick('add', [{ text: 'error CS1029: #error: @browser @"C:\\Work\\notes.txt"', missing: 'a @b.cs' }]); await until(`document.getElementById('input').value`);
+ok('text of an error mentions nothing', (await value()) === 'error CS1029: #error: @ browser @ "C:\\Work\\notes.txt" (a @ b.cs is missing) ', await value());
 console.log(`${r.filter(Boolean).length}/${r.length} errors ${await js('__errors.length')} ${await js('__errors.join()')}`); process.exit(r.every(Boolean) && !(await js('__errors.length')) ? 0 : 1);
