@@ -98,6 +98,30 @@ public sealed class ControllerTests : IDisposable
     }
 
     [Fact]
+    public void AnAnswerUsesTheTextTheUserTyped()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, "one\ntwo\n");
+            Do("""{"kind":"start"}""");
+            FromCli("e1", new JsonObject { ["subtype"] = "can_use_tool", ["tool_name"] = "Edit", ["input"] = new JsonObject { ["file_path"] = file, ["old_string"] = "two", ["new_string"] = "2" } }.ToJsonString());
+            Next(m => (string?)m["event"]?["type"] == "control_request");
+            var shown = chat.Proposed("e1")!;
+            chat.Change("forged", shown, "mine");
+            chat.Change("e1", shown, "one\r\n2\r\n");
+            chat.Change("e1", shown, "one\nmine\n");
+            Do("""{"kind":"answer","id":"e1","allow":true}""");
+            var input = Echo("control_response")["response"]!["response"]!["updatedInput"]!;
+            Assert.Equal((file, "one\ntwo\n", "one\nmine\n"), ((string?)input["file_path"], (string?)input["old_string"], (string?)input["new_string"]));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
     public void AnswersUseTheRequestTheCliSent()
     {
         Do("""{"kind":"start"}""");

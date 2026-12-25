@@ -37,6 +37,14 @@ namespace ClaudeCode.VisualStudio
             return null;
         }
 
+        public static bool IsUnsaved(string path)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (!(Package.GetGlobalService(typeof(SVsRunningDocumentTable)) is IVsRunningDocumentTable4 documents) || !documents.IsMonikerValid(path)) return false;
+            var document = documents.GetDocumentCookie(path);
+            return (documents.GetDocumentFlags(document) & (uint)_VSRDTFLAGS4.RDT_PendingInitialization) == 0 && documents.GetDocumentData(document) is IVsPersistDocData data && IsDirty(data);
+        }
+
         private static List<uint> Open(IVsRunningDocumentTable table)
         {
             ThreadHelper.ThrowIfNotOnUIThread();

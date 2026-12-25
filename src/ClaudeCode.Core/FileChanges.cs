@@ -25,6 +25,7 @@ namespace ClaudeCode.Core
         public string? After { get; }
         public int Added { get; }
         public int Removed { get; }
+        public bool Editable => After != null && Before.IndexOf('\uFFFD') < 0;
     }
 
     public static class FileChanges
@@ -42,6 +43,36 @@ namespace ClaudeCode.Core
             var after = Apply(tool, input, before);
             return after == null ? null : new FileChange(path, Like(current, before), Like(current, after));
         }
+
+        public static JsonObject Changed(string tool, JsonObject input, FileChange shown, string text)
+        {
+            var name = System.IO.Path.GetFileName(shown.Path);
+            string before = Lines(shown.Before), after = Lines(text);
+            var exists = File.Exists(shown.Path);
+            var current = Read(shown.Path);
+            if (exists && current == null || Lines(current ?? "") != before) throw new InvalidOperationException($"{name} changed after this proposal opened, so nothing was written. Answer No, or close the diff to use Claude's edit.");
+            if (!shown.Editable) throw new InvalidOperationException($"{name} cannot be changed here, so nothing was written.");
+            if (after == before && exists) throw new InvalidOperationException($"Nothing is left of this change to {name}. Answer No instead.");
+            var changed = (JsonObject)input.DeepClone();
+            var edit = new JsonObject { ["old_string"] = before, ["new_string"] = after };
+            switch (tool)
+            {
+                case "Write":
+                    changed["content"] = (Text(input["content"]) ?? "").Contains("\r\n") ? after.Replace("\n", "\r\n") : after;
+                    return changed;
+                case "Edit":
+                    foreach (var field in edit) changed[field.Key] = field.Value!.DeepClone();
+                    changed.Remove("replace_all");
+                    return changed;
+                case "MultiEdit":
+                    changed["edits"] = new JsonArray(edit);
+                    return changed;
+                default:
+                    throw new InvalidOperationException("Only edits can be changed.");
+            }
+        }
+
+        public static bool Same(string one, string other) => Lines(one) == Lines(other);
 
         public static IReadOnlyList<FileChange> InSession(IEnumerable<string> records)
         {

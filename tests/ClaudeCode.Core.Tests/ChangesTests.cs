@@ -30,6 +30,65 @@ public sealed class ChangesTests : IDisposable
         Assert.Equal("1\r\n3\r\ntwo\r\n", FileChanges.Proposed("MultiEdit", Input(new { file_path = file, edits = new[] { new { old_string = "one", new_string = "1" }, new { old_string = "1\ntwo", new_string = "1\n3" } } }))!.After);
     }
 
+    [Theory]
+    [InlineData("one\r\ntwo\r\ntwo\r\n", "one\ntwo\ntwo\n")]
+    [InlineData("\uFEFFone\ntwo\ntwo", "one\ntwo\ntwo")]
+    public void AChangedEditReplacesTheWholeFile(string content, string before)
+    {
+        var file = Save("a.cs", content);
+        var input = Input(new { file_path = file, old_string = "two", new_string = "2", replace_all = true });
+        var shown = FileChanges.Proposed("Edit", input)!;
+        var changed = FileChanges.Changed("Edit", input, shown, shown.After!.Replace("one", "mine"));
+        Assert.Equal(file, (string?)changed["file_path"]);
+        Assert.Equal(before, (string?)changed["old_string"]);
+        Assert.Equal(before.Replace("two", "2").Replace("one", "mine"), (string?)changed["new_string"]);
+        Assert.False(changed.ContainsKey("replace_all"));
+        Assert.Equal("two", (string?)input["old_string"]);
+        var several = Input(new { file_path = file, edits = new[] { new { old_string = "one", new_string = "1" }, new { old_string = "1", new_string = "3" } } });
+        var edits = FileChanges.Changed("MultiEdit", several, FileChanges.Proposed("MultiEdit", several)!, "mine")["edits"]!.AsArray();
+        Assert.Equal((before, "mine"), ((string?)Assert.Single(edits)!["old_string"], (string?)edits[0]!["new_string"]));
+    }
+
+    [Fact]
+    public void AChangedWriteKeepsTheLineEndingsOfClaude()
+    {
+        var path = Path.Combine(root, "new.txt");
+        var input = Input(new { file_path = path, content = "a\nb" });
+        var shown = FileChanges.Proposed("Write", input)!;
+        Assert.Equal("a\nmine", (string?)FileChanges.Changed("Write", input, shown, "a\r\nmine")["content"]);
+        Assert.Equal("", (string?)FileChanges.Changed("Write", input, shown, "")["content"]);
+        Assert.Equal("a\r\nmine", (string?)FileChanges.Changed("Write", Input(new { file_path = path, content = "a\r\nb" }), shown, "a\nmine")["content"]);
+        var empty = Input(new { file_path = Save("empty.txt", ""), content = "a" });
+        Assert.Equal("mine", (string?)FileChanges.Changed("Write", empty, FileChanges.Proposed("Write", empty)!, "mine")["content"]);
+    }
+
+    [Fact]
+    public void AChangeIsRefusedWhenTheFileIsNotAsShown()
+    {
+        var file = Save("a.cs", "one\ntwo\n");
+        var input = Input(new { file_path = file, old_string = "two", new_string = "2" });
+        var shown = FileChanges.Proposed("Edit", input)!;
+        string Problem() => Assert.Throws<InvalidOperationException>(() => FileChanges.Changed("Edit", input, shown, "mine")).Message;
+        Assert.Contains("Nothing is left", Assert.Throws<InvalidOperationException>(() => FileChanges.Changed("Edit", input, shown, "one\r\ntwo\r\n")).Message);
+        Save("a.cs", "one\ntwo\nthree\n");
+        Assert.Contains("a.cs changed", Problem());
+        File.Delete(file);
+        Assert.Contains("a.cs changed", Problem());
+        var fresh = Input(new { file_path = Path.Combine(root, "new.txt"), content = "a" });
+        var proposed = FileChanges.Proposed("Write", fresh)!;
+        Save("new.txt", "someone else");
+        Assert.Throws<InvalidOperationException>(() => FileChanges.Changed("Write", fresh, proposed, "mine"));
+    }
+
+    [Fact]
+    public void AFileInAnotherEncodingCannotBeChanged()
+    {
+        var file = Path.Combine(root, "old.cs");
+        File.WriteAllBytes(file, [(byte)'a', 0xE9, (byte)'\n', (byte)'b']);
+        Assert.False(FileChanges.Proposed("Edit", Input(new { file_path = file, old_string = "b", new_string = "c" }))!.Editable);
+        Assert.True(FileChanges.Proposed("Edit", Input(new { file_path = Save("a.cs", "b"), old_string = "b", new_string = "c" }))!.Editable);
+    }
+
     [Fact]
     public void ProposesNewFilesAndIgnoresOtherToolsAndNetworkPaths()
     {

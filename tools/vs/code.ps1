@@ -1,9 +1,24 @@
-param([string]$File, [int]$From, [int]$To, [string]$Insert, [switch]$Menu, [switch]$CloseChats)
+param([string]$File, [int]$From, [int]$To, [string]$Insert, [switch]$Menu, [switch]$CloseChats, [string]$Find, [string]$Replace)
 $ErrorActionPreference = 'Stop'
 $source = @'
 using System;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
+[ComImport, Guid("00000016-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IOleMessageFilter
+{
+    [PreserveSig] int HandleInComingCall(int type, IntPtr caller, int ticks, IntPtr info);
+    [PreserveSig] int RetryRejectedCall(IntPtr callee, int ticks, int type);
+    [PreserveSig] int MessagePending(IntPtr callee, int ticks, int type);
+}
+public sealed class WaitWhileBusy : IOleMessageFilter
+{
+    [DllImport("ole32.dll")] static extern int CoRegisterMessageFilter(IOleMessageFilter filter, out IOleMessageFilter before);
+    public static void Start() { IOleMessageFilter before; Marshal.ThrowExceptionForHR(CoRegisterMessageFilter(new WaitWhileBusy(), out before)); }
+    public int HandleInComingCall(int type, IntPtr caller, int ticks, IntPtr info) { return 0; }
+    public int RetryRejectedCall(IntPtr callee, int ticks, int type) { return ticks < 10000 ? 200 : -1; }
+    public int MessagePending(IntPtr callee, int ticks, int type) { return 2; }
+}
 public static class RunningVisualStudio
 {
     [DllImport("ole32.dll")] static extern int GetRunningObjectTable(int reserved, out IRunningObjectTable table);
@@ -24,6 +39,7 @@ public static class RunningVisualStudio
 }
 '@
 Add-Type -TypeDefinition $source
+[WaitWhileBusy]::Start()
 $id = [int](Get-Content (Join-Path $PSScriptRoot '..\..\tmp\test-vs.pid'))
 $studio = [RunningVisualStudio]::Find($id)
 if (-not $studio) { throw 'The test Visual Studio is not running or not ready.' }
@@ -32,6 +48,21 @@ if ($CloseChats) {
 }
 if ($Menu) {
     $studio.CommandBars.Item('Code Window').Controls | Where-Object Caption -eq 'Claude Code' | ForEach-Object { $_.Controls } | Where-Object Visible | ForEach-Object Caption
+    return
+}
+if ($Find) {
+    $proposal = $studio.Documents | Where-Object FullName -match 'ClaudeCodeUnofficial\\.*\\after\\' | Select-Object -First 1
+    if (-not $proposal) { throw "No proposal is open. Documents: $(($studio.Documents | ForEach-Object FullName) -join ', ')" }
+    $text = $proposal.Object('TextDocument')
+    $all = $text.StartPoint.CreateEditPoint().GetText($text.EndPoint)
+    $at = $all.Replace("`r`n", "`n").IndexOf($Find)
+    if ($at -lt 0) { throw "Not in $($proposal.FullName): $Find. It has: $all" }
+    if ($Replace) {
+        $point = $text.StartPoint.CreateEditPoint()
+        $point.CharRight($at)
+        $point.ReplaceText($Find.Length, $Replace, 0)
+    }
+    $text.StartPoint.CreateEditPoint().GetText($text.EndPoint)
     return
 }
 if ($File) { [void]$studio.ItemOperations.OpenFile($File) }

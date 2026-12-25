@@ -14,6 +14,7 @@ Added:
 - Open files are saved right before Claude reads or edits them, with a setting to save all files before commands.
 - Right-click rows in the Error List to let Claude fix them or to add them to the chat.
 - Claude knows the open file and the selected lines. A label under the message box shows them, and a click stops sharing.
+- Type in the diff window to change Claude's edit before you approve it.
 
 Taken over from Claude Code up to 2.1.358:
 
