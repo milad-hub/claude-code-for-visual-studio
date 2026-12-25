@@ -1,4 +1,5 @@
 import { along, beat, blink, falling, glide, hold, leap, letter, linear, note, puff, rising, shown, springy, squash, steps, swing, type Act, type Key, type Pose, type Track } from './motion.ts';
+import { pastimes } from './pastimes.ts';
 
 export const entrances: Record<'arrive' | 'peek', Act> = {
   arrive: {
@@ -558,4 +559,5 @@ export const acts: Record<string, Act> = {
       ];
     },
   },
+  ...pastimes,
 };

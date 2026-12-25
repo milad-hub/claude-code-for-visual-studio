@@ -1,14 +1,15 @@
-import { along, beat, blink, falling, glide, hold, leap, linear, rising, shown, springy, squash, swing, type Act, type Key, type Track } from './motion.ts';
+import { holidays } from './holidays.ts';
+import { along, beat, blink, colored, falling, glide, hold, leap, linear, rising, shown, springy, squash, star, swing, wearing, type Act, type Key, type Track } from './motion.ts';
 
-type Day = [month: number, day: number];
+type Day = [month: string, day: number];
 
 const calendars = new Map<string, Intl.DateTimeFormat>();
 
 function inCalendar(date: Date, calendar: string): Day {
   if (!calendars.has(calendar)) calendars.set(calendar, new Intl.DateTimeFormat(`en-u-ca-${calendar}-nu-latn`, { month: 'numeric', day: 'numeric' }));
   const parts = calendars.get(calendar)!.formatToParts(date);
-  const value = (type: string): number => Number(parts.find((part) => part.type === type)?.value);
-  return [value('month'), value('day')];
+  const value = (type: string): string => parts.find((part) => part.type === type)?.value ?? '';
+  return [value('month'), Number(value('day'))];
 }
 
 export function easter(year: number): Date {
@@ -23,10 +24,13 @@ export function easter(year: number): Date {
 const sinceEaster = (date: Date): number => Math.round((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), easter(date.getFullYear()).getMonth(), easter(date.getFullYear()).getDate())) / 86_400_000);
 const dayOfYear = (date: Date): number => Math.round((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), 0, 0)) / 86_400_000);
 const between = (date: Date, month: number, from: number, to = from): boolean => date.getMonth() + 1 === month && date.getDate() >= from && date.getDate() <= to;
-const startOf = (date: Date, calendar: string, month: number, days: number): boolean => {
+const startOf = (date: Date, calendar: string, month: string, days: number, first = 1): boolean => {
   const [m, d] = inCalendar(date, calendar);
-  return m === month && d <= days;
+  return m === month && d >= first && d < first + days;
 };
+
+const later = (date: Date, days: number): Date => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12);
+const lights: Record<number, Day> = { 2026: ['11', 8], 2027: ['10', 29], 2028: ['10', 17], 2029: ['11', 5], 2030: ['10', 26], 2031: ['11', 14], 2032: ['11', 2], 2033: ['10', 22], 2034: ['11', 10], 2035: ['10', 30] };
 
 const days: Record<string, (date: Date) => boolean> = {
   newyear: (date) => between(date, 12, 31) || between(date, 1, 1),
@@ -34,21 +38,62 @@ const days: Record<string, (date: Date) => boolean> = {
   halloween: (date) => between(date, 10, 30, 31),
   valentine: (date) => between(date, 2, 14),
   april: (date) => between(date, 4, 1),
-  nowruz: (date) => startOf(date, 'persian', 1, 2),
-  lunar: (date) => startOf(date, 'chinese', 1, 2),
-  eid: (date) => startOf(date, 'islamic-umalqura', 10, 2),
+  nowruz: (date) => startOf(date, 'persian', '1', 2),
+  lunar: (date) => startOf(date, 'chinese', '1', 2),
+  eid: (date) => startOf(date, 'islamic-umalqura', '10', 2),
   easter: (date) => sinceEaster(date) === 0 || sinceEaster(date) === 1,
   programmer: (date) => dayOfYear(date) === 256,
+  suri: (date) => date.getDay() === 2 && startOf(later(date, 1), 'persian', '12', 30) && startOf(later(date, 8), 'persian', '1', 7),
+  sizdah: (date) => startOf(date, 'persian', '1', 1, 13),
+  yalda: (date) => startOf(date, 'persian', '9', 1, 30) || startOf(date, 'persian', '10', 1),
+  leapday: (date) => between(date, 2, 29),
+  pi: (date) => between(date, 3, 14),
+  patrick: (date) => between(date, 3, 17),
+  earth: (date) => between(date, 4, 22),
+  moonday: (date) => between(date, 7, 20),
+  pirate: (date) => between(date, 9, 19),
+  autumn: (date) => startOf(date, 'chinese', '8', 1, 15),
+  diwali: (date) => String(date.getMonth() + 1) === lights[date.getFullYear()]?.[0] && date.getDate() === lights[date.getFullYear()]?.[1],
+  thanksgiving: (date) => date.getDay() === 4 && between(date, 11, 22, 28),
+  hanukkah: (date) => Array.from({ length: 8 }, (_, i) => later(date, -i)).some((day) => startOf(day, 'hebrew', 'Kislev', 1, 25)),
+  friday: (date) => date.getDay() === 5 && date.getDate() === 13,
 };
 
-export const occasion = (date: Date): string | undefined => Object.keys(days).find((name) => days[name]!(date));
+export const about: Record<string, [title: string, text: string]> = {
+  newyear: ['New Year', 'A new year begins'],
+  christmas: ['Christmas', 'Trees, lights and presents'],
+  halloween: ['Halloween', 'Pumpkins, costumes and sweets'],
+  valentine: ['Valentine’s Day', 'The day of love'],
+  april: ['April Fools’ Day', 'A day for harmless jokes'],
+  nowruz: ['Nowruz', 'Persian New Year and the first day of spring'],
+  lunar: ['Lunar New Year', 'The start of the Chinese year'],
+  eid: ['Eid al-Fitr', 'The end of Ramadan'],
+  easter: ['Easter', 'Eggs, bunnies and the end of Lent'],
+  programmer: ['Programmers’ Day', 'Day 256 of the year, which is 2 to the power of 8'],
+  suri: ['Chaharshanbe Suri', 'Jumping over fire before the last Wednesday of the Persian year'],
+  sizdah: ['Sizdah Bedar', 'Day 13 of the Persian year, spent outdoors'],
+  yalda: ['Yalda Night', 'The longest night of the year, with pomegranates and watermelon'],
+  leapday: ['Leap Day', 'The extra day of a leap year'],
+  pi: ['Pi Day', 'March 14, or 3.14'],
+  patrick: ['St. Patrick’s Day', 'The national day of Ireland'],
+  earth: ['Earth Day', 'A day for protecting our planet'],
+  moonday: ['Moon Day', 'The first people landed on the Moon on July 20, 1969'],
+  pirate: ['Talk Like a Pirate Day', 'Arr! It is what it says'],
+  autumn: ['Mid-Autumn Festival', 'Full moon, mooncakes and lanterns'],
+  diwali: ['Diwali', 'The festival of lights'],
+  thanksgiving: ['Thanksgiving', 'A day to give thanks, in the United States'],
+  hanukkah: ['Hanukkah', 'The Jewish festival of lights, for eight days'],
+  friday: ['Friday the 13th', 'Said to bring bad luck. The cat disagrees'],
+};
 
-const ring = ['.....c.....', '..c..c..c..', '...c...c...', '.c.......c.', '...........', 'cc...w...cc', '...........', '.c.......c.', '...c...c...', '..c..c..c..', '.....c.....'];
-const colored = (ink: string): string[] => ring.map((row) => row.replaceAll('c', ink));
+export const daysOn = (date: Date): string[] => Object.keys(days).filter((name) => days[name]!(date));
+export const occasion = (date: Date, turn = 0): string | undefined => {
+  const today = daysOn(date);
+  return today[turn % today.length];
+};
+
 const small = ['rr.rr', 'rrrrr', '.rrr.', '..r..'];
-const star = ['..y..', 'yyyyy', '.yyy.', '.y.y.'];
 const egg = (ink: string, dark: string): string[] => ['.ccc.', 'ccccc', 'CcCcC', 'ccccc', '.ccc.'].map((row) => row.replaceAll('c', ink).replaceAll('C', dark));
-const wearing = (part: string, from: number, to: number): Track => glide(part, [from, { y: -4, o: 0 }, falling], [from + 300, { y: 0, o: 1 }], [to - 300, { y: 0, o: 1 }, falling], [to, { y: -4, o: 0 }]);
 
 export const occasions: Record<string, Act> = {
   newyear: {
@@ -311,4 +356,5 @@ export const occasions: Record<string, Act> = {
       glide('hop', ...leap(3000, 4, 300), ...leap(6500, 5, 320), ...leap(7600, 3, 260), ...leap(8000, 3, 260), ...leap(8400, 3, 260)),
     ],
   },
+  ...holidays,
 };

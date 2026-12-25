@@ -1,7 +1,7 @@
 import { acts, entrances } from './acts.ts';
 import { calm } from './dom.ts';
 import { inks, type Act, type Key, type Pose, type Prop, type Track } from './motion.ts';
-import { occasion, occasions } from './occasions.ts';
+import { about, daysOn, occasion, occasions } from './occasions.ts';
 
 const space = 'http://www.w3.org/2000/svg';
 type Box = [x: number, y: number, width: number, height: number];
@@ -102,6 +102,11 @@ export function perch(place: HTMLElement): (stage: Stage) => void {
   let deck: string[] = [];
   let played = 0;
   let clear = (): void => {};
+  const label = (): void => {
+    const today = daysOn(new Date()).map((name) => about[name]!);
+    doll.dataset.tip = today.map(([title]) => title).join(' and ');
+    doll.dataset.hint = today.map(([, text]) => text).join('\n');
+  };
   const stop = (): void => {
     turn++;
     clear();
@@ -127,6 +132,7 @@ export function perch(place: HTMLElement): (stage: Stage) => void {
     const act = scripted[name];
     const finish = act ? perform(act) : () => {};
     place.dataset.act = name;
+    label();
     const timer = setTimeout(() => clear(), timeOf(name));
     clear = () => {
       clear = () => {};
@@ -137,7 +143,7 @@ export function perch(place: HTMLElement): (stage: Stage) => void {
     };
   });
   const next = (): string => {
-    const today = stage === 'welcome' && ++played % 3 === 0 && occasion(new Date());
+    const today = stage === 'welcome' && ++played % 3 === 0 && occasion(new Date(), played / 3);
     if (today) return today;
     deck = deck.filter((name) => stage === 'welcome' || !acts[name]?.high);
     if (!deck.length) deck = shuffled([...Object.keys(acts), 'stroll', 'work'].filter((name) => stage === 'welcome' || !acts[name]?.high));
@@ -171,6 +177,7 @@ export function perch(place: HTMLElement): (stage: Stage) => void {
     place.hidden = !now;
     if (!now) return stop();
     played = 0;
+    label();
     const today = occasion(new Date());
     void live(...(now === 'chat' ? ['peek'] : [landed ? 'peek' : 'arrive', 'greet', ...(today ? [today] : [])]));
     landed = true;

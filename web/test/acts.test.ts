@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { acts, entrances } from '../src/acts.ts';
 import { figure, inks, type Pose } from '../src/motion.ts';
-import { easter, occasion, occasions } from '../src/occasions.ts';
+import { about, daysOn, easter, occasion, occasions } from '../src/occasions.ts';
 
 const rest: Required<Pose> = { x: 0, y: 0, r: 0, sx: 1, sy: 1, o: 1 };
 const kind: Record<keyof Pose, string> = { x: 'move', y: 'move', r: 'r', sx: 'scale', sy: 'scale', o: 'o' };
 
-test('there are at least twenty acts, and most fit a chat', () => {
-  assert.ok(Object.keys(acts).length >= 20);
-  assert.ok(Object.values(acts).filter((act) => !act.high).length >= 15);
+test('there are at least thirty acts, and most fit a chat', () => {
+  assert.ok(Object.keys(acts).length >= 30);
+  assert.ok(Object.values(acts).filter((act) => !act.high).length >= 25);
 });
 
 for (const [name, act] of Object.entries({ ...acts, ...entrances, ...occasions })) {
@@ -61,6 +61,37 @@ test('every special day is found by its date', () => {
   assert.deepEqual([on(2026, 12, 27), on(2026, 4, 7), on(2026, 9, 12), on(2026, 6, 10)], [undefined, undefined, undefined, undefined]);
 });
 
+test('the newer special days are found by their dates', () => {
+  const days: [string, number, number, number][] = [['yalda', 2026, 12, 21], ['yalda', 2026, 12, 22], ['suri', 2025, 3, 18], ['suri', 2026, 3, 17], ['suri', 2029, 3, 13], ['sizdah', 2026, 4, 2], ['leapday', 2028, 2, 29], ['pi', 2027, 3, 14], ['patrick', 2027, 3, 17], ['earth', 2027, 4, 22], ['moonday', 2027, 7, 20], ['pirate', 2027, 9, 19], ['autumn', 2026, 9, 25], ['autumn', 2027, 9, 15], ['diwali', 2026, 11, 8], ['diwali', 2030, 10, 26], ['thanksgiving', 2026, 11, 26], ['thanksgiving', 2027, 11, 25], ['hanukkah', 2026, 12, 5], ['hanukkah', 2026, 12, 12], ['friday', 2026, 11, 13], ['friday', 2027, 8, 13]];
+  for (const [name, year, month, day] of days) assert.equal(occasion(new Date(year, month - 1, day, 12)), name, `${name} ${year}-${month}-${day}`);
+  for (const [year, month, day] of [[2026, 12, 4], [2026, 12, 13], [2026, 12, 20], [2026, 12, 23], [2027, 2, 28], [2026, 11, 19], [2026, 3, 10], [2026, 11, 20]] as const) assert.equal(occasion(new Date(year, month - 1, day, 12)), undefined, `${year}-${month}-${day}`);
+});
+
+test('every special day has a name and a line about it', () => {
+  assert.deepEqual(Object.keys(about).sort(), Object.keys(occasions).sort());
+  assert.ok(Object.values(about).every(([title, text]) => title && text && text.length < 70));
+  assert.deepEqual(daysOn(new Date(2026, 2, 17, 12)).map((name) => about[name]![0]).sort(), ['Chaharshanbe Suri', 'St. Patrick’s Day']);
+});
+
+test('two special days on one date take turns', () => {
+  const both = (year: number, month: number, day: number): (string | undefined)[] => [0, 1, 2].map((turn) => occasion(new Date(year, month - 1, day, 12), turn));
+  assert.deepEqual(both(2026, 3, 17), ['suri', 'patrick', 'suri']);
+  assert.deepEqual(both(2026, 3, 21), ['nowruz', 'eid', 'nowruz']);
+  assert.deepEqual(both(2026, 6, 10), [undefined, undefined, undefined]);
+});
+
+test('Chaharshanbe Suri comes once a year and Diwali is at a new moon', () => {
+  const moon = new Intl.DateTimeFormat('en-u-ca-chinese-nu-latn', { day: 'numeric' });
+  for (let year = 2025; year <= 2040; year++) {
+    const all = Array.from({ length: 366 }, (_, day) => new Date(year, 0, 1 + day, 12)).filter((date) => date.getFullYear() === year);
+    const on = (name: string): Date[] => all.filter((date) => [0, 1, 2].some((turn) => occasion(date, turn) === name));
+    assert.equal(on('suri').length, 1, `suri ${year}`);
+    const lights = on('diwali');
+    assert.equal(lights.length, year >= 2026 && year <= 2035 ? 1 : 0, `diwali ${year}`);
+    for (const date of lights) assert.ok([29, 30, 1].includes(Number(moon.formatToParts(date).find((part) => part.type === 'day')!.value)), String(date));
+  }
+});
+
 test('Easter falls on the known Sundays', () => {
   const text = (year: number): string => `${easter(year).getMonth() + 1}-${easter(year).getDate()}`;
   assert.deepEqual([2024, 2025, 2026, 2027, 2028, 2038].map(text), ['3-31', '4-20', '4-5', '3-28', '4-16', '4-25']);
@@ -68,7 +99,7 @@ test('Easter falls on the known Sundays', () => {
 
 test('every special day has an act', () => {
   const found = new Set<string>();
-  for (let day = 0; day < 366; day++) found.add(occasion(new Date(2026, 0, 1 + day, 12)) ?? '');
+  for (let day = 0; day < 1096; day++) for (const turn of [0, 1]) found.add(occasion(new Date(2026, 0, 1 + day, 12), turn) ?? '');
   for (const name of Object.keys(occasions)) assert.ok(found.has(name), name);
   for (const name of found) assert.ok(!name || occasions[name], name);
 });

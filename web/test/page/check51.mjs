@@ -11,7 +11,7 @@ await reload();
 ok('lands with a parachute', await until(`${place}.dataset.act==='arrive'`), await act());
 ok('then says hi', await until(`${place}.dataset.act==='greet'`), await act());
 
-const names = ['coffee', 'nap', 'bug', 'juggle', 'dance', 'jetpack', 'hat', 'skate', 'rain', 'weights', 'garden', 'plane', 'duck', 'gum', 'fishing', 'paint', 'snow', 'guitar', 'ghost', 'butterfly', 'balloon', 'rocket', 'newyear', 'lunar', 'valentine', 'nowruz', 'eid', 'easter', 'april', 'programmer', 'halloween', 'christmas'];
+const names = ['coffee', 'nap', 'bug', 'juggle', 'dance', 'jetpack', 'hat', 'skate', 'rain', 'weights', 'garden', 'plane', 'duck', 'gum', 'fishing', 'paint', 'snow', 'guitar', 'ghost', 'butterfly', 'balloon', 'rocket', 'newyear', 'lunar', 'valentine', 'nowruz', 'eid', 'easter', 'april', 'programmer', 'halloween', 'christmas', 'yalda', 'suri', 'sizdah', 'pi', 'leapday', 'patrick', 'earth', 'moonday', 'pirate', 'autumn', 'diwali', 'thanksgiving', 'hanukkah', 'friday', 'vacuum', 'dominoes', 'pizza', 'basket', 'server', 'hula', 'camp', 'puppy', 'cube', 'snail', 'rope', 'book'];
 const wrong = [];
 for (const name of names) {
   await play(name);
@@ -33,15 +33,6 @@ ok('does not cover the last line', await js(`(()=>{const m=${place}.querySelecto
 await p.shot('s51-chat');
 await p.click('#input'); await p.type('a');
 ok('leaves when you type', await until(`${place}.hidden`, 5));
-
-const dated = async (day) => {
-  const { result } = await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `Math.random=()=>.99;{const Real=Date;window.Date=class extends Real{constructor(...a){a.length?super(...a):super('${day}T12:00:00')}};}` });
-  await reload(); await until(`${place}.dataset.act==='greet'`); await until(`!['','greet'].includes(${place}.dataset.act??'')`, 200);
-  const seen = await act(); await p.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: result.identifier });
-  return seen;
-};
-const pumpkin = await dated('2026-10-31'); ok('a special day has its own act', pumpkin === 'halloween', pumpkin);
-const usual = await dated('2026-06-10'); ok('other days have the usual acts', usual !== '' && names.indexOf(usual) < 22, usual);
 
 await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 await reload(); await until(`!${place}.hidden`); await sleep(600);

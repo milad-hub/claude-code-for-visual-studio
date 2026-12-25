@@ -28,3 +28,17 @@ export const blink = (at: number): Key[] => [[at, { sy: .15 }], [at + 130, { sy:
 export const letter = ['ssss', '..s.', '.s..', 'ssss'];
 export const note = ['.pppp', '.p..p', '.p..p', 'pp.pp'];
 export const puff = ['.ss.', 'ssss', '.ss.'];
+const ring = ['.....c.....', '..c..c..c..', '...c...c...', '.c.......c.', '...........', 'cc...w...cc', '...........', '.c.......c.', '...c...c...', '..c..c..c..', '.....c.....'];
+export const colored = (ink: string): string[] => ring.map((row) => row.replaceAll('c', ink));
+export const star = ['..y..', 'yyyyy', '.yyy.', '.y.y.'];
+export const wearing = (part: string, from: number, to: number): Track => glide(part, [from, { y: -4, o: 0 }, falling], [from + 300, { y: 0, o: 1 }], [to - 300, { y: 0, o: 1 }, falling], [to, { y: -4, o: 0 }]);
+export const fires = [
+  ['...r....', '..rr..r.', '..ror.r.', '.rroorr.', 'rroyyor.', 'royyyyor', '.oyyyyo.', '..oyyo..'],
+  ['.....r..', '.r..rr..', '.r.rorr.', '.rroorr.', '.royyorr', 'royyyyor', '.oyyyyo.', '..oyyo..'],
+];
+export const flame = ['.y.', '.yy', 'yoy', '.o.'];
+export const heart = ['m.m', 'mmm', '.m.'];
+export const drop = (part: string, at: number, to: number, from = 14): Track => glide(part, [at, { y: -from, o: 0 }], [at + 1, { o: 1 }, falling], [at + 380, { y: 0 }, rising], [at + 470, { y: -1.5 }, falling], [at + 560, { y: 0 }], [to, { y: 0, o: 1 }, falling], [to + 400, { y: 4, o: 0 }]);
+export const grow = (part: string, at: number, to: number): Track => glide(part, [at, { sx: .1, sy: .1, o: 0 }], [at + 1, { o: 1 }, springy], [at + 500, { sx: 1, sy: 1 }], [to, { sx: 1, sy: 1, o: 1 }, falling], [to + 350, { sx: .1, sy: .1, o: 0 }]);
+export const burn = (part: string, at: number, to: number): Track => hold(part, [at, { o: 1, sx: .5, sy: .5 }], ...beat(at + 90, to, 120, { sx: 1, sy: 1 }, { sx: -1, sy: 1.15 }, { sx: 1, sy: .85 }, { sx: -1, sy: 1 }), [to, { o: 0 }]);
+export const float = (part: string, at: number, height = 8): Track => glide(part, [at, { y: 2, o: 0 }], [at + 150, { y: 0, o: 1 }, rising], [at + 900, { y: -height * .75, o: 1 }, linear], [at + 1300, { y: -height, o: 0 }]);
