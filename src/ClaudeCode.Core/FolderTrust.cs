@@ -25,7 +25,7 @@ namespace ClaudeCode.Core
             File.AppendAllLines(ownFile, new[] { Normalize(folder) });
         }
 
-        private static string DefaultAccountFile()
+        internal static string DefaultAccountFile()
         {
             var custom = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
             return Path.Combine(string.IsNullOrEmpty(custom) ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) : custom!, ".claude.json");

@@ -103,7 +103,7 @@ namespace ClaudeCode.Core
                         FailStart("That message was not found in the session, so the conversation was not rewound.");
                         return true;
                     }
-                    Start(new StartOptions { Suggestions = Flag(command, "suggestions") != false, ResumeAt = resumeAt, ResumeId = resume, Fork = Flag(command, "fork") == true, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode"), Browser = Flag(command, "browser") == true }, Flag(command, "switchOnFlag"));
+                    Start(new StartOptions { Suggestions = Flag(command, "suggestions") != false, ResumeAt = resumeAt, ResumeId = resume, Fork = Flag(command, "fork") == true, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Flag(command, "reopened") == true && resume != null && Folder != null ? Reopened(store.LastMode(Folder, resume), Text(command, "mode")) : Text(command, "mode"), Browser = Flag(command, "browser") == true }, Flag(command, "switchOnFlag"));
                     return true;
                 case "send":
                     var now = Flag(command, "now") == true;
@@ -165,6 +165,7 @@ namespace ClaudeCode.Core
                 case "panel":
                     var panel = Text(command, "name") ?? "";
                     Ask(panel, id => ClaudeProtocol.Panel(id, panel));
+                    if (panel == "mcp_status") Background(folder => new JsonObject { ["kind"] = "mcpProblems", ["items"] = McpServers.Problems(folder, store.AccountFile) }.ToJsonString());
                     return true;
                 case "mcpReconnect":
                     var reconnect = Text(command, "name") ?? "";
@@ -286,6 +287,11 @@ namespace ClaudeCode.Core
                     return false;
             }
         }
+
+        private static string? Reopened(string? used, string? preferred) =>
+            used == null || used == preferred && ClaudeProtocol.Modes.Contains(used) ? preferred
+            : used == "plan" || used == "default" ? used
+            : preferred == null ? null : "default";
 
         private void Start(StartOptions options, bool? switchOnFlag)
         {
@@ -478,7 +484,7 @@ namespace ClaudeCode.Core
             var message = Text(command, "message");
             if (Flag(command, "allow") != true)
             {
-                process.Send(ClaudeProtocol.Deny(id, message ?? "The user said no. Stop and wait for their next message.", message == null));
+                process.Send(ClaudeProtocol.Deny(id, message ?? "The user said no. Stop and wait for their next message.", message == null && asked["agent_id"] == null));
                 return;
             }
             var tool = asked["tool_name"]?.ToString();

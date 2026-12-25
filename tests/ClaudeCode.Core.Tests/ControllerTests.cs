@@ -20,6 +20,7 @@ public sealed class ControllerTests : IDisposable
           if (m.type === 'control_request' && m.request.subtype === 'get_settings') out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { applied: { effort: 'high' }, effective: { switchModelsOnFlag: false, env: { TOKEN: 'secret' } } } } });
           const text = m.type === 'user' ? m.message.content.at(-1).text : '';
           if (text === 'ask') out({ type: 'control_request', request_id: 'p1', request: { subtype: 'can_use_tool', tool_name: 'Write', input: { file_path: 'a' }, permission_suggestions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] } });
+          if (text === 'subagent') out({ type: 'control_request', request_id: 'p1', request: { subtype: 'can_use_tool', tool_name: 'Write', agent_id: 'a1', input: { file_path: 'a' } } });
           if (text === 'hook') out({ type: 'control_request', request_id: 'h1', request: { subtype: 'hook_callback' } });
           if (text === 'flag') out({ type: 'control_request', request_id: 'd1', request: { subtype: 'request_user_dialog', dialog_kind: 'refusal_fallback_prompt', payload: {} } });
           if (text === 'crash') { console.error('boom'); process.exit(2); }
@@ -135,6 +136,49 @@ public sealed class ControllerTests : IDisposable
         var answer = Echo("control_response")["response"]!["response"]!;
         Assert.Equal(behavior, (string?)answer["behavior"]);
         Assert.Equal(behavior == "completed" ? choice : null, (string?)answer["result"]);
+    }
+
+    [Theory]
+    [InlineData("ask", "", true)]
+    [InlineData("ask", ",\"message\":\"Use tabs\"", false)]
+    [InlineData("subagent", "", false)]
+    public void NoStopsTheReplyButNotASubagent(string from, string extra, bool stops)
+    {
+        Do("""{"kind":"start"}""");
+        Do($$"""{"kind":"send","text":"{{from}}"}""");
+        Next(m => (string?)m["event"]?["type"] == "control_request");
+        Do($$"""{"kind":"answer","id":"p1","allow":false{{extra}}}""");
+        Assert.Equal(stops, (bool?)Echo("control_response")["response"]!["response"]!["interrupt"]);
+    }
+
+    [Theory]
+    [InlineData("default", "acceptEdits", "default")]
+    [InlineData("plan", "acceptEdits", "plan")]
+    [InlineData("acceptEdits", "acceptEdits", "acceptEdits")]
+    [InlineData("acceptEdits", "default", "default")]
+    [InlineData("auto", "acceptEdits", "default")]
+    [InlineData("bypassPermissions", "bypassPermissions", "default")]
+    [InlineData("auto", null, null)]
+    [InlineData(null, "acceptEdits", "acceptEdits")]
+    public void AReopenedSessionKeepsItsModeButNeverGetsALooserOne(string? used, string? preferred, string? expected)
+    {
+        const string id = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";
+        var project = Directory.CreateDirectory(Path.Combine(root, "projects", SessionStore.EncodeFolder(root))).FullName;
+        File.WriteAllText(Path.Combine(project, id + ".jsonl"), used == null ? "{}\n" : $$"""{"type":"user","uuid":"u1","permissionMode":"{{used}}"}""" + "\n");
+        Do(new JsonObject { ["kind"] = "start", ["resume"] = id, ["reopened"] = true, ["mode"] = preferred }.ToJsonString());
+        var args = Next(m => (string?)m["event"]?["type"] == "args")["event"]!["args"]!.AsArray().Select(a => (string)a!).ToList();
+        var at = args.IndexOf("--permission-mode");
+        Assert.Equal(expected, at < 0 ? null : args[at + 1]);
+    }
+
+    [Fact]
+    public void TheMcpCardLearnsWhichServersHaveAMistake()
+    {
+        File.WriteAllText(Path.Combine(root, ".mcp.json"), """{"mcpServers":{"docs":{"url":"https://example.com"}}}""");
+        Do("""{"kind":"start"}""");
+        Do("""{"kind":"panel","name":"mcp_status"}""");
+        var problem = Next(m => (string?)m["kind"] == "mcpProblems")["items"]!.AsArray().Single()!;
+        Assert.Equal(("docs", "project"), ((string?)problem["name"], (string?)problem["scope"]));
     }
 
     [Fact]

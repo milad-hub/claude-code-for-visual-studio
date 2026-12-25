@@ -1,7 +1,7 @@
 import type { Attachment, Embedded } from './attachments.ts';
 
 export interface Session { id: string; title: string; modified: number; version: string }
-export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; rewindTo?: string; fork?: boolean; browser?: boolean }
+export interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; rewindTo?: string; fork?: boolean; browser?: boolean; reopened?: boolean }
 
 export type PluginAction = 'enable' | 'disable' | 'install' | 'uninstall' | 'update' | 'addMarket' | 'removeMarket' | 'refreshMarket';
 
@@ -45,6 +45,7 @@ export type Command =
 
 export type CliEvent = Record<string, any>;
 
+export interface McpProblem { name: string | null; scope: string; text: string }
 export interface Saved { request: number; change: string; panel: string; name: string | null; error?: string }
 
 export type HostMessage =
@@ -61,6 +62,7 @@ export type HostMessage =
   | { kind: 'handedOff'; id: string }
   | { kind: 'changes'; id: string; items: { path: string; added: number; removed: number }[] }
   | { kind: 'files'; query: string; items: string[] }
+  | { kind: 'mcpProblems'; items: McpProblem[] }
   | { kind: 'plugins'; items: CliEvent[]; markets: CliEvent[] }
   | { kind: 'pluginResults'; query: string; total: number; items: CliEvent[] }
   | { kind: 'pluginOptions'; name: string; options: CliEvent }

@@ -11,7 +11,8 @@ import { activeTasks, backgroundTasks, clearTasks, endForeground, map, onLiveOut
 import { mascot, perch } from './mascot.ts';
 import { drawUsageBar } from './usagebar.ts';
 import { Menu, type Group, type Item } from './menu.ts';
-import { info, onHostError, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openRemote, openStyleForm, redrawPanels, usageLimits } from './panels.ts';
+import { retryOf, retryText, type Retry } from './retry.ts';
+import { info, onHostError, onMcpProblems, onPanelReply, onPluginResults, onPlugins, onSaved, onStarted, openOptionsForm, openPanel, openRemote, openStyleForm, redrawPanels, usageLimits } from './panels.ts';
 import { findLimit, type Limit } from './limits.ts';
 import { SessionList } from './sessions.ts';
 import { startTips } from './tips.ts';
@@ -60,6 +61,7 @@ const state = {
   rewindTo: '',
   partial: false,
   word: '',
+  retry: null as Retry | null,
   browser: false,
   context: null as CliEvent | null,
   version: '',
@@ -120,10 +122,10 @@ function prefer(change: Preferences): void {
   localStorage.setItem('preferences', JSON.stringify(preferences));
 }
 
-function start(resume?: string): void {
+function start(resume?: string, reopened = false): void {
   state.alive = true;
   state.run = -1;
-  post({ kind: 'start', ...preferences, ...(state.browser ? { browser: true } : {}), ...(resume ? { resume } : {}), ...(resume && state.fork ? { fork: true } : {}), ...(resume && state.rewindTo ? { rewindTo: state.rewindTo } : {}) });
+  post({ kind: 'start', ...preferences, ...(state.browser ? { browser: true } : {}), ...(resume ? { resume, ...(reopened ? { reopened } : modes.some((m) => m.value === state.mode) ? { mode: state.mode } : {}) } : {}), ...(resume && state.fork ? { fork: true } : {}), ...(resume && state.rewindTo ? { rewindTo: state.rewindTo } : {}) });
 }
 
 function newSession(): void {
@@ -171,7 +173,7 @@ function openSession(session: Pick<Session, 'id' | 'title'>, reveal = ''): void 
   state.sessionId = state.restoring = session.id;
   state.reveal = reveal;
   post({ kind: 'history', id: session.id });
-  start(session.id);
+  start(session.id, true);
   render();
 }
 
@@ -515,6 +517,8 @@ function onCli(event: CliEvent): void {
     return render();
   }
   trackThinking(event);
+  if (event.subtype === 'api_retry') state.retry = retryOf(event, Date.now());
+  else if (/^(?:stream_event|assistant|result)$/.test(event.type) && !event.parent_tool_use_id) state.retry = null;
   const follow = nearBottom();
   if (event.type === 'rate_limit_event') drawLimit(findLimit(event.rate_limit_info));
   if (event.type === 'system') {
@@ -768,6 +772,9 @@ function onHost(message: HostMessage): void {
       break;
     case 'files':
       onFiles(message.query, message.items);
+      break;
+    case 'mcpProblems':
+      onMcpProblems(message.items);
       break;
     case 'plugins':
       onPlugins(message.items, message.markets);
@@ -1477,18 +1484,21 @@ function render(): void {
   send.dataset.tip = send.ariaLabel!;
   send.disabled = !state.ready || state.away || (!stop && !input.value.trim());
   working.hidden = !state.busy || requests.size > 0;
-  if (!state.busy) state.word = '';
+  if (!state.busy) {
+    state.word = '';
+    state.retry = null;
+  }
   drawTime();
 }
 
 function drawTime(): void {
   if (state.busy) {
     const seconds = Math.floor((Date.now() - state.since) / 1000);
-    working.querySelector('.seconds')!.textContent = `${spanText(seconds * 1000)}${state.thinking ? ` · thinking${state.thinkingTokens ? ` · ${tokensText(state.thinkingTokens)} tokens` : ''}` : ''}`;
-    const next = words[Math.floor(state.since / 1000 + seconds / 5) % words.length]!;
+    working.querySelector('.seconds')!.textContent = state.retry ? retryText(state.retry, Date.now()) : `${spanText(seconds * 1000)}${state.thinking ? ` · thinking${state.thinkingTokens ? ` · ${tokensText(state.thinkingTokens)} tokens` : ''}` : ''}`;
+    const next = state.retry ? state.retry.reason : words[Math.floor(state.since / 1000 + seconds / 5) % words.length]!;
     if (next !== state.word) {
       state.word = next;
-      const word = h('span', { class: 'word new' }, `${next}…`);
+      const word = h('span', { class: 'word new' }, state.retry ? next : `${next}…`);
       working.querySelector('.word')!.replaceWith(word);
     }
   }
