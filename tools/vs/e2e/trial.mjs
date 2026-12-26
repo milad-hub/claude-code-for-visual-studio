@@ -30,6 +30,7 @@ let chat;
 try {
   const starter = fileURLToPath(new URL('../start.ps1', import.meta.url));
   await step('install and start', () => execFileSync('pwsh', ['-NoProfile', '-File', starter, '-Target', join(place, 'Shop.slnx'), '-Vsix', vsix, '-VisualStudio', studio], { encoding: 'utf8' }).trim());
+  await step('answer the first questions', () => execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('../first-start.ps1', import.meta.url)), '-Title', 'Shop'], { encoding: 'utf8' }).trim());
   if (process.env.CI) desktop('started');
   await step('open the chat', openChat);
   chat = await connect();
@@ -45,7 +46,7 @@ try {
   });
 } catch (error) {
   process.exitCode = 1;
-  console.log('FAIL', error.message);
+  console.log('FAIL', error.message, error.stdout ?? '');
 } finally {
   chat?.close();
   if (process.env.CI) desktop('end');
