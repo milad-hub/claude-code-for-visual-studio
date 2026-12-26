@@ -61,7 +61,8 @@ symlinkSync(join(installed, version), runtime, 'junction');
 problem('-Retry');
 let chat = await page(ready);
 ok('Retry opens the chat', chat);
-ok('the message is gone', !problem().shown);
+message = problem();
+ok('the message is gone', !message.shown, JSON.stringify(message));
 
 const listen = `window.__live=[];window.chrome.webview.addEventListener('message',(e)=>__live.push(e.data));`;
 await chat.run(listen);
