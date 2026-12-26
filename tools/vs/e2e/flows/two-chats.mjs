@@ -11,7 +11,7 @@ export async function run({ another, place, step, studio, user }) {
     await chat.finds(`document.getElementById('place').dataset.tip==='${tip}'`, 'The chat did not move.');
   };
   await step('one chat in the editor area, one at the side', async () => {
-    await user.asks('Remember the word walrus. Answer ok.');
+    await user.asks('Remember the word walrus. Answer with the two letters ok only.');
     await user.hears('ok');
     await user.waits();
     await moves(user, 'Move back to the side');
@@ -24,7 +24,7 @@ export async function run({ another, place, step, studio, user }) {
     place.hold();
     await user.asks('Count until I stop you.');
     await user.finds(`document.getElementById('send').ariaLabel==='Stop'`, 'The first chat is not busy.');
-    await second.asks('Remember the word giraffe. Answer ok.');
+    await second.asks('Remember the word giraffe. Answer with the two letters ok only.');
     await second.hears('ok');
     await second.waits();
     await user.finds(`document.getElementById('send').ariaLabel==='Stop'`, 'The first chat stopped too.');
@@ -44,7 +44,7 @@ export async function run({ another, place, step, studio, user }) {
   });
   await step('a new session is in the new folder', async () => {
     await second.click('#new');
-    await second.asks('Remember the word otter. Answer ok.');
+    await second.asks('Remember the word otter. Answer with the two letters ok only.');
     await second.hears('ok');
     const folders = place.sessions().map((lines) => /[^\\/]+$/.exec(lines.find((line) => line.cwd).cwd)[0]);
     expect(folders.sort().join() === 'Depot,Shop,Shop', `The sessions are in ${folders}.`);

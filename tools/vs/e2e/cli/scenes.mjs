@@ -65,7 +65,7 @@ const answers = [
   [/^Answer with the single word (\w+)\.$/, ({ say }, word) => say(word)],
   [/^Answer with the single word (\w+)\.\nAnswer with the single word (\w+)\.$/, ({ say }, ...words) => say(words.join(' '))],
   [/^Count until I stop you\.$/, ({ say }) => say('1 2 3', { waits: true })],
-  [/^Answer with ok\.$|^My cat is called \w+\. Answer with ok\.$|^Remember the word \w+\. Answer ok\.$/, ({ say }) => say('ok')],
+  [/^Answer with ok\.$|^My cat is called \w+\. Answer with ok\.$|^Remember the word \w+\. Answer with the two letters ok only\.$/, ({ say }) => say('ok')],
   [/^Which word should you remember\?/, ({ say, texts }) => say(texts.map((text) => /^Remember the word (\w+)/.exec(text)?.[1]).findLast(Boolean) ?? 'I do not know.')],
   [/^Write the numbers from 1 to (\d+), one per line/, ({ say }, last) => say(Array.from({ length: Number(last) }, (_, i) => i + 1).join('\n'))],
   [
@@ -106,6 +106,7 @@ const answers = [
 
 const sideAnswers = [
   [/What is (\d+) \+ (\d+)\?/, (texts, a, b) => `${Number(a) + Number(b)}`],
+  [/^Add (\d+) to your first side answer\.$/, (texts, more, earlier) => `${Number(more) + Number(/^Answer: (\d+)$/m.exec(earlier)?.[1])}`],
   [/What is my cat called\?/, (texts) => texts.map((text) => /^My cat is called (\w+)/.exec(text)?.[1]).findLast(Boolean) ?? 'I do not know.'],
 ];
 
@@ -126,6 +127,7 @@ export function play(text, turn) {
 }
 
 export function aside(text, texts) {
-  const { answer, parts } = find(sideAnswers, text);
-  return answer(texts, ...parts);
+  const [question, earlier = ''] = text.split('\n\nNew side question: ').toReversed();
+  const { answer, parts } = find(sideAnswers, question);
+  return answer(texts, ...parts, earlier);
 }

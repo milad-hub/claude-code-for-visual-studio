@@ -22,7 +22,7 @@ function lookFor(name, beside) {
   return el.contains(top) ? { place } : { problem: `it is covered by ${top?.outerHTML.slice(0, 80) ?? 'nothing, so it is outside the window'}` };
 }
 
-export function createUser(chat) {
+export function createUser(chat, real) {
   const input = realInput(chat);
   const look = (name, beside = '') => chat.run(`(${lookFor})(${JSON.stringify(name)},${JSON.stringify(beside)})`);
 
@@ -36,7 +36,7 @@ export function createUser(chat) {
     }
     throw new Error(`${name} cannot be clicked: ${before.problem ?? 'it keeps moving'}.`);
   }
-  async function finds(expression, what, seconds = 20) {
+  async function finds(expression, what, seconds = real ? 90 : 20) {
     if (!(await chat.until(expression, seconds))) throw new Error(what);
   }
   const sees = (text, seconds) => finds(`document.body.innerText.includes(${JSON.stringify(text)})`, `"${text}" did not appear.`, seconds);
@@ -73,9 +73,11 @@ export function createUser(chat) {
     await types(text, box);
     await presses('Enter');
   }
-  async function hears(answer, seconds = 30) {
+  async function hears(answer, seconds = real ? 90 : 30) {
     const last = `[...document.querySelectorAll('.answer')].at(-1)?.textContent.trim()`;
-    if (!(await chat.until(`${last}===${JSON.stringify(answer)}`, seconds))) throw new Error(`The answer is not "${answer}" but "${await chat.run(`${last}??''`)}".`);
+    const [word] = /\w+(?=\W*$)/.exec(answer);
+    const said = real ? `document.getElementById('send').ariaLabel!=='Stop'&&/\\b${word}\\b/i.test(${last})` : `${last}===${JSON.stringify(answer)}`;
+    if (!(await chat.until(said, seconds))) throw new Error(`The answer is not "${answer}" but "${await chat.run(`${last}??''`)}".`);
   }
   return { adds, asks, clears, click, commands, finds, has, hears, opens, presses, sees, types, waits, writes };
 }

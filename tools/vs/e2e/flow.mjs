@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect, openChat, script, sleep } from '../chat.mjs';
 import { checkClaude, makePlace, pathWithStandIn } from './place.mjs';
+import { makeRealPlace } from './real.mjs';
 import { studio, until } from './studio.mjs';
 import { createUser } from './user.mjs';
 
@@ -28,7 +29,7 @@ async function step(name, work) {
 
 function start(place, { again, studio, vsix }) {
   const starter = fileURLToPath(new URL('../start.ps1', import.meta.url));
-  const more = [...(again ? [] : ['-FirstLayout']), ...(vsix ? ['-Vsix', vsix] : []), ...(studio ? ['-VisualStudio', studio] : [])];
+  const more = [...(again ? [] : ['-FirstLayout']), ...(vsix ? ['-Vsix', vsix] : []), ...(studio ? ['-VisualStudio', studio] : []), ...(place.real ? ['-RealClaude'] : [])];
   return execFileSync('pwsh', ['-NoProfile', '-File', starter, '-Target', place.solution, '-Data', place.data, ...more], { encoding: 'utf8' }).trim();
 }
 
@@ -64,23 +65,34 @@ async function picture(chat, name) {
   if (result?.data) writeFileSync(join(pictures, `${name}.png`), Buffer.from(result.data, 'base64'));
 }
 
-export async function play(name, { files, run, trusted }, options) {
+function placeFor({ files, trusted }, real) {
+  if (real) return makeRealPlace({ files });
   process.env.PATH = pathWithStandIn(process.env.PATH);
   checkClaude(process.env.PATH);
-  const place = makePlace({ files, trusted });
+  return makePlace({ files, trusted });
+}
+
+export async function pickHaiku(user) {
+  await user.click('#model');
+  await user.click('Haiku 5.5');
+  await user.sees('Haiku 5.5');
+}
+
+export async function play(name, flow, options) {
+  const place = placeFor(flow, options.real);
   let chat;
   const others = [];
   let passed = false;
   try {
     const open = async (how) => {
       await step('start Visual Studio', () => start(place, how));
-      await step('open the solution', () => script('first-start', '-Title', 'Shop'));
+      await step('open the solution', () => script('first-start', '-Title', place.title));
       await step('open the chat', openChat);
       return reach();
     };
     const reach = async () => {
       chat = await until(newest, 'The page of the chat did not come.');
-      return createUser(chat);
+      return createUser(chat, place.real);
     };
     const another = async () => {
       studio.command('View.NewClaudeCodeChat');
@@ -88,25 +100,29 @@ export async function play(name, { files, run, trusted }, options) {
       return createUser(others.at(-1));
     };
     const user = await open(options);
+    if (place.real && name !== 'first-start') await step('pick a cheap model', () => pickHaiku(user));
     const restart = async () => {
+      await place.note?.(chat);
       chat.close();
       await step('close Visual Studio', () => script('close'));
       return open({ again: true, studio: options.studio });
     };
-    await run({ another, place, reach, restart, step, studio, trust: () => trust({ chat, place, user }), user, visible: () => visible(chat) });
+    await flow.run({ another, place, reach, restart, sessions: () => (place.real ? place.sessions(chat) : place.sessions()), step, studio, trust: () => trust({ chat, place, user }), user, visible: () => visible(chat) });
     await step('the stand-in had no problem', () => expect(!place.log().includes('FAIL'), 'It met something that it does not know.'));
     passed = true;
   } catch {
     console.log(place.log());
-    if (chat) await picture(chat, name);
+    if (chat && place.real) console.log(await chat.run(`document.getElementById('content').innerText.slice(-900)`).catch(() => ''));
+    else if (chat) await picture(chat, name);
   }
+  if (place.real && chat) await step('delete the test sessions', () => place.forget(chat)).catch(() => (passed = false));
   for (const open of [chat, ...others]) open?.close();
   try {
     await step('close Visual Studio', () => script('close'));
     await step('no claude is left', () => place.ended());
-    place.remove();
   } catch {
     passed = false;
   }
+  if (passed || place.real) place.remove();
   return passed;
 }

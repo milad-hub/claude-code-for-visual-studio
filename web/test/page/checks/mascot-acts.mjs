@@ -17,6 +17,8 @@ for (const name of names) {
 ok('all acts move, show their things and stay over the box', !wrong.length, wrong.join('\n'));
 await play('garden'); await play('coffee');
 ok('a new act clears the old one', (await js(`${place}.querySelectorAll('.mascot-prop').length`)) === 2);
+await js(`${place}.getAnimations({subtree:true}).filter((a)=>a.id==='act').forEach((a)=>a.finish())`);
+ok('stands clean after an act', await until(`!${place}.querySelector('.mascot-prop')`), await act());
 await js(`${place}.querySelector('.mascot').dispatchEvent(new MouseEvent('click'))`);
 ok('a click shows another act', await act() !== '' && (await js(`${place}.querySelectorAll('.mascot').length`)) === 1, await act());
 

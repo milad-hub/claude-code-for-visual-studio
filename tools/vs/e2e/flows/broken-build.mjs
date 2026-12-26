@@ -3,7 +3,6 @@ import { expect } from '../flow.mjs';
 import { until } from '../studio.mjs';
 
 const broken = 'public static class Order\n{\n    public static int Total(int price) => price * taxRate;\n}\n';
-const question = 'Build Shop in Visual Studio?';
 const slow = '<Target Name="Wait" BeforeTargets="BeforeBuild" Condition="Exists(\'wait.txt\')"><Exec Command="ping -n 60 127.0.0.1 &gt; nul" /></Target>';
 
 export const files = {
@@ -12,22 +11,34 @@ export const files = {
 };
 
 export async function run({ place, step, studio, user }) {
+  const says = (word, projects) => {
+    const wanted = place.real ? `^${word}\\\\W*$` : `^The build ${word} after \\\\d+ s: ${projects} of 1 projects`;
+    return `document.getElementById('send').ariaLabel!=='Stop'&&new RegExp('${wanted}','i').test([...document.querySelectorAll('.answer')].at(-1)?.textContent.trim())`;
+  };
   const built = () => existsSync(place.path('bin/Debug/net10.0/Shop.dll'));
   const build = async () => {
-    await user.asks('Build the solution.');
-    await user.sees(question);
+    await user.asks(place.real ? 'Build the whole solution in Visual Studio, once. Change nothing. Answer with one word: failed or succeeded.' : 'Build the solution.');
+    await user.sees(`Build ${place.title} in Visual Studio?`);
+  };
+  const allowMore = async () => {
+    await user.finds(`!document.querySelector('.card')`, 'The question stays.');
+    await user.finds(`document.getElementById('send').ariaLabel!=='Stop'||!!document.querySelector('.card')`, 'Claude neither ends nor asks.');
+    const asks = await user.finds(`!!document.querySelector('.card')`, '', 0.1).then(() => true, () => false);
+    if (!asks) return;
+    await user.click('Yes');
+    await allowMore();
   };
   await step('refuse a build', async () => {
     await build();
     await user.click('No');
     await user.waits();
-    await user.finds(`!document.querySelector('.answer')`, 'It was built after a No.', 1);
+    if (!place.real) await user.finds(`!document.querySelector('.answer')`, 'It was built after a No.', 1);
     expect(!studio.building() && !built(), 'It was built after a No.');
   });
   await step('allow it', async () => {
     await build();
     await user.click('Yes');
-    await user.finds(`/^The build failed after \\d+ s: 0 of 1 projects/.test([...document.querySelectorAll('.answer')].at(-1)?.textContent.trim())`, 'Claude does not know that the build failed.', 90);
+    await user.finds(says('failed', 0), 'Claude does not know that the build failed.', 90);
   });
   await step('the error is in the Error List', async () => {
     studio.command('View.ErrorList');
@@ -39,13 +50,13 @@ export async function run({ place, step, studio, user }) {
     await user.sees('Fix this error: error CS0103:');
     await user.sees('Make this edit to Order.cs?');
     await user.click('Yes');
-    await user.hears('taxRate is gone.');
-    expect(place.read('Order.cs') === broken.replace('taxRate', '2'), place.read('Order.cs'));
+    await (place.real ? allowMore() : user.hears('taxRate is gone.'));
+    expect(place.real ? place.read('Order.cs') !== broken : place.read('Order.cs') === broken.replace('taxRate', '2'), place.read('Order.cs'));
   });
   await step('now the build is good', async () => {
     await build();
     await user.click('Yes');
-    await user.finds(`/^The build succeeded after \\d+ s: 1 of 1 projects/.test([...document.querySelectorAll('.answer')].at(-1)?.textContent.trim())`, 'The build is not good.', 90);
+    await user.finds(says('succeeded', 1), 'The build is not good.', 90);
     expect(built(), 'There is no Shop.dll.');
   });
   await step('stop a long build', async () => {

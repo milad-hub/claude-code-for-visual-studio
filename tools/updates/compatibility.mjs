@@ -224,7 +224,7 @@ const cases = {
     try {
       const first = open(folder, { keep: true });
       await first.start();
-      session = (await first.say('Remember the word walrus. Answer ok.')).result.session_id;
+      session = (await first.say('Remember the word walrus. Answer with the two letters ok only.')).result.session_id;
       await first.close();
       const again = open(folder, { keep: true, resume: session });
       await again.start();
@@ -269,11 +269,11 @@ const cases = {
     try {
       const first = open(folder, { ask: (request) => ({ behavior: 'allow', updatedInput: request.input }), keep: true });
       await first.start();
-      const { result, turn } = await first.say('Remember the word walrus. Answer ok.');
+      const { result, turn } = await first.say('Remember the word walrus. Answer with the two letters ok only.');
       session = result.session_id;
       const at = turn.findLast((event) => event.type === 'assistant').uuid;
       const { uuid } = await first.say('Use the Write tool once to create note.txt with exactly this text: apple. If it is refused, do not try again. Then say done.');
-      await first.say('Remember the word giraffe. Answer ok.');
+      await first.say('Remember the word giraffe. Answer with the two letters ok only.');
       const file = join(folder, 'note.txt');
       expect(existsSync(file), 'the file was not written');
       const preview = await first.request('rewind_files', { user_message_id: uuid, dry_run: true });
@@ -333,7 +333,7 @@ const cases = {
     try {
       const first = open(folder, { keep: true });
       await first.start();
-      made.push((await first.say('Remember the word walrus. Answer ok.')).result.session_id);
+      made.push((await first.say('Remember the word walrus. Answer with the two letters ok only.')).result.session_id);
       expect((await first.request('rename_session', { title: 'About a walrus', source: 'host' })) && first.events.some((event) => event.subtype === 'session_title_changed' && event.title === 'About a walrus'), 'the new name is not reported');
       await first.close();
       const copy = open(folder, { fork: true, keep: true, resume: made[0] });

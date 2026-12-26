@@ -1,6 +1,6 @@
 import { expect } from '../flow.mjs';
 
-const walrus = 'Remember the word walrus. Answer ok.';
+const walrus = 'Remember the word walrus. Answer with the two letters ok only.';
 const giraffe = 'Talk about a giraffe';
 const which = 'Which word should you remember? Answer with that word only.';
 
@@ -20,7 +20,7 @@ export async function run({ place, step, user }) {
   await step('go on in a copy', async () => {
     await user.commands('Fork session');
     await user.sees('Your next message continues in a copy.');
-    await user.asks('Remember the word giraffe. Answer ok.');
+    await user.asks('Remember the word giraffe. Answer with the two letters ok only.');
     await user.finds(`document.querySelectorAll('.answer').length===2`, 'There is no second answer.');
     await user.waits();
     const said = place.sessions().map((lines) => lines.filter((line) => line.type === 'user').length);

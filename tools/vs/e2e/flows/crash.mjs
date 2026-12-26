@@ -4,7 +4,7 @@ const which = 'Which word should you remember? Answer with that word only.';
 
 export async function run({ place, reach, step, studio, user }) {
   await step('say something to remember', async () => {
-    await user.asks('Remember the word walrus. Answer ok.');
+    await user.asks('Remember the word walrus. Answer with the two letters ok only.');
     await user.hears('ok');
     await user.waits();
   });

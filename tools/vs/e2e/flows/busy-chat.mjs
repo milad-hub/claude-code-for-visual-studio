@@ -7,6 +7,14 @@ export async function run({ place, step, user }) {
     await user.asks('Count until I stop you.');
     await user.hears('1 2 3');
   };
+  const aside = (answer) => user.finds(`[...document.querySelectorAll('.aside-answer.md')].at(-1)?.innerText.trim()==='${answer}'`, 'There is no side answer.');
+  await step('ask something on the side in a new chat', async () => {
+    await user.asks('/btw What is 1 + 2?');
+    await aside('3');
+    await user.asks('Add 4 to your first side answer.', '.aside-form textarea');
+    await aside('7');
+    await user.click('Close');
+  });
   await step('say something to remember', async () => {
     await user.asks('My cat is called Biscuit. Answer with ok.');
     await user.hears('ok');
@@ -36,10 +44,10 @@ export async function run({ place, step, user }) {
   });
   await step('ask something on the side', async () => {
     await user.asks('/btw What is my cat called? One word.');
-    await user.finds(`[...document.querySelectorAll('.aside-answer.md')].at(-1)?.innerText.trim()==='Biscuit'`, 'There is no side answer.');
+    await aside('Biscuit');
     await user.finds(`document.getElementById('send').ariaLabel==='Stop'&&document.querySelectorAll('.queued').length===2`, 'The side question changed the chat.');
     await user.asks('What is 20 + 3?', '.aside-form textarea');
-    await user.finds(`[...document.querySelectorAll('.aside-answer.md')].at(-1)?.innerText.trim()==='23'`, 'There is no second side answer.');
+    await aside('23');
     await user.click('Close');
   });
   await step('stop gives the waiting messages back', async () => {

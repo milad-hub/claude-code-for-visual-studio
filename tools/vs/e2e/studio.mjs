@@ -17,7 +17,7 @@ const code = (...args) => script('code', ...args.map(String));
 
 export const studio = {
   building: () => script('command', '-Building') === 'True',
-  askAboutException: () => until(() => JSON.parse(script('exception', '-Click')).shown, 'The exception window has no Ask Claude Code.'),
+  askAboutException: () => until(() => ((found) => found.shown && found)(JSON.parse(script('exception', '-Click'))), 'The exception window has no Ask Claude Code.'),
   command: (name) => script('command', '-Command', name),
   async debug() {
     script('debug', '-Start');

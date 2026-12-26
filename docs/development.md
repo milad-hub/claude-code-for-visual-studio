@@ -92,15 +92,10 @@ node tools/vs/live/start.mjs
 | `proposal.mjs` | Types in the diff window of a proposed edit and checks what is written |
 | `parts.mjs` | Takes only some parts of an edit and checks the diff window and what is written |
 | `undo.mjs` | Undoes single files of a reply and checks that all others stay |
-| `find.mjs` | Searches in a running chat |
 | `editor-area.mjs` | Moves the chat to the editor area and back, and checks the shared file, a proposed edit and a new chat there |
-| `side-question.mjs` | Asks with `/btw` during a reply, asks a follow-up in the panel and checks that the saved session does not have it |
 | `flash.mjs` | Minimises the test Visual Studio and waits for the flash |
 | `forms.mjs` | Answers a form of a sample MCP server |
-| `restart.mjs` | Checks that unsent text and the last session come back after a restart |
 | `debugger.mjs` | Stops a sample program on an exception and checks what Claude can read |
-| `exception.mjs` | Stops a sample program on an exception and presses **Ask Claude Code** in the exception window |
-| `mascot.mjs` | Installs the given package and plays some acts of the character |
 | `updates.mjs` | Checks the improvements taken over from Claude Code. It needs the folder that is open in the test Visual Studio |
 | `graphics.mjs` | Switches hardware graphics off in the test Visual Studio and checks that the chat is really on the screen |
 | `speed.mjs` | Starts 20 chats and opens the panel 8 times, prints how long a chat needs, and checks that no memory and no `claude` is left behind |
@@ -135,6 +130,7 @@ A user flow does what a person does in the real Visual Studio, from start to end
 ```powershell
 node tools/vs/e2e/run.mjs --vsix <package>
 node tools/vs/e2e/run.mjs first-start --times 10
+node tools/vs/e2e/run.mjs --real
 ```
 
 `--vsix` installs the package first. Without names, all flows run. Visual Studio runs on a second, invisible Windows desktop, so you see nothing and can go on working. `--show` runs it on your own desktop: it can then take the focus, and what you type in that moment goes into the test. Windows does not draw an invisible desktop, so only `--show` and GitHub check that the page is really on the screen.
@@ -157,6 +153,8 @@ node tools/vs/e2e/run.mjs first-start --times 10
 | `server.mjs` | Adds an MCP server, answers and declines its form, removes it |
 
 `flow.mjs` starts and closes Visual Studio and `user.mjs` is the person: it clicks only what is visible, switched on and not covered, and waits for what it sees, never for a fixed time. `studio.mjs` does what happens in Visual Studio itself: selecting code, typing in a diff, using the Error List. When a step fails, the run prints the step and the types of all messages, and saves a picture in `tmp/user-flows`.
+
+`--real` plays `first-start`, `edit`, `code`, `broken-build` and `restart` with your own `claude`, your sign-in and Haiku 5.5. It takes about 4 minutes and uses a little of your plan. Run it before a release. The sample files are in `tmp/real-flow`, the solution is `live-check.slnx` in this folder, because your `claude` must already trust the folder: open it once in `claude` and accept it. The test deletes its own sessions at the end. It makes no pictures, because they could show your account.
 
 On your computer the folder is trusted through the settings of the test, because the button writes to a list that your own Visual Studio uses too. The button itself is clicked on GitHub: `gh workflow run user-flows.yml` installs the package in a fresh Visual Studio and plays all flows. That takes about 12 minutes, half of it for the install, and Windows minutes count double. `-f names="crash edit"` plays only those. It never starts by itself.
 

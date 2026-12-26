@@ -1,11 +1,11 @@
 import { expect } from '../flow.mjs';
 
 const before = '\uFEFFpublic static class Order   \r\n{\r\n    public const int Price = 3;\r\n}\r\n';
-const question = 'Change Price from 3 to 4 in Order.cs.';
 
 export const files = { 'Order.cs': before };
 
 export async function run({ place, step, studio, user }) {
+  const question = `Change Price from 3 to 4 in ${place.named('Order.cs')}.`;
   await step('ask for a change', async () => {
     await user.asks(question);
     await user.sees('Make this edit to Order.cs?');

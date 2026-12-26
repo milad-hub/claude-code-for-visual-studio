@@ -16,7 +16,7 @@ export async function run({ place, step, user }) {
     expect(place.read('Prices.cs') === taken, JSON.stringify(place.read('Prices.cs')));
   });
   await step('give Claude something to remember', async () => {
-    await user.asks('Remember the word walrus. Answer ok.');
+    await user.asks('Remember the word walrus. Answer with the two letters ok only.');
     await user.hears('ok');
   });
   await step('change two files', async () => {
@@ -37,7 +37,7 @@ export async function run({ place, step, user }) {
     await user.presses('Escape');
   });
   await step('talk on', async () => {
-    await user.asks('Remember the word giraffe. Answer ok.');
+    await user.asks('Remember the word giraffe. Answer with the two letters ok only.');
     await user.finds(`document.querySelectorAll('.turn').length===4`, 'The message did not appear.');
     await user.hears('ok');
     await user.waits();

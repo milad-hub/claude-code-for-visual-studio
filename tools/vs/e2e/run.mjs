@@ -4,8 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { play } from './flow.mjs';
 
-const { positionals, values } = parseArgs({ allowPositionals: true, options: { show: { type: 'boolean' }, studio: { type: 'string' }, times: { type: 'string', default: '1' }, vsix: { type: 'string' } } });
-const flows = readdirSync(new URL('./flows/', import.meta.url)).map((file) => file.replace('.mjs', ''));
+const { positionals, values } = parseArgs({ allowPositionals: true, options: { real: { type: 'boolean' }, show: { type: 'boolean' }, studio: { type: 'string' }, times: { type: 'string', default: '1' }, vsix: { type: 'string' } } });
+const all = readdirSync(new URL('./flows/', import.meta.url)).map((file) => file.replace('.mjs', ''));
+const flows = values.real ? ['first-start', 'edit', 'code', 'broken-build', 'restart'] : all;
 const unknown = positionals.filter((name) => !flows.includes(name));
 if (unknown.length) throw new Error(`Unknown flow ${unknown.join(', ')}. Flows: ${flows.join(', ')}.`);
 
@@ -22,7 +23,7 @@ for (let turn = 1; turn <= Number(values.times); turn++)
   for (const name of positionals.length ? positionals : flows) {
     const began = Date.now();
     console.log(`\n${name} ${turn}`);
-    const passed = await play(name, await import(`./flows/${name}.mjs`), { studio: values.studio, vsix });
+    const passed = await play(name, await import(`./flows/${name}.mjs`), { real: values.real, studio: values.studio, vsix });
     vsix = undefined;
     played++;
     if (!passed) failed++;
