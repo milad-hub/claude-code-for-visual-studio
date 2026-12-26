@@ -40,7 +40,13 @@ export async function connect(index = 0) {
     waiting.get(data.id)?.(data);
     waiting.delete(data.id);
   };
-  const send = (method, params = {}) => new Promise((resolve) => { waiting.set(++id, resolve); socket.send(JSON.stringify({ id, method, params })); });
+  const gone = { result: { exceptionDetails: { text: 'The chat is gone.' } } };
+  socket.onclose = () => waiting.forEach((resolve) => resolve(gone));
+  const send = (method, params = {}) => new Promise((resolve) => {
+    if (socket.readyState !== WebSocket.OPEN) return resolve(gone);
+    waiting.set(++id, resolve);
+    socket.send(JSON.stringify({ id, method, params }));
+  });
   const run = async (expression) => {
     const { result } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);

@@ -10,11 +10,12 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - Type the next message while a question or permission card is open. The Up arrow moves to the card
 - Stop a reply, resume after a crash. When a request fails and waits for another try, the chat says why, when and which attempt
 - “No” to a subagent stops only that step, so its other work is kept
-- Ask a side question with `/btw`, also while Claude works. Claude answers from the conversation so far, without tools, in a panel above the message box. Neither question nor answer becomes part of the session
+- Ask a side question with `/btw`, also while Claude works. Claude answers from the conversation so far, without tools, in a panel that slides up above the message box. The panel has its own text box for more questions, and Claude knows the earlier ones in it. Esc or the arrow minimizes it to a bar, which says when an answer is there. Neither questions nor answers become part of the session
 - Find text in the chat with **Ctrl+F**, or **Find in chat** in the command menu. Enter and Shift+Enter move between matches. Folded steps are not searched, and older messages after **Show older messages**. Everywhere else in Visual Studio, Ctrl+F stays as it is
 - Jump to bottom button when the chat is scrolled up, with a dot when new messages arrived
 - Date lines, a “Compacted” line that opens the summary, and **Show older messages** in long sessions
 - Several chats side by side, in the Visual Studio theme colours
+- Open the chat in the editor area as a wide tab, or move it back to the side, with the arrows button in the header. A new chat opens where the last used one is. As a tab, the chat keeps sharing the file you had open last, and a proposed edit is shown in its card; click the change in the card for the diff window
 
 ## Files and mentions
 

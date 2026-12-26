@@ -212,7 +212,7 @@ function runDiffs(): void {
 }
 
 function longHistory(): CliEvent[] {
-  const at = (days: number, minutes = 0): string => new Date(Date.now() - days * 86_400_000 + minutes * 60_000).toISOString();
+  const at = (days: number, minutes = 0): string => new Date(new Date().setHours(12, 0, 0, 0) - days * 86_400_000 + minutes * 60_000).toISOString();
   const ask = (text: string, days: number, more: object = {}): CliEvent => ({ type: 'user', uuid: `u-${text}`, timestamp: at(days), message: { content: text }, ...more }) as CliEvent;
   const say = (text: string, days: number): CliEvent => ({ type: 'assistant', uuid: `a-${text}`, timestamp: at(days), message: { content: [{ type: 'text', text }] } }) as CliEvent;
   const use = (id: string, name: string, input: unknown, content: string, result?: unknown): CliEvent[] => [{ type: 'assistant', timestamp: at(2), message: { content: [{ type: 'tool_use', id, name, input }] } }, { type: 'user', timestamp: at(2), message: { content: [{ type: 'tool_result', tool_use_id: id, content }] }, toolUseResult: result }] as CliEvent[];
@@ -259,6 +259,7 @@ const threeParts = { file_path: 'src/OrderTotal.cs', old_string: 'var price = 1;
 function handle(command: Command): void {
   switch (command.kind) {
     case 'ready':
+      emit({ kind: 'place', editor: false });
       emit({ kind: 'state', folder: 'C:\\Work\\Shop', trusted: !location.hash.includes('trust'), installed: !location.hash.includes('missing'), ...(location.hash.includes('restore') ? { resume: chats[1]?.id } : {}), solution: 'Shop' });
       break;
     case 'trust':
@@ -284,6 +285,9 @@ function handle(command: Command): void {
       break;
     case 'liveOutput':
       reply('liveOutput-1', { task_id: command.id, output: 'Building…\nPassed test 1\n', total_bytes: 20, truncated: false });
+      break;
+    case 'moveChat':
+      emit({ kind: 'place', editor: command.editor });
       break;
     case 'moveToBackground':
       later(100, () => {
@@ -548,7 +552,7 @@ function handle(command: Command): void {
       emit({ kind: 'filesRead', files: command.paths.map((path) => ({ name: path.split('\\').pop()!, path, mediaType: 'image/png', data: 'iVBORw0KGgo=' })) });
       break;
     case 'sideQuestion':
-      setTimeout(() => (command.question.includes('fail') ? cli({ type: 'control_response', response: { subtype: 'error', request_id: `sideQuestion-${command.number}-1`, error: 'Overloaded' } }) : reply(`sideQuestion-${command.number}-1`, { response: `About **${command.question}**: 11 of 20 steps.`, synthetic: false })), 700);
+      setTimeout(() => (command.question.endsWith('fail') ? cli({ type: 'control_response', response: { subtype: 'error', request_id: `sideQuestion-${command.number}-1`, error: 'Overloaded' } }) : reply(`sideQuestion-${command.number}-1`, { response: `About **${command.question.split('New side question: ').at(-1)}**: 11 of 20 steps.`, synthetic: false })), 700);
       break;
     case 'setModel':
       reply('setModel-1', {});

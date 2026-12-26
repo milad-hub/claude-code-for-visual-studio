@@ -5,15 +5,18 @@ import { info } from '../panels/shared.ts';
 import { backgroundTasks, map, openMap } from '../panels/tasks.ts';
 import { byId } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
+import { reviewTurn } from './changes.ts';
 import { contextItems, openCommands } from './commands.ts';
 import { openModels, openModes } from './models.ts';
+import { deliver } from './deliver.ts';
 import { showNotice } from './notice.ts';
 import { drawActive } from './render.ts';
-import { leftRewind } from './rewind.ts';
-import { deliver } from './send.ts';
-import { leave, newSession, openBookmarks, start } from './session.ts';
+import { leftRewind } from './requests.ts';
+import { previewRewind } from './rewind.ts';
+import { drawRecent, leave, newSession, openBookmarks, openSession } from './session.ts';
 import { modelName, prefer, preferences, state } from './state.ts';
-import { changes, input, menu, modeButton, panel, pill, sessions, transcript } from './view.ts';
+import { start } from './turn.ts';
+import { changes, input, links, menu, modeButton, panel, pill, sessions, transcript } from './view.ts';
 
 export function startButtons(): void {
   byId('new').append(icon('plus'));
@@ -23,6 +26,7 @@ export function startButtons(): void {
   byId('commands').append(icon('slash'));
   byId('dictate').append(icon('mic'));
 
+  byId('place').addEventListener('click', () => post({ kind: 'moveChat', editor: !state.inEditorArea }));
   byId('new').addEventListener('click', () => leave(newSession));
   byId('history').addEventListener('click', () => sessions.toggle());
   changes.addEventListener('click', () => (panel.kind ? panel.close() : post({ kind: 'changes', id: state.sessionId })));
@@ -41,6 +45,14 @@ export function startButtons(): void {
     prefer({ share: preferences.share === false });
     drawActive();
   });
+}
+
+export function connectView(): void {
+  links.rewind = previewRewind;
+  links.review = reviewTurn;
+  links.start = start;
+  links.open = (session) => leave(() => openSession(session));
+  links.drawRecent = drawRecent;
 }
 
 export function connectPanels(): void {

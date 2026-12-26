@@ -19,8 +19,8 @@
 | `…VisualStudio/Tools` | Build, Error List and debugger for Claude |
 | `…VisualStudio/Shell` | Solution, theme colours, shortcuts, taskbar, dictation, and starting terminals and links |
 | `web/src` | Chat page in TypeScript. `main.ts` starts it, `host.ts` lists every message between page and extension |
-| `web/src/app` | What the page does: session, queue, rewind, models, commands and message box, one module each |
-| `web/src/chat` | Messages, steps, diffs, cards, attachments and search |
+| `web/src/app` | What the page does: session, queue, rewind, models, commands and message box, one module each. `state.ts` and `view.ts` are at the bottom, `wiring.ts` and `messages.ts` at the top |
+| `web/src/chat` | Messages, steps, diffs, cards, attachments and search. `transcript.ts` keeps the order of a chat; `step.ts` is one tool call, `prompt.ts` a message of the user, `lines.ts` the small lines and `records.ts` reads saved sessions |
 | `web/src/panels` | Dialogs and lists: sessions, settings, account, context and tasks |
 | `web/src/character` | The Claude Code character and its acts |
 | `web/src/ui` | Shared parts: menus, dialogs, tooltips, icons and Markdown |
@@ -72,7 +72,8 @@ node tools/vs/live/start.mjs
 | `parts.mjs` | Takes only some parts of an edit and checks the diff window and what is written |
 | `undo.mjs` | Undoes single files of a reply and checks that all others stay |
 | `find.mjs` | Searches in a running chat |
-| `side-question.mjs` | Asks with `/btw` during a reply and checks that the saved session does not have it |
+| `editor-area.mjs` | Moves the chat to the editor area and back, and checks the shared file, a proposed edit and a new chat there |
+| `side-question.mjs` | Asks with `/btw` during a reply, asks a follow-up in the panel and checks that the saved session does not have it |
 | `flash.mjs` | Minimises the test Visual Studio and waits for the flash |
 | `forms.mjs` | Answers a form of a sample MCP server |
 | `restart.mjs` | Checks that unsent text and the last session come back after a restart |

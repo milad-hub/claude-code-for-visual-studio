@@ -2,8 +2,7 @@ import { type CliEvent } from '../host.ts';
 import { link, note, row, section } from '../ui/dialog.ts';
 import { type Child, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
-import { openPanel } from './panels.ts';
-import { button, dialogState, field, first, formButtons, https, labelled, loaded, places, redrawPanels, save, select, show, waiting } from './shared.ts';
+import { ask, button, dialogState, field, first, formButtons, headButton, https, labelled, loaded, places, redrawPanels, save, select, show, waiting } from './shared.ts';
 
 const kinds: Record<string, [string, string, string]> = {
   command: ['Command', 'command', 'npm run lint'],
@@ -27,7 +26,7 @@ function openHook(hook: CliEvent): void {
       h('dl', { class: 'dialog-facts' }, ...fact('Matcher', hook.matcher), ...fact('Source', hookSource(hook)), ...fact('Plugin', hook.pluginName), ...fact('Type', hook.type), ...fact('Timeout', hook.timeout && `${hook.timeout} seconds`)),
       h('pre', { class: 'dialog-code' }, String(hook.commandText ?? hook.displayText ?? '')),
       canEdit(hook) ? null : note(hook.source === 'pluginHook' ? 'This hook comes from a plugin. Turn the plugin off to stop it.' : 'This hook cannot be changed here.', 'quiet'),
-      h('div', { class: 'dialog-buttons dialog-form-end' }, canEdit(hook) ? removeHook(hook) : null, button('Back', () => openPanel('hooks'))),
+      h('div', { class: 'dialog-buttons dialog-form-end' }, canEdit(hook) ? removeHook(hook) : null, button('Back', showHooks)),
     ],
   });
 }
@@ -43,7 +42,7 @@ function removeHook(hook: CliEvent): HTMLElement {
   return button(sure ? 'Remove for good?' : 'Remove', run, `dialog-button${sure ? ' danger' : ''}`, dialogState.request > 0, 'remove');
 }
 
-export function openHookForm(hook?: CliEvent): void {
+function openHookForm(hook?: CliEvent): void {
   const config = (hook?.editable.config ?? { type: 'command' }) as CliEvent;
   const data = loaded('get_hooks_listing');
   const catalog = ((data?.eventCatalog ?? data?.events ?? []) as CliEvent[]).map((e) => ({ name: String(e.name), summary: String(e.summary ?? ''), matches: e.supportsMatcher !== false }));
@@ -99,11 +98,11 @@ export function openHookForm(hook?: CliEvent): void {
   show({
     name: 'hook-add',
     title: hook ? 'Edit hook' : 'Add hook',
-    draw: () => [...form, h('div', { class: 'dialog-form-row' }, formButtons(hook ? 'Save' : 'Add hook', send, () => openPanel('hooks')), hook ? removeHook(hook) : null)],
+    draw: () => [...form, h('div', { class: 'dialog-form-row' }, formButtons(hook ? 'Save' : 'Add hook', send, showHooks), hook ? removeHook(hook) : null)],
   });
 }
 
-export function drawHooks(): Child[] {
+function drawHooks(): Child[] {
   const data = loaded('get_hooks_listing');
   if (!data?.events) return waiting('get_hooks_listing');
   const hooks = (data.hooks ?? []) as CliEvent[];
@@ -121,4 +120,9 @@ export function drawHooks(): Child[] {
     events.length ? null : note('No hooks yet.', 'quiet'),
     link('Learn more about hooks', () => https('https://code.claude.com/docs/en/hooks')),
   ];
+}
+
+export function showHooks(): void {
+  ask('get_hooks_listing');
+  show({ name: 'hooks', title: 'Hooks', action: headButton('Add hook', () => loaded('get_hooks_listing') && openHookForm()), draw: drawHooks });
 }

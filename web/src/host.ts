@@ -43,6 +43,7 @@ export type Command =
   | { kind: 'setModel' | 'setEffort' | 'setMode'; value: string }
   | { kind: 'usage'; full?: boolean }
   | { kind: 'attention' }
+  | { kind: 'moveChat'; editor: boolean }
   | { kind: 'readFiles'; paths: string[] }
   | { kind: 'setFastMode' | 'setSwitchOnFlag' | 'setSaveAll' | 'setReadDebugger' | 'setUltracode'; on: boolean }
   | { kind: 'files'; query: string }
@@ -61,6 +62,7 @@ interface PickedError { text: string; file?: Attachment; missing?: string }
 export type HostMessage =
   | { kind: 'state'; folder: string | null; trusted: boolean; installed: boolean; resume?: string | null; solution?: string | null }
   | { kind: 'focus' }
+  | { kind: 'place'; editor: boolean }
   | { kind: 'folderChanged'; folder: string | null; solution?: string | null }
   | { kind: 'cli'; run: number; event: CliEvent }
   | { kind: 'exit'; run: number; code: number; error: string }

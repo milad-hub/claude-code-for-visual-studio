@@ -2,13 +2,13 @@ import { type CliEvent, post, type Saved } from '../host.ts';
 import { closeDialog, dialogName } from '../ui/dialog.ts';
 import { drawAccount, drawSignOut } from './account.ts';
 import { drawChrome } from './chrome.ts';
-import { drawHooks, openHookForm } from './hooks.ts';
-import { drawInstructions, drawMemory } from './memory.ts';
-import { drawPermissions } from './permissions.ts';
+import { showHooks } from './hooks.ts';
+import { showInstructions, showMemory } from './memory.ts';
+import { showPermissions } from './permissions.ts';
 import { busyPlugins, onPluginError, refreshPlugins, showPlugins } from './plugins.ts';
 import { drawSandbox } from './sandbox.ts';
-import { busyServers, drawMcp, openServerForm, openServers, removedServers, removing } from './servers.ts';
-import { ask, dialogState, doneTexts, headButton, info, loaded, redrawPanels, replies, show } from './shared.ts';
+import { busyServers, openServers, removedServers, removing, showServers } from './servers.ts';
+import { ask, dialogState, doneTexts, info, redrawPanels, replies, show } from './shared.ts';
 import { drawSkills } from './skills.ts';
 import { drawStatus } from './status.ts';
 
@@ -105,25 +105,20 @@ type Panel = 'mcp' | 'plugins' | 'skills' | 'hooks' | 'instructions' | 'memory' 
 export function openPanel(panel: Panel): void {
   switch (panel) {
     case 'mcp':
-      ask('mcp_status');
-      return show({ name: panel, title: 'MCP servers', action: headButton('Add server', openServerForm), filter: 'Filter servers…', draw: drawMcp });
+      return showServers();
     case 'plugins':
       return showPlugins();
     case 'skills':
       ask('get_skills_dialog');
       return show({ name: panel, title: 'Slash commands', filter: 'Filter commands…', draw: drawSkills });
     case 'hooks':
-      ask('get_hooks_listing');
-      return show({ name: panel, title: 'Hooks', action: headButton('Add hook', () => loaded('get_hooks_listing') && openHookForm()), draw: drawHooks });
+      return showHooks();
     case 'instructions':
-      ask('get_memory_dialog');
-      return show({ name: panel, title: 'Instructions', draw: drawInstructions });
+      return showInstructions();
     case 'memory':
-      ask('get_memory_dialog');
-      return show({ name: panel, title: 'Memory', draw: drawMemory });
+      return showMemory();
     case 'permissions':
-      ask('list_permission_rules');
-      return show({ name: panel, title: 'Permission rules', filter: 'Filter rules…', draw: drawPermissions });
+      return showPermissions();
     case 'sandbox':
       ask('get_sandbox_dialog');
       return show({ name: panel, title: 'Sandbox', draw: drawSandbox });

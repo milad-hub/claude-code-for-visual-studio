@@ -1,8 +1,10 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
+using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Imaging.Interop;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
 
 namespace ClaudeCode.VisualStudio;
 
@@ -16,12 +18,33 @@ public sealed class ChatWindow : ToolWindowPane
     {
         Caption = TabTitle;
         BitmapImageMoniker = new ImageMoniker { Guid = new Guid("6A0B4C3E-9D52-4E0A-8C77-2F1D5B7E9A34"), Id = 1 };
-        Content = view = new ChatView();
+        Content = view = new ChatView(Move);
+        view.Loaded += (_, _) => view.ShowPlace(InEditorArea);
+        view.SizeChanged += (_, _) => view.ShowPlace(InEditorArea);
     }
 
     public int LastUse => view.LastUse;
 
+    public bool InEditorArea
+    {
+        get
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return Frame is IVsWindowFrame frame && ErrorHandler.Succeeded(frame.GetProperty((int)__VSFPROPID.VSFPROPID_FrameMode, out var mode)) && Convert.ToInt32(mode) == (int)VSFRAMEMODE.VSFM_MdiChild;
+        }
+    }
+
     public void FocusInput() => view.FocusInput();
+
+    public void Move(bool editor)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (!(Frame is IVsWindowFrame frame) || InEditorArea == editor) return;
+        frame.SetProperty((int)__VSFPROPID.VSFPROPID_FrameMode, (int)(editor ? VSFRAMEMODE.VSFM_MdiChild : VSFRAMEMODE.VSFM_Dock));
+        frame.Show();
+        view.ShowPlace(InEditorArea);
+        FocusInput();
+    }
 
     public void Ask(JsonObject message) => view.Ask(message);
 

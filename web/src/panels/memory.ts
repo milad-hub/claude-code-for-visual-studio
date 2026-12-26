@@ -2,10 +2,9 @@ import { type CliEvent, post } from '../host.ts';
 import { closeDialog, note, row, section, toggle } from '../ui/dialog.ts';
 import { type Child, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
-import { openPanel } from './panels.ts';
-import { loaded, redrawPanels, save, waiting } from './shared.ts';
+import { ask, loaded, redrawPanels, save, show, waiting } from './shared.ts';
 
-export function drawInstructions(): Child[] {
+function drawInstructions(): Child[] {
   const data = loaded('get_memory_dialog');
   if (!data?.files) return waiting('get_memory_dialog');
   return (data.files as CliEvent[])
@@ -19,7 +18,7 @@ export function drawInstructions(): Child[] {
     });
 }
 
-export function drawMemory(): Child[] {
+function drawMemory(): Child[] {
   const data = loaded('get_memory_dialog');
   if (!data?.files) return waiting('get_memory_dialog');
   const memories = (data.memories ?? []) as CliEvent[];
@@ -32,7 +31,7 @@ export function drawMemory(): Child[] {
           redrawPanels();
         })
       : h('span', { class: 'dialog-state' }, auto.enabled ? 'On' : 'Off')),
-    row('instructions', 'Instructions', 'Edit CLAUDE.md files', icon('right', 14), () => openPanel('instructions')),
+    row('instructions', 'Instructions', 'Edit CLAUDE.md files', icon('right', 14), showInstructions),
     memories.length
       ? section(
           'Memories',
@@ -44,4 +43,14 @@ export function drawMemory(): Child[] {
       : note('No memories saved for this project yet.', 'quiet'),
     ...((data.folders ?? []) as CliEvent[]).map((folder, i) => row(`folder:${i}`, String(folder.label ?? 'Open folder'), folder.description || null, icon('right', 14), () => post({ kind: 'openFolder', path: String(folder.path) }))),
   ];
+}
+
+export function showInstructions(): void {
+  ask('get_memory_dialog');
+  show({ name: 'instructions', title: 'Instructions', draw: drawInstructions });
+}
+
+export function showMemory(): void {
+  ask('get_memory_dialog');
+  show({ name: 'memory', title: 'Memory', draw: drawMemory });
 }

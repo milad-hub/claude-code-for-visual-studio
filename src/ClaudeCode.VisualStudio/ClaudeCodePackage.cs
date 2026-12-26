@@ -78,7 +78,9 @@ public sealed class ClaudeCodePackage : AsyncPackage
     private void Show(int id, JsonObject? question = null) =>
         JoinableTaskFactory.RunAsync(async () =>
         {
+            var last = FindToolWindow(typeof(ChatWindow), id, false) == null ? FindToolWindow(typeof(ChatWindow), LastUsed(), false) as ChatWindow : null;
             if (!(await ShowToolWindowAsync(typeof(ChatWindow), id, true, DisposalToken) is ChatWindow window)) return;
+            if (last?.InEditorArea == true) window.Move(true);
             window.FocusInput();
             if (question != null) window.Ask(question);
         }).FileAndForget("claudeCode/open");

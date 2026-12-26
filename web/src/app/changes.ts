@@ -1,4 +1,4 @@
-import { type Turn } from '../chat/transcript.ts';
+import { type Turn } from '../chat/prompt.ts';
 import { post, type TurnChange } from '../host.ts';
 import { h } from '../ui/dom.ts';
 import { type Item } from '../ui/menu.ts';

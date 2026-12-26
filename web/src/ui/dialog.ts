@@ -48,12 +48,13 @@ export function showDialog(dialog: Dialog): void {
 export function redrawDialog(name: string, top = false): void {
   if (!open || open.name !== name) return;
   const scroll = top ? 0 : open.body.scrollTop;
-  const focused = open.body.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.key : undefined;
+  const focused = open.body.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
   open.body.replaceChildren(...open.draw(open.query).filter((c): c is Node | string => c !== null && c !== undefined && c !== false));
   open.body.scrollTop = scroll;
   if (open.mark) place.querySelector('.dialog-mark')?.replaceChildren(open.mark());
   if (!focused) return;
-  const again = open.body.querySelector<HTMLElement>(`[data-key="${CSS.escape(focused)}"]`);
+  const { key } = focused.dataset;
+  const again = focused.isConnected ? focused : key ? open.body.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) : null;
   if (again && !(again as HTMLButtonElement).disabled) again.focus();
   else place.querySelector<HTMLElement>('.dialog-filter, .dialog-close')?.focus();
 }

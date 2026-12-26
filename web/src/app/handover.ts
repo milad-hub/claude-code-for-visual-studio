@@ -1,12 +1,13 @@
 import { post } from '../host.ts';
 import { openRemote } from '../panels/remote.ts';
 import { backgroundTasks } from '../panels/tasks.ts';
-import { byId, h } from '../ui/dom.ts';
+import { byId } from '../ui/dom.ts';
 import { showNotice } from './notice.ts';
 import { render } from './render.ts';
 import { scrollDown } from './scroll.ts';
-import { openSession, settle, start } from './session.ts';
+import { drawAway } from './session.ts';
 import { preferences, state } from './state.ts';
+import { settle, start } from './turn.ts';
 import { transcript } from './view.ts';
 
 export const forkBlock = (): string | undefined =>
@@ -46,14 +47,4 @@ export function onHandedOff(): void {
   drawAway();
   render();
   byId('away').querySelector('button')?.focus();
-}
-
-export function drawAway(): void {
-  const bar = byId('away');
-  bar.hidden = !state.away;
-  if (!state.away) return;
-  bar.replaceChildren(
-    h('span', { class: 'update-text' }, 'This session is open in a terminal with Remote Control. Close it there, then continue here.'),
-    h('button', { class: 'secondary', click: () => openSession({ id: state.sessionId, title: state.title }) }, 'Continue here'),
-  );
 }

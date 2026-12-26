@@ -1,0 +1,49 @@
+import { add, type Attachment, inert, ranged, token } from '../chat/attachments.ts';
+import { type HostMessage } from '../host.ts';
+import { hand } from './deliver.ts';
+import { insert } from './draft.ts';
+import { showNotice } from './notice.ts';
+import { render } from './render.ts';
+import { leftRewind } from './requests.ts';
+import { attached, state } from './state.ts';
+
+const asked: Extract<HostMessage, { kind: 'code' | 'errors' | 'crash' }>[] = [];
+const askText = { explain: 'Explain this code:', fix: 'Find and fix the problem in this code:' };
+
+export function takeAsked(): void {
+  if (!state.ready || state.restoring) return;
+  for (const message of asked.splice(0)) {
+    if (state.away) showNotice('Continue the session here first.');
+    else if (message.kind === 'crash') {
+      if (!leftRewind()) continue;
+      const own: Attachment[] = [];
+      hand({ text: crashText(message, own), files: own });
+    } else if (message.action === 'add') {
+      insert(`${askedText(message, attached)}${message.kind === 'errors' && message.items.length > 1 ? '\n' : ' '}`);
+      render();
+    } else if (leftRewind()) {
+      const own: Attachment[] = [];
+      const text = askedText(message, own);
+      hand({ text: message.kind === 'code' ? `${askText[message.action]} ${text}` : message.items.length > 1 ? `Fix these errors:\n${text}` : `Fix this error: ${text}`, files: own });
+    }
+  }
+}
+
+export function onAsked(message: (typeof asked)[number]): void {
+  asked.push(message);
+  takeAsked();
+}
+
+function crashText({ exception, file, stack, more }: Extract<HostMessage, { kind: 'crash' }>, files: Attachment[]): string {
+  const place = file ? ` at ${token(add(files, ranged(file)))}` : '';
+  const calls = stack.length ? `\n\nCall stack, newest first:\n${stack.map(inert).join('\n')}${more ? '\nOlder calls were left out.' : ''}` : '';
+  return `Why did my program stop with ${exception ? inert(exception) : 'an exception'}${place}?${calls}`;
+}
+
+function askedText(message: Exclude<(typeof asked)[number], { kind: 'crash' }>, files: Attachment[]): string {
+  const link = (file: Attachment): string => token(add(files, ranged(file)));
+  if (message.kind === 'code') return message.files.map(link).join(' ');
+  const lines = message.items.map(({ text, file, missing }) => `${inert(text)}${file ? ` ${link(file)}` : missing ? ` (${inert(missing)} is missing)` : ''}`);
+  if (message.more) lines.push(`${message.more} more selected rows were left out.`);
+  return lines.join('\n');
+}

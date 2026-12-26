@@ -23,6 +23,7 @@ interface Options {
   kind: 'model' | 'commands' | 'files' | 'modes' | 'sessions' | 'attach' | 'styles' | 'changes';
   label: string;
   groups: Group[];
+  refresh?: () => void;
   filter?: string;
   empty?: string;
   typed?: boolean;
@@ -104,6 +105,10 @@ export class Menu {
     const { current: index, keys } = this;
     this.draw(query || (this.el?.querySelector('input')?.value ?? ''));
     if (!query) this.select(Math.min(index, this.rows.length - 1), keys);
+  }
+
+  refresh(): void {
+    this.options?.refresh?.();
   }
 
   search(query: string): void {

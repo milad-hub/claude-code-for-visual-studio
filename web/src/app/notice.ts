@@ -1,6 +1,7 @@
-import { h } from '../ui/dom.ts';
+import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
-import { notice } from './view.ts';
+
+export const notice = byId('notice');
 
 export function showNotice(content: string | Node): void {
   const close = typeof content === 'string' && h('button', { class: 'ghost', label: 'Dismiss', click: () => void (notice.hidden = true) }, icon('close', 14));

@@ -18,6 +18,7 @@ internal sealed class ActiveFile : IVsSelectionEvents, IDisposable
     private readonly IVsMonitorSelection? monitor;
     private readonly uint cookie;
     private ITextView? view;
+    private IVsWindowFrame? document;
 
     public ActiveFile(Action changed)
     {
@@ -89,7 +90,15 @@ internal sealed class ActiveFile : IVsSelectionEvents, IDisposable
     private IVsWindowFrame? Frame()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        return monitor != null && ErrorHandler.Succeeded(monitor.GetCurrentElementValue((uint)VSConstants.VSSELELEMID.SEID_DocumentFrame, out var value)) ? value as IVsWindowFrame : null;
+        var frame = monitor != null && ErrorHandler.Succeeded(monitor.GetCurrentElementValue((uint)VSConstants.VSSELELEMID.SEID_DocumentFrame, out var value)) ? value as IVsWindowFrame : null;
+        if (frame == null || !IsChat(frame)) return document = frame;
+        return document != null && document.IsVisible() == VSConstants.S_OK ? document : null;
+    }
+
+    private static bool IsChat(IVsWindowFrame frame)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        return ErrorHandler.Succeeded(frame.GetGuidProperty((int)__VSFPROPID.VSFPROPID_GuidPersistenceSlot, out var slot)) && slot == typeof(ChatWindow).GUID;
     }
 
     private static ITextView? View(IVsWindowFrame? frame)

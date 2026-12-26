@@ -1,28 +1,19 @@
-import { add, type Attachment, isPicture, maxEmbedded, type Message, token, used } from '../chat/attachments.ts';
-import { picture } from '../chat/transcript.ts';
+import { add, type Attachment, maxEmbedded, token } from '../chat/attachments.ts';
 import { post } from '../host.ts';
-import { byId, h } from '../ui/dom.ts';
-import { icon } from '../ui/icons.ts';
 import { type Item } from '../ui/menu.ts';
-import { commandGroups, commandPanels } from './commands.ts';
+import { commandGroups, updateCommands } from './commands.ts';
+import { interrupt } from './deliver.ts';
+import { draft, drawTint, insert, suggestion } from './draft.ts';
 import { setMode } from './models.ts';
 import { showNotice } from './notice.ts';
 import { render } from './render.ts';
-import { interrupt, submit } from './send.ts';
-import { attached, modes, preferences, state } from './state.ts';
+import { submit } from './send.ts';
+import { commandPanels } from './slash.ts';
+import { attached, modes, state } from './state.ts';
 import { cards, input, menu, send } from './view.ts';
 
 const imageTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 const maxImage = 5 * 1024 * 1024;
-const chips = byId('chips');
-export const draft = (): Message => ({ text: input.value, files: used(input.value, attached) });
-
-export function setDraft({ text, files }: Message): void {
-  input.value = text;
-  attached.splice(0, attached.length, ...files);
-  render();
-}
-
 export function typed(): void {
   const before = input.value.slice(0, input.selectionStart);
   const mention = /(?:^|\s)@([^\s]*)$/.exec(before);
@@ -31,7 +22,7 @@ export function typed(): void {
     if (menu.kind !== 'files') menu.open({ kind: 'files', label: 'Files', groups: [], typed: true, empty: 'Searching…' });
     post({ kind: 'files', query: mention[1]! });
   } else if (command) {
-    if (menu.kind !== 'commands') menu.open({ kind: 'commands', label: 'Commands', groups: commandGroups(), typed: true });
+    if (menu.kind !== 'commands') menu.open({ kind: 'commands', label: 'Commands', groups: commandGroups(), refresh: updateCommands, typed: true });
     menu.search(command[1]!);
   } else if (menu.kind === 'files' || menu.kind === 'commands') menu.close();
 }
@@ -45,13 +36,6 @@ export function onFiles(query: string, items: string[]): void {
     input.focus();
   };
   menu.update([{ items: items.map((path): Item => ({ label: path.split('/').pop()!, detail: path, run: () => pick(path) })) }], ' ');
-}
-
-export function insert(text: string): void {
-  if (!text) return;
-  const before = input.value.slice(0, input.selectionStart);
-  input.setRangeText(before && !/\s$/.test(before) ? ` ${text}` : text, input.selectionStart, input.selectionEnd, 'end');
-  input.focus();
 }
 
 export function attach(files: Attachment[]): void {
@@ -91,33 +75,6 @@ async function addImages(files: Iterable<File>): Promise<void> {
     pictures.push({ name: file.name || 'image.png', mediaType: file.type, data: url.slice(url.indexOf(',') + 1) });
   }
   attach(pictures);
-}
-
-let shownChips: Attachment[] = [];
-
-export function drawChips(): void {
-  const { files } = draft();
-  if (files.length === shownChips.length && files.every((file, i) => file === shownChips[i])) return;
-  const remove = (file: Attachment): void => {
-    setDraft({ text: input.value.replaceAll(`${token(file.name)} `, '').replaceAll(token(file.name), ''), files: attached.filter((other) => other !== file) });
-    input.focus();
-  };
-  chips.hidden = !files.length;
-  chips.replaceChildren(
-    ...files.map((file) => h('span', { class: shownChips.includes(file) ? 'chip' : 'chip added-now' }, isPicture(file) ? picture(file) : icon('file', 14), h('span', { class: 'chip-name' }, file.name), h('button', { class: 'ghost', label: `Remove ${file.name}`, click: () => remove(file) }, icon('close', 12)))),
-  );
-  shownChips = files;
-}
-
-export const suggestion = (): string => (preferences.suggestions === false || state.busy || state.away || !state.ready || input.value || cards.firstChild ? '' : state.suggestion);
-const tint = byId('tint');
-
-export function drawTint(): void {
-  tint.hidden = !/^\/btw(?:\s|$)/.test(input.value) || input.scrollTop > 4;
-  if (tint.hidden) return;
-  const { paddingLeft, paddingTop } = getComputedStyle(input);
-  tint.style.left = `${input.offsetLeft + parseFloat(paddingLeft)}px`;
-  tint.style.top = `${input.offsetTop + parseFloat(paddingTop) - input.scrollTop}px`;
 }
 
 function onKey(event: KeyboardEvent): void {

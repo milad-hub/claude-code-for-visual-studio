@@ -1,28 +1,20 @@
 import { bookmarks } from '../chat/bookmarks.ts';
 import { drawTip } from '../chat/welcome.ts';
 import { type CliEvent, post, type Session } from '../host.ts';
-import { clearTasks, endForeground } from '../panels/tasks.ts';
+import { clearTasks } from '../panels/tasks.ts';
 import { byId, h } from '../ui/dom.ts';
 import { type Item } from '../ui/menu.ts';
+import { takeAsked } from './asked.ts';
 import { drawChanges } from './changes.ts';
-import { callUser, trackCache } from './events.ts';
-import { drawContinue } from './folder.ts';
-import { drawAway } from './handover.ts';
 import { drawTasks } from './meters.ts';
-import { showNotice } from './notice.ts';
+import { notice, showNotice } from './notice.ts';
 import { drawQueue, giveBack } from './queue.ts';
 import { render } from './render.ts';
 import { drawCards } from './requests.ts';
 import { scrollDown } from './scroll.ts';
-import { takeAsked } from './send.ts';
-import { modes, preferences, queue, requests, state } from './state.ts';
-import { aside, changes, input, notice, panel, sessions, transcript } from './view.ts';
-
-export function start(resume?: string, reopened = false): void {
-  state.alive = true;
-  state.run = -1;
-  post({ kind: 'start', ...preferences, ...(state.browser ? { browser: true } : {}), ...(resume ? { resume, ...(reopened ? { reopened } : modes.some((m) => m.value === state.mode) ? { mode: state.mode } : {}) } : {}), ...(resume && state.fork ? { fork: true } : {}), ...(resume && state.rewindTo ? { rewindTo: state.rewindTo } : {}) });
-}
+import { preferences, queue, requests, state } from './state.ts';
+import { callUser, settle, start, trackCache } from './turn.ts';
+import { aside, changes, input, panel, sessions, transcript } from './view.ts';
 
 export function newSession(): void {
   resetConversation();
@@ -81,15 +73,6 @@ export function restore(id: string): void {
   post({ kind: 'listSessions' });
 }
 
-export function settle(): void {
-  state.busy = false;
-  endForeground();
-  drawTasks();
-  transcript.finish();
-  requests.clear();
-  drawCards();
-}
-
 export function onExit(code: number, error: string): void {
   state.rewinding = null;
   const wasBusy = state.busy;
@@ -135,12 +118,6 @@ export function drawRecent(): void {
   drawContinue();
 }
 
-export function askTitle(): void {
-  if (!state.sessionId || transcript.rewindable.length !== 1 || Date.now() - state.titleAsked < 3000) return;
-  state.titleAsked = Date.now();
-  post({ kind: 'title', id: state.sessionId });
-}
-
 export function exportSession(): void {
   void navigator.clipboard.writeText(transcript.asText()).then(() => showNotice('Session copied to the clipboard.'));
 }
@@ -161,4 +138,24 @@ export function leave(then: () => void): void {
   if (state.rewinding?.restoring) return showNotice('Wait until the files are restored.');
   if (!state.busy) return then();
   showNotice(h('div', { class: 'setup' }, h('p', {}, 'A reply is still running. Leaving stops it.'), h('div', { class: 'card-buttons' }, h('button', { class: 'secondary', click: () => void (notice.hidden = true) }, 'Stay'), h('button', { class: 'primary', click: () => ((notice.hidden = true), then()) }, 'Stop and leave'))));
+}
+
+function drawContinue(): void {
+  const session = state.lastOpen && !state.sessionId ? sessions.find(state.lastOpen) : undefined;
+  const button = byId('continue');
+  button.hidden = !session;
+  if (!session) return;
+  button.replaceChildren('Continue ', h('strong', {}, session.title));
+  button.title = session.title;
+  button.onclick = () => openSession(session);
+}
+
+export function drawAway(): void {
+  const bar = byId('away');
+  bar.hidden = !state.away;
+  if (!state.away) return;
+  bar.replaceChildren(
+    h('span', { class: 'update-text' }, 'This session is open in a terminal with Remote Control. Close it there, then continue here.'),
+    h('button', { class: 'secondary', click: () => openSession({ id: state.sessionId, title: state.title }) }, 'Continue here'),
+  );
 }

@@ -2,8 +2,7 @@ import { type CliEvent, type McpProblem, post } from '../host.ts';
 import { link, matches, note, row, section } from '../ui/dialog.ts';
 import { type Child, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
-import { openPanel } from './panels.ts';
-import { button, dialogState, field, first, formButtons, https, labelled, loaded, redrawPanels, replies, save, scopes, select, show, waiting } from './shared.ts';
+import { ask, button, dialogState, field, first, formButtons, headButton, https, labelled, loaded, redrawPanels, replies, save, scopes, select, show, waiting } from './shared.ts';
 
 export const openServers = new Set<string>();
 export const busyServers = new Set<string>();
@@ -18,7 +17,7 @@ export function onMcpProblems(items: McpProblem[]): void {
 
 export const onStarted = (): void => removedServers.clear();
 
-export function openServerForm(): void {
+function openServerForm(): void {
   const name = field('name', 'my-server');
   const target = field('target', '');
   const extra = field('extra', '', 3);
@@ -51,7 +50,7 @@ export function openServerForm(): void {
     note('Only add servers you trust. A command runs on this computer.', 'quiet'),
   ];
   first(name);
-  show({ name: 'mcp-add', title: 'Add MCP server', draw: () => [...form, formButtons('Add server', send, () => openPanel('mcp'))] });
+  show({ name: 'mcp-add', title: 'Add MCP server', draw: () => [...form, formButtons('Add server', send, showServers)] });
 }
 
 const statuses: Record<string, [string, string]> = {
@@ -119,7 +118,7 @@ function serverRow(server: CliEvent): HTMLElement {
   );
 }
 
-export function drawMcp(query: string): Child[] {
+function drawMcp(query: string): Child[] {
   const data = loaded('mcp_status');
   if (!data?.mcpServers) return waiting('mcp_status');
   const servers = (data.mcpServers as CliEvent[]).filter((s) => !removedServers.has(String(s.name)) && matches(query, s.name));
@@ -139,4 +138,9 @@ export function drawMcp(query: string): Child[] {
     data.connectorsPending ? note('Loading claude.ai connectors…', 'quiet') : null,
     link('Learn more about MCP', () => https('https://code.claude.com/docs/en/mcp')),
   ];
+}
+
+export function showServers(): void {
+  ask('mcp_status');
+  show({ name: 'mcp', title: 'MCP servers', action: headButton('Add server', openServerForm), filter: 'Filter servers…', draw: drawMcp });
 }

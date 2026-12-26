@@ -2,7 +2,6 @@ import { post } from '../host.ts';
 import { calm, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { type Group, type Item } from '../ui/menu.ts';
-import { updateCommands } from './commands.ts';
 import { render } from './render.ts';
 import { knob, toggleUltracode } from './settings.ts';
 import { effortNames, model, modes, prefer, state } from './state.ts';
@@ -59,8 +58,7 @@ function slider(levels: string[]): HTMLElement {
 
 function pickEffort(level: string): void {
   setEffort(level);
-  if (menu.kind === 'model') menu.update(modelGroups());
-  if (menu.kind === 'commands') updateCommands();
+  menu.refresh();
 }
 
 export function effortItem(): Item[] {
@@ -88,7 +86,7 @@ export const ultracodeItem = (detail?: string): Item[] =>
 
 let allModels = false;
 
-export function modelGroups(): Group[] {
+function modelGroups(): Group[] {
   const items = state.models.map((m): Item => ({ label: m.displayName, detail: m.description, checked: m.value === state.model, run: () => setModel(m.value) }));
   const more: Item[] = items.length > 5 ? [{ label: 'More models', quiet: true, right: icon(allModels ? 'up' : 'down', 12), keepOpen: true, run: () => ((allModels = !allModels), menu.update(modelGroups())) }] : [];
   return [{ title: 'Model', items: [...items.slice(0, 5), ...more, ...(allModels ? items.slice(5) : [])] }, { items: [...effortItem(), ...ultracodeItem()] }];
@@ -97,7 +95,7 @@ export function modelGroups(): Group[] {
 export function openModels(): void {
   if (menu.kind === 'model') return menu.close();
   allModels = model() ? state.models.indexOf(model()!) >= 5 : false;
-  menu.open({ kind: 'model', label: 'Model', groups: modelGroups(), empty: 'Loading models…', closed: () => input.focus() }, pill);
+  menu.open({ kind: 'model', label: 'Model', groups: modelGroups(), refresh: () => menu.update(modelGroups()), empty: 'Loading models…', closed: () => input.focus() }, pill);
 }
 
 export function openModes(): void {

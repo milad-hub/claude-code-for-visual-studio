@@ -3,8 +3,6 @@ import { openStyleForm } from '../panels/styles.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { type Item } from '../ui/menu.ts';
-import { updateCommands } from './commands.ts';
-import { modelGroups } from './models.ts';
 import { showNotice } from './notice.ts';
 import { render } from './render.ts';
 import { prefer, preferences, state } from './state.ts';
@@ -23,8 +21,7 @@ export const knob = (on: boolean): HTMLElement => h('span', { class: `switch${on
 function flip(change: () => void): void {
   change();
   flipped = true;
-  if (menu.kind === 'model') menu.update(modelGroups());
-  else updateCommands();
+  menu.refresh();
   flipped = false;
   const moved = document.querySelector('.switch.flipped');
   moved?.addEventListener('animationend', () => moved.classList.remove('flipped'), { once: true });
