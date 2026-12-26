@@ -33,7 +33,7 @@ try {
   await step('answer the first questions', () => execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('../first-start.ps1', import.meta.url)), '-Title', 'Shop'], { encoding: 'utf8' }).trim());
   if (process.env.CI) desktop('started');
   await step('open the chat', () => openChat().catch(async (error) => {
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 2; i++) {
       await sleep(15_000);
       const query = `Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)".Substring(0, 700) }; Get-NetTCPConnection -LocalPort 9333 -ErrorAction SilentlyContinue | Format-Table | Out-String`;
       console.log(`after ${(i + 1) * 15} s more`, spawnSync('powershell.exe', ['-NoProfile', '-Command', i === 1 ? query : '1'], { encoding: 'utf8' }).stdout);
@@ -45,6 +45,10 @@ try {
   }));
   chat = await connect();
   await step('the page is ready', async () => expect(await chat.until(`document.readyState==='complete'&&!!document.getElementById('commands').firstChild`), 'The page did not start.'));
+  if (process.env.CI) {
+    console.log(await chat.run(`JSON.stringify({text:document.body.innerText.slice(0,300),width:innerWidth,height:innerHeight,shown:document.visibilityState})`));
+    writeFileSync(join(pictures, 'page.png'), Buffer.from((await chat.send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
+  }
   await step('a click opens the command menu', async () => {
     const [x, y] = await chat.run(`(()=>{const r=document.getElementById('commands').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
     for (const type of ['mousePressed', 'mouseReleased']) await chat.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });

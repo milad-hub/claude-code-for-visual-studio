@@ -26,6 +26,11 @@ jobs:
       - name: open the chat
         shell: pwsh
         run: |
+          foreach ($root in 'HKLM:', 'HKCU:') {
+            $key = "$root\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+            New-Item $key -Force | Out-Null
+            New-ItemProperty $key -Name devenv.exe -Value '--remote-debugging-port=9333' -PropertyType String -Force | Out-Null
+          }
           $studio = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
           node tools/vs/e2e/trial.mjs src/ClaudeCode.VisualStudio/bin/Release/ClaudeCode.VisualStudio.vsix $studio
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
