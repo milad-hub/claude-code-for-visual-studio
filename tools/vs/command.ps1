@@ -28,6 +28,7 @@ $id = [int](Get-Content (Join-Path $PSScriptRoot '..\..\tmp\test-vs.pid'))
 $studio = [RunningVisualStudio]::Find($id)
 if (-not $studio) { throw 'The test Visual Studio is not running or not ready.' }
 if ($Solution) {
+    for ($i = 0; -not $studio.Solution -and $i -lt 40; $i++) { Start-Sleep -Milliseconds 500 }
     $studio.Solution.Close($false)
     $studio.Solution.Open($Solution)
     $studio.Solution.FullName
