@@ -21,15 +21,19 @@ const isRunning = (id) => {
   }
 };
 
-export function makePlace(trusted = true) {
+export function makePlace({ files = {}, trusted = true } = {}) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'user-flows-')));
   const shop = join(root, 'Shop');
   const data = join(root, 'data');
   const config = join(data, 'config');
   mkdirSync(shop);
   mkdirSync(config, { recursive: true });
-  writeFileSync(join(shop, 'Shop.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n');
-  writeFileSync(join(shop, 'Shop.slnx'), '<Solution><Project Path="Shop.csproj" /></Solution>\n');
+  const path = (name) => join(shop, name);
+  const write = (name, text) => writeFileSync(path(name), text);
+  write('Shop.csproj', '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n');
+  write('Shop.slnx', '<Solution><Project Path="Shop.csproj" /></Solution>\n');
+  for (const [name, text] of Object.entries(files)) write(name, text);
+  const go = join(config, 'go');
   const trust = () => writeFileSync(join(config, '.claude.json'), JSON.stringify({ projects: { [shop.replaceAll('\\', '/')]: { hasTrustDialogAccepted: true } } }));
   if (trusted) trust();
   writeFileSync(join(config, 'settings.json'), JSON.stringify({ env: { DISABLE_UPDATES: '1' } }));
@@ -48,11 +52,16 @@ export function makePlace(trusted = true) {
     config,
     data,
     ended,
+    go: () => writeFileSync(go, ''),
+    hold: () => rmSync(go, { force: true }),
     log,
+    path,
+    read: (name) => readFileSync(path(name), 'utf8'),
     sessions,
     shop,
     solution: join(shop, 'Shop.slnx'),
     trust,
+    write,
     remove: () => rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 }),
   };
 }

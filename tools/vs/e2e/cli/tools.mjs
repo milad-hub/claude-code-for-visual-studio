@@ -11,8 +11,10 @@ function read(file) {
   return { save, text };
 }
 
-function patch(before, after) {
-  const [old, now] = [before.split('\n'), after.split('\n')];
+const linesOf = (text) => (text ? text.split('\n') : []);
+
+export function patch(before, after) {
+  const [old, now] = [linesOf(before), linesOf(after)];
   let start = 0;
   while (start < old.length && start < now.length && old[start] === now[start]) start++;
   let end = 0;

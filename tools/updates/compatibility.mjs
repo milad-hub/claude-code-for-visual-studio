@@ -18,6 +18,7 @@ const claude = standIn ? process.execPath : [join(homedir(), '.local', 'bin'), .
 if (!claude) throw new Error('claude.exe was not found.');
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('CLAUDE') || name === 'CLAUDE_CONFIG_DIR'));
 const root = mkdtempSync(join(tmpdir(), 'claude-compatibility-'));
+env.CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING = 'true';
 if (standIn) env.CLAUDE_CONFIG_DIR = join(root, 'config');
 const running = new Set();
 
@@ -26,10 +27,11 @@ const expect = (value, what) => {
   return value;
 };
 
-function open(folder, { keep = false, resume, ask = () => ({ behavior: 'deny', message: 'Not in this check.' }), tool, hook } = {}) {
+function open(folder, { at, keep = false, resume, ask = () => ({ behavior: 'deny', message: 'Not in this check.' }), tool, hook } = {}) {
   const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages', '--permission-prompt-tool', 'stdio', '--model', 'haiku', '--permission-mode', 'default', '--strict-mcp-config', '--setting-sources', 'project'];
   if (!keep) args.push('--no-session-persistence');
   if (resume) args.push('--resume', resume);
+  if (at) args.push('--resume-session-at', at);
   const child = spawn(claude, standIn ? [standIn, ...args] : args, { cwd: folder, env, windowsHide: true });
   running.add(child);
   const events = [];
@@ -229,6 +231,62 @@ const cases = {
       await again.close();
       expect(/walrus/i.test(text), 'the earlier message was forgotten');
       expect(result.session_id === session, 'the session got another id');
+    } finally {
+      if (session) forget(session);
+    }
+  },
+  'a refusal that stops': async (folder) => {
+    const chat = open(folder, { ask: () => ({ behavior: 'deny', message: 'The user said no.', interrupt: true }) });
+    await chat.start();
+    const { result, turn } = await chat.say('Use the Write tool once to create note.txt with exactly this text: apple. If it is refused, do not try again. Then say done.');
+    await chat.close();
+    expect(result.subtype === 'error_during_execution', 'the reply went on');
+    expect(turn.some((event) => event.type === 'user' && JSON.stringify(event.message.content).includes('[Request interrupted by user for tool use]')), 'the stop is not in the conversation');
+  },
+  'waiting messages': async (folder) => {
+    const chat = open(folder);
+    await chat.start();
+    const send = (text) => {
+      const uuid = randomUUID();
+      chat.send({ type: 'user', uuid, message: { role: 'user', content: [{ type: 'text', text }] } });
+      return uuid;
+    };
+    send('Write the numbers from 1 to 80, one per line, nothing else.');
+    await chat.next((event) => event.type === 'stream_event' && event.event.delta?.text, 'the first text');
+    const kept = send('Answer with the single word pear.');
+    const gone = send('Answer with the single word plum.');
+    expect((await chat.request('cancel_async_message', { message_uuid: gone })).cancelled === true, 'a waiting message was not taken back');
+    expect((await chat.request('cancel_async_message', { message_uuid: randomUUID() })).cancelled === false, 'an unknown message was taken back');
+    await chat.next((event) => event.type === 'result' && /pear/i.test(event.result), 'the answer to the waiting message');
+    await chat.close();
+    const read = chat.events.filter((event) => event.type === 'user' && event.isReplay).map((event) => event.uuid);
+    expect(read.at(-1) === kept && !read.includes(gone), 'the messages were read in another order');
+    expect(chat.events.filter((event) => event.type === 'result').length === 2, 'the waiting message got no reply of its own');
+  },
+  'back to an earlier message': async (folder) => {
+    let session;
+    try {
+      const first = open(folder, { ask: (request) => ({ behavior: 'allow', updatedInput: request.input }), keep: true });
+      await first.start();
+      const { result, turn } = await first.say('Remember the word walrus. Answer ok.');
+      session = result.session_id;
+      const at = turn.findLast((event) => event.type === 'assistant').uuid;
+      const { uuid } = await first.say('Use the Write tool once to create note.txt with exactly this text: apple. If it is refused, do not try again. Then say done.');
+      await first.say('Remember the word giraffe. Answer ok.');
+      const file = join(folder, 'note.txt');
+      expect(existsSync(file), 'the file was not written');
+      const preview = await first.request('rewind_files', { user_message_id: uuid, dry_run: true });
+      expect(preview.canRewind && preview.filesChanged.length === 1 && preview.deletions === 1 && existsSync(file), 'the preview is wrong');
+      expect((await first.request('rewind_files', { user_message_id: uuid, dry_run: false })).canRewind && !existsSync(file), 'the file is still there');
+      await first.close();
+      const projects = join(env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'projects');
+      const saved = readdirSync(projects).map((project) => join(projects, project, `${session}.jsonl`)).find(existsSync);
+      expect(/"type":"(?:last-prompt|ai-title)"/.test(readFileSync(saved, 'utf8')), 'the saved session has no title');
+      const again = open(folder, { at, keep: true, resume: session });
+      await again.start();
+      const { text } = await again.say('Which word should you remember? Answer with that word only.');
+      await again.close();
+      expect(/walrus/i.test(text), 'the later message was not forgotten');
     } finally {
       if (session) forget(session);
     }

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect, openChat, script, sleep } from '../chat.mjs';
 import { checkClaude, makePlace, pathWithStandIn } from './place.mjs';
+import { studio } from './studio.mjs';
 import { createUser } from './user.mjs';
 
 const onGitHub = !!process.env.CI;
@@ -52,19 +53,27 @@ async function picture(chat, name) {
   if (result.data) writeFileSync(join(pictures, `${name}.png`), Buffer.from(result.data, 'base64'));
 }
 
-export async function play(name, { run, trusted = true }, options) {
+export async function play(name, { files, run, trusted }, options) {
   process.env.PATH = pathWithStandIn(process.env.PATH);
   checkClaude(process.env.PATH);
-  const place = makePlace(trusted);
+  const place = makePlace({ files, trusted });
   let chat;
   let passed = false;
   try {
-    await step('start Visual Studio', () => start(place, options));
-    await step('open the solution', () => script('first-start', '-Title', 'Shop'));
-    await step('open the chat', openChat);
-    chat = await connect();
-    const user = createUser(chat);
-    await run({ chat, place, step, trust: () => trust({ chat, place, user }), user, visible: () => visible(chat) });
+    const open = async (how) => {
+      await step('start Visual Studio', () => start(place, how));
+      await step('open the solution', () => script('first-start', '-Title', 'Shop'));
+      await step('open the chat', openChat);
+      chat = await connect();
+      return createUser(chat);
+    };
+    const user = await open(options);
+    const restart = async () => {
+      chat.close();
+      await step('close Visual Studio', () => script('close'));
+      return open({ studio: options.studio });
+    };
+    await run({ place, restart, step, studio, trust: () => trust({ chat, place, user }), user, visible: () => visible(chat) });
     await step('the stand-in had no problem', () => expect(!place.log().includes('FAIL'), 'It met something that it does not know.'));
     passed = true;
   } catch {

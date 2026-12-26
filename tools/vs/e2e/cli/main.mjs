@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -39,17 +40,34 @@ const send = (message) => {
 };
 const host = createHost(send);
 
+const stop = () => current?.abort(new Error('stopped'));
+const progress = ({ uuid }, state) => send({ type: 'command_lifecycle', command_uuid: uuid, state, uuid: randomUUID(), session_id: session.id });
+const takeBack = (messages) => {
+  for (const message of messages) {
+    queue.splice(queue.indexOf(message), 1);
+    progress(message, 'cancelled');
+  }
+  return messages.map((message) => message.uuid);
+};
+
 async function next() {
   if (current) return;
   const message = queue.shift();
   if (!message) return;
   current = new AbortController();
-  await runTurn({ host, message, options, send, server, session, settings, signal: current.signal });
+  const { signal } = current;
+  progress(message, 'started');
+  await runTurn({ host, message, options, send, server, session, settings, stop, signal });
+  progress(message, signal.aborted ? 'cancelled' : 'completed');
   current = undefined;
   await next();
 }
 
 const requests = {
+  cancel_async_message({ message_uuid }) {
+    const [cancelled] = takeBack(queue.filter((message) => message.uuid === message_uuid));
+    return cancelled ? { cancelled: true, message_uuid } : { cancelled: false };
+  },
   initialize({ hooks, sdkMcpServers }) {
     settings.hooks = hooks?.PreToolUse ?? [];
     if (sdkMcpServers?.length) {
@@ -59,8 +77,8 @@ const requests = {
     return initialize(options);
   },
   interrupt({ cancel_queued }) {
-    const cancelled = cancel_queued ? queue.splice(0).map((message) => message.uuid) : [];
-    current?.abort(new Error('stopped'));
+    const cancelled = cancel_queued ? takeBack([...queue]) : [];
+    stop();
     return { still_queued: queue.map((message) => message.uuid), cancelled };
   },
   mcp_message({ message, server_name }) {
@@ -68,6 +86,7 @@ const requests = {
     server.list().catch(fail);
     return {};
   },
+  rewind_files: (request) => session.copies.rewind(request),
   set_model({ model }) {
     options.model = model ?? 'default';
     return {};
@@ -76,7 +95,7 @@ const requests = {
     options.mode = mode === 'manual' ? 'default' : mode;
     return { mode: options.mode };
   },
-  side_question: ({ question }) => ({ response: aside(question), synthetic: false }),
+  side_question: ({ question }) => ({ response: aside(question, session.texts()), synthetic: false }),
 };
 
 function requested({ request, request_id }) {
@@ -90,7 +109,9 @@ const received = {
   control_response: host.answered,
   user(message) {
     if (!message.uuid || !Array.isArray(message.message?.content)) throw new Error('a message needs a uuid and a list of parts');
+    if (message.priority) throw new Error(`the priority ${message.priority} is not known here`);
     queue.push(message);
+    progress(message, 'queued');
     next().catch(fail);
   },
 };

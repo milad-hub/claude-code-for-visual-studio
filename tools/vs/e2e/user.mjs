@@ -1,14 +1,16 @@
 import { realInput } from '../../../web/test/page/input.mjs';
 import { sleep } from '../chat.mjs';
 
-const keys = { Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27] };
+const keys = { Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], End: ['End', 35], Backspace: ['Backspace', 8] };
 
-function lookFor(name) {
+function lookFor(name, beside) {
   const box = (el) => el.getBoundingClientRect();
   const shown = (el) => box(el).width > 0 && box(el).height > 0 && getComputedStyle(el).visibility !== 'hidden';
-  const names = (el) => [el.querySelector('.menu-label')?.textContent, el.textContent, el.getAttribute('aria-label'), el.title];
-  const usable = 'button, a, input, textarea, [role=option], [role=tab]';
-  const found = [...document.querySelectorAll(/^[#.]/.test(name) ? name : usable)].filter((el) => shown(el) && (/^[#.]/.test(name) || names(el).some((text) => text?.trim() === name)));
+  const names = (el) => [el.querySelector('.menu-label, kbd + span')?.textContent, el.textContent, el.getAttribute('aria-label'), el.title];
+  const usable = 'button, a, input, label, textarea, [role=option], [role=tab]';
+  const near = (el) => !beside || el.closest('.menu-row, .queued, .bubble-row')?.textContent.includes(beside);
+  const named = (el) => /^[#.]/.test(name) || names(el).some((text) => text?.trim() === name);
+  const found = [...document.querySelectorAll(/^[#.]/.test(name) ? name : usable)].filter((el) => shown(el) && near(el) && named(el));
   if (found.length !== 1) return { problem: `${found.length} of them are visible` };
   const [el] = found;
   if (el.disabled || el.getAttribute('aria-disabled') === 'true') return { problem: 'it is switched off' };
@@ -20,32 +22,51 @@ function lookFor(name) {
 
 export function createUser(chat) {
   const input = realInput(chat);
-  const look = (name) => chat.run(`(${lookFor})(${JSON.stringify(name)})`);
+  const look = (name, beside = '') => chat.run(`(${lookFor})(${JSON.stringify(name)},${JSON.stringify(beside)})`);
 
-  async function click(name, seconds = 20) {
+  async function click(name, beside, seconds = 20) {
     let before = {};
     for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(100)) {
-      const now = await look(name);
+      const now = await look(name, beside);
       if (now.place && `${now.place}` === `${before.place}`) return input.press(...now.place);
       before = now;
     }
     throw new Error(`${name} cannot be clicked: ${before.problem ?? 'it keeps moving'}.`);
   }
-  async function sees(text, seconds = 20) {
-    if (!(await chat.until(`document.body.innerText.includes(${JSON.stringify(text)})`, seconds))) throw new Error(`"${text}" did not appear.`);
+  async function finds(expression, what, seconds = 20) {
+    if (!(await chat.until(expression, seconds))) throw new Error(what);
   }
+  const sees = (text, seconds) => finds(`document.body.innerText.includes(${JSON.stringify(text)})`, `"${text}" did not appear.`, seconds);
+  const written = `document.getElementById('input').value`;
+  async function has(text) {
+    if (!(await chat.until(`${written}===${JSON.stringify(text)}`, 20))) throw new Error(`The box does not have ${JSON.stringify(text)} but ${JSON.stringify(await chat.run(written))}.`);
+  }
+  const waits = () => finds(`document.getElementById('send').ariaLabel!=='Stop'`, 'Claude does not stop.');
   async function presses(name) {
     const [code, number, text] = keys[name];
     await input.key(name, code, number, 0, text);
   }
-  async function asks(text) {
-    await click('#input');
+  async function adds(text) {
+    await presses('End');
     await input.type(text);
+  }
+  async function clears() {
+    await click('#input');
+    await input.key('a', 'KeyA', 65, 2);
+    await presses('Backspace');
+    await has('');
+  }
+  async function types(text, box = '#input') {
+    await click(box);
+    await input.type(text);
+  }
+  async function asks(text, box) {
+    await types(text, box);
     await presses('Enter');
   }
   async function hears(answer, seconds = 30) {
     const last = `[...document.querySelectorAll('.answer')].at(-1)?.textContent.trim()`;
     if (!(await chat.until(`${last}===${JSON.stringify(answer)}`, seconds))) throw new Error(`The answer is not "${answer}" but "${await chat.run(`${last}??''`)}".`);
   }
-  return { asks, click, hears, presses, sees };
+  return { adds, asks, clears, click, finds, has, hears, presses, sees, types, waits };
 }
