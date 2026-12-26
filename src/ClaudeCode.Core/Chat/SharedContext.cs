@@ -8,7 +8,9 @@ public static class SharedContext
     private const string End = "This may or may not be related to the current task.";
 
     public static bool Inside(string? folder, string? path) =>
-        ProjectFiles.OnDrive(folder) is { } root && ProjectFiles.OnDrive(path) is { } file && file.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+        Real(folder) is { } root && Real(path) is { } file && file.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+
+    private static string? Real(string? path) => ProjectFiles.OnDrive(path) is { } full ? RealPath.Of(full) : null;
 
     public static string Opened(string path) => $"<ide_opened_file>The user opened the file {path} in the IDE. {End}</ide_opened_file>";
 

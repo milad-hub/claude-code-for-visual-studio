@@ -11,9 +11,10 @@ import { settle, start } from './turn.ts';
 import { aside, transcript } from './view.ts';
 
 export function hand(message: Message): void {
-  if (state.busy) {
+  if (state.busy || state.restoring) {
     queue.push({ id: crypto.randomUUID(), ...message, sent: false });
-    sendQueued();
+    if (state.restoring) drawQueue();
+    else sendQueued();
   } else deliver(message);
 }
 
@@ -49,6 +50,7 @@ function sendQueued(): void {
 }
 
 export function runQueue(): void {
+  if (state.restoring) return;
   state.between = queue.some((m) => m.sent);
   if (state.between) {
     state.busy = true;

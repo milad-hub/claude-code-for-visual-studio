@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Concurrent;
-using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -56,7 +55,7 @@ public sealed class ClaudeProcess : IDisposable
         outgoing.CompleteAdding();
         Run(() =>
         {
-            if (!process.WaitForExit(3000)) Kill();
+            if (!process.WaitForExit(3000)) ClaudeCommand.KillTree(process.Id);
         });
     }
 
@@ -102,19 +101,5 @@ public sealed class ClaudeProcess : IDisposable
     private string ErrorText()
     {
         lock (errors) return errors.ToString().Trim();
-    }
-
-    private void Kill()
-    {
-        try
-        {
-            process.Kill();
-        }
-        catch (InvalidOperationException)
-        {
-        }
-        catch (Win32Exception)
-        {
-        }
     }
 }

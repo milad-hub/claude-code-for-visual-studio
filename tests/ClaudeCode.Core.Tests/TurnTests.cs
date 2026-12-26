@@ -91,6 +91,22 @@ public sealed class TurnTests : IDisposable
     }
 
     [Fact]
+    public void AnUndoThatCannotFinishLeavesTheFileAsItWas()
+    {
+        Prompt(One);
+        Keep("a.cs", "one\n");
+        Edit("a.cs", "one\n", "one", "1");
+        File.WriteAllText(At("a.cs"), "1\n");
+        var change = Assert.Single(Read());
+        using (new FileStream(At("a.cs"), FileMode.Open, FileAccess.Read, FileShare.Read)) Assert.ThrowsAny<IOException>(() => change.Undo(NoBin));
+        Assert.Equal("1\n", File.ReadAllText(At("a.cs")));
+        Assert.Equal(["a.cs"], Directory.GetFiles(folder).Select(Path.GetFileName));
+        change.Undo(NoBin);
+        Assert.Equal("one\n", File.ReadAllText(At("a.cs")));
+        Assert.Equal(["a.cs"], Directory.GetFiles(folder).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public void ACreatedFileGoesToTheRecycleBin()
     {
         Prompt(One);

@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace ClaudeCode.Core;
@@ -10,7 +11,8 @@ namespace ClaudeCode.Core;
 internal sealed class PluginCatalog
 {
     private readonly Func<string> executable;
-    private volatile JsonObject[]? available;
+    private volatile Available? available;
+    private int changes;
 
     public PluginCatalog(Func<string> executable) => this.executable = executable;
 
@@ -29,8 +31,7 @@ internal sealed class PluginCatalog
 
     public string Search(string folder, string query)
     {
-        var known = available ??= ((JsonNode.Parse(ClaudeCommand.Run(executable(), ClaudeCommand.ListAvailable, folder, 60000)) as JsonObject)?["available"] as JsonArray ?? new JsonArray())
-            .OfType<JsonObject>().Select(p => Pick(p, new[] { "pluginId", "name", "description", "marketplaceName", "installCount" })).ToArray();
+        var known = Known(folder);
         var words = query.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
         bool Has(JsonObject item, string field, string word) => item[field]?.ToString().IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
         var found = known.Where(p => words.All(w => Has(p, "name", w) || Has(p, "description", w) || Has(p, "marketplaceName", w)))
@@ -40,10 +41,25 @@ internal sealed class PluginCatalog
         return new JsonObject { ["kind"] = "pluginResults", ["query"] = query, ["total"] = found.Count, ["items"] = new JsonArray(found.Take(40).Select(p => p.DeepClone()).ToArray()) }.ToJsonString();
     }
 
+    private JsonObject[] Known(string folder)
+    {
+        if (available is { } kept && kept.Folder == folder) return kept.Plugins;
+        var before = Volatile.Read(ref changes);
+        var answer = JsonNode.Parse(ClaudeCommand.Run(executable(), ClaudeCommand.ListAvailable, folder, 60000)) as JsonObject;
+        var plugins = (answer?["available"] as JsonArray ?? new JsonArray())
+            .OfType<JsonObject>()
+            .Select(p => Pick(p, new[] { "pluginId", "name", "description", "marketplaceName", "installCount" }))
+            .ToArray();
+        if (before == Volatile.Read(ref changes)) available = new Available(folder, plugins);
+        return plugins;
+    }
+
     public void Change(string folder, string action, string plugin, string scope)
     {
         ClaudeCommand.Run(executable(), ClaudeCommand.PluginChange(action, plugin.Trim(), scope), folder, 180000);
-        if (action.EndsWith("Market", StringComparison.Ordinal)) available = null;
+        if (!action.EndsWith("Market", StringComparison.Ordinal)) return;
+        Interlocked.Increment(ref changes);
+        available = null;
     }
 
     public string Options(string folder, string plugin) =>
@@ -69,5 +85,17 @@ internal sealed class PluginCatalog
         foreach (var name in names)
             if (item[name] is { } value) picked[name] = value.DeepClone();
         return picked;
+    }
+
+    private sealed class Available
+    {
+        public Available(string folder, JsonObject[] plugins)
+        {
+            Folder = folder;
+            Plugins = plugins;
+        }
+
+        public string Folder { get; }
+        public JsonObject[] Plugins { get; }
     }
 }

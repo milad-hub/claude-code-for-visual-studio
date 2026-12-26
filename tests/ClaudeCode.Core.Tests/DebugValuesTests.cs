@@ -102,6 +102,13 @@ public sealed class DebugValuesTests
     }
 
     [Fact]
+    public void AVariableCalledKeyIsHiddenNextToAVariableCalledValue()
+    {
+        Assert.DoesNotContain("hunter2", Read(Value("key", "\"hunter2\""), Value("value", "\"7\"")));
+        Assert.DoesNotContain("hunter2", Read(Object("login", Value("key", "\"hunter2\""), Value("value", "\"7\""), Value("user", "\"sam\""))));
+    }
+
+    [Fact]
     public void AKeyWithoutAValueBesideItIsHidden()
     {
         Assert.DoesNotContain("hunter2", Read(Object("login", Value("_key", "\"hunter2\""), Value("name", "\"sam\""))));
