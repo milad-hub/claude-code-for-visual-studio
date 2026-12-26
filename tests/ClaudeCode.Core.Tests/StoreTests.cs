@@ -63,6 +63,17 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
+    public void FindsTheLastGivenNameAtTheStartOfLargeFiles()
+    {
+        var file = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "projects", "C--large")).FullName, Id + ".jsonl");
+        const string names = "{\"type\":\"custom-title\",\"customTitle\":\"First\"}\n{\"type\":\"custom-title\",\"customTitle\":\"Zażółć\"}\n";
+        const string mention = "{\"type\":\"user\",\"copy\":{\"type\":\"custom-title\",\"customTitle\":\"Not this\"}}\n";
+        var filler = string.Concat(Enumerable.Repeat("{\"type\":\"user\",\"pad\":\"" + new string('x', 1000) + "\"}\n", 1500));
+        File.WriteAllText(file, names + mention + filler + "{\"type\":\"ai-title\",\"aiTitle\":\"Auto\"}\n{\"type\":\"custom-title\",\"custom");
+        Assert.Equal("Zażółć", Assert.Single(new SessionStore(root).List(@"C:\large")).Title);
+    }
+
+    [Fact]
     public void FindsTitlesAtTheEndOfLargeFiles()
     {
         var file = Path.Combine(Project(@"C:\big"), Id + ".jsonl");
