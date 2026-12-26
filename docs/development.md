@@ -47,7 +47,7 @@ The package is `src\ClaudeCode.VisualStudio\bin\Release\ClaudeCode.VisualStudio.
 
 `npm run demo` writes a browser version with sample data to `web/tmp/demo`. `gallery.html` in that folder shows every act of the character side by side.
 
-`npm run test:page` builds that version and runs every page check in headless Edge, up to four at a time. Each file in `web/test/page/checks` is one check, named after what it tests; `check.mjs` beside that folder has the shared parts. After that, `node test/page/run.mjs mascot find` in `web` runs only the checks whose names start that way. Pictures go to `web/tmp/page/shots`. `SLOW=8` in the environment slows the browser down eight times, to find checks that depend on a fast computer.
+`npm run test:page` builds that version and runs every page check in headless Edge, up to four at a time. GitHub shares them between four machines: `PART=2/4` runs the second quarter. Each file in `web/test/page/checks` is one check, named after what it tests; `check.mjs` beside that folder has the shared parts. After that, `node test/page/run.mjs mascot find` in `web` runs only the checks whose names start that way. Pictures go to `web/tmp/page/shots`. `SLOW=8` in the environment slows the browser down eight times, to find checks that depend on a fast computer.
 
 ## Test inside Visual Studio
 

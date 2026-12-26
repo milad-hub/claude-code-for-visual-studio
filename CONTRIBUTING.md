@@ -22,4 +22,4 @@ The commands to build, test and try the extension are in [docs/development.md](d
 
 Branch from `main` and keep the change small. Start commit messages with `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `ci:` or `chore:`. Update [docs/features.md](docs/features.md) and the Unreleased part of [CHANGELOG.md](CHANGELOG.md).
 
-These checks must pass: `web`, `windows` and `secrets`.
+These checks must pass: `web`, `windows`, `secrets` and `page 1` to `page 4`.
