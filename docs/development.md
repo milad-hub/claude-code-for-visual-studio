@@ -137,7 +137,7 @@ node tools/vs/e2e/run.mjs --vsix <package>
 node tools/vs/e2e/run.mjs first-start --times 10
 ```
 
-`--vsix` installs the package first. Without names, all flows run. Visual Studio can take the focus for a moment when it starts.
+`--vsix` installs the package first. Without names, all flows run. Visual Studio can take the focus for a moment when it starts, and in `exception.mjs` when the program stops. What you type in that moment goes into the test and can fail it.
 
 | Flow in `tools/vs/e2e/flows` | What it does |
 |---|---|
@@ -158,7 +158,7 @@ node tools/vs/e2e/run.mjs first-start --times 10
 
 `flow.mjs` starts and closes Visual Studio and `user.mjs` is the person: it clicks only what is visible, switched on and not covered, and waits for what it sees, never for a fixed time. `studio.mjs` does what happens in Visual Studio itself: selecting code, typing in a diff, using the Error List. When a step fails, the run prints the step and the types of all messages, and saves a picture in `tmp/user-flows`.
 
-On your computer the folder is trusted through the settings of the test, because the button writes to a list that your own Visual Studio uses too. The button itself is clicked on GitHub: `gh workflow run user-flows.yml` installs the package in a fresh Visual Studio and plays all flows. That takes about 12 minutes, half of it for the install, and Windows minutes count double. It never starts by itself.
+On your computer the folder is trusted through the settings of the test, because the button writes to a list that your own Visual Studio uses too. The button itself is clicked on GitHub: `gh workflow run user-flows.yml` installs the package in a fresh Visual Studio and plays all flows. That takes about 12 minutes, half of it for the install, and Windows minutes count double. `-f names="crash edit"` plays only those. It never starts by itself.
 
 ### The stand-in for claude
 
