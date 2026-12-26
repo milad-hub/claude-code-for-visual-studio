@@ -1,0 +1,41 @@
+name: User flows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    name: trial
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+        working-directory: web
+      - run: node tools/check.mjs package
+      - name: open the chat
+        shell: pwsh
+        run: |
+          foreach ($root in 'HKLM:', 'HKCU:') {
+            $key = "$root\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+            New-Item $key -Force | Out-Null
+            New-ItemProperty $key -Name devenv.exe -Value '--remote-debugging-port=9333' -PropertyType String -Force | Out-Null
+          }
+          $studio = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          node tools/vs/e2e/trial.mjs src/ClaudeCode.VisualStudio/bin/Release/ClaudeCode.VisualStudio.vsix $studio
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: trial
+          path: |
+            tmp/trial
+            tmp/activity.xml
+          retention-days: 3

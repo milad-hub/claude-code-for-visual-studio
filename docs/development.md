@@ -115,6 +115,7 @@ node tools/vs/live/start.mjs
 | `error-list.ps1` | Hides or shows the rows of the Error List, with `-Rows hide` or `-Rows show` |
 | `rows.ps1` | Lists the rows of the Error List, or selects the ones that match `-Match` |
 | `close.ps1` | Closes the test Visual Studio without saving |
+| `first-start.ps1` | Answers the questions of a Visual Studio that starts for the first time, and waits for the solution |
 | `chat.mjs` | Opens the chat, reads the page and sends messages, for live checks |
 | `flashes.ps1` | Minimises the test Visual Studio and reports whether its taskbar button flashes |
 | `setup.mjs` | Makes a small solution, opens it in the test Visual Studio, runs one live check and cleans up |
@@ -122,6 +123,10 @@ node tools/vs/live/start.mjs
 | `file-dialog.ps1` | Picks a file in an open file window |
 
 After an install, `start.ps1` runs `/updateconfiguration`. Without that step, reinstalling the same version leaves the window blank.
+
+### On GitHub
+
+The workflow **User flows** runs only when it is started by hand: `gh workflow run user-flows.yml`. It installs the package in a fresh Visual Studio, opens the chat and uses it with a real click and a real key (`tools/vs/e2e/trial.mjs`). It takes 6 to 9 minutes, most of it for the install, and Windows minutes count double. Pictures and the activity log are kept for three days.
 
 ## Follow Claude Code
 

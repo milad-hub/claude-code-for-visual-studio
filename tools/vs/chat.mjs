@@ -6,7 +6,7 @@ const origin = 'https://claude-code.invalid/';
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function script(name, ...args) {
-  return execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL(`./${name}.ps1`, import.meta.url)), ...args], { encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  return execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL(`./${name}.ps1`, import.meta.url)), ...args], { encoding: 'utf8', timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
 const pages = async () => {

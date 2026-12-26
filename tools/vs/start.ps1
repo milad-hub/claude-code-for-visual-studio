@@ -18,11 +18,14 @@ if (Test-Path $pidFile) {
     }
 }
 if ($Vsix) {
+    $began = Get-Date
     $file = (Resolve-Path $Vsix).Path
     $install = Start-Process (Join-Path $ide 'VSIXInstaller.exe') -ArgumentList '/quiet', "/rootSuffix:$RootSuffix", "`"$file`"" -PassThru -Wait
     if ($install.ExitCode) { throw "The install failed with code $($install.ExitCode)." }
+    "installed after $([int]((Get-Date) - $began).TotalSeconds) s"
     $update = Start-Process (Join-Path $ide 'devenv.exe') -ArgumentList '/rootsuffix', $RootSuffix, '/updateconfiguration' -PassThru
     $null = $update.WaitForExit(60000)
+    "configured after $([int]((Get-Date) - $began).TotalSeconds) s"
 }
 Get-ChildItem env: | Where-Object Name -Like 'CLAUDE*' | ForEach-Object { Remove-Item "env:$($_.Name)" }
 $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $state.FullName 'webview2'
