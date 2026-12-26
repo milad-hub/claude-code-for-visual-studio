@@ -175,10 +175,11 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
-    public void LocatorPrefersTheNativeInstall()
+    public void LocatorTakesTheFirstOneInPathAsATerminalDoes()
     {
         var npm = @"C:\Users\u\AppData\Roaming\npm\claude.cmd";
         Assert.Equal(npm, ClaudeLocator.Find(@"C:\a;bad|path;relative", @"C:\Users\u", @"C:\Users\u\AppData\Roaming", f => f == npm));
+        Assert.Equal(@"C:\tools\claude.exe", ClaudeLocator.Find(@"C:\tools", @"C:\Users\u", @"C:\x", _ => true));
         Assert.Equal(@"C:\Users\u\.local\bin\claude.exe", ClaudeLocator.Find("", @"C:\Users\u", @"C:\x", _ => true));
         Assert.Null(ClaudeLocator.Find("", @"C:\Users\u", @"C:\x", _ => false));
     }

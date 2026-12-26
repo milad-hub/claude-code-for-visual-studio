@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -16,9 +15,8 @@ public static class ClaudeLocator
 
     public static string? Find(string path, string home, string appData, Func<string, bool> exists)
     {
-        var folders = new List<string> { Path.Combine(home, ".local", "bin") };
-        folders.AddRange(path.Split(new[] { Path.PathSeparator }, StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim().Trim('"')).Where(IsUsable));
-        folders.Add(Path.Combine(appData, "npm"));
+        var inPath = path.Split(new[] { Path.PathSeparator }, StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim().Trim('"')).Where(IsUsable);
+        var folders = inPath.Concat(new[] { Path.Combine(home, ".local", "bin"), Path.Combine(appData, "npm") });
         return folders.SelectMany(f => new[] { Path.Combine(f, "claude.exe"), Path.Combine(f, "claude.cmd") }).FirstOrDefault(exists);
     }
 

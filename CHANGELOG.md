@@ -56,3 +56,4 @@ Fixed:
 - Moving the cursor and using the chat are lighter for Visual Studio: the list of trusted folders is read again only when it changed.
 - When an action in the chat fails inside Visual Studio, the chat says why instead of doing nothing.
 - Rewinding works again after a question appeared at the same moment.
+- With more than one `claude` installed, the panel starts the first one in `PATH`, as a terminal does.

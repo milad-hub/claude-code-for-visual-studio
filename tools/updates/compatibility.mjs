@@ -4,16 +4,21 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
 const limit = 60_000;
 const atOnce = 4;
 const panels = ['mcp_status', 'get_hooks_listing', 'get_memory_dialog', 'get_sandbox_dialog', 'get_skills_dialog', 'get_status', 'list_permission_rules', 'get_chrome_dialog', 'get_settings', 'get_context_usage', 'get_usage'];
 
-const claude = [join(homedir(), '.local', 'bin'), ...(process.env.PATH ?? '').split(delimiter)].map((folder) => join(folder, 'claude.exe')).find(existsSync);
+const wanted = process.argv.slice(2).filter((name) => name !== '--stand-in');
+const standIn = process.argv.includes('--stand-in') && fileURLToPath(new URL('../vs/e2e/cli/main.mjs', import.meta.url));
+const needsClaude = ['shared selection', 'attachments'];
+const claude = standIn ? process.execPath : [join(homedir(), '.local', 'bin'), ...(process.env.PATH ?? '').split(delimiter)].map((folder) => join(folder, 'claude.exe')).find(existsSync);
 if (!claude) throw new Error('claude.exe was not found.');
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('CLAUDE') || name === 'CLAUDE_CONFIG_DIR'));
 const root = mkdtempSync(join(tmpdir(), 'claude-compatibility-'));
+if (standIn) env.CLAUDE_CONFIG_DIR = join(root, 'config');
 const running = new Set();
 
 const expect = (value, what) => {
@@ -25,7 +30,7 @@ function open(folder, { keep = false, resume, ask = () => ({ behavior: 'deny', m
   const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages', '--permission-prompt-tool', 'stdio', '--model', 'haiku', '--permission-mode', 'default', '--strict-mcp-config', '--setting-sources', 'project'];
   if (!keep) args.push('--no-session-persistence');
   if (resume) args.push('--resume', resume);
-  const child = spawn(claude, args, { cwd: folder, env, windowsHide: true });
+  const child = spawn(claude, standIn ? [standIn, ...args] : args, { cwd: folder, env, windowsHide: true });
   running.add(child);
   const events = [];
   const asked = [];
@@ -151,7 +156,7 @@ function pdf(word) {
 }
 
 function forget(session) {
-  const projects = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'projects');
+  const projects = join(env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'projects');
   for (const project of readdirSync(projects)) {
     const file = join(projects, project, `${session}.jsonl`);
     if (!existsSync(file)) continue;
@@ -324,11 +329,10 @@ const cases = {
   },
 };
 
-const wanted = process.argv.slice(2);
-const queue = Object.entries(cases).filter(([name]) => !wanted.length || wanted.some((part) => name.includes(part)));
+const queue = Object.entries(cases).filter(([name]) => (!standIn || !needsClaude.includes(name)) && (!wanted.length || wanted.some((part) => name.includes(part))));
 if (!queue.length) throw new Error(`No such check. There are: ${Object.keys(cases).join('; ')}`);
 const total = queue.length;
-const version = spawnSync(claude, ['--version'], { env, encoding: 'utf8' }).stdout.trim();
+const version = spawnSync(claude, [...(standIn ? [standIn] : []), '--version'], { env, encoding: 'utf8' }).stdout.trim();
 const began = Date.now();
 let failed = 0;
 await Promise.all(

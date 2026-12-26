@@ -5,9 +5,12 @@ $automation = [Windows.Automation.AutomationElement]
 $id = [int](Get-Content (Join-Path $PSScriptRoot '..\..\tmp\test-vs.pid'))
 $own = [Windows.Automation.PropertyCondition]::new($automation::ProcessIdProperty, $id)
 $answers = 'Skip and add accounts later.', 'Start Visual Studio'
+$last = $answers[-1]
+$started = $false
 $until = (Get-Date).AddSeconds($Seconds)
 while ((Get-Date) -lt $until) {
     if ((Get-Process -Id $id).MainWindowTitle -like "*$Title*") { "$Title is open"; return }
+    if ($started) { Start-Sleep 1; continue }
     foreach ($window in $automation::RootElement.FindAll('Children', $own)) {
         foreach ($answer in $answers) {
             $button = $window.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new($automation::NameProperty, $answer))
@@ -15,6 +18,7 @@ while ((Get-Date) -lt $until) {
             if ($button -and $button.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$press)) {
                 $press.Invoke()
                 "pressed: $answer"
+                $started = $answer -eq $last
             }
         }
     }
