@@ -6,6 +6,7 @@ import { byId, h } from '../ui/dom.ts';
 import { type Item } from '../ui/menu.ts';
 import { takeAsked } from './asked.ts';
 import { drawChanges } from './changes.ts';
+import { runQueue } from './deliver.ts';
 import { drawTasks } from './meters.ts';
 import { notice, showNotice } from './notice.ts';
 import { drawQueue, giveBack } from './queue.ts';
@@ -102,6 +103,7 @@ export function onHistory(records: CliEvent[], partial: boolean): void {
   if (!state.reveal || !transcript.reveal(state.reveal)) scrollDown();
   state.reveal = '';
   takeAsked();
+  if (!state.busy && queue.length) runQueue();
 }
 
 export function onSessions(items: Session[], archived = false): void {

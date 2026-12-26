@@ -18,21 +18,26 @@ internal sealed class BackgroundWork
         this.post = post;
     }
 
-    public void Run(Func<string, string?> work)
+    public Task Run(Func<string, string?> work)
     {
         var current = folder();
-        if (current == null) return;
-        Task.Run(() =>
+        if (current == null) return Task.CompletedTask;
+        return Task.Run(() =>
         {
             try
             {
-                if (work(current) is { } message) post(message);
+                if (work(current) is { } message) Post(current, message);
             }
             catch (Exception error) when (IsExpected(error))
             {
                 Fail(error.Message);
             }
         });
+    }
+
+    public void Post(string from, string message)
+    {
+        if (folder() == from) post(message);
     }
 
     public void Fail(string text) => post(new JsonObject { ["kind"] = "error", ["text"] = text }.ToJsonString());

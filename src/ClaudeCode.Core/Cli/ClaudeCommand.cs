@@ -50,7 +50,7 @@ public static class ClaudeCommand
     public static string PluginOptions(string id, bool save) =>
         IsPluginId(id) ? $"plugin configure {id} {(save ? "--values-stdin" : "--json")}" : throw new ArgumentException($"Unexpected value: {id}");
 
-    private static void KillTree(int id)
+    internal static void KillTree(int id)
     {
         try
         {

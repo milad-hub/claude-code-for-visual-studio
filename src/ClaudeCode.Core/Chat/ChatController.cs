@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -25,7 +26,9 @@ public sealed class ChatController : IDisposable
     private readonly PermissionRequests requests = new PermissionRequests();
     private readonly UpdateCheck updates;
     private readonly ProjectFiles files = new ProjectFiles();
+    private readonly object gate = new object();
     private ClaudeProcess? process;
+    private volatile ConcurrentQueue<string>? early;
     private ToolServer? server;
     private int run;
     private int request;
@@ -38,7 +41,7 @@ public sealed class ChatController : IDisposable
         this.locate = locate;
         this.store = store;
         background = new BackgroundWork(() => Folder, post);
-        sessions = new SessionActions(store, background, post, title => Ask("renameSession", id => ClaudeProtocol.RenameSession(id, title)));
+        sessions = new SessionActions(store, background, title => Ask("renameSession", id => ClaudeProtocol.RenameSession(id, title)));
         this.settings = new SettingsCommands(() => Folder, post, settings ?? new ClaudeSettings(), background, Executable, AskLater);
         this.updates = updates ?? new UpdateCheck();
     }
@@ -70,13 +73,17 @@ public sealed class ChatController : IDisposable
 
     public void Stop()
     {
-        Interlocked.Increment(ref run);
+        lock (gate)
+        {
+            Interlocked.Increment(ref run);
+            early = null;
+            sessions.Free();
+            requests.Clear();
+        }
         server?.Dispose();
         server = null;
         process?.Dispose();
         process = null;
-        sessions.Free();
-        requests.Clear();
     }
 
     public Task<bool> Release(TimeSpan limit)
@@ -119,7 +126,7 @@ public sealed class ChatController : IDisposable
                 return true;
             case "send":
                 var now = Flag(command, "now") == true;
-                process?.Send(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id"), now, Flag(command, "share") == true ? Context?.Invoke() : null));
+                Say(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id"), now, Flag(command, "share") == true ? Context?.Invoke() : null));
                 if (now) Ask("sendNow", id => ClaudeProtocol.Interrupt(id, false));
                 return true;
             case "taskOutput":
@@ -251,7 +258,7 @@ public sealed class ChatController : IDisposable
                 return true;
             case "history":
                 var session = Text(command, "id") ?? "";
-                background.Run(folder => History(session, store.Transcript(folder, session)));
+                background.Run(folder => History(folder, session));
                 return true;
             case "files":
                 var query = Text(command, "query") ?? "";
@@ -266,25 +273,62 @@ public sealed class ChatController : IDisposable
     {
         saveAll = Flag(command, "saveAll") == true;
         readsDebugger = Flag(command, "readDebugger") == true;
-        var resume = Text(command, "resume");
-        string? resumeAt = null;
-        if (resume != null && Folder != null && Text(command, "rewindTo") is { } rewindTo && (resumeAt = store.MessageBefore(Folder, resume, rewindTo)) == null)
-        {
-            Stop();
-            FailStart("That message was not found in the session, so the conversation was not rewound.");
-            return;
-        }
-        Start(new StartOptions
+        var options = new StartOptions
         {
             Suggestions = Flag(command, "suggestions") != false,
-            ResumeAt = resumeAt,
-            ResumeId = resume,
+            ResumeId = Text(command, "resume"),
             Fork = Flag(command, "fork") == true,
             Model = Text(command, "model"),
             Effort = Text(command, "effort"),
-            Mode = Flag(command, "reopened") == true && resume != null && Folder != null ? Reopened(store.LastMode(Folder, resume), Text(command, "mode")) : Text(command, "mode"),
+            Mode = Text(command, "mode"),
             Browser = Flag(command, "browser") == true,
-        }, Flag(command, "switchOnFlag"));
+        };
+        var rewindTo = Text(command, "rewindTo");
+        var reopened = Flag(command, "reopened") == true;
+        var switchOnFlag = Flag(command, "switchOnFlag");
+        if (options.ResumeId is { } resume && Folder is { } folder && (reopened || rewindTo != null)) _ = StartAfterLookupAsync(options, folder, resume, rewindTo, reopened, switchOnFlag);
+        else Start(options, switchOnFlag);
+    }
+
+    private async Task StartAfterLookupAsync(StartOptions options, string folder, string resume, string? rewindTo, bool reopened, bool? switchOnFlag)
+    {
+        Stop();
+        var current = run;
+        early = new ConcurrentQueue<string>();
+        string? problem = null;
+        try
+        {
+            await Task.Run(() =>
+            {
+                if (reopened) options.Mode = Reopened(store.LastMode(folder, resume), options.Mode);
+                if (rewindTo != null) options.ResumeAt = store.MessageBefore(folder, resume, rewindTo);
+            });
+            if (rewindTo != null && options.ResumeAt == null) problem = "That message was not found in the session, so the conversation was not rewound.";
+        }
+        catch (Exception error) when (BackgroundWork.IsExpected(error))
+        {
+            problem = error.Message;
+        }
+        if (current != Volatile.Read(ref run)) return;
+        if (Folder != folder)
+        {
+            Stop();
+            return;
+        }
+        if (problem != null)
+        {
+            Stop();
+            FailStart(problem);
+            return;
+        }
+        try
+        {
+            Start(options, switchOnFlag);
+        }
+        catch (ArgumentException error)
+        {
+            background.Fail(error.Message);
+        }
     }
 
     private static string? Reopened(string? used, string? preferred) =>
@@ -294,6 +338,7 @@ public sealed class ChatController : IDisposable
 
     private void Start(StartOptions options, bool? switchOnFlag)
     {
+        var waiting = early;
         Stop();
         var current = run;
         var executable = locate();
@@ -326,6 +371,7 @@ public sealed class ChatController : IDisposable
         Ask("initialize", id => ClaudeProtocol.Initialize(id, tools.Count > 0, saver != null));
         if (switchOnFlag is { } on) Ask("setSwitchOnFlag", id => ClaudeProtocol.SetSwitchOnFlag(id, on));
         Ask("settings", ClaudeProtocol.Settings);
+        while (waiting != null && waiting.TryDequeue(out var line)) Say(line);
     }
 
     private void FailStart(string error)
@@ -338,11 +384,11 @@ public sealed class ChatController : IDisposable
     {
         if (from != Volatile.Read(ref run) || line[0] != '{') return;
         if (line.Contains("\"subtype\":\"init\"") && SessionStore.TryParse(line, out var init) && Text(init, "type") == "system" && Text(init, "session_id") is { } session) sessions.Claim(session, () => from == Volatile.Read(ref run));
-        var shown = line.Contains("\"control_") ? Control(tools, line) : line;
+        var shown = line.Contains("\"control_") ? Control(from, tools, line) : line;
         if (shown != null) post($"{{\"kind\":\"cli\",\"run\":{from},\"event\":{shown}}}");
     }
 
-    private string? Control(ToolServer tools, string line)
+    private string? Control(int from, ToolServer tools, string line)
     {
         JsonObject? message;
         try
@@ -358,11 +404,7 @@ public sealed class ChatController : IDisposable
         {
             case "control_request":
                 if (message["request"] is JsonObject asked && tools.Handle(id, asked)) return null;
-                if (message["request"] is JsonObject body && PermissionRequests.Supports(body))
-                {
-                    requests.Add(id, body);
-                    return line;
-                }
+                if (message["request"] is JsonObject body && PermissionRequests.Supports(body)) return Added(from, id, body) ? line : null;
                 process?.Send(ClaudeProtocol.Refuse(id, "Not supported by this client."));
                 return null;
             case "control_cancel_request":
@@ -380,16 +422,35 @@ public sealed class ChatController : IDisposable
         }
     }
 
+    private bool Added(int from, string id, JsonObject body)
+    {
+        lock (gate)
+        {
+            if (from != run) return false;
+            requests.Add(id, body);
+            return true;
+        }
+    }
+
     private void Exited(int from, int code, string error)
     {
-        if (from != Volatile.Read(ref run)) return;
-        sessions.Free();
-        requests.Clear();
+        lock (gate)
+        {
+            if (from != run) return;
+            sessions.Free();
+            requests.Clear();
+        }
         post(new JsonObject { ["kind"] = "exit", ["run"] = from, ["code"] = code, ["error"] = error }.ToJsonString());
     }
 
     private void Ask(string name, Func<string, string> build) =>
-        process?.Send(build($"{name}-{Interlocked.Increment(ref request)}"));
+        Say(build($"{name}-{Interlocked.Increment(ref request)}"));
+
+    private void Say(string line)
+    {
+        if (early is { } waiting) waiting.Enqueue(line);
+        else process?.Send(line);
+    }
 
     private Action<string, Func<string, string>> AskLater()
     {
@@ -422,8 +483,17 @@ public sealed class ChatController : IDisposable
             .ToList();
     }
 
-    private static string History(string session, IReadOnlyList<string> records)
+    private string History(string folder, string session)
     {
+        IReadOnlyList<string> records = Array.Empty<string>();
+        try
+        {
+            records = store.Transcript(folder, session);
+        }
+        catch (Exception error) when (BackgroundWork.IsExpected(error))
+        {
+            background.Fail(error.Message);
+        }
         var first = records.Count;
         var size = 0;
         while (first > 0 && size + records[first - 1].Length <= MaxHistory) size += records[--first].Length;

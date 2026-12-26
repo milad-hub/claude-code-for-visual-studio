@@ -16,14 +16,12 @@ internal sealed class SessionActions
     private readonly SessionStore store;
     private readonly SessionFiles sessions;
     private readonly BackgroundWork background;
-    private readonly Action<string> post;
     private readonly Action<string> rename;
 
-    public SessionActions(SessionStore store, BackgroundWork background, Action<string> post, Action<string> rename)
+    public SessionActions(SessionStore store, BackgroundWork background, Action<string> rename)
     {
         this.store = store;
         this.background = background;
-        this.post = post;
         this.rename = rename;
         sessions = new SessionFiles(store);
     }
@@ -89,7 +87,7 @@ internal sealed class SessionActions
                 if (problem == null) done.Add(Path.GetFileNameWithoutExtension(file));
                 else failed.Add(new JsonObject { ["id"] = Path.GetFileName(file), ["text"] = problem });
             }
-            post(Listed(folder, false));
+            background.Post(folder, Listed(folder, false));
             return new JsonObject { ["kind"] = "sessionDone", ["action"] = "import", ["done"] = done, ["failed"] = failed }.ToJsonString();
         });
 
@@ -107,7 +105,7 @@ internal sealed class SessionActions
             {
                 failed.Add(new JsonObject { ["id"] = id, ["text"] = error.Message });
             }
-        post(Listed(folder, action.Archived));
+        background.Post(folder, Listed(folder, action.Archived));
         return new JsonObject { ["kind"] = "sessionDone", ["action"] = action.Name, ["done"] = done, ["failed"] = failed }.ToJsonString();
     }
 

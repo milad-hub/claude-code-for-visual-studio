@@ -43,3 +43,8 @@ Fixed:
 - An MCP server added during a session connects by itself.
 - With a `claude` installed by npm, a file named `node` in the project can no longer run in place of Node.js.
 - The extension itself refuses to start a session in a folder that is not trusted, not only the page.
+- A message sent while an older chat still loads no longer disappears. It waits and is sent when the chat is there.
+- The session list, rewinding and reopening a long chat no longer hold up Visual Studio.
+- Undoing a file never overwrites an edit made in the same moment, and a folder link that leads out of the project no longer counts as part of it.
+- In the debugger, the value of a variable called `key` stays hidden also when a variable called `value` is beside it.
+- Closing a chat also stops the programs that a `claude` installed by npm has started.
