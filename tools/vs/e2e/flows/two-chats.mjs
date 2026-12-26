@@ -1,0 +1,59 @@
+import { expect } from '../flow.mjs';
+
+const which = 'Which word should you remember? Answer with that word only.';
+
+export const files = { 'Order.cs': '// VAT is 9 percent\npublic static class Order { }\n' };
+
+export async function run({ another, place, step, studio, user }) {
+  let second;
+  const moves = async (chat, tip) => {
+    await chat.click('#place');
+    await chat.finds(`document.getElementById('place').dataset.tip==='${tip}'`, 'The chat did not move.');
+  };
+  await step('one chat in the editor area, one at the side', async () => {
+    await user.asks('Remember the word walrus. Answer ok.');
+    await user.hears('ok');
+    await user.waits();
+    await moves(user, 'Move back to the side');
+    second = await another();
+    await second.finds(`document.getElementById('place').dataset.tip==='Move back to the side'`, 'The second chat is not next to the first one.');
+    await moves(second, 'Open in the editor area');
+    await user.finds(`document.visibilityState==='visible'`, 'The first chat is hidden.');
+  });
+  await step('it answers while the first one is busy', async () => {
+    place.hold();
+    await user.asks('Count until I stop you.');
+    await user.finds(`document.getElementById('send').ariaLabel==='Stop'`, 'The first chat is not busy.');
+    await second.asks('Remember the word giraffe. Answer ok.');
+    await second.hears('ok');
+    await second.waits();
+    await user.finds(`document.getElementById('send').ariaLabel==='Stop'`, 'The first chat stopped too.');
+  });
+  await step('open another solution during the reply', async () => {
+    studio.open(place.neighbour('Depot'));
+    for (const one of [user, second]) await one.finds(`/This chat stays in .+Shop\\. New sessions use .+Depot\\./.test(document.body.innerText)`, 'The chat does not say that it stays.');
+    place.go();
+    await user.waits();
+  });
+  await step('both chats go on where they were', async () => {
+    await user.asks(which);
+    await user.hears('walrus');
+    await second.asks(which);
+    await second.hears('giraffe');
+    await second.waits();
+  });
+  await step('a new session is in the new folder', async () => {
+    await second.click('#new');
+    await second.asks('Remember the word otter. Answer ok.');
+    await second.hears('ok');
+    const folders = place.sessions().map((lines) => /[^\\/]+$/.exec(lines.find((line) => line.cwd).cwd)[0]);
+    expect(folders.sort().join() === 'Depot,Shop,Shop', `The sessions are in ${folders}.`);
+  });
+  await step('code goes to the chat that is still open', async () => {
+    await moves(second, 'Move back to the side');
+    studio.command('Window.CloseToolWindow');
+    studio.select(place.path('Order.cs'), 1, 3);
+    studio.command('EditorContextMenus.CodeWindow.ClaudeCode.AddtoChat');
+    await user.has('[@Order.cs:1-2] ');
+  });
+}

@@ -6,6 +6,7 @@ import { createHost, createServer } from './host.mjs';
 import { readOptions } from './options.mjs';
 import { initialize, replies, version } from './replies.mjs';
 import { aside } from './scenes.mjs';
+import { changeServers, findServers } from './servers.mjs';
 import { config, openSession } from './session.mjs';
 import { runTurn } from './turn.mjs';
 
@@ -23,6 +24,11 @@ process.on('unhandledRejection', fail);
 
 if (list.length === 1 && list[0] === '--version') {
   console.log(`${version} (Claude Code)`);
+  process.exit(0);
+}
+
+if (list[0] === 'mcp') {
+  await changeServers(list);
   process.exit(0);
 }
 
@@ -57,10 +63,15 @@ async function next() {
   current = new AbortController();
   const { signal } = current;
   progress(message, 'started');
-  await runTurn({ host, message, options, send, server, session, settings, stop, signal });
+  await runTurn({ changeMode, host, message, options, send, server, session, settings, stop, signal });
   progress(message, signal.aborted ? 'cancelled' : 'completed');
   current = undefined;
   await next();
+}
+
+function changeMode(mode) {
+  options.mode = mode;
+  send({ type: 'system', subtype: 'status', status: null, permissionMode: mode, uuid: randomUUID(), session_id: session.id });
 }
 
 const requests = {
@@ -86,13 +97,23 @@ const requests = {
     server.list().catch(fail);
     return {};
   },
+  mcp_reconnect({ serverName }) {
+    if (!findServers(options).some(({ name }) => name === serverName)) throw new Error(`the server ${serverName} is not known here`);
+    return {};
+  },
+  mcp_status: () => ({ mcpServers: [...findServers(options), ...(server ? [{ name: server.name, status: 'connected', scope: 'dynamic', source: 'sdk' }] : [])] }),
+  rename_session({ title }) {
+    session.rename(title);
+    send({ type: 'system', subtype: 'session_title_changed', title, uuid: randomUUID(), session_id: session.id });
+    return {};
+  },
   rewind_files: (request) => session.copies.rewind(request),
   set_model({ model }) {
     options.model = model ?? 'default';
     return {};
   },
   set_permission_mode({ mode }) {
-    options.mode = mode === 'manual' ? 'default' : mode;
+    changeMode(mode === 'manual' ? 'default' : mode);
     return { mode: options.mode };
   },
   side_question: ({ question }) => ({ response: aside(question, session.texts()), synthetic: false }),

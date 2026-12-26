@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const port = Number(process.env.PORT ?? 9333);
+export const port = Number(process.env.PORT ?? 9333);
 const origin = 'https://claude-code.invalid/';
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

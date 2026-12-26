@@ -1,0 +1,79 @@
+# Test coverage
+
+Which test looks at which feature, and what nothing looks at. The features are the ones of [features.md](features.md). [development.md](development.md) says how to run each kind of test.
+
+| Level | Where | What is real |
+|---|---|---|
+| Core | `tests/ClaudeCode.Core.Tests` | The C# part without Visual Studio: files, sessions, messages to `claude` |
+| Page | `web/test`, `web/test/page/checks` | The chat page in Edge, with a made-up host |
+| Contract | `tools/updates/compatibility.mjs` | The installed `claude`, without the panel |
+| Flow | `tools/vs/e2e/flows` | Visual Studio, the package and the page. Only `claude` is replaced |
+| Live | `tools/vs/live` | Everything, with your sign-in |
+
+Core, page and the contract checks against the stand-in run for every pull request. Flows run by hand before a release, and contract checks after each update of `claude`. A name in the table is the file without its ending.
+
+## Chat
+
+| Feature | Core | Page | Contract | Flow or live | Gap |
+|---|---|---|---|---|---|
+| Streaming answers and steps | `ProcessTests` | `growing-answer`, `thinking-and-steps`, `blocks` | start, models and an answer | `first-start` | |
+| Waiting messages, Stop, Send now | `ControllerTests` | `message-queue` | stop, then go on; waiting messages | `busy-chat` | |
+| Suggested next message | `ProtocolTests` | `suggestion` | | | Never seen with a real `claude` in a test |
+| Going on after a crash | `ProcessTests` | `restore-session` | continue a session | `crash` | |
+| A request that is tried again | | `retry-and-server-errors`, `retry` | | | A real outage cannot be ordered |
+| No to a subagent | `ControllerTests` | | a refused subagent | `plan-and-questions` | |
+| Side question `/btw` | `ControllerTests` | `side-question` | side question | `busy-chat` | |
+| Find, jump to the end, long sessions | `StoreTests` | `find`, `jump-to-latest`, `long-history` | | `find` (live) | |
+| Several chats, editor area | `ControllerTests` | `editor-area` | | `two-chats` | More than two chats |
+
+## Files and approval
+
+| Feature | Core | Page | Contract | Flow or live | Gap |
+|---|---|---|---|---|---|
+| Attached files and pictures | `ProtocolTests` | `file-links`, `attachments` | attachments | | Pasting and dropping in Visual Studio, the file window |
+| `@browser` | `ProtocolTests` | `menus-and-keys` | | | Never tried with Chrome in a test |
+| Yes and No to an edit, the diff | `ChangesTests` | `edit-diff`, `diff-view`, `card-keys` | permission allowed, permission refused | `edit` | |
+| Change an edit before Yes | `ChangesTests`, `ControllerTests` | `edited-proposal` | permission changed | `change-the-proposal` | |
+| Some parts of an edit | `ChangesTests` | `parts-of-edit` | | `undo` | |
+| Undo one file | `TurnTests` | `undo-turn` | | `undo` | A created file and the Recycle Bin only in Core |
+| Rewind | `ControllerTests` | `command-card` | back to an earlier message | `undo` | “Code only” and “conversation only” |
+| Plans | `ControllerTests` | `question-card` | a plan and a question | `plan-and-questions` | Accepting with auto mode |
+| Questions | `ControllerTests` | `question-card` | a plan and a question | `plan-and-questions` | |
+| Commands and tasks | `ProtocolTests` | `command-card`, `task-map` | | | The stand-in never runs a command, so running in the background and Stop of a task are not tried in Visual Studio |
+
+## Sessions, models and usage
+
+| Feature | Core | Page | Contract | Flow or live | Gap |
+|---|---|---|---|---|---|
+| Session list: rename, pin, archive, delete | `SessionFilesTests`, `StoreTests` | `session-list`, `session-menu` | a renamed copy | `sessions` | Import, export and the file windows; the deletes of many sessions |
+| Copy of a session | `ProtocolTests` | `suggestion` | a renamed copy | `sessions` | “Fork session from here” of an earlier message |
+| Text and session after a restart | | `drafts`, `kept` | | `restart` | |
+| Remote Control, terminal | `ProtocolTests` | `remote-control` | | | The terminal itself is never opened in a test |
+| Model, effort, mode | `ProtocolTests`, `ControllerTests` | `model-menu`, `menus-and-keys` | start, models and an answer; requests behind the menus | `first-start` | Effort, fast mode and Ultracode with a real `claude` |
+| A flagged message | `ControllerTests` | | | | The card has no page check |
+| Context, usage and account | | `context-panel`, `usage-bars`, `credits`, `account-card`, `cache-clock` | requests behind the menus | | |
+
+## Visual Studio and debugger
+
+| Feature | Core | Page | Contract | Flow or live | Gap |
+|---|---|---|---|---|---|
+| Open file and selection | `SharedContextTests` | `open-file-label` | shared selection | `active` (live) | |
+| Code from the editor | `ControllerTests` | `code-from-editor` | | `code`, `two-chats` | |
+| Saving before Claude reads | `SaveHookTests` | `save-before-command` | save before reading | `code`, `save` (live) | |
+| Errors and builds | `ErrorReportTests`, `BuildReportTests` | `own-tools`, `errors-from-list` | tools inside Visual Studio, stop during a tool | `broken-build` | C++ and other project kinds |
+| Ask Claude Code about an exception | `DebugTests` | `exception-question` | | `exception` | |
+| Reading the debugger | `DebugTests`, `DebugValuesTests`, `SimplePropertiesTests` | `debugger-card`, `debugger-setting` | changed tool list | `exception`, `debugger` (live) | Only C# programs |
+
+## Menus, servers and the rest
+
+| Feature | Core | Page | Contract | Flow or live | Gap |
+|---|---|---|---|---|---|
+| MCP servers and their forms | `SettingsTests`, `ControllerTests` | `settings-panels`, `server-forms`, `fields` | | `server`, `forms` (live) | `claude mcp add-json` and `remove` have no contract check, because they change your settings. Signing in to a server |
+| Plugins | `PluginTests`, `CommandTests` | `plugins` | | | Never tried in Visual Studio |
+| Rules, hooks, styles, memory, skills | `SettingsTests`, `CommandTests` | `settings-panels`, `hooks-styles-chrome`, `dialogs` | requests behind the menus | | Whether `claude` obeys what was written |
+| Trust | `TrustTests` | `first-run-tips` | | `first-start`, `trust` (live) | The button only on GitHub |
+| Start problems and Retry | | | | `crash`, `problem` (live) | |
+| Update notice | `UpdateTests` | `update-notice` | | | The update itself |
+| Flash | | `attention` | | `flash` (live) | |
+| Look, character, small windows | | `card-look`, `small-window`, the `mascot` checks | | `mascot`, `graphics` (live) | High contrast, a screen reader and Remote Desktop |
+| Speed and memory | | | | `speed` (live), `tools/measure` | |

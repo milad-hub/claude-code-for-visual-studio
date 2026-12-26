@@ -1,10 +1,10 @@
 const fixed = { '--input-format': 'stream-json', '--output-format': 'stream-json', '--permission-prompt-tool': 'stdio' };
 const switches = ['-p', '--verbose', '--include-partial-messages', '--replay-user-messages'];
-const extra = ['--no-session-persistence', '--prompt-suggestions', '--strict-mcp-config'];
-const values = { '--effort': 'effort', '--model': 'model', '--permission-mode': 'mode', '--resume': 'resume', '--resume-session-at': 'resumeAt', '--setting-sources': 'sources' };
+const extra = ['--fork-session', '--no-session-persistence', '--prompt-suggestions', '--strict-mcp-config'];
+const values = { '--effort': 'effort', '--mcp-config': 'servers', '--model': 'model', '--permission-mode': 'mode', '--resume': 'resume', '--resume-session-at': 'resumeAt', '--setting-sources': 'sources' };
 
 export function readOptions(list) {
-  const options = { mode: 'default', model: 'default', saves: !list.includes('--no-session-persistence') };
+  const options = { mode: 'default', model: 'default', fork: list.includes('--fork-session'), saves: !list.includes('--no-session-persistence') };
   const missing = new Set([...switches, ...Object.keys(fixed)]);
   for (let i = 0; i < list.length; i++) {
     const name = list[i];

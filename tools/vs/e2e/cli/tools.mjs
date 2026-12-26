@@ -53,3 +53,14 @@ export const fileTools = {
     throw new Error('the stand-in never runs a command');
   },
 };
+
+export const asksTheUser = {
+  AskUserQuestion({ answers = {}, questions }) {
+    const said = Object.entries(answers).map(([question, answer]) => `"${question}"="${answer}"`).join(', ');
+    return { text: `Your questions have been answered: ${said}. You can now continue with these answers in mind.`, result: { questions, answers } };
+  },
+  ExitPlanMode: ({ plan, planFilePath }) => ({
+    text: 'User has approved your plan. You can now start coding.',
+    result: { plan, isAgent: false, filePath: planFilePath },
+  }),
+};

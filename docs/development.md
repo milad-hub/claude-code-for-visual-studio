@@ -108,7 +108,7 @@ node tools/vs/live/start.mjs
 
 | Script in `tools/vs` | Use |
 |---|---|
-| `start.ps1` | Installs the package if given, then starts the test Visual Studio with remote debugging for the chat page. `-VisualStudio` sets another install folder, and `-Data` keeps the settings and sessions of Claude Code and the browser data in a folder of its own |
+| `start.ps1` | Installs the package if given, then starts the test Visual Studio with remote debugging for the chat page. `-VisualStudio` sets another install folder, and `-Data` keeps the settings and sessions of Claude Code and the browser data in a folder of its own. `-FirstLayout` forgets which windows were open |
 | `command.ps1` | Runs a Visual Studio command there, such as `View.ClaudeCode`, opens another solution with `-Solution`, or says with `-Building` whether a build runs |
 | `problem.ps1` | Reads the message shown when the chat cannot start, and presses its **Retry** button with `-Retry` |
 | `exception.ps1` | Says whether the exception window has **Ask Claude Code** and whether it is the first button, lists the buttons with `-List`, or presses it with `-Click` |
@@ -128,6 +128,8 @@ After an install, `start.ps1` runs `/updateconfiguration`. Without that step, re
 
 ### User flows
 
+[test-coverage.md](test-coverage.md) says which test looks at which feature, and what is missing.
+
 A user flow does what a person does in the real Visual Studio, from start to end: real clicks and keys, real files, and a [stand-in](#the-stand-in-for-claude) in place of `claude`, so no login is needed.
 
 ```powershell
@@ -135,7 +137,7 @@ node tools/vs/e2e/run.mjs --vsix <package>
 node tools/vs/e2e/run.mjs first-start --times 10
 ```
 
-`--vsix` installs the package first. Without names, all flows run. Visual Studio can take the focus for a moment when it starts.
+`--vsix` installs the package first. Without names, all flows run. Visual Studio can take the focus for a moment when it starts, and in `exception.mjs` when the program stops. What you type in that moment goes into the test and can fail it.
 
 | Flow in `tools/vs/e2e/flows` | What it does |
 |---|---|
@@ -147,10 +149,16 @@ node tools/vs/e2e/run.mjs first-start --times 10
 | `broken-build.mjs` | Refuses a build, allows it, fixes the error from the Error List, builds again, stops a long build |
 | `busy-chat.mjs` | Queues messages during a reply, edits one, asks on the side with `/btw`, stops, sends again. No message is sent twice |
 | `restart.mjs` | Restarts Visual Studio with a message that was not sent, continues the session and sends it |
+| `two-chats.mjs` | One chat in the editor area, one at the side. One answers while the other is busy, another solution is opened during the reply, and selected code goes to the chat that is still open |
+| `crash.mjs` | `claude` ends in the middle of a reply, then the browser part of the chat. **Retry** brings the conversation back |
+| `plan-and-questions.mjs` | Changes a plan, accepts it, answers two questions, says No to a subagent |
+| `sessions.mjs` | Goes on in a copy, renames, pins, archives, brings back, opens and deletes a session |
+| `exception.mjs` | Asks about an exception, switches on the debugger, says No and then Yes to reading the variables. A secret stays hidden |
+| `server.mjs` | Adds an MCP server, answers and declines its form, removes it |
 
 `flow.mjs` starts and closes Visual Studio and `user.mjs` is the person: it clicks only what is visible, switched on and not covered, and waits for what it sees, never for a fixed time. `studio.mjs` does what happens in Visual Studio itself: selecting code, typing in a diff, using the Error List. When a step fails, the run prints the step and the types of all messages, and saves a picture in `tmp/user-flows`.
 
-On your computer the folder is trusted through the settings of the test, because the button writes to a list that your own Visual Studio uses too. The button itself is clicked on GitHub: `gh workflow run user-flows.yml` installs the package in a fresh Visual Studio and plays all flows. That takes 6 to 9 minutes, most of it for the install, and Windows minutes count double. It never starts by itself.
+On your computer the folder is trusted through the settings of the test, because the button writes to a list that your own Visual Studio uses too. The button itself is clicked on GitHub: `gh workflow run user-flows.yml` installs the package in a fresh Visual Studio and plays all flows. That takes about 12 minutes, half of it for the install, and Windows minutes count double. `-f names="crash edit"` plays only those. It never starts by itself.
 
 ### The stand-in for claude
 

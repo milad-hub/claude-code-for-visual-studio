@@ -27,10 +27,11 @@ const expect = (value, what) => {
   return value;
 };
 
-function open(folder, { at, keep = false, resume, ask = () => ({ behavior: 'deny', message: 'Not in this check.' }), tool, hook } = {}) {
+function open(folder, { at, fork = false, keep = false, resume, ask = () => ({ behavior: 'deny', message: 'Not in this check.' }), tool, hook } = {}) {
   const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages', '--permission-prompt-tool', 'stdio', '--model', 'haiku', '--permission-mode', 'default', '--strict-mcp-config', '--setting-sources', 'project'];
   if (!keep) args.push('--no-session-persistence');
   if (resume) args.push('--resume', resume);
+  if (fork) args.push('--fork-session');
   if (at) args.push('--resume-session-at', at);
   const child = spawn(claude, standIn ? [standIn, ...args] : args, { cwd: folder, env, windowsHide: true });
   running.add(child);
@@ -289,6 +290,61 @@ const cases = {
       expect(/walrus/i.test(text), 'the later message was not forgotten');
     } finally {
       if (session) forget(session);
+    }
+  },
+  'a plan and a question': async (folder) => {
+    const allow = (request) => ({ behavior: 'allow', updatedInput: request.input });
+    const plans = [];
+    const chat = open(folder, {
+      ask: (request) => {
+        const { input, tool_name } = request;
+        if (input.file_path?.endsWith('.md')) plans.push(input.file_path);
+        if (tool_name === 'AskUserQuestion') return { behavior: 'allow', updatedInput: { ...input, answers: { [input.questions[0].question]: 'Water' } } };
+        return tool_name === 'ExitPlanMode' ? { ...allow(request), updatedPermissions: [{ type: 'setMode', mode: 'default', destination: 'session' }] } : allow(request);
+      },
+    });
+    await chat.start();
+    await chat.request('set_permission_mode', { mode: 'plan' });
+    await chat.say('Make a plan with the single line "Write one word" and present it with the ExitPlanMode tool. After it is accepted say done and use no more tools.');
+    const { text } = await chat.say('Use the AskUserQuestion tool once with the question "Tea or coffee?", the header "Drink" and the options Tea and Coffee. Then repeat the answer.');
+    await chat.close();
+    plans.forEach((file) => rmSync(file, { force: true }));
+    const plan = expect(chat.asked.find((request) => request.tool_name === 'ExitPlanMode'), 'the plan was not presented');
+    expect(plan.input.plan && plan.requires_user_interaction, 'the plan has no text');
+    const modes = chat.events.filter((event) => event.type === 'system' && event.permissionMode).map((event) => event.permissionMode);
+    expect(modes[0] === 'plan' && modes.at(-1) === 'default', 'the mode did not change with the plan');
+    const [question] = expect(chat.asked.find((request) => request.tool_name === 'AskUserQuestion'), 'there was no question').input.questions;
+    expect(question.header && question.options.every((option) => option.label) && question.multiSelect === false, 'the question has no header, labels or multiSelect');
+    expect(/water/i.test(text), 'the answer did not reach Claude');
+  },
+  'a refused subagent': async (folder) => {
+    const chat = open(folder, { ask: () => ({ behavior: 'deny', message: 'The user said no.', interrupt: false }) });
+    await chat.start();
+    const { result, turn } = await chat.say('Use the Agent tool once, in the foreground, with the type general-purpose and this prompt: "Use the Write tool once to create note.txt with the word apple. If it is refused, stop and say refused." Then say done.');
+    await chat.close();
+    const asked = expect(chat.asked.find((request) => request.tool_name === 'Write'), 'the subagent did not ask');
+    const started = expect(turn.find((event) => event.subtype === 'task_started'), 'the start of the subagent is not reported');
+    expect(asked.agent_id === started.task_id && turn.some((event) => event.type === 'assistant' && event.parent_tool_use_id === started.tool_use_id), 'its steps do not say where they belong');
+    expect(turn.some((event) => event.subtype === 'task_notification' && event.task_id === started.task_id && event.status === 'completed'), 'its end is not reported');
+    expect(result.subtype === 'success' && !existsSync(join(folder, 'note.txt')), 'the reply did not go on');
+  },
+  'a renamed copy': async (folder) => {
+    const made = [];
+    try {
+      const first = open(folder, { keep: true });
+      await first.start();
+      made.push((await first.say('Remember the word walrus. Answer ok.')).result.session_id);
+      expect((await first.request('rename_session', { title: 'About a walrus', source: 'host' })) && first.events.some((event) => event.subtype === 'session_title_changed' && event.title === 'About a walrus'), 'the new name is not reported');
+      await first.close();
+      const copy = open(folder, { fork: true, keep: true, resume: made[0] });
+      await copy.start();
+      const { result, text } = await copy.say('Which word should you remember? Answer with that word only.');
+      made.push(result.session_id);
+      await copy.close();
+      expect(/walrus/i.test(text), 'the copy does not know the conversation');
+      expect(made[0] !== made[1], 'the copy has the same id');
+    } finally {
+      new Set(made).forEach(forget);
     }
   },
   'tools inside Visual Studio': async (folder) => {

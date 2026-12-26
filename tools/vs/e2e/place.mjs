@@ -30,17 +30,31 @@ export function makePlace({ files = {}, trusted = true } = {}) {
   mkdirSync(config, { recursive: true });
   const path = (name) => join(shop, name);
   const write = (name, text) => writeFileSync(path(name), text);
-  write('Shop.csproj', '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n');
-  write('Shop.slnx', '<Solution><Project Path="Shop.csproj" /></Solution>\n');
+  const fill = (folder, name) => {
+    writeFileSync(join(folder, `${name}.csproj`), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n');
+    writeFileSync(join(folder, `${name}.slnx`), `<Solution><Project Path="${name}.csproj" /></Solution>\n`);
+    return join(folder, `${name}.slnx`);
+  };
+  const solution = fill(shop, 'Shop');
   for (const [name, text] of Object.entries(files)) write(name, text);
   const go = join(config, 'go');
-  const trust = () => writeFileSync(join(config, '.claude.json'), JSON.stringify({ projects: { [shop.replaceAll('\\', '/')]: { hasTrustDialogAccepted: true } } }));
+  const settings = join(config, '.claude.json');
+  const trust = (folder = shop) => {
+    const { projects } = existsSync(settings) ? JSON.parse(readFileSync(settings, 'utf8')) : {};
+    writeFileSync(settings, JSON.stringify({ projects: { ...projects, [folder.replaceAll('\\', '/')]: { hasTrustDialogAccepted: true } } }));
+  };
+  const neighbour = (name) => {
+    const folder = join(root, name);
+    mkdirSync(folder);
+    trust(folder);
+    return fill(folder, name);
+  };
   if (trusted) trust();
   writeFileSync(join(config, 'settings.json'), JSON.stringify({ env: { DISABLE_UPDATES: '1' } }));
   const file = join(config, 'stand-in.log');
   const log = () => (existsSync(file) ? readFileSync(file, 'utf8') : '');
-  const sessions = () => {
-    const projects = join(config, 'projects');
+  const sessions = (kind = 'projects') => {
+    const projects = join(config, kind);
     const files = existsSync(projects) ? readdirSync(projects, { recursive: true }).filter((name) => name.endsWith('.jsonl')) : [];
     return files.map((name) => readFileSync(join(projects, name), 'utf8').trim().split('\n').map((line) => JSON.parse(line)));
   };
@@ -52,14 +66,17 @@ export function makePlace({ files = {}, trusted = true } = {}) {
     config,
     data,
     ended,
+    exists: (name) => existsSync(path(name)),
     go: () => writeFileSync(go, ''),
     hold: () => rmSync(go, { force: true }),
     log,
+    neighbour,
     path,
     read: (name) => readFileSync(path(name), 'utf8'),
+    servers: () => Object.values(JSON.parse(readFileSync(settings, 'utf8')).projects).flatMap((project) => Object.entries(project.mcpServers ?? {})),
     sessions,
     shop,
-    solution: join(shop, 'Shop.slnx'),
+    solution,
     trust,
     write,
     remove: () => rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 }),

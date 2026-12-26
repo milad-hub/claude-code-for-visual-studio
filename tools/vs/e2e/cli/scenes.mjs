@@ -30,6 +30,37 @@ const fix = async ({ files, say, use }, name) => {
   await say(`${name} is gone.`);
 };
 
+const plan = async ({ path, say, use }, word) => {
+  let now = word;
+  const show = () => use('ExitPlanMode', { plan: `Write Drink.txt with the word ${now}.`, planFilePath: path('plan.md') });
+  for (let { refused } = await show(); refused; { refused } = await show()) now = /(\w+) instead/.exec(refused)[1];
+  await use('Write', { file_path: path('Drink.txt'), content: now });
+  return say(`Drink.txt says ${now}.`);
+};
+
+const options = (...labels) => labels.map((label) => ({ label, description: `A little ${label.toLowerCase()}` }));
+const askBack = async ({ say, use }) => {
+  const questions = [
+    { question: 'Tea or coffee?', header: 'Drink', multiSelect: false, options: options('Tea', 'Coffee') },
+    { question: 'What goes in it?', header: 'Extras', multiSelect: true, options: options('Milk', 'Sugar', 'Lemon') },
+  ];
+  const { refused, text } = await use('AskUserQuestion', { questions });
+  return say(refused ?? [...text.matchAll(/="([^"]*)"/g)].map(([, answer]) => answer).join(' with '));
+};
+
+const delegate = async ({ path, say, use }, name) => {
+  const work = async () => ((await use('Write', { file_path: path(name), content: 'tea' })).refused ? 'refused' : 'done');
+  const { text } = await use('Agent', { description: `Write ${name}`, prompt: `Write ${name} once.`, subagent_type: 'general-purpose', run_in_background: false }, work);
+  return say(`The subagent says: ${text}`);
+};
+
+const readVariables = async ({ say, use }) => {
+  const stopped = await use('mcp__visual-studio__get_debug_state', {});
+  const [, frame] = /#(\d+) (?!\[External Code\])/.exec(stopped.text);
+  const { text } = await use('mcp__visual-studio__get_debug_values', { frame: Number(frame) });
+  return say(`\`\`\`\n${text}\n\`\`\``);
+};
+
 const answers = [
   [/^Answer with the single word (\w+)\.$/, ({ say }, word) => say(word)],
   [/^Answer with the single word (\w+)\.\nAnswer with the single word (\w+)\.$/, ({ say }, ...words) => say(words.join(' '))],
@@ -60,6 +91,16 @@ const answers = [
   [/^Raise the prices in (\S+)\.$/, raise],
   [/ Read these lines again\.$/, again],
   [/^Build the solution\.$/, async ({ say, use }) => say((await use('mcp__visual-studio__build', {})).text.split('\n')[0])],
+  [/^Stop in the middle of this reply\.$/, ({ say }) => say('This reply does not', { crashes: true })],
+  [/^Plan a file with the word (\w+)\.$/, plan],
+  [/^Make a plan with the single line/, async ({ path, say, use }) => say((await use('ExitPlanMode', { plan: 'Write one word', planFilePath: path('plan.md') })).refused ?? 'done')],
+  [/^Ask me what to drink\.$/, askBack],
+  [/^Use the AskUserQuestion tool once/, askBack],
+  [/^Let a subagent write (\S+)\.$/, delegate],
+  [/^Use the Agent tool once,.* to create (\S+) with/, delegate],
+  [/^Why did my program stop with (\S+) at \[@([^:\]]+):(\d+)\]\?/, ({ say }, type, name, line) => say(`Line ${line} of ${name} throws a ${type}.`)],
+  [/^Read the variables\.$/, readVariables],
+  [/^Fill in the form of ([\w-]+)\.$/, async ({ say, use }, name) => say((await use(`mcp__${name}__form`, {})).text)],
   [/^Fix this error: error CS0103: The name '(\w+)'/, fix],
 ];
 
