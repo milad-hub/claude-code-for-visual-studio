@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,15 @@ export function checkClaude(path, exists = existsSync) {
   if (found !== join(standIn, 'claude.cmd')) throw new Error(`Visual Studio would start ${found ?? 'no claude'} and not the stand-in. Nothing was started.`);
 }
 
-export function makePlace() {
+const isRunning = (id) => {
+  try {
+    return process.kill(id, 0);
+  } catch {
+    return false;
+  }
+};
+
+export function makePlace(trusted = true) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'user-flows-')));
   const shop = join(root, 'Shop');
   const data = join(root, 'data');
@@ -22,15 +30,29 @@ export function makePlace() {
   mkdirSync(config, { recursive: true });
   writeFileSync(join(shop, 'Shop.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n');
   writeFileSync(join(shop, 'Shop.slnx'), '<Solution><Project Path="Shop.csproj" /></Solution>\n');
-  writeFileSync(join(config, '.claude.json'), JSON.stringify({ projects: { [shop.replaceAll('\\', '/')]: { hasTrustDialogAccepted: true } } }));
+  const trust = () => writeFileSync(join(config, '.claude.json'), JSON.stringify({ projects: { [shop.replaceAll('\\', '/')]: { hasTrustDialogAccepted: true } } }));
+  if (trusted) trust();
   writeFileSync(join(config, 'settings.json'), JSON.stringify({ env: { DISABLE_UPDATES: '1' } }));
-  const log = join(config, 'stand-in.log');
+  const file = join(config, 'stand-in.log');
+  const log = () => (existsSync(file) ? readFileSync(file, 'utf8') : '');
+  const sessions = () => {
+    const projects = join(config, 'projects');
+    const files = existsSync(projects) ? readdirSync(projects, { recursive: true }).filter((name) => name.endsWith('.jsonl')) : [];
+    return files.map((name) => readFileSync(join(projects, name), 'utf8').trim().split('\n').map((line) => JSON.parse(line)));
+  };
+  const ended = () => {
+    const left = [...log().matchAll(/^\S+ (\d+) start /gm)].map(([, id]) => Number(id)).filter(isRunning);
+    if (left.length) throw new Error(`Still running: ${left}`);
+  };
   return {
     config,
     data,
+    ended,
+    log,
+    sessions,
     shop,
     solution: join(shop, 'Shop.slnx'),
-    log: () => (existsSync(log) ? readFileSync(log, 'utf8') : ''),
-    remove: () => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }),
+    trust,
+    remove: () => rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 }),
   };
 }
