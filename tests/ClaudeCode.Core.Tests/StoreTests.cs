@@ -31,6 +31,38 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
+    public void OnlyChangedSessionsAreReadAgain()
+    {
+        var project = Project(@"C:\again");
+        var other = "11111111-1111-1111-1111-111111111111";
+        string first = Path.Combine(project, Id + ".jsonl"), second = Path.Combine(project, other + ".jsonl");
+        foreach (var file in new[] { first, second }) File.WriteAllText(file, "{\"type\":\"ai-title\",\"aiTitle\":\"Old\"}\n");
+        var store = new SessionStore(root);
+        Assert.Equal(2, store.List(@"C:\again").Count);
+        File.AppendAllText(second, "{\"type\":\"custom-title\",\"customTitle\":\"New\"}\n");
+        using (new FileStream(first, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Equal(["New", "Old"], store.List(@"C:\again").Select(s => s.Title).Order());
+        File.Delete(first);
+        Assert.Equal("New", Assert.Single(store.List(@"C:\again")).Title);
+    }
+
+    [Fact]
+    public void SessionsWithoutATitleAreNotReadAgainEither()
+    {
+        const string titled = "{\"type\":\"ai-title\",\"aiTitle\":\"Old\"}\n";
+        var file = new FileInfo(Path.Combine(Project(@"C:\untitled"), Id + ".jsonl"));
+        File.WriteAllText(file.FullName, new string(' ', titled.Length));
+        var store = new SessionStore(root);
+        Assert.Empty(store.List(@"C:\untitled"));
+        var written = file.LastWriteTimeUtc;
+        File.WriteAllText(file.FullName, titled);
+        File.SetLastWriteTimeUtc(file.FullName, written);
+        Assert.Empty(store.List(@"C:\untitled"));
+        File.SetLastWriteTimeUtc(file.FullName, written.AddSeconds(1));
+        Assert.Single(store.List(@"C:\untitled"));
+    }
+
+    [Fact]
     public void FindsTitlesAtTheEndOfLargeFiles()
     {
         var file = Path.Combine(Project(@"C:\big"), Id + ".jsonl");

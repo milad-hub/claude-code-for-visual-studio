@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -7,6 +8,11 @@ namespace ClaudeCode.Core;
 
 public sealed class FolderTrust
 {
+    private static readonly HashSet<string> AlwaysAllowed = new HashSet<string>
+    {
+        "ready", "trust", "chooseFolder", "moveChat", "attention", "dictate", "interrupt",
+        "openLink", "openFolder", "openClaudeFile", "attach", "closePreview", "checkUpdate",
+    };
     private readonly string accountFile;
     private readonly string ownFile;
 
@@ -15,6 +21,8 @@ public sealed class FolderTrust
         this.accountFile = accountFile ?? DefaultAccountFile();
         this.ownFile = ownFile ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudeCodeUnofficial", "trusted-folders.txt");
     }
+
+    public static bool IsNeededFor(string? command) => command == null || !AlwaysAllowed.Contains(command);
 
     public bool IsTrusted(string folder) => TrustedByClaude(folder) || TrustedHere(folder);
 

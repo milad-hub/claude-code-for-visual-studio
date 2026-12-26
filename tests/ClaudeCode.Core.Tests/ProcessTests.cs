@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using ClaudeCode.Core;
 using Xunit;
 
@@ -57,6 +58,26 @@ public sealed class ProcessTests : IDisposable
         finally
         {
             folder.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task DisposeAlsoEndsWhatAScriptStarted()
+    {
+        var command = Path.ChangeExtension(file, ".cmd");
+        try
+        {
+            File.WriteAllText(command, $"@echo off\r\n\"{Node}\" {Script("console.log(process.pid);setInterval(()=>{},1000)")}\r\n");
+            var started = new TaskCompletionSource<int>();
+            var process = new ClaudeProcess(command, "", Path.GetTempPath(), line => started.TrySetResult(int.Parse(line, CultureInfo.InvariantCulture)), (_, _) => { });
+            using var child = Process.GetProcessById(await started.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+            process.Dispose();
+            await process.Ended.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.True(child.HasExited);
+        }
+        finally
+        {
+            File.Delete(command);
         }
     }
 
