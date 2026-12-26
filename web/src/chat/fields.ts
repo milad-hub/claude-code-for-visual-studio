@@ -24,23 +24,39 @@ function optionsOf(schema: CliEvent): [string, string][] | null | undefined {
   const listed = titled ?? schema.enum;
   if (listed === undefined) return undefined;
   if (!Array.isArray(listed) || !listed.length) return null;
-  const options = listed.map((item, i): [unknown, unknown] => (titled ? [item?.const, item?.title ?? item?.const] : [item, schema.enumNames?.[i] ?? item]));
+  const named = (item: CliEvent): [unknown, unknown] => [item?.const, item?.title ?? item?.const];
+  const plain = (item: unknown, i: number): [unknown, unknown] => [item, schema.enumNames?.[i] ?? item];
+  const options = listed.map(titled ? named : plain);
   return options.every((pair): pair is [string, string] => pair.every((part) => typeof part === 'string')) ? options : null;
+}
+
+function kindOf(schema: CliEvent): Pick<Field, 'kind'> & Partial<Field> | null {
+  if (schema.type === 'array') {
+    const options = isObject(schema.items) && optionsOf(schema.items);
+    return options ? { kind: 'many', options, min: number(schema.minItems), max: number(schema.maxItems) } : null;
+  }
+  const options = optionsOf(schema);
+  if (options === null || (options && schema.type !== 'string')) return null;
+  if (options) return { kind: 'one', options };
+  if (schema.type === 'string') return { kind: 'text', min: number(schema.minLength), max: number(schema.maxLength) };
+  if (schema.type === 'number' || schema.type === 'integer') return { kind: 'number', min: number(schema.minimum), max: number(schema.maximum) };
+  return schema.type === 'boolean' ? { kind: 'flag' } : null;
 }
 
 function fieldOf(name: string, schema: unknown, required: boolean): Field | null {
   if (!isObject(schema)) return null;
-  const field: Field = { name, title: String(schema.title ?? name), hint: String(schema.description ?? ''), kind: 'text', required, start: schema.default ?? undefined, options: [], format: formats[schema.format] ?? 'text', whole: schema.type === 'integer' };
-  if (schema.type === 'array') {
-    const options = isObject(schema.items) && optionsOf(schema.items);
-    return options ? { ...field, kind: 'many', options, min: number(schema.minItems), max: number(schema.maxItems) } : null;
-  }
-  const options = optionsOf(schema);
-  if (options === null || (options && schema.type !== 'string')) return null;
-  if (options) return { ...field, kind: 'one', options };
-  if (schema.type === 'string') return { ...field, min: number(schema.minLength), max: number(schema.maxLength) };
-  if (schema.type === 'number' || schema.type === 'integer') return { ...field, kind: 'number', min: number(schema.minimum), max: number(schema.maximum) };
-  return schema.type === 'boolean' ? { ...field, kind: 'flag' } : null;
+  const kind = kindOf(schema);
+  return kind && {
+    name,
+    title: String(schema.title ?? name),
+    hint: String(schema.description ?? ''),
+    required,
+    start: schema.default ?? undefined,
+    options: [],
+    format: formats[schema.format] ?? 'text',
+    whole: schema.type === 'integer',
+    ...kind,
+  };
 }
 
 export function fieldsOf(request: CliEvent): Field[] | null {
@@ -49,7 +65,8 @@ export function fieldsOf(request: CliEvent): Field[] | null {
   const properties = isObject(schema.properties) ? schema.properties : {};
   const required: unknown[] = Array.isArray(schema.required) ? schema.required : [];
   const names = Object.keys(properties);
-  const order: string[] = Array.isArray(request.property_order) ? request.property_order.filter((name) => names.includes(name)) : [];
+  const wanted: string[] = Array.isArray(request.property_order) ? request.property_order : [];
+  const order = wanted.filter((name) => names.includes(name));
   if (!required.every((name) => names.includes(name as string))) return null;
   const fields = [...new Set([...order, ...names])].map((name) => fieldOf(name, properties[name], required.includes(name)));
   return fields.includes(null) ? null : (fields as Field[]);

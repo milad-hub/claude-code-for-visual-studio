@@ -65,14 +65,17 @@ internal sealed class EditReview : IDisposable
     public string? TakeTyped(string id)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (preview != id || !(diffs.Typed("edit:" + id) is { } typed)) return null;
-        if (OpenDocuments.IsUnsaved(typed.Shown.Path)) return $"{Path.GetFileName(typed.Shown.Path)} has unsaved changes in the editor, so nothing was written. Answer No, or close the diff to use Claude's edit.";
+        if (preview != id || !(diffs.Typed("edit:" + id) is { } typed))
+            return null;
+        if (OpenDocuments.IsUnsaved(typed.Shown.Path))
+            return $"{Path.GetFileName(typed.Shown.Path)} has unsaved changes in the editor, so nothing was written. "
+                + "Answer No, or close the diff to use Claude's edit.";
         try
         {
             chat.Change(id, typed.Shown, typed.Text);
             return null;
         }
-        catch (Exception error) when (error is InvalidOperationException || error is IOException || error is UnauthorizedAccessException)
+        catch (Exception error) when (error is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             return error.Message;
         }
@@ -89,7 +92,7 @@ internal sealed class EditReview : IDisposable
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                 if (!disposed && change != null && preview == id && turn == picks) diffs.Follow("edit:" + id, change);
             }
-            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is COMException || error is ArgumentException)
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or COMException or ArgumentException)
             {
                 fail($"Could not update the changes. {error.Message}");
             }
@@ -120,7 +123,7 @@ internal sealed class EditReview : IDisposable
                 }
                 if (undo && problem != null && found != null) diffs.Show(key, found.Change, false, true);
             }
-            catch (Exception error) when (error is InvalidOperationException || error is IOException || error is UnauthorizedAccessException || error is OperationCanceledException || error is COMException || error is JsonException || error is ArgumentException)
+            catch (Exception error) when (error is InvalidOperationException or OperationCanceledException || IsExpected(error))
             {
                 problem = error.Message;
             }
@@ -130,6 +133,9 @@ internal sealed class EditReview : IDisposable
             else if (problem != null) fail($"Could not show the changes. {problem}");
         }).FileAndForget("claudeCode/turn");
     }
+
+    private static bool IsExpected(Exception error) =>
+        error is IOException or UnauthorizedAccessException or COMException or JsonException or ArgumentException;
 
     private void Show(string key, string id, string? path) =>
         ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
@@ -143,7 +149,7 @@ internal sealed class EditReview : IDisposable
                 diffs.Show(key, change, path == null);
                 if (path == null && picked != picks) FollowPicks(id);
             }
-            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is COMException || error is JsonException || error is ArgumentException)
+            catch (Exception error) when (IsExpected(error))
             {
                 fail($"Could not open the changes. {error.Message}");
             }

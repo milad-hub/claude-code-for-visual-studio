@@ -1,14 +1,33 @@
 import type { Attachment, Embedded } from './chat/attachments.ts';
 
 export interface Session { id: string; title: string; modified: number; version: string }
-interface StartOptions { resume?: string; model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; saveAll?: boolean; readDebugger?: boolean; rewindTo?: string; fork?: boolean; browser?: boolean; reopened?: boolean }
+interface StartOptions {
+  resume?: string;
+  model?: string;
+  effort?: string;
+  mode?: string;
+  switchOnFlag?: boolean;
+  suggestions?: boolean;
+  saveAll?: boolean;
+  readDebugger?: boolean;
+  rewindTo?: string;
+  fork?: boolean;
+  browser?: boolean;
+  reopened?: boolean;
+}
 
 export type PluginAction = 'enable' | 'disable' | 'install' | 'uninstall' | 'update' | 'addMarket' | 'removeMarket' | 'refreshMarket';
 
 export type Command =
   | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'importSessions' | 'context' | 'settings' | 'attach' | 'dictate' | 'plugins' | 'checkUpdate' }
   | { kind: 'listSessions'; archived?: boolean }
-  | { kind: 'sessionAction'; action: 'archive' | 'unarchive' | 'delete' | 'rename'; archived: boolean; title?: string; items: { id: string; version: string }[] }
+  | {
+      kind: 'sessionAction';
+      action: 'archive' | 'unarchive' | 'delete' | 'rename';
+      archived: boolean;
+      title?: string;
+      items: { id: string; version: string }[];
+    }
   | { kind: 'revealSession' | 'exportSession'; id: string; archived: boolean }
   | { kind: 'resumeTerminal'; id: string }
   | { kind: 'panel' | 'mcpReconnect'; name: string }
@@ -31,7 +50,10 @@ export type Command =
   | { kind: 'openClaudeFile'; which: 'user' | 'project' | 'settings' }
   | { kind: 'openFolder'; path: string }
   | ({ kind: 'start' } & StartOptions)
-  | { kind: 'history' | 'title' | 'changes' | 'previewEdit' | 'closePreview' | 'cancelQueued' | 'taskOutput' | 'liveOutput' | 'stopTask' | 'moveToBackground'; id: string }
+  | {
+      kind: 'history' | 'title' | 'changes' | 'previewEdit' | 'closePreview' | 'cancelQueued' | 'taskOutput' | 'liveOutput' | 'stopTask' | 'moveToBackground';
+      id: string;
+    }
   | { kind: 'openChange'; id: string; path: string }
   | { kind: 'turnChanges'; id: string; prompt: string; next?: string }
   | { kind: 'openTurnChange' | 'undoChange'; id: string; prompt: string; next?: string; path: string }

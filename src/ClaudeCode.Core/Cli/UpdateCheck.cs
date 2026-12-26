@@ -24,9 +24,17 @@ public sealed class UpdateCheck
     private readonly Func<DateTimeOffset> now;
     private readonly Func<string, string?> environment;
 
-    public UpdateCheck(string? cacheFile = null, string? configFolder = null, Func<string>? fetch = null, Func<string, string>? installed = null, Func<DateTimeOffset>? now = null, Func<string, string?>? environment = null)
+    public UpdateCheck(
+        string? cacheFile = null,
+        string? configFolder = null,
+        Func<string>? fetch = null,
+        Func<string, string>? installed = null,
+        Func<DateTimeOffset>? now = null,
+        Func<string, string?>? environment = null
+    )
     {
-        this.cacheFile = cacheFile ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudeCodeUnofficial", "update-check.json");
+        this.cacheFile = cacheFile
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudeCodeUnofficial", "update-check.json");
         settingsFile = Path.Combine(configFolder ?? SessionStore.DefaultConfigFolder(), "settings.json");
         this.fetch = fetch ?? Download;
         this.installed = installed ?? (executable => ClaudeCommand.Run(executable, "--version", Path.GetDirectoryName(executable)!, 15000));
@@ -57,7 +65,10 @@ public sealed class UpdateCheck
         {
             var cache = Read(cacheFile);
             var time = now();
-            var due = cache?["next"] is JsonValue value && value.TryGetValue<long>(out var next) ? DateTimeOffset.FromUnixTimeSeconds(Math.Max(0, Math.Min(next, 253402300799))) : DateTimeOffset.MinValue;
+            var due =
+                cache?["next"] is JsonValue value && value.TryGetValue<long>(out var next)
+                    ? DateTimeOffset.FromUnixTimeSeconds(Math.Max(0, Math.Min(next, 253402300799)))
+                    : DateTimeOffset.MinValue;
             if (time >= due || due - time > Every)
             {
                 var wait = Every;
@@ -109,5 +120,13 @@ public sealed class UpdateCheck
     }
 
     private static bool IsExpected(Exception error) =>
-        error is HttpRequestException || error is OperationCanceledException || error is IOException || error is UnauthorizedAccessException || error is JsonException || error is InvalidOperationException || error is ArgumentException || error is Win32Exception;
+        error
+            is HttpRequestException
+                or OperationCanceledException
+                or IOException
+                or UnauthorizedAccessException
+                or JsonException
+                or InvalidOperationException
+                or ArgumentException
+                or Win32Exception;
 }

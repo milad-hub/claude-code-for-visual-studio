@@ -26,7 +26,16 @@ internal static class ShortcutRouter
         if (e.IsRepeat || !BelongsToVisualStudio(key, Keyboard.Modifiers)) return;
         if (!(Package.GetGlobalService(typeof(SVsFilterKeys)) is IVsFilterKeys2 shell)) return;
         var message = new MSG { message = e.Key == Key.System ? SystemKeyDown : KeyDown, wParam = (IntPtr)KeyInterop.VirtualKeyFromKey(key) };
-        var result = shell.TranslateAcceleratorEx(new[] { message }, (uint)__VSTRANSACCELEXFLAGS.VSTAEXF_UseGlobalKBScope, 0, null, out _, out _, out var translated, out var startsChord);
+        var result = shell.TranslateAcceleratorEx(
+            new[] { message },
+            (uint)__VSTRANSACCELEXFLAGS.VSTAEXF_UseGlobalKBScope,
+            0,
+            null,
+            out _,
+            out _,
+            out var translated,
+            out var startsChord
+        );
         inChord = result == VSConstants.S_OK && startsChord != 0;
         e.Handled = result == VSConstants.S_OK && (translated != 0 || inChord);
     }

@@ -10,7 +10,10 @@ import { input, transcript } from './view.ts';
 
 const queued = byId('queue');
 export const needsBrowser = (text: string): boolean => !state.browser && /(?:^|\s)@browser(?=\s|$)/.test(text);
-export const outgoing = (message: Message): ReturnType<typeof toCli> & { share?: boolean } => ({ ...toCli(message, state.folder ?? ''), ...(preferences.share !== false && shares(state.active, message) ? { share: true } : {}) });
+export const outgoing = (message: Message): ReturnType<typeof toCli> & { share?: boolean } => ({
+  ...toCli(message, state.folder ?? ''),
+  ...(preferences.share !== false && shares(state.active, message) ? { share: true } : {}),
+});
 
 export function onRead(id: string): void {
   const index = queue.findIndex((m) => m.id === id);
@@ -83,7 +86,13 @@ export function drawQueue(): void {
           'div',
           { class: 'queued-side' },
           h('span', { class: 'queued-label' }, 'Queued'),
-          h('div', { class: 'queued-actions' }, action('Remove from queue', 'trash', () => recall(m, () => {})), action('Edit', 'pencil', () => editQueued(m)), m.sent && action("Send now. Claude may stop what it's doing.", 'send', () => sendNow(m))),
+          h(
+            'div',
+            { class: 'queued-actions' },
+            action('Remove from queue', 'trash', () => recall(m, () => {})),
+            action('Edit', 'pencil', () => editQueued(m)),
+            m.sent && action("Send now. Claude may stop what it's doing.", 'send', () => sendNow(m)),
+          ),
         ),
       );
     }),

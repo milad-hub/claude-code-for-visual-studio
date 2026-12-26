@@ -91,7 +91,7 @@ public sealed class SessionFiles
         {
             Directory.Delete(side, true);
         }
-        catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             throw new IOException($"The session was deleted, but its folder was not. Delete it by hand: {side}");
         }
@@ -109,9 +109,12 @@ public sealed class SessionFiles
     public string? Import(string folder, string source)
     {
         var id = Path.GetFileNameWithoutExtension(source);
-        if (!SessionStore.IsSessionId(id) || !Path.GetExtension(source).Equals(Extension, StringComparison.OrdinalIgnoreCase)) return "its name is not a session ID";
-        if (!BelongsTo(source, id)) return "it is not a Claude Code session with this ID";
-        if (store.ProjectFolder(folder, true) is { } old && File.Exists(Path.Combine(old, id + Extension))) return "it is in the archive";
+        if (!SessionStore.IsSessionId(id) || !Path.GetExtension(source).Equals(Extension, StringComparison.OrdinalIgnoreCase))
+            return "its name is not a session ID";
+        if (!BelongsTo(source, id))
+            return "it is not a Claude Code session with this ID";
+        if (store.ProjectFolder(folder, true) is { } old && File.Exists(Path.Combine(old, id + Extension)))
+            return "it is in the archive";
         var project = store.ProjectFolder(folder, false) ?? store.NewProjectFolder(folder);
         var target = Path.Combine(project, id + Extension);
         if (File.Exists(target) || Directory.Exists(SideFolder(target))) return "it is already in this folder";
@@ -163,8 +166,11 @@ public sealed class SessionFiles
 
     private static void CopyBoth(string from, string to)
     {
-        string side = SideFolder(from), sideTo = SideFolder(to), mark = $".{Guid.NewGuid():N}.copying";
-        if (File.Exists(to) || Directory.Exists(sideTo)) throw new InvalidOperationException("A file or folder with this name is already there. Nothing was changed.");
+        string side = SideFolder(from),
+            sideTo = SideFolder(to),
+            mark = $".{Guid.NewGuid():N}.copying";
+        if (File.Exists(to) || Directory.Exists(sideTo))
+            throw new InvalidOperationException("A file or folder with this name is already there. Nothing was changed.");
         try
         {
             using (var source = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))

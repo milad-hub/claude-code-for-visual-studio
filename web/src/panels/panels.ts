@@ -12,7 +12,17 @@ import { ask, dialogState, doneTexts, info, redrawPanels, replies, show } from '
 import { drawSkills } from './skills.ts';
 import { drawStatus } from './status.ts';
 
-const panelNames = ['mcp_status', 'get_hooks_listing', 'get_memory_dialog', 'get_sandbox_dialog', 'get_skills_dialog', 'get_status', 'list_permission_rules', 'get_chrome_dialog', 'reload_plugins'];
+const panelNames = [
+  'mcp_status',
+  'get_hooks_listing',
+  'get_memory_dialog',
+  'get_sandbox_dialog',
+  'get_skills_dialog',
+  'get_status',
+  'list_permission_rules',
+  'get_chrome_dialog',
+  'reload_plugins',
+];
 
 const connectTries = new Map<string, number>();
 
@@ -44,7 +54,8 @@ export function onPanelReply(kind: string, response: CliEvent): boolean {
     return true;
   }
   if (!panelNames.includes(kind)) return false;
-  if (kind !== 'reload_plugins') replies.set(kind, response.subtype === 'error' ? { error: String(response.error ?? 'No answer.') } : (response.response ?? {}));
+  if (kind !== 'reload_plugins')
+    replies.set(kind, response.subtype === 'error' ? { error: String(response.error ?? 'No answer.') } : (response.response ?? {}));
   if (kind === 'mcp_status') busyServers.clear();
   redrawPanels();
   return true;
@@ -60,44 +71,67 @@ export function onHostError(text: string): boolean {
   return true;
 }
 
-const forms: Record<string, Panel | null> = { 'mcp-add': 'mcp', 'rule-add': 'permissions', 'hook-add': 'hooks', 'style-add': null, 'plugin-options': 'plugins' };
+const forms: Record<string, Panel | null> = {
+  'mcp-add': 'mcp',
+  'rule-add': 'permissions',
+  'hook-add': 'hooks',
+  'style-add': null,
+  'plugin-options': 'plugins',
+};
+
+const savedChanges: Record<string, (name: string) => void> = {
+  removeMcp: (name) => removedServers.add(name),
+  addMcp: (name) => {
+    removedServers.delete(name);
+    openServers.add(name);
+    connectTries.set(name, 8);
+    connect(name);
+  },
+  addStyle: (name) => info.styled(name),
+};
+
+function trackChange(change: string, name: string, failed: boolean): void {
+  if (change === 'removeMcp') {
+    removing.delete(name);
+    connectTries.delete(name);
+  }
+  if (!failed) savedChanges[change]?.(name);
+}
+
+function serverText(change: string, name: string | null): string {
+  return change === 'removeMcp' ? `${name} is removed. Sessions already open keep it until they restart.` : `${name} is added.`;
+}
 
 export function onSaved({ request, change, panel, name, error }: Saved): boolean {
   const at = dialogName();
   const mine = dialogState.request === request && !!at && at in forms;
   if (mine) dialogState.request = 0;
-  if (change === 'removeMcp' && name) {
-    removing.delete(name);
-    connectTries.delete(name);
-  }
-  if (!error && name && change === 'removeMcp') removedServers.add(name);
-  if (!error && name && change === 'addMcp') {
-    removedServers.delete(name);
-    openServers.add(name);
-    connectTries.set(name, 8);
-    connect(name);
-  }
+  if (name) trackChange(change, name, !!error);
   const done = doneTexts.get(request) ?? '';
   doneTexts.delete(request);
   if (panel === 'plugins') busyPlugins.clear();
-  if (change === 'addStyle' && !error && name) info.styled(name);
   if (!at) return false;
   if (mine && !error) {
-    const back = forms[at!];
+    const back = forms[at];
     if (!back) return closeDialog(), true;
     openPanel(back);
   }
-  if (dialogName() === 'plugins' && panel === 'plugins') {
-    refreshPlugins(!mine || !!error);
-    if (!error) dialogState.message = done;
-  }
-  if (error) dialogState.problem = error;
-  else if (dialogName() === 'mcp' && panel === 'mcp_status') dialogState.message = change === 'removeMcp' ? `${name} is removed. Sessions already open keep it until they restart.` : `${name} is added.`;
-  redrawPanels();
+  showResult(panel, error ?? undefined, done, serverText(change, name), mine);
   if (!panelNames.includes(panel)) return true;
   ask(panel, false);
   if (!error) window.setTimeout(() => dialogName() && ask(panel, false), 1500);
   return true;
+}
+
+function showResult(panel: string, error: string | undefined, done: string, server: string, mine: boolean): void {
+  const open = dialogName();
+  if (open === 'plugins' && panel === 'plugins') {
+    refreshPlugins(!mine || !!error);
+    if (!error) dialogState.message = done;
+  }
+  if (error) dialogState.problem = error;
+  else if (open === 'mcp' && panel === 'mcp_status') dialogState.message = server;
+  redrawPanels();
 }
 
 type Panel = 'mcp' | 'plugins' | 'skills' | 'hooks' | 'instructions' | 'memory' | 'permissions' | 'sandbox' | 'chrome' | 'account' | 'status' | 'signout';

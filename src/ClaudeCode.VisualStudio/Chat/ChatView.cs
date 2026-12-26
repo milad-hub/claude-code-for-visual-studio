@@ -177,7 +177,11 @@ internal sealed class ChatView : Grid, IDisposable
         core.ContextMenuRequested += KeepEditingItems;
         core.WebMessageReceived += Received;
         core.ProcessFailed += ProcessFailed;
-        core.SetVirtualHostNameToFolderMapping("claude-code.invalid", Path.Combine(Path.GetDirectoryName(typeof(ChatView).Assembly.Location)!, "web"), CoreWebView2HostResourceAccessKind.Deny);
+        core.SetVirtualHostNameToFolderMapping(
+            "claude-code.invalid",
+            Path.Combine(Path.GetDirectoryName(typeof(ChatView).Assembly.Location)!, "web"),
+            CoreWebView2HostResourceAccessKind.Deny
+        );
         page = core;
         core.Navigate(Origin + "index.html");
     }
@@ -323,7 +327,8 @@ internal sealed class ChatView : Grid, IDisposable
                 HandOff(command);
                 break;
             case "resumeTerminal":
-                if (chat.SessionFile(Text(command, "id") ?? "", false) != null && launcher.Terminal(" --resume " + Text(command, "id"), true) is { } resume) launcher.Start(resume);
+                if (chat.SessionFile(Text(command, "id") ?? "", false) != null && launcher.Terminal(" --resume " + Text(command, "id"), true) is { } resume)
+                    launcher.Start(resume);
                 break;
             case "revealSession":
                 if (chat.SessionFile(Text(command, "id") ?? "", Flag(command, "archived") == true) is { } shown) launcher.Reveal(shown);
@@ -332,8 +337,14 @@ internal sealed class ChatView : Grid, IDisposable
                 ExportSession(Text(command, "id") ?? "", Flag(command, "archived") == true);
                 break;
             case "importSessions":
-                var chosenFiles = new OpenFileDialog { Multiselect = true, Title = "Import Claude Code sessions", Filter = "Claude Code sessions (*.jsonl)|*.jsonl" };
-                if (chosenFiles.ShowDialog() == true) chat.Import(chosenFiles.FileNames);
+                var chosenFiles = new OpenFileDialog
+                {
+                    Multiselect = true,
+                    Title = "Import Claude Code sessions",
+                    Filter = "Claude Code sessions (*.jsonl)|*.jsonl",
+                };
+                if (chosenFiles.ShowDialog() == true)
+                    chat.Import(chosenFiles.FileNames);
                 break;
             case "openClaudeFile":
                 files.OpenClaudeFile(Text(command, "which"));
@@ -379,7 +390,7 @@ internal sealed class ChatView : Grid, IDisposable
         {
             page.PostWebMessageAsJson(message);
         }
-        catch (Exception error) when (error is ArgumentException || error is InvalidOperationException || error is COMException)
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or COMException)
         {
         }
     }
@@ -437,7 +448,9 @@ internal sealed class ChatView : Grid, IDisposable
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         text = null;
-        return chat.Folder != null && active.Read(out text) is { } file && SharedContext.Inside(chat.Folder, file.Path) && trust.IsTrusted(chat.Folder) ? file : ((string, int, int)?)null;
+        return chat.Folder != null && active.Read(out text) is { } file && SharedContext.Inside(chat.Folder, file.Path) && trust.IsTrusted(chat.Folder)
+            ? file
+            : ((string, int, int)?)null;
     }
 
     private string? Context()
@@ -479,9 +492,17 @@ internal sealed class ChatView : Grid, IDisposable
 
     private void ExportSession(string id, bool archived)
     {
-        if (chat.SessionFile(id, archived) == null) return;
-        var dialog = new SaveFileDialog { Title = "Export Claude Code session", FileName = id + ".jsonl", Filter = "Claude Code sessions (*.jsonl)|*.jsonl", OverwritePrompt = false };
-        if (dialog.ShowDialog() == true) chat.Export(id, archived, dialog.FileName);
+        if (chat.SessionFile(id, archived) == null)
+            return;
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export Claude Code session",
+            FileName = id + ".jsonl",
+            Filter = "Claude Code sessions (*.jsonl)|*.jsonl",
+            OverwritePrompt = false,
+        };
+        if (dialog.ShowDialog() == true)
+            chat.Export(id, archived, dialog.FileName);
     }
 
     private void HandOff(JsonElement command)
@@ -489,7 +510,18 @@ internal sealed class ChatView : Grid, IDisposable
         string id = Text(command, "id") ?? "", extra;
         try
         {
-            extra = " " + ClaudeProtocol.RemoteArguments(new StartOptions { ResumeId = id, Model = Text(command, "model"), Effort = Text(command, "effort"), Mode = Text(command, "mode"), Browser = Flag(command, "browser") == true });
+            extra =
+                " "
+                + ClaudeProtocol.RemoteArguments(
+                    new StartOptions
+                    {
+                        ResumeId = id,
+                        Model = Text(command, "model"),
+                        Effort = Text(command, "effort"),
+                        Mode = Text(command, "mode"),
+                        Browser = Flag(command, "browser") == true,
+                    }
+                );
         }
         catch (ArgumentException error)
         {

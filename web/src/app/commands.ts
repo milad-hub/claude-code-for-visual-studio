@@ -10,7 +10,18 @@ import { render } from './render.ts';
 import { openRewind } from './rewind.ts';
 import { submit } from './send.ts';
 import { exportSession, leave, newSession, openBookmarks } from './session.ts';
-import { knob, openStyles, toggleFast, toggleFlash, toggleFocusView, toggleReadDebugger, toggleSaveAll, toggleSuggestions, toggleSwitchOnFlag, toggleUpdateCheck } from './settings.ts';
+import {
+  knob,
+  openStyles,
+  toggleFast,
+  toggleFlash,
+  toggleFocusView,
+  toggleReadDebugger,
+  toggleSaveAll,
+  toggleSuggestions,
+  toggleSwitchOnFlag,
+  toggleUpdateCheck,
+} from './settings.ts';
 import { model, modelName, preferences, type SlashCommand, state } from './state.ts';
 import { find, input, menu, transcript } from './view.ts';
 
@@ -20,13 +31,26 @@ export const contextItems = (): Item[] => [
   { label: 'Browse the web', detail: 'With Claude in Chrome', icon: 'globe', run: () => insert('@browser ') },
 ];
 
+function rewindBlock(): string | undefined {
+  if (state.busy) return 'Stop the reply first';
+  return transcript.rewindable.length ? undefined : 'No messages yet';
+}
+
 export function commandGroups(): Group[] {
   const groups: Group[] = [
-    { title: 'Context', items: contextItems().map((item) => ({ ...item, icon: undefined, detail: undefined, label: item.label === 'Mention file' ? 'Mention file from this project' : item.label })) },
+    {
+      title: 'Context',
+      items: contextItems().map((item) => ({
+        ...item,
+        icon: undefined,
+        detail: undefined,
+        label: item.label === 'Mention file' ? 'Mention file from this project' : item.label,
+      })),
+    },
     {
       title: 'Session',
       items: [
-        { label: 'Rewind', detail: 'Code and conversation', off: state.busy ? 'Stop the reply first' : transcript.rewindable.length ? undefined : 'No messages yet', run: openRewind },
+        { label: 'Rewind', detail: 'Code and conversation', off: rewindBlock(), run: openRewind },
         { label: 'Fork session', detail: '/fork', off: forkBlock(), run: forkSession },
         { label: 'Remote Control', detail: '/remote-control, /rc', off: remoteBlock(), run: startRemote },
         { label: 'Bookmarks', detail: 'Saved responses', run: openBookmarks },
@@ -41,8 +65,19 @@ export function commandGroups(): Group[] {
         { label: 'Switch model', right: model()?.displayName ?? modelName(), run: openModels },
         ...effortItem(),
         ...ultracodeItem('Run workflows'),
-        { label: 'Toggle fast mode', right: state.fast ? 'On' : '', off: model()?.supportsFastMode ? undefined : 'This model has no fast mode', run: toggleFast },
-        { label: 'Switch models when a message is flagged', tip: 'Continue with another model instead of stopping', right: knob(state.switchOnFlag), keepOpen: true, run: toggleSwitchOnFlag },
+        {
+          label: 'Toggle fast mode',
+          right: state.fast ? 'On' : '',
+          off: model()?.supportsFastMode ? undefined : 'This model has no fast mode',
+          run: toggleFast,
+        },
+        {
+          label: 'Switch models when a message is flagged',
+          tip: 'Continue with another model instead of stopping',
+          right: knob(state.switchOnFlag),
+          keepOpen: true,
+          run: toggleSwitchOnFlag,
+        },
       ],
     },
     {
@@ -64,11 +99,43 @@ export function commandGroups(): Group[] {
       title: 'Settings',
       items: [
         { label: 'Claude settings', detail: 'settings.json', run: () => post({ kind: 'openClaudeFile', which: 'settings' }) },
-        { label: 'Focus view', detail: 'Hide tool calls', tip: 'Show only messages and results', right: knob(!!preferences.focusView), keepOpen: true, run: toggleFocusView },
-        { label: 'Suggest the next message', detail: 'Tab accepts it', tip: 'Show a likely next message in the empty box', right: knob(preferences.suggestions !== false), keepOpen: true, run: toggleSuggestions },
-        { label: 'Save all files before commands', tip: 'Otherwise shell commands may see the old text of unsaved files', right: knob(!!preferences.saveAll), keepOpen: true, run: toggleSaveAll },
-        { label: 'Let Claude read the debugger', tip: 'Claude can see where the program stopped. Variables are read only after you say yes, each time', right: knob(!!preferences.readDebugger), keepOpen: true, run: toggleReadDebugger },
-        { label: 'Flash when Claude needs you', tip: 'The taskbar button flashes when a reply is done or a question waits, and Visual Studio is not in front', right: knob(preferences.flash !== false), keepOpen: true, run: toggleFlash },
+        {
+          label: 'Focus view',
+          detail: 'Hide tool calls',
+          tip: 'Show only messages and results',
+          right: knob(!!preferences.focusView),
+          keepOpen: true,
+          run: toggleFocusView,
+        },
+        {
+          label: 'Suggest the next message',
+          detail: 'Tab accepts it',
+          tip: 'Show a likely next message in the empty box',
+          right: knob(preferences.suggestions !== false),
+          keepOpen: true,
+          run: toggleSuggestions,
+        },
+        {
+          label: 'Save all files before commands',
+          tip: 'Otherwise shell commands may see the old text of unsaved files',
+          right: knob(!!preferences.saveAll),
+          keepOpen: true,
+          run: toggleSaveAll,
+        },
+        {
+          label: 'Let Claude read the debugger',
+          tip: 'Claude can see where the program stopped. Variables are read only after you say yes, each time',
+          right: knob(!!preferences.readDebugger),
+          keepOpen: true,
+          run: toggleReadDebugger,
+        },
+        {
+          label: 'Flash when Claude needs you',
+          tip: 'The taskbar button flashes when a reply is done or a question waits, and Visual Studio is not in front',
+          right: knob(preferences.flash !== false),
+          keepOpen: true,
+          run: toggleFlash,
+        },
         { label: 'Check for Claude updates', right: knob(preferences.updateCheck !== false), keepOpen: true, run: toggleUpdateCheck },
         { label: 'Claude in Chrome', run: () => openPanel('chrome') },
       ],
@@ -101,7 +168,14 @@ export function commandGroups(): Group[] {
   }
   return [
     ...groups,
-    { title: 'Slash commands', items: [...(state.commands.some((c) => c.name === 'btw') ? [] : [btw]), ...state.commands].map((c): Item => ({ label: `/${c.name}`, detail: c.description, run: () => runCommand(c) })) },
+    {
+      title: 'Slash commands',
+      items: [...(state.commands.some((c) => c.name === 'btw') ? [] : [btw]), ...state.commands].map((c): Item => ({
+        label: `/${c.name}`,
+        detail: c.description,
+        run: () => runCommand(c),
+      })),
+    },
   ];
 }
 
@@ -110,7 +184,10 @@ export const updateCommands = (): void => menu.update(commandGroups(), /^\/(\S*)
 
 export function openCommands(): void {
   if (menu.kind === 'commands') return menu.close();
-  menu.open({ kind: 'commands', label: 'Commands', groups: commandGroups(), refresh: updateCommands, filter: 'Filter commands…', closed: () => input.focus() }, byId('commands'));
+  menu.open(
+    { kind: 'commands', label: 'Commands', groups: commandGroups(), refresh: updateCommands, filter: 'Filter commands…', closed: () => input.focus() },
+    byId('commands'),
+  );
 }
 
 function runCommand(command: SlashCommand): void {

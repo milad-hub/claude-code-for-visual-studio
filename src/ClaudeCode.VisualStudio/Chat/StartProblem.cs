@@ -49,8 +49,20 @@ internal sealed class StartProblem : Border
         error is WebView2RuntimeNotFoundException
             ? new StartProblem("The chat needs Microsoft Edge WebView2, and it was not found.", "Install it, then choose Retry.", true, again, open)
         : error.HResult == OtherSettings
-            ? new StartProblem("Another Visual Studio uses the chat with other settings.", "This can happen when only one of them runs as administrator. Close the other Visual Studio, then choose Retry.", false, again, open)
-            : new StartProblem("The chat could not start.", error.Message.Trim() + " Choose Retry. If that does not help, restart Visual Studio.", false, again, open);
+            ? new StartProblem(
+                "Another Visual Studio uses the chat with other settings.",
+                "This can happen when only one of them runs as administrator. Close the other Visual Studio, then choose Retry.",
+                false,
+                again,
+                open
+            )
+        : new StartProblem(
+            "The chat could not start.",
+            error.Message.Trim() + " Choose Retry. If that does not help, restart Visual Studio.",
+            false,
+            again,
+            open
+        );
 
     public static StartProblem Stopped(Action again, Action<string> open) =>
         new StartProblem("The browser part of the chat stopped.", "Choose Retry to open it again. Your sessions are kept.", false, again, open);

@@ -41,7 +41,10 @@ public static class SaveHook
 
     public static Func<string, bool>? These(string? folder, params string?[] paths)
     {
-        var files = new HashSet<string>(paths.Where(p => !string.IsNullOrEmpty(p)).Select(p => ProjectFiles.Resolve(folder, UnixDrive.Replace(p, "$1:/"))).OfType<string>(), StringComparer.OrdinalIgnoreCase);
+        var files = new HashSet<string>(
+            paths.Where(p => !string.IsNullOrEmpty(p)).Select(p => ProjectFiles.Resolve(folder, UnixDrive.Replace(p, "$1:/"))).OfType<string>(),
+            StringComparer.OrdinalIgnoreCase
+        );
         return files.Count == 0 ? (Func<string, bool>?)null : files.Contains;
     }
 

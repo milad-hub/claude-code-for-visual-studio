@@ -10,7 +10,8 @@ export const token = (name: string): string => `[@${name}]`;
 export const inert = (text: string): string => text.replace(/(^|[^\x21-\x7e])(@+)(?=[^\s@])/g, '$1$2 ');
 export const isPicture = <T extends Partial<Embedded>>(file: T): file is T & Embedded => !!file.data && !!file.mediaType?.startsWith('image/');
 const isDocument = <T extends Partial<Embedded>>(file: T): file is T & Embedded => !!file.data && !isPicture(file);
-const same = (a: Attachment, b: Attachment): boolean => (a.path || b.path ? a.path === b.path && a.from === b.from && a.to === b.to : a.data === b.data);
+const samePlace = (a: Attachment, b: Attachment): boolean => a.path === b.path && a.from === b.from && a.to === b.to;
+const same = (a: Attachment, b: Attachment): boolean => (a.path || b.path ? samePlace(a, b) : a.data === b.data);
 const lines = ({ from, to }: Attachment): string => (from ? `${from}${to === from ? '' : `-${to}`}` : '');
 
 export const ranged = (file: Attachment): Attachment => (file.from ? { ...file, name: `${file.name}:${lines(file)}` } : file);
@@ -58,13 +59,15 @@ export function join(...messages: Message[]): Message {
   return { text: texts.filter(Boolean).join('\n'), files };
 }
 
-export const typedText = (blocks: string[]): string => blocks.filter((text, i) => i === blocks.length - 1 || !/^<ide_(?:opened_file|selection)>/.test(text)).join('\n');
+export const typedText = (blocks: string[]): string =>
+  blocks.filter((text, i) => i === blocks.length - 1 || !/^<ide_(?:opened_file|selection)>/.test(text)).join('\n');
 
 export function shares(active: Attachment | null, { text, files }: Message): boolean {
   return !!active && !text.startsWith('/') && !files.some((file) => file.path === active.path && (!active.from || same(file, active)));
 }
 
-const mentions = (text: string): string[] => [...text.matchAll(/(?:^|\s)@(?:"([^"]+)"|([^\s"]+))/g)].map(([, quoted, plain]) => (quoted ?? plain)!.replace(/#L\d+(?:-\d+)?$/, ''));
+const mentions = (text: string): string[] =>
+  [...text.matchAll(/(?:^|\s)@(?:"([^"]+)"|([^\s"]+))/g)].map(([, quoted, plain]) => (quoted ?? plain)!.replace(/#L\d+(?:-\d+)?$/, ''));
 
 export function toCli({ text, files }: Message, folder = ''): { text: string; images: Embedded[]; paths?: string[] } {
   const named = [...files.flatMap((file) => (file.path && !file.data ? [file.path] : [])), ...mentions(text)];
@@ -86,20 +89,27 @@ export function toCli({ text, files }: Message, folder = ''): { text: string; im
   };
 }
 
+function rangeOf(name: string): { from?: number; to?: number } {
+  const [, from, to = from] = /:(\d+)(?:-(\d+))?$/.exec(name) ?? [];
+  return from ? { from: Number(from), to: Number(to) } : {};
+}
+
+function readEntry(line: string, embedded: Embedded[]): { file: Attachment; part?: Embedded } | null {
+  const [, name, kind, at, near, path] = entry.exec(line) ?? [];
+  if (!name) return null;
+  const part = kind ? embedded.filter(kind === 'image' ? isPicture : isDocument)[Number(at) - 1] : undefined;
+  const range = rangeOf(name);
+  const end = `#L${lines({ name, ...range })}`;
+  if (range.from && path?.endsWith(end)) return { file: { name, path: path.slice(0, -end.length), ...range }, part };
+  return { file: { ...part, name, path: near ?? path }, part };
+}
+
 export function fromCli(raw: string, embedded: Embedded[]): Message {
-  const files: Attachment[] = [];
-  const left = new Set(embedded);
-  for (const line of list.exec(raw)?.[1]?.split('\n') ?? []) {
-    const [, name, kind, at, near, path] = entry.exec(line) ?? [];
-    if (!name) continue;
-    const part = kind ? embedded.filter(kind === 'image' ? isPicture : isDocument)[Number(at) - 1] : undefined;
-    if (part) left.delete(part);
-    const [, from, to = from] = /:(\d+)(?:-(\d+))?$/.exec(name) ?? [];
-    const range = from ? { from: Number(from), to: Number(to) } : {};
-    const end = from ? `#L${lines({ name, ...range })}` : '';
-    if (from && path?.endsWith(end)) files.push({ name, path: path.slice(0, -end.length), ...range });
-    else files.push({ ...part, name, path: near ?? path });
-  }
+  const listed = list.exec(raw)?.[1]?.split('\n') ?? [];
+  const read = listed.map((line) => readEntry(line, embedded)).filter((found) => found !== null);
+  const files = read.map(({ file }) => file);
+  const taken = new Set(read.map(({ part }) => part));
+  const left = embedded.filter((part) => !taken.has(part));
   for (const part of left) files.push({ ...part, name: free(isPicture(part) ? 'image.png' : 'document.pdf', files) });
   return { text: raw.replace(list, ''), files };
 }

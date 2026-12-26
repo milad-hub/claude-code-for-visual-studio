@@ -16,7 +16,8 @@ public sealed class SimpleProperties : IDisposable
     private const byte Return = 0x2A;
     private const int GetterLength = 7;
     private readonly List<PEReader> files = new List<PEReader>();
-    private readonly Dictionary<string, List<(PEReader File, MetadataReader Data, TypeDefinition Type)>> types = new Dictionary<string, List<(PEReader, MetadataReader, TypeDefinition)>>();
+    private readonly Dictionary<string, List<(PEReader File, MetadataReader Data, TypeDefinition Type)>> types =
+        new Dictionary<string, List<(PEReader, MetadataReader, TypeDefinition)>>();
 
     public SimpleProperties(IEnumerable<string> modules)
     {
@@ -35,7 +36,7 @@ public sealed class SimpleProperties : IDisposable
                 var bases = found.Select(t => NameOf(t.Data, t.Type.BaseType)).Distinct().ToList();
                 name = bases.Count == 1 ? bases[0] : null;
             }
-            catch (Exception error) when (error is BadImageFormatException || error is IOException)
+            catch (Exception error) when (error is BadImageFormatException or IOException)
             {
                 return false;
             }
@@ -81,7 +82,8 @@ public sealed class SimpleProperties : IDisposable
             }
             files.Add(file);
         }
-        catch (Exception error) when (error is BadImageFormatException || error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is NotSupportedException)
+        catch (Exception error)
+            when (error is BadImageFormatException or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             if (file != null) files.Add(file);
         }
@@ -113,7 +115,10 @@ public sealed class SimpleProperties : IDisposable
                 return Joined(outer.IsNil ? data.GetString(type.Namespace) : NameOf(data, outer)!, data.GetString(type.Name));
             case HandleKind.TypeReference:
                 var other = data.GetTypeReference((TypeReferenceHandle)handle);
-                return Joined(other.ResolutionScope.Kind == HandleKind.TypeReference ? NameOf(data, other.ResolutionScope)! : data.GetString(other.Namespace), data.GetString(other.Name));
+                return Joined(
+                    other.ResolutionScope.Kind == HandleKind.TypeReference ? NameOf(data, other.ResolutionScope)! : data.GetString(other.Namespace),
+                    data.GetString(other.Name)
+                );
             case HandleKind.TypeSpecification:
                 var signature = data.GetBlobReader(data.GetTypeSpecification((TypeSpecificationHandle)handle).Signature);
                 if (signature.ReadSignatureTypeCode() != SignatureTypeCode.GenericTypeInstance) return null;

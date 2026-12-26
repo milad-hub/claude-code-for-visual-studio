@@ -9,7 +9,7 @@ import { drawPerch, stir } from './idle.ts';
 import { attached, effortNames, model, modelName, modes, preferences, requests, state } from './state.ts';
 import { cards, composer, input, modeButton, pill, send, title, transcript, working } from './view.ts';
 
-const words = ['Thinking', 'Working', 'Pondering', 'Reading', 'Sketching', 'Connecting', 'Weighing', 'Untangling', 'Assembling', 'Polishing', 'Exploring', 'Piecing'];
+const words = 'Thinking Working Pondering Reading Sketching Connecting Weighing Untangling Assembling Polishing Exploring Piecing'.split(' ');
 const clock = byId('clock');
 
 export function drawPlace(editor: boolean): void {
@@ -44,6 +44,52 @@ export function setDraft({ text, files }: Message): void {
   render();
 }
 
+function drawPill(): void {
+  const showEffort = !!model()?.supportedEffortLevels && !!state.effort;
+  const effort = showEffort ? [h('span', { class: 'effort' }, effortNames[state.effort] ?? state.effort)] : [];
+  pill.replaceChildren(h('span', {}, modelName()), ...effort);
+}
+
+function drawMode(): void {
+  const mode = modes.find((m) => m.value === state.mode) ?? modes[0]!;
+  composer.dataset.mode = mode.value;
+  modeButton.dataset.tip = `${mode.detail} (Shift+Tab)`;
+  if (modeButton.dataset.shown === mode.value) return;
+  const symbol = icon(mode.icon);
+  if (modeButton.dataset.shown) symbol.classList.add('swap');
+  modeButton.dataset.shown = mode.value;
+  modeButton.replaceChildren(symbol, mode.label);
+}
+
+function placeholder(): string {
+  if (state.away) return 'Open in a terminal';
+  return state.busy ? 'Queue another message…' : 'Ask Claude';
+}
+
+function drawInput(): void {
+  const suggested = suggestion();
+  const ghost = byId('suggestion');
+  ghost.hidden = !suggested;
+  ghost.querySelector('span')!.textContent = suggested;
+  input.ariaDescription = suggested ? `Suggestion: ${suggested}. Press Tab to use it.` : null;
+  input.placeholder = suggested ? '' : placeholder();
+  input.disabled = !state.ready || state.away;
+}
+
+function drawSend(): void {
+  const typed = !!input.value.trim();
+  const stop = state.busy && !typed;
+  const symbol = stop ? 'stop' : 'send';
+  if (send.dataset.shown !== symbol) {
+    send.dataset.shown = symbol;
+    send.replaceChildren(icon(symbol));
+    send.firstElementChild!.classList.add('swap');
+  }
+  const label = state.busy ? 'Queue message' : 'Send message';
+  send.ariaLabel = send.dataset.tip = stop ? 'Stop' : label;
+  send.disabled = !state.ready || state.away || (!stop && !typed);
+}
+
 export function render(): void {
   drawTint();
   if (state.ready && state.folder) {
@@ -57,34 +103,10 @@ export function render(): void {
   byId('wordmark').dataset.tip = state.folder ?? '';
   if (state.busy || cards.firstChild) stir();
   drawPerch();
-  const showEffort = !!model()?.supportedEffortLevels && !!state.effort;
-  pill.replaceChildren(h('span', {}, modelName()), ...(showEffort ? [h('span', { class: 'effort' }, effortNames[state.effort] ?? state.effort)] : []));
-  const mode = modes.find((m) => m.value === state.mode) ?? modes[0]!;
-  composer.dataset.mode = mode.value;
-  modeButton.dataset.tip = `${mode.detail} (Shift+Tab)`;
-  if (modeButton.dataset.shown !== mode.value) {
-    const symbol = icon(mode.icon);
-    if (modeButton.dataset.shown) symbol.classList.add('swap');
-    modeButton.dataset.shown = mode.value;
-    modeButton.replaceChildren(symbol, mode.label);
-  }
-  const suggested = suggestion();
-  const ghost = byId('suggestion');
-  ghost.hidden = !suggested;
-  ghost.querySelector('span')!.textContent = suggested;
-  input.ariaDescription = suggested ? `Suggestion: ${suggested}. Press Tab to use it.` : null;
-  input.placeholder = suggested ? '' : state.away ? 'Open in a terminal' : state.busy ? 'Queue another message…' : 'Ask Claude';
-  input.disabled = !state.ready || state.away;
-  const stop = state.busy && !input.value.trim();
-  const symbol = stop ? 'stop' : 'send';
-  if (send.dataset.shown !== symbol) {
-    send.dataset.shown = symbol;
-    send.replaceChildren(icon(symbol));
-    send.firstElementChild!.classList.add('swap');
-  }
-  send.setAttribute('aria-label', stop ? 'Stop' : state.busy ? 'Queue message' : 'Send message');
-  send.dataset.tip = send.ariaLabel!;
-  send.disabled = !state.ready || state.away || (!stop && !input.value.trim());
+  drawPill();
+  drawMode();
+  drawInput();
+  drawSend();
   working.hidden = !state.busy || requests.size > 0;
   if (!state.busy) {
     state.word = '';
@@ -96,7 +118,9 @@ export function render(): void {
 export function drawTime(): void {
   if (state.busy) {
     const seconds = Math.floor((Date.now() - state.since) / 1000);
-    working.querySelector('.seconds')!.textContent = state.retry ? retryText(state.retry, Date.now()) : `${spanText(seconds * 1000)}${state.thinking ? ` · thinking${state.thinkingTokens ? ` · ${tokensText(state.thinkingTokens)} tokens` : ''}` : ''}`;
+    const tokens = state.thinkingTokens ? ` · ${tokensText(state.thinkingTokens)} tokens` : '';
+    const passed = `${spanText(seconds * 1000)}${state.thinking ? ` · thinking${tokens}` : ''}`;
+    working.querySelector('.seconds')!.textContent = state.retry ? retryText(state.retry, Date.now()) : passed;
     const next = state.retry ? state.retry.reason : words[Math.floor(state.since / 1000 + seconds / 5) % words.length]!;
     if (next !== state.word) {
       state.word = next;

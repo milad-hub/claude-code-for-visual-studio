@@ -7,7 +7,14 @@ const quietAfter = 30_000;
 const stageMascot = perch(byId('perch'));
 let quiet = false;
 let quietTimer = 0;
-export const drawPerch = (): void => stageMascot(!state.ready || state.busy || cards.firstChild ? null : transcript.empty ? 'welcome' : quiet && byId('jump').hidden ? 'chat' : null);
+
+function stage(): 'welcome' | 'chat' | null {
+  if (!state.ready || state.busy || cards.firstChild) return null;
+  if (transcript.empty) return 'welcome';
+  return quiet && byId('jump').hidden ? 'chat' : null;
+}
+
+export const drawPerch = (): void => stageMascot(stage());
 
 export function stir(): void {
   quiet = false;

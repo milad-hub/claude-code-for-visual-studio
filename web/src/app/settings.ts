@@ -16,7 +16,8 @@ export function toggleFast(): void {
 }
 
 let flipped = false;
-export const knob = (on: boolean): HTMLElement => h('span', { class: `switch${on ? ' on' : ''}${flipped ? ' flipped' : ''}`, role: 'img', label: on ? 'On' : 'Off' });
+export const knob = (on: boolean): HTMLElement =>
+  h('span', { class: `switch${on ? ' on' : ''}${flipped ? ' flipped' : ''}`, role: 'img', label: on ? 'On' : 'Off' });
 
 function flip(change: () => void): void {
   change();
@@ -74,7 +75,10 @@ export function openStyles(): void {
   const styles = state.styles.length ? state.styles : ['default'];
   const items = styles.map((name): Item => ({ label: name === 'default' ? 'Default' : name, checked: name === state.style, run: () => setStyle(name) }));
   const custom: Item[] = [{ label: 'Build a custom style', right: icon('right', 14), run: openStyleForm }];
-  menu.open({ kind: 'styles', label: 'Output style', groups: [{ title: 'Output style', items }, { items: custom }], closed: () => input.focus() }, byId('commands'));
+  menu.open(
+    { kind: 'styles', label: 'Output style', groups: [{ title: 'Output style', items }, { items: custom }], closed: () => input.focus() },
+    byId('commands'),
+  );
 }
 
 function setStyle(name: string): void {

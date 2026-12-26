@@ -26,7 +26,19 @@ public sealed class ErrorRow
 
 public static class ErrorReport
 {
-    public const string Properties = """{"file":{"type":"string","description":"Only rows for this file: a name, a path from the project folder or a full path"},"severity":{"type":"string","enum":["error","warning","message"],"description":"Only rows of this kind. Without it: errors and warnings"}}""";
+    public const string Properties = """
+        {
+          "file": {
+            "type": "string",
+            "description": "Only rows for this file: a name, a path from the project folder or a full path"
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["error", "warning", "message"],
+            "description": "Only rows of this kind. Without it: errors and warnings"
+          }
+        }
+        """;
     private const int MaxRow = 2000;
     private const int MaxPicked = 50;
     private static readonly string[] Names = { "error", "warning", "message" };
@@ -38,10 +50,21 @@ public static class ErrorReport
         if (kind != null && !Names.Contains(kind)) throw new ArgumentException("severity must be error, warning or message.");
         if (!open && rows.Count == 0) return new ToolResult("No solution or folder is open in Visual Studio, so there are no errors to read.");
         var found = Merged(rows.Where(r => file == null || IsFile(r.File, file)));
-        var counts = Names.Select((name, i) => (Count: found.Count(r => (int)r.Row.Severity == i), Name: name)).Select(c => $"{c.Count} {c.Name}{(c.Count == 1 ? "" : "s")}");
-        var head = $"Error List{(file == null ? "" : $" for {file}")}: {string.Join(", ", counts)}.\n"
-            + (building ? "A build is running, so this can still change." : "Rows come from the last build and from open files, so they can be older than the last edit.");
-        return new ToolResult(head, found.Where(r => kind == null ? r.Row.Severity != ErrorSeverity.Message : Names[(int)r.Row.Severity] == kind).Select(r => Line(r.Row, r.Projects, folder)).ToList());
+        var counts = Names
+            .Select((name, i) => (Count: found.Count(r => (int)r.Row.Severity == i), Name: name))
+            .Select(c => $"{c.Count} {c.Name}{(c.Count == 1 ? "" : "s")}");
+        var place = file == null ? "" : $" for {file}";
+        var age = building
+            ? "A build is running, so this can still change."
+            : "Rows come from the last build and from open files, so they can be older than the last edit.";
+        var head = $"Error List{place}: {string.Join(", ", counts)}.\n{age}";
+        return new ToolResult(
+            head,
+            found
+                .Where(r => kind == null ? r.Row.Severity != ErrorSeverity.Message : Names[(int)r.Row.Severity] == kind)
+                .Select(r => Line(r.Row, r.Projects, folder))
+                .ToList()
+        );
     }
 
     public static JsonObject Picked(IEnumerable<ErrorRow> rows, Func<string, bool> exists)
@@ -87,13 +110,18 @@ public static class ErrorReport
         return Short(place + Said(row)) + (projects.Length > 0 ? $" [{projects}]" : "");
     }
 
-    private static string Said(ErrorRow row) =>
-        $"{Names[(int)row.Severity]}{(row.Code.Length > 0 ? " " + row.Code : "")}: {string.Join(" ", row.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))}";
+    private static string Said(ErrorRow row)
+    {
+        var words = row.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return $"{Names[(int)row.Severity]}{(row.Code.Length > 0 ? " " + row.Code : "")}: {string.Join(" ", words)}";
+    }
 
     private static string Short(string text) => text.Length > MaxRow ? text.Substring(0, MaxRow) + "…" : text;
 
     public static string Shown(string file, string? folder) =>
-        folder != null && file.StartsWith(folder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) ? file.Substring(folder.TrimEnd('\\').Length + 1) : file;
+        folder != null && file.StartsWith(folder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)
+            ? file.Substring(folder.TrimEnd('\\').Length + 1)
+            : file;
 
     private static bool IsFile(string file, string wanted)
     {
@@ -103,5 +131,11 @@ public static class ErrorReport
     }
 
     private static string? Text(JsonObject input, string name) =>
-        input[name] is JsonNode value ? value is JsonValue single && single.TryGetValue<string>(out var text) ? text.Length > 0 ? text : null : throw new ArgumentException($"{name} must be text.") : null;
+        input[name] is JsonNode value
+            ? value is JsonValue single && single.TryGetValue<string>(out var text)
+                ? text.Length > 0
+                    ? text
+                    : null
+                : throw new ArgumentException($"{name} must be text.")
+            : null;
 }

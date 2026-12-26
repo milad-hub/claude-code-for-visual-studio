@@ -16,12 +16,22 @@ export interface Hunk { oldStart: number; newStart: number; lines: string[] }
 interface Line { sign: string; number: string; other: string; text: string; marks: [number, number][] }
 type Pair = [Line | undefined, Line | undefined];
 
+function signedLines(text: unknown, sign: string): string[] {
+  if (typeof text !== 'string' || !text) return [];
+  return text.replace(/\n$/, '').split('\n').map((line) => sign + line);
+}
+
+const replaced = (edit: CliEvent): Hunk => ({
+  oldStart: 0,
+  newStart: 0,
+  lines: [...signedLines(edit.old_string, '-'), ...signedLines(edit.new_string, '+')],
+});
+
 export function hunksOf(name: string, input: CliEvent, result?: CliEvent): Hunk[] {
   if (result?.structuredPatch?.length) return result.structuredPatch;
-  const lines = (text: unknown, sign: string): string[] => (typeof text === 'string' && text ? text.replace(/\n$/, '').split('\n').map((l) => sign + l) : []);
-  if (name === 'Write') return [{ oldStart: 1, newStart: 1, lines: lines(input.content, '+') }];
-  if (name === 'MultiEdit') return (input.edits ?? []).map((e: CliEvent) => ({ oldStart: 0, newStart: 0, lines: [...lines(e.old_string, '-'), ...lines(e.new_string, '+')] }));
-  if (name === 'Edit') return [{ oldStart: 0, newStart: 0, lines: [...lines(input.old_string, '-'), ...lines(input.new_string, '+')] }];
+  if (name === 'Write') return [{ oldStart: 1, newStart: 1, lines: signedLines(input.content, '+') }];
+  if (name === 'MultiEdit') return (input.edits ?? []).map(replaced);
+  if (name === 'Edit') return [replaced(input)];
   return [];
 }
 
@@ -82,9 +92,11 @@ function markWords(before: Line, after: Line): void {
 }
 
 function pairUp(removed: Line[], added: Line[]): Pair[] {
-  if (!removed.length || !added.length || removed.length > maxPairing || added.length > maxPairing) return Array.from({ length: Math.max(removed.length, added.length) }, (_, i) => [removed[i], added[i]]);
-  const [before, after] = [removed, added].map((side) => side.map((line) => wordsOf(line.text.slice(0, longestCompared)).filter((word) => word.trim()))) as [string[][], string[][]];
-  const scores = before.map((a) => after.map((b) => likeness(a, b)));
+  if (!removed.length || !added.length || removed.length > maxPairing || added.length > maxPairing)
+    return Array.from({ length: Math.max(removed.length, added.length) }, (_, i) => [removed[i], added[i]]);
+  const words = (line: Line): string[] => wordsOf(line.text.slice(0, longestCompared)).filter((word) => word.trim());
+  const after = added.map(words);
+  const scores = removed.map(words).map((a) => after.map((b) => likeness(a, b)));
   const score = (i: number, j: number): number => (scores[i]![j]! >= alike ? scores[i]![j]! : 0.001);
   const best = table(removed.length, added.length, score);
   const pairs: Pair[] = [];
@@ -147,9 +159,21 @@ function markText(el: HTMLElement, marks: [number, number][]): void {
 
 interface DiffOptions { later?: boolean; width?: number; split?: boolean }
 
+const lineClasses: Record<string, string> = { '+': 'add', '-': 'del' };
+
+function isNewFile(hunks: Hunk[]): boolean {
+  const [hunk, ...others] = hunks;
+  return !!hunk && !others.length && hunk.oldStart <= 1 && hunk.newStart === 1 && hunk.lines.every((line) => line[0] === '+');
+}
+
+function rowsToShow(heights: number[]): number {
+  let rows = 0;
+  const end = heights.findIndex((height) => (rows += height) > foldedRows);
+  return end < 0 ? heights.length : Math.max(1, end);
+}
+
 export function diff(hunks: Hunk[], path?: string, { later = false, width = 0, split = false }: DiffOptions = {}): HTMLElement {
   const language = languageOf(path);
-  const fresh = hunks.length === 1 && hunks[0]!.oldStart <= 1 && hunks[0]!.newStart === 1 && hunks[0]!.lines.every((line) => line[0] === '+');
   const { added, removed } = changeCount(hunks);
   const halves = split && added > 0 && removed > 0;
   const lines = hunks.map(linesOf);
@@ -165,20 +189,18 @@ export function diff(hunks: Hunk[], path?: string, { later = false, width = 0, s
     };
     if (painting) colour();
     else waiting.push(colour);
-    return h('div', { class: line.sign === '+' ? 'add' : line.sign === '-' ? 'del' : 'same' }, h('span', { class: 'line-number' }, number), h('span', { class: 'sign' }, line.sign), code);
+    const look = lineClasses[line.sign] ?? 'same';
+    return h('div', { class: look }, h('span', { class: 'line-number' }, number), h('span', { class: 'sign' }, line.sign), code);
   };
   const columns = Math.max(20, Math.floor((halves ? width / 2 : width) / characterWidth) - 12);
   const height = (line?: Line): number => (line && (!halves || line.sign !== ' ') ? Math.max(1, Math.ceil(line.text.length / columns)) : 1);
-  const head = (heights: number[]): number => {
-    let rows = 0;
-    const end = heights.findIndex((rowsHere) => (rows += rowsHere) > foldedRows);
-    return end < 0 ? heights.length : Math.max(1, end);
-  };
-  const box = h('div', { class: `diff${fresh ? ' fresh' : ''}${halves ? ' split' : ''}${width ? ' folds' : ''}` });
-  if (halves) box.append(...fold(pairs, head(pairs.map(([a, b]) => Math.max(height(a), height(b)))), 0, ([a, b]) => h('div', { class: 'pair' }, draw(a, a?.other), draw(b))));
-  else {
+  const box = h('div', { class: `diff${isNewFile(hunks) ? ' fresh' : ''}${halves ? ' split' : ''}${width ? ' folds' : ''}` });
+  if (halves) {
+    const shown = rowsToShow(pairs.map(([a, b]) => Math.max(height(a), height(b))));
+    box.append(...fold(pairs, shown, 0, ([a, b]) => h('div', { class: 'pair' }, draw(a, a?.other), draw(b))));
+  } else {
     const all = lines.flat();
-    box.append(...fold(all, width ? head(all.map(height)) : maxLines, 0, (line) => draw(line)));
+    box.append(...fold(all, width ? rowsToShow(all.map(height)) : maxLines, 0, (line) => draw(line)));
   }
   if (later) whenSeen(box, () => {
     painting = true;

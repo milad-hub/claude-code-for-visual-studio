@@ -29,7 +29,13 @@ export const send = byId<HTMLButtonElement>('send');
 export const working = byId('working');
 export const menu = new Menu(byId('menu-place'));
 export const panel = new Menu(byId('panel-place'));
-export const transcript = new Transcript(() => ({ id: state.sessionId, title: state.title }), (prompt) => links.rewind(prompt), () => state.folder ?? '', (tool) => post({ kind: 'moveToBackground', id: tool }), (turn, line) => links.review(turn, line));
+export const transcript = new Transcript(
+  () => ({ id: state.sessionId, title: state.title }),
+  (prompt) => links.rewind(prompt),
+  () => state.folder ?? '',
+  (tool) => post({ kind: 'moveToBackground', id: tool }),
+  (turn, line) => links.review(turn, line),
+);
 export const find = new FindBar(transcript.el, byId('scroller'), () => (transcript.hasOlder ? () => transcript.showOlder() : undefined), () => input.focus());
 
 export const aside = new AsidePanel((number, question) => {

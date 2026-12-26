@@ -16,6 +16,13 @@ const line = Array.from({ length: 15 }, (_, y) => Array.from({ length: 20 }, (_,
 const scattered: [x: number, y: number, ink: string][] = [[1, 1, 'o'], [8, 5, 'r'], [14, 0, 'y'], [20, 7, 'n'], [26, 3, 'o'], [32, 8, 'r'], [37, 1, 'y']];
 const leaves = Array.from({ length: 10 }, (_, y) => Array.from({ length: 40 }, (_, x) => scattered.find(([left, top]) => y - top >= 0 && y - top < 2 && x - left >= y - top && x - left < 2 + y - top)?.[2] ?? '.').join(''));
 
+function spin(turn: number): [number, { o: number }][] {
+  return beat(1500, 9800, 90, {}).flatMap(([at], i): [number, { o: number }][] => {
+    if (i % 11 === turn) return [[at, { o: 1 }]];
+    return i % 11 === (turn + 1) % 11 ? [[at, { o: 0 }]] : [];
+  });
+}
+
 export const holidays: Record<string, Act> = {
   yalda: {
     time: 11_400,
@@ -160,7 +167,7 @@ export const holidays: Record<string, Act> = {
     },
     tracks: () => [
       ...turns.flatMap((turn) => [
-        hold(`globe${turn}`, ...(turn ? [] : [[600, { o: 1 }]] as [number, { o: number }][]), ...beat(1500, 9800, 90, {}).flatMap(([at], i): [number, { o: number }][] => (i % 11 === turn ? [[at, { o: 1 }]] : i % 11 === (turn + 1) % 11 ? [[at, { o: 0 }]] : [])), [9800, { o: turn ? 0 : 1 }], [10_300, { o: 0 }]),
+        hold(`globe${turn}`, ...(turn ? [] : [[600, { o: 1 }]] as [number, { o: number }][]), ...spin(turn), [9800, { o: turn ? 0 : 1 }], [10_300, { o: 0 }]),
         glide(`globe${turn}`, [600, { x: -4, y: -16 }, falling], [1100, { x: 0, y: 1 }, rising], [1250, { y: -1 }, swing], [1400, { y: 0 }], [9900, { x: 0, y: 0 }, rising], [10_300, { x: -4, y: -14 }]),
       ]),
       ...[1, 2, 3].map((n) => float(`heart${n}`, 5600 + n * 500)),

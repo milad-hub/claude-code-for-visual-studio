@@ -15,10 +15,14 @@ public static class OutputStyles
 
     public static void Create(string folder, string name, string description, string instructions, bool keepCoding)
     {
-        if (name.Length == 0 || name.Length > 60 || name.Any(char.IsControl)) throw new ArgumentException("Give the style a name of up to 60 characters.");
-        if (BuiltIn.Contains(name.ToLowerInvariant())) throw new ArgumentException($"{name} is a built-in style. Choose another name.");
-        if (description.Length > 300 || description.Any(char.IsControl)) throw new ArgumentException("The description must be one line of up to 300 characters.");
-        if (string.IsNullOrWhiteSpace(instructions)) throw new ArgumentException("Write the instructions for the style.");
+        if (name.Length == 0 || name.Length > 60 || name.Any(char.IsControl))
+            throw new ArgumentException("Give the style a name of up to 60 characters.");
+        if (BuiltIn.Contains(name.ToLowerInvariant()))
+            throw new ArgumentException($"{name} is a built-in style. Choose another name.");
+        if (description.Length > 300 || description.Any(char.IsControl))
+            throw new ArgumentException("The description must be one line of up to 300 characters.");
+        if (string.IsNullOrWhiteSpace(instructions))
+            throw new ArgumentException("Write the instructions for the style.");
         var slug = Regex.Replace(name.ToLowerInvariant(), @"[^\p{L}\p{Nd}]+", "-").Trim('-');
         if (slug.Length == 0) throw new ArgumentException("The name needs a letter or a number.");
         var file = Path.Combine(folder, $"style-{slug}.md");

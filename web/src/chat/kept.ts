@@ -10,8 +10,14 @@ export function reduce(message: Message): Pick<Kept, 'text' | 'files' | 'reread'
   const files = used(message.text, message.files);
   const gone = files.filter((file) => !file.path);
   const left = files.filter((file) => file.path);
-  const text = pieces(message.text, message.files).map((part) => (typeof part === 'string' ? part : gone.includes(part) ? '' : token(part.name))).join('');
-  return { text: gone.length ? text.trim() : text, files: left.map(({ name, path, from, to }) => ({ name, path, ...(from ? { from, to } : {}) })), reread: left.filter((file) => file.data).map((file) => file.path!), lost: gone.length > 0 };
+  const said = (part: Attachment): string => (gone.includes(part) ? '' : token(part.name));
+  const text = pieces(message.text, message.files).map((part) => (typeof part === 'string' ? part : said(part))).join('');
+  return {
+    text: gone.length ? text.trim() : text,
+    files: left.map(({ name, path, from, to }) => ({ name, path, ...(from ? { from, to } : {}) })),
+    reread: left.filter((file) => file.data).map((file) => file.path!),
+    lost: gone.length > 0,
+  };
 }
 
 export function readKept(folder: string): Kept | null {

@@ -20,108 +20,91 @@ import { attached, state } from './state.ts';
 import { onUpdate } from './updates.ts';
 import { cards, input, sessions } from './view.ts';
 
+type Of<K extends HostMessage['kind']> = Extract<HostMessage, { kind: K }>;
+
+const here = (id: string): boolean => id === state.sessionId;
+
+const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
+  state: onState,
+  focus: () => {
+    if (!dialogName()) (cards.querySelector<HTMLElement>('.card') ?? input).focus();
+  },
+  edited: ({ id, state: edited }) => {
+    if (cards.dataset.id === id) drawEdited(cards, edited);
+  },
+  answered: ({ id, problem }) => onAnswered(id, problem),
+  active: ({ file }) => {
+    state.active = file;
+    drawActive();
+  },
+  folderChanged: ({ folder, solution }) => {
+    state.solution = solution ?? '';
+    onFolderChanged(folder);
+  },
+  started: ({ run }) => {
+    state.run = run;
+    onStarted();
+  },
+  cli: ({ run, event }) => {
+    if (run === state.run) onCli(event);
+  },
+  exit: ({ run, code, error }) => {
+    if (run === state.run) onExit(code, error);
+  },
+  history: ({ id, records, partial }) => {
+    if (id === state.restoring) onHistory(records, !!partial);
+  },
+  sessions: ({ items, archived }) => onSessions(items, archived),
+  sessionDone: (message) => {
+    if (message.action === 'delete' && state.folder) drafts.forget(state.folder, message.done);
+    sessions.done(message);
+  },
+  changes: ({ id, items }) => {
+    if (here(id)) onChanges(items);
+  },
+  turnChanges: ({ id, prompt, items }) => {
+    if (here(id)) onTurnChanges(prompt, items);
+  },
+  undone: ({ id, prompt, problem }) => {
+    if (here(id)) onUndone(prompt, problem);
+  },
+  title: ({ id, title }) => {
+    if (here(id)) state.title = title;
+    render();
+  },
+  handedOff: ({ id }) => {
+    if (here(id)) onHandedOff();
+  },
+  files: ({ query, items }) => onFiles(query, items),
+  mcpProblems: ({ items }) => onMcpProblems(items),
+  plugins: ({ items, markets }) => onPlugins(items, markets),
+  pluginResults: ({ query, total, items }) => onPluginResults(query, total, items),
+  pluginOptions: ({ name, options }) => openOptionsForm(name, options),
+  saved: (message) => {
+    if (!onSaved(message) && message.error) showNotice(message.error);
+  },
+  filesRead: ({ files }) => {
+    for (const { path, mediaType, data } of files) Object.assign(attached.find((file) => file.path === path && !file.from) ?? {}, { mediaType, data });
+    render();
+  },
+  attached: ({ files }) => attach(files),
+  notSent: ({ id, text }) => onNotSent(id, text),
+  code: onAsked,
+  errors: onAsked,
+  crash: onAsked,
+  place: ({ editor }) => drawPlace(editor),
+  theme: (message) => {
+    const { dataset, style } = document.documentElement;
+    for (const name of ['background', 'text', 'link', 'highlight', 'button'] as const) style.setProperty(`--${name}`, message[name]);
+    dataset.theme = message.dark ? 'dark' : 'light';
+  },
+  update: ({ current, newer }) => onUpdate(current, newer),
+  error: ({ text }) => {
+    if (!onHostError(text)) showNotice(text);
+  },
+};
+
 export function onHost(message: HostMessage): void {
-  switch (message.kind) {
-    case 'state':
-      onState(message);
-      break;
-    case 'focus':
-      if (!dialogName()) (cards.querySelector<HTMLElement>('.card') ?? input).focus();
-      break;
-    case 'edited':
-      if (cards.dataset.id === message.id) drawEdited(cards, message.state);
-      break;
-    case 'answered':
-      onAnswered(message.id, message.problem);
-      break;
-    case 'active':
-      state.active = message.file;
-      drawActive();
-      break;
-    case 'folderChanged':
-      state.solution = message.solution ?? '';
-      onFolderChanged(message.folder);
-      break;
-    case 'started':
-      state.run = message.run;
-      onStarted();
-      break;
-    case 'cli':
-      if (message.run === state.run) onCli(message.event);
-      break;
-    case 'exit':
-      if (message.run === state.run) onExit(message.code, message.error);
-      break;
-    case 'history':
-      if (message.id === state.restoring) onHistory(message.records, !!message.partial);
-      break;
-    case 'sessions':
-      onSessions(message.items, message.archived);
-      break;
-    case 'sessionDone':
-      if (message.action === 'delete' && state.folder) drafts.forget(state.folder, message.done);
-      sessions.done(message);
-      break;
-    case 'changes':
-      if (message.id === state.sessionId) onChanges(message.items);
-      break;
-    case 'turnChanges':
-      if (message.id === state.sessionId) onTurnChanges(message.prompt, message.items);
-      break;
-    case 'undone':
-      if (message.id === state.sessionId) onUndone(message.prompt, message.problem);
-      break;
-    case 'title':
-      if (message.id === state.sessionId) state.title = message.title;
-      render();
-      break;
-    case 'handedOff':
-      if (message.id === state.sessionId) onHandedOff();
-      break;
-    case 'files':
-      onFiles(message.query, message.items);
-      break;
-    case 'mcpProblems':
-      onMcpProblems(message.items);
-      break;
-    case 'plugins':
-      onPlugins(message.items, message.markets);
-      break;
-    case 'pluginResults':
-      onPluginResults(message.query, message.total, message.items);
-      break;
-    case 'pluginOptions':
-      openOptionsForm(message.name, message.options);
-      break;
-    case 'saved':
-      if (!onSaved(message) && message.error) showNotice(message.error);
-      break;
-    case 'filesRead':
-      for (const file of message.files) Object.assign(attached.find((other) => other.path === file.path && !other.from) ?? {}, { mediaType: file.mediaType, data: file.data });
-      render();
-      break;
-    case 'attached':
-      attach(message.files);
-      break;
-    case 'notSent':
-      onNotSent(message.id, message.text);
-      break;
-    case 'code':
-    case 'errors':
-    case 'crash':
-      onAsked(message);
-      break;
-    case 'place':
-      drawPlace(message.editor);
-      break;
-    case 'theme':
-      for (const name of ['background', 'text', 'link', 'highlight', 'button'] as const) document.documentElement.style.setProperty(`--${name}`, message[name]);
-      document.documentElement.dataset.theme = message.dark ? 'dark' : 'light';
-      break;
-    case 'update':
-      onUpdate(message.current, message.newer);
-      break;
-    case 'error':
-      if (!onHostError(message.text)) showNotice(message.text);
-  }
+  const handle = handlers[message.kind] as ((message: HostMessage) => void) | undefined;
+  handle?.(message);
 }

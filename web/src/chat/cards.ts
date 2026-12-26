@@ -15,20 +15,31 @@ const places: Record<string, string> = {
   projectSettings: 'in this project, for the whole team',
   userSettings: 'in every project',
 };
-const rulePlaces: Record<string, string> = { ...places, localSettings: 'for this project (just you)', projectSettings: 'for this project (the whole team)', userSettings: 'for every project' };
+const rulePlaces: Record<string, string> = {
+  ...places,
+  localSettings: 'for this project (just you)',
+  projectSettings: 'for this project (the whole team)',
+  userSettings: 'for every project',
+};
+const shells = new Set(['Bash', 'PowerShell']);
 
-const ruleText = (rule: CliEvent): string => (!rule.ruleContent ? rule.toolName : rule.toolName === 'Bash' || rule.toolName === 'PowerShell' ? rule.ruleContent : `${rule.toolName}(${rule.ruleContent})`);
+function ruleText(rule: CliEvent): string {
+  if (!rule.ruleContent) return rule.toolName;
+  return shells.has(rule.toolName) ? rule.ruleContent : `${rule.toolName}(${rule.ruleContent})`;
+}
+
+function suggestionLabel(suggestion: CliEvent): string | null {
+  const { type, mode, behavior, destination } = suggestion;
+  const place = places[destination];
+  if (!place) return null;
+  if (type === 'setMode') return mode === 'acceptEdits' ? `allow all edits and deletes ${place}` : `switch to ${mode} mode ${place}`;
+  if (type === 'addRules' && behavior === 'allow') return `allow ${suggestion.rules.map(ruleText).join(', ')} ${rulePlaces[destination]}`;
+  return type === 'addDirectories' ? `allow access to ${suggestion.directories.join(', ')} ${place}` : null;
+}
 
 function alwaysLabel(suggestions: CliEvent[] | undefined): string | null {
   if (!suggestions?.length) return null;
-  const labels = suggestions.map((s) => {
-    const place = places[s.destination];
-    if (!place) return null;
-    if (s.type === 'setMode') return s.mode === 'acceptEdits' ? `allow all edits and deletes ${place}` : `switch to ${s.mode} mode ${place}`;
-    if (s.type === 'addRules' && s.behavior === 'allow') return `allow ${s.rules.map(ruleText).join(', ')} ${rulePlaces[s.destination]}`;
-    if (s.type === 'addDirectories') return `allow access to ${s.directories.join(', ')} ${place}`;
-    return null;
-  });
+  const labels = suggestions.map(suggestionLabel);
   return labels.includes(null) ? null : `Yes, ${labels.join(', and ')}`;
 }
 
@@ -50,7 +61,11 @@ export const isEdit = (request: CliEvent): boolean => ['Edit', 'MultiEdit', 'Wri
 
 const around = 2;
 
-const editedText = { changed: 'You changed this edit in the editor. Yes uses your text.', same: '', closed: 'The editor window is closed, so your changes are gone. Yes uses Claude’s edit.' };
+const editedText = {
+  changed: 'You changed this edit in the editor. Yes uses your text.',
+  same: '',
+  closed: 'The editor window is closed, so your changes are gone. Yes uses Claude’s edit.',
+};
 
 export function drawEdited(card: Element, state: keyof typeof editedText): void {
   const note = card.querySelector('.card-edited');
@@ -63,7 +78,9 @@ export function drawEdited(card: Element, state: keyof typeof editedText): void 
 
 const signed = (sign: string, lines: string[]): string[] => lines.map((line) => sign + line);
 
-function partsOf(id: string, input: CliEvent, path: string | undefined, changed: (hunks: Hunk[], taken: number, all: number, typed: boolean) => void): HTMLElement | null {
+type PartsChanged = (hunks: Hunk[], taken: number, all: number, typed: boolean) => void;
+
+function partsOf(id: string, input: CliEvent, path: string | undefined, changed: PartsChanged): HTMLElement | null {
   if (input.replace_all || typeof input.old_string !== 'string' || typeof input.new_string !== 'string') return null;
   const pieces = split(input.old_string, input.new_string);
   const all = pieces.filter(isPart).length;
@@ -88,61 +105,110 @@ function partsOf(id: string, input: CliEvent, path: string | undefined, changed:
     boxes.push(box);
     const hunk = { oldStart: 0, newStart: 0, lines: [...signed('-', piece.before), ...signed('+', piece.after)] };
     hunks.push(hunk);
-    const shown = { ...hunk, lines: [...signed(' ', above?.slice(-around) ?? []), ...hunk.lines, ...signed(' ', below?.slice(0, around) ?? [])] };
-    list.append(h('div', { class: 'part' }, h('label', {}, box, `Part ${boxes.length} of ${all}`), diff([shown], path)));
+    const lines = [...signed(' ', above?.slice(-around) ?? []), ...hunk.lines, ...signed(' ', below?.slice(0, around) ?? [])];
+    list.append(h('div', { class: 'part' }, h('label', {}, box, `Part ${boxes.length} of ${all}`), diff([{ ...hunk, lines }], path)));
   }
   return list;
 }
 
-export function requestCard(id: string, request: CliEvent, solution: string, auto: boolean, done: (waits: boolean) => void): HTMLElement {
-  const answer = (allow: boolean, extra: { always?: boolean; mode?: string; message?: string; answers?: Record<string, string> } = {}): void => {
+interface Extra { always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
+type Answer = (allow: boolean, extra?: Extra) => void;
+type Done = (waits: boolean) => void;
+
+export function requestCard(id: string, request: CliEvent, solution: string, auto: boolean, done: Done): HTMLElement {
+  const input = request.input ?? {};
+  const answer: Answer = (allow, extra) => {
     post({ kind: 'answer', id, allow, ...extra });
     done(allow && isEdit(request));
   };
-  if (request.tool_name === 'AskUserQuestion' && request.input?.questions?.length && Array.isArray(request.input.questions)) return questionCard(request.input.questions, answer);
-  if (request.tool_name === 'ExitPlanMode') return planCard(request.input ?? {}, auto, answer);
-  return permissionCard(id, request, solution, answer);
+  if (request.tool_name === 'AskUserQuestion' && Array.isArray(input.questions) && input.questions.length) return questionCard(input.questions, answer);
+  if (request.tool_name === 'ExitPlanMode') return planCard(input, auto, answer);
+  const own = request.mcp_server?.source === 'sdk';
+  if (own && request.tool_name === 'mcp__visual-studio__get_debug_values') return valuesCard(input, answer);
+  if (own && request.tool_name === 'mcp__visual-studio__build') return buildCard(request, input, solution, answer);
+  if (shells.has(request.tool_name)) return commandCard(request, input, answer);
+  const hunks = hunksOf(request.tool_name, input);
+  return hunks.length ? editCard(id, request, input, hunks, answer) : toolCard(request, input, own, answer);
 }
 
-type Answer = (allow: boolean, extra?: { always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }) => void;
+function permissionCard(title: Child[], details: Child[], always: string | null, reason: string | undefined, answer: Answer): HTMLElement {
+  return choiceCard(
+    title,
+    [...details, reason && h('div', { class: 'muted' }, reason)],
+    [
+      { label: 'Yes', run: () => answer(true) },
+      ...(always ? [{ label: always, run: () => answer(true, { always: true }) }] : []),
+      { label: 'No', run: () => answer(false) },
+    ],
+    (message) => answer(false, { message }),
+  );
+}
 
-function permissionCard(id: string, request: CliEvent, solution: string, answer: Answer): HTMLElement {
-  const input = request.input ?? {};
-  const own = request.mcp_server?.source === 'sdk';
-  const build = own && request.tool_name === 'mcp__visual-studio__build';
-  if (own && request.tool_name === 'mcp__visual-studio__get_debug_values') return valuesCard(input, answer);
+function buildCard(request: CliEvent, input: CliEvent, solution: string, answer: Answer): HTMLElement {
+  const always = alwaysLabel(request.permission_suggestions)?.replace(request.tool_name, 'building') ?? null;
+  const target = h('code', {}, String(input.project || solution || 'the solution'));
+  return permissionCard(
+    [input.rebuild === true ? 'Rebuild ' : 'Build ', target, ' in Visual Studio?'],
+    [h('div', { class: 'muted' }, 'A build can run scripts and tools of the project.')],
+    always,
+    request.decision_reason,
+    answer,
+  );
+}
+
+function commandCard(request: CliEvent, input: CliEvent, answer: Answer): HTMLElement {
+  return permissionCard(
+    [`Allow this ${request.tool_name === 'Bash' ? 'bash' : request.tool_name} command?`],
+    [
+      input.description && h('div', { class: 'muted' }, input.description),
+      h('div', { class: 'detail-box' }, block('RUN', String(input.command))),
+      input.dangerouslyDisableSandbox === true && h('div', { class: 'card-warning' }, 'This command runs outside the sandbox.'),
+    ],
+    alwaysLabel(request.permission_suggestions),
+    request.decision_reason,
+    answer,
+  );
+}
+
+function toolCard(request: CliEvent, input: CliEvent, own: boolean, answer: Answer): HTMLElement {
   const summary = summarize(request.tool_name, input, own);
-  const hunks = hunksOf(request.tool_name, input);
-  const shell = request.tool_name === 'Bash' || request.tool_name === 'PowerShell';
-  const what = summary.text && (hunks.length ? h('button', { class: 'open-diff', title: 'Open the change in the editor', click: () => post({ kind: 'previewEdit', id }) }, h('code', {}, summary.text)) : h('code', {}, summary.text));
+  return permissionCard(
+    [`Allow ${summary.name} `, summary.text && h('code', {}, summary.text), '?'],
+    [h('div', { class: 'detail-box' }, block('IN', JSON.stringify(input, null, 2))), isEdit(request) && editedNote()],
+    alwaysLabel(request.permission_suggestions),
+    request.decision_reason,
+    answer,
+  );
+}
+
+const editedNote = (): HTMLElement => h('div', { class: 'card-edited', role: 'status' });
+
+function editCard(id: string, request: CliEvent, input: CliEvent, hunks: Hunk[], answer: Answer): HTMLElement {
+  const summary = summarize(request.tool_name, input);
+  const always = alwaysLabel(request.permission_suggestions);
   const changed = h('span', { class: 'card-count' });
   const count = (counted: Hunk[]): void => {
     const { added, removed } = changeCount(counted);
-    changed.replaceChildren(...[added > 0 && h('span', { class: 'added' }, `+${added}`), removed > 0 && h('span', { class: 'removed' }, `−${removed}`)].filter((el) => el !== false));
+    changed.replaceChildren();
+    if (added) changed.append(h('span', { class: 'added' }, `+${added}`));
+    if (removed) changed.append(h('span', { class: 'removed' }, `−${removed}`));
+  };
+  const chosen: PartsChanged = (taken, some, all, typed) => {
+    count(taken);
+    const accept = [...card.querySelectorAll<HTMLButtonElement>('.choice')].slice(0, always ? 2 : 1);
+    accept[0]!.querySelector('span')!.textContent = typed || some === all ? 'Yes' : `Yes, ${some} of ${all} parts`;
+    for (const button of accept) button.disabled = !typed && !some;
   };
   count(hunks);
-  const parts = request.tool_name !== 'Edit' ? null : partsOf(id, input, summary.path, (taken, some, all, typed) => {
-    count(taken);
-    const [yes, ...rest] = [...card.querySelectorAll<HTMLButtonElement>('.choice')].slice(0, always ? 2 : 1);
-    yes!.querySelector('span')!.textContent = typed || some === all ? 'Yes' : `Yes, ${some} of ${all} parts`;
-    for (const button of [yes!, ...rest]) button.disabled = !typed && !some;
-  });
-  const title: Child[] = build ? [input.rebuild === true ? 'Rebuild ' : 'Build ', h('code', {}, String(input.project || solution || 'the solution')), ' in Visual Studio?'] : shell ? [`Allow this ${summary.name === 'Bash' ? 'bash' : summary.name} command?`] : hunks.length ? [summary.name === 'Write' ? 'Write ' : 'Make this edit to ', what, '? ', changed] : [`Allow ${summary.name} `, what, '?'];
+  const parts = request.tool_name === 'Edit' ? partsOf(id, input, summary.path, chosen) : null;
   const folder = summary.path?.replace(/[\\/]?[^\\/]*$/, '');
-  const allowed = alwaysLabel(request.permission_suggestions);
-  const always = build && allowed ? allowed.replace(request.tool_name, 'building') : allowed;
-  const card: HTMLElement = choiceCard(
-    title,
-    [
-      shell && input.description && h('div', { class: 'muted' }, input.description),
-      hunks.length > 0 && folder && h('div', { class: 'muted folder' }, folder),
-      build ? h('div', { class: 'muted' }, 'A build can run scripts and tools of the project.') : parts ? parts : hunks.length ? diff(hunks, summary.path) : h('div', { class: 'detail-box' }, block(shell ? 'RUN' : 'IN', shell ? String(input.command) : JSON.stringify(input, null, 2))),
-      shell && input.dangerouslyDisableSandbox === true && h('div', { class: 'card-warning' }, 'This command runs outside the sandbox.'),
-      isEdit(request) && h('div', { class: 'card-edited', role: 'status' }),
-      request.decision_reason && h('div', { class: 'muted' }, String(request.decision_reason)),
-    ],
-    [{ label: 'Yes', run: () => answer(true) }, ...(always ? [{ label: always, run: () => answer(true, { always: true }) }] : []), { label: 'No', run: () => answer(false) }],
-    (message) => answer(false, { message }),
+  const open = { class: 'open-diff', title: 'Open the change in the editor', click: () => post({ kind: 'previewEdit', id }) };
+  const card = permissionCard(
+    [summary.name === 'Write' ? 'Write ' : 'Make this edit to ', summary.text && h('button', open, h('code', {}, summary.text)), '? ', changed],
+    [folder && h('div', { class: 'muted folder' }, folder), parts ?? diff(hunks, summary.path), isEdit(request) && editedNote()],
+    always,
+    request.decision_reason,
+    answer,
   );
   parts?.dispatchEvent(new Event('edited'));
   return card;
@@ -162,17 +228,46 @@ function valuesCard(input: CliEvent, answer: Answer): HTMLElement {
 }
 
 function planCard(input: CliEvent, auto: boolean, answer: Answer): HTMLElement {
+  const accept = (label: string, mode: string): Choice => ({ label, run: () => answer(true, { mode }) });
   return choiceCard(
     'Accept this plan?',
     [h('div', { class: 'md plan-text' }, renderMarkdown(String(input.plan ?? '')))],
     [
-      auto ? { label: 'Yes, and use auto mode', run: () => answer(true, { mode: 'auto' }) } : { label: 'Yes, and accept edits automatically', run: () => answer(true, { mode: 'acceptEdits' }) },
-      { label: 'Yes, and manually approve edits', run: () => answer(true, { mode: 'default' }) },
+      auto ? accept('Yes, and use auto mode', 'auto') : accept('Yes, and accept edits automatically', 'acceptEdits'),
+      accept('Yes, and manually approve edits', 'default'),
       { label: 'No, keep planning', run: () => answer(false) },
     ],
     (message) => answer(false, { message }),
   );
 }
+
+const typedIn = (event: Event): boolean => (event.target as HTMLElement).matches('.card-reply');
+
+function listen(card: HTMLElement, onKey: (event: KeyboardEvent) => void): void {
+  const shown = performance.now();
+  card.tabIndex = -1;
+  card.addEventListener('keydown', (event) => {
+    const typing = typedIn(event) || (event.target as HTMLElement).closest('.form-field');
+    const tooEarly = event.repeat || performance.now() - shown < settle;
+    if (card.inert || (!typing && tooEarly)) event.preventDefault();
+    else if (!card.classList.contains('folded')) onKey(event);
+  });
+}
+
+function foldButton(label: string): HTMLElement {
+  const toggle = (): void => fold.setAttribute('aria-expanded', String(!fold.closest('.card')!.classList.toggle('folded')));
+  const fold = h('button', { class: 'ghost fold', label, title: label, click: toggle }, icon('down'));
+  fold.ariaExpanded = 'true';
+  return fold;
+}
+
+function moveFocus(card: HTMLElement, by: number): void {
+  const stops = [...card.querySelectorAll<HTMLElement>('.choice:not(:disabled), .card-reply')];
+  const at = Math.max(0, stops.indexOf(document.activeElement as HTMLElement));
+  stops[(at + by + stops.length) % stops.length]!.focus();
+}
+
+const arrows: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 
 export function choiceCard(title: string | Child[], details: Child[], choices: Choice[], reply?: (message: string) => void): HTMLElement {
   const input = h('input', { class: 'card-reply', label: 'Tell Claude what to do instead' });
@@ -181,52 +276,40 @@ export function choiceCard(title: string | Child[], details: Child[], choices: C
     if (event.key === 'Enter' && !event.isComposing && input.value.trim()) reply?.(input.value.trim());
   });
   const heading = h('div', { class: 'card-title' }, ...(typeof title === 'string' ? [title] : title));
-  const fold = h('button', { class: 'ghost fold', label: 'Fold', title: 'Fold', click: () => fold.setAttribute('aria-expanded', String(!card.classList.toggle('folded'))) }, icon('down'));
-  fold.ariaExpanded = 'true';
   const last = choices.length - 1;
-  const buttons = choices.map((choice, i) => h('button', { class: i ? 'choice' : 'choice first', click: choice.run }, h('kbd', {}, String(i + 1)), h('span', {}, choice.label), i === last && h('span', { class: 'esc' }, 'Esc')));
+  const buttons = choices.map(({ label, run }, i) => {
+    const esc = i === last && h('span', { class: 'esc' }, 'Esc');
+    return h('button', { class: i ? 'choice' : 'choice first', click: run }, h('kbd', {}, String(i + 1)), h('span', {}, label), esc);
+  });
   const card = h(
     'div',
     { class: 'card', role: 'alertdialog' },
     heading,
-    fold,
+    foldButton('Fold'),
     h('div', { class: 'card-body' }, ...details),
     h('div', { class: 'card-choices' }, ...buttons, reply && h('label', { class: 'reply' }, h('kbd', {}, String(choices.length + 1)), input)),
   );
   card.ariaLabel = heading.textContent;
-  card.tabIndex = -1;
-  const shown = performance.now();
-  card.addEventListener('keydown', (event) => {
-    if (card.inert) return event.preventDefault();
+  const take = (event: Event, act: () => void): void => {
+    event.preventDefault();
+    act();
+  };
+  const onNumber = (event: Event, number: number): void => {
+    if (reply && number === choices.length + 1) take(event, () => input.focus());
+    else if (choices[number - 1] && !buttons[number - 1]!.disabled) take(event, choices[number - 1]!.run);
+  };
+  listen(card, (event) => {
+    if (event.key === 'Escape') return choices[last]!.run();
+    if (event.isComposing) return;
     if ((event.target as HTMLElement).closest('.form-field')) {
-      if (event.key === 'Escape') choices.at(-1)!.run();
-      if (event.key !== 'Enter' || event.isComposing) return;
-      event.preventDefault();
-      return choices[0]!.run();
-    }
-    const typing = event.target === input;
-    if (!typing && (event.repeat || performance.now() - shown < settle)) return event.preventDefault();
-    if (card.classList.contains('folded')) return;
-    if (event.key === 'Escape') choices.at(-1)!.run();
-    if (event.isComposing || (typing && event.key === 'ArrowDown')) return;
-    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-    if (step) {
-      const stops = [...card.querySelectorAll<HTMLElement>('.choice:not(:disabled), .card-reply')];
-      const at = Math.max(0, stops.indexOf(document.activeElement as HTMLElement));
-      event.preventDefault();
-      stops[(at + step + stops.length) % stops.length]!.focus();
+      if (event.key === 'Enter') take(event, choices[0]!.run);
       return;
     }
-    const at = Number(event.key) - 1;
-    const choice = event.target === input || event.ctrlKey || event.altKey || buttons[at]?.disabled ? undefined : choices[at];
-    if (reply && !typing && !event.ctrlKey && !event.altKey && Number(event.key) === choices.length + 1) {
-      event.preventDefault();
-      input.focus();
-    }
-    if (choice) {
-      event.preventDefault();
-      choice.run();
-    }
+    const typing = typedIn(event);
+    if (typing && event.key === 'ArrowDown') return;
+    const step = arrows[event.key];
+    if (step) take(event, () => moveFocus(card, step));
+    else if (!typing && !event.ctrlKey && !event.altKey) onNumber(event, Number(event.key));
   });
   return card;
 }
@@ -248,7 +331,8 @@ function questionCard(questions: CliEvent[], answer: Answer): HTMLElement {
   const refresh = (): void => {
     const done = answered() === questions.length;
     const last = questions.every((q, i) => i === current || answers[q.question]);
-    text.textContent = done || last ? (questions.length > 1 ? 'Submit answers' : 'Submit answer') : 'Next question';
+    const finish = questions.length > 1 ? 'Submit answers' : 'Submit answer';
+    text.textContent = done || last ? finish : 'Next question';
     submit.disabled = !done && (!answers[questions[current]!.question] || last);
     count.textContent = !done && answered() ? `${answered()} of ${questions.length} answered` : '';
     hint.textContent = done ? 'Enter to submit · Esc to cancel' : 'Esc to cancel';
@@ -274,14 +358,17 @@ function questionCard(questions: CliEvent[], answer: Answer): HTMLElement {
       const box = h('input');
       box.type = question.multiSelect ? 'checkbox' : 'radio';
       box.name = `question-${index}`;
-      group.append(h('label', { class: 'option' }, h('kbd', {}, String(i + 1)), box, h('span', {}, h('span', { class: 'option-label' }, option.label), option.description && h('span', { class: 'muted' }, option.description))));
+      const about = option.description && h('span', { class: 'muted' }, option.description);
+      const label = h('span', {}, h('span', { class: 'option-label' }, option.label), about);
+      group.append(h('label', { class: 'option' }, h('kbd', {}, String(i + 1)), box, label));
       return box;
     });
     const other = boxes.at(-1)!;
     const update = (): void => {
       typed.hidden = !other.checked;
+      const said = (box: HTMLInputElement, i: number): string => (box === other ? typed.value.trim() : question.options[i].label);
       answers[question.question] = boxes
-        .flatMap((box, i) => (!box.checked ? [] : box === other ? [typed.value.trim()] : [question.options[i].label as string]))
+        .map((box, i) => (box.checked ? said(box, i) : ''))
         .filter(Boolean)
         .join(', ');
       refresh();
@@ -310,30 +397,22 @@ function questionCard(questions: CliEvent[], answer: Answer): HTMLElement {
   });
   sections.forEach((section, i) => (section.hidden = i > 0));
   refresh();
-  const fold = h('button', { class: 'ghost fold', label: 'Collapse', title: 'Collapse', click: () => fold.setAttribute('aria-expanded', String(!card.classList.toggle('folded'))) }, icon('down'));
-  fold.ariaExpanded = 'true';
   const card = h(
     'div',
     { class: 'card question-card', role: 'alertdialog', label: 'Question' },
     questions.length > 1 && h('div', { class: 'tabs', role: 'tablist' }, ...tabs),
-    fold,
+    foldButton('Collapse'),
     h('button', { class: 'ghost fold cancel', label: 'Cancel', title: 'Cancel', click: skip }, icon('close', 14)),
     h('div', { class: 'card-body' }, ...sections),
     h('div', { class: 'card-choices' }, submit),
     hint,
   );
-  card.tabIndex = -1;
-  const shown = performance.now();
-  card.addEventListener('keydown', (event) => {
-    const typing = event.target instanceof HTMLInputElement && event.target.classList.contains('card-reply');
-    if (!typing && (event.repeat || performance.now() - shown < settle)) return event.preventDefault();
-    if (card.classList.contains('folded')) return;
+  listen(card, (event) => {
     if (event.key === 'Escape') skip();
     else if (event.key === 'Enter' && !event.isComposing && !submit.disabled && event.target instanceof HTMLInputElement) {
       event.preventDefault();
       next();
-    }
-    else if (!typing && !event.ctrlKey && !event.altKey && /^[1-9]$/.test(event.key)) {
+    } else if (!typedIn(event) && !event.ctrlKey && !event.altKey && /^[1-9]$/.test(event.key)) {
       event.preventDefault();
       sections[current]!.pick(Number(event.key));
     }

@@ -31,7 +31,9 @@ export function startButtons(): void {
   byId('history').addEventListener('click', () => sessions.toggle());
   changes.addEventListener('click', () => (panel.kind ? panel.close() : post({ kind: 'changes', id: state.sessionId })));
   byId('bookmarks').addEventListener('click', () => (panel.kind ? panel.close() : openBookmarks()));
-  byId('attach').addEventListener('click', () => (menu.kind === 'attach' ? menu.close() : menu.open({ kind: 'attach', label: 'Add context', groups: [{ items: contextItems() }] }, byId('attach'))));
+  byId('attach').addEventListener('click', () =>
+    menu.kind === 'attach' ? menu.close() : menu.open({ kind: 'attach', label: 'Add context', groups: [{ items: contextItems() }] }, byId('attach')),
+  );
   byId('commands').addEventListener('click', openCommands);
   byId('tasks').addEventListener('click', openMap);
   byId('context').addEventListener('click', openUsage);
@@ -73,12 +75,19 @@ export function connectPanels(): void {
     if (state.ready && !state.away) start(transcript.empty ? undefined : state.sessionId || undefined);
     showNotice(`Now using the ${name} style.`);
   };
-  map.main = () => ({ title: state.title || 'New session', detail: `${modelName()}${state.context?.totalTokens ? ` · ${tokensText(state.context.totalTokens)} tokens in context` : ''}`, busy: state.busy });
+  map.main = () => {
+    const tokens = state.context?.totalTokens;
+    return { title: state.title || 'New session', detail: `${modelName()}${tokens ? ` · ${tokensText(tokens)} tokens in context` : ''}`, busy: state.busy };
+  };
   map.changed = (task) => transcript.taskChanged(task);
   map.live = (tool, text) => transcript.liveOutput(tool, text);
   map.command = (tool) => String(transcript.inputOf(tool)?.command ?? '');
   usage.model = modelName;
-  usage.blocked = () => (state.away ? 'Continue the session here first' : state.busy ? 'Stop the reply first' : transcript.empty ? 'No messages yet' : undefined);
+  usage.blocked = () => {
+    if (state.away) return 'Continue the session here first';
+    if (state.busy) return 'Stop the reply first';
+    return transcript.empty ? 'No messages yet' : undefined;
+  };
   usage.compact = () => void (leftRewind() && hand({ text: '/compact', files: [] }));
   usage.memory = () => openPanel('memory');
 }

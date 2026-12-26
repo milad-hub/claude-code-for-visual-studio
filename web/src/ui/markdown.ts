@@ -29,7 +29,11 @@ export function renderMarkdown(text: string, later = false): DocumentFragment {
       if (later) whenSeen(code, colour);
       else colour();
     }
-    const copy = h('button', { class: 'ghost copy-code', label: 'Copy code', title: 'Copy code', click: () => copyText(code?.textContent ?? '', copy) }, icon('copy'));
+    const copy = h(
+      'button',
+      { class: 'ghost copy-code', label: 'Copy code', title: 'Copy code', click: () => copyText(code?.textContent ?? '', copy) },
+      icon('copy'),
+    );
     const frame = h('div', { class: 'code-frame' }, language && h('div', { class: 'code-language' }, languageName(language)));
     pre.replaceWith(frame);
     frame.append(pre, copy);

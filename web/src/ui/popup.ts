@@ -25,7 +25,12 @@ export function popup(x: number, y: number, label: string, groups: Choice[][], c
   const rows = groups.flatMap((group, index) => {
     if (index) el.append(h('div', { class: 'popup-line', role: 'separator' }));
     return group.map((choice) => {
-      const button = h('button', { class: 'popup-row', role: 'menuitem', title: choice.off, click: () => !choice.off && (shut(), choice.run()) }, h('span', {}, choice.label), choice.keys && h('span', { class: 'popup-keys' }, choice.keys));
+      const button = h(
+        'button',
+        { class: 'popup-row', role: 'menuitem', title: choice.off, click: () => !choice.off && (shut(), choice.run()) },
+        h('span', {}, choice.label),
+        choice.keys && h('span', { class: 'popup-keys' }, choice.keys),
+      );
       if (choice.off) button.setAttribute('aria-disabled', 'true');
       button.tabIndex = -1;
       button.addEventListener('mouseenter', () => button.focus());

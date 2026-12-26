@@ -19,7 +19,9 @@ export function drawTasks(): void {
   const count = activeTasks().length;
   const away = backgroundTasks().length === count;
   chip.hidden = !count;
-  chip.dataset.tip = `${count === 1 ? `A ${away ? 'background ' : ''}task is` : `${count} ${away ? 'background ' : ''}tasks are`} running · Click to open the agent map`;
+  const kind = away ? 'background task' : 'task';
+  const running = count === 1 ? `A ${kind} is` : `${count} ${kind}s are`;
+  chip.dataset.tip = `${running} running · Click to open the agent map`;
   chip.replaceChildren(h('span', { class: 'task-dot live' }, icon('task', 14)), count === 1 ? '1 task' : `${count} tasks`);
 }
 
@@ -42,11 +44,16 @@ export function drawLimit(limit: Limit | null): void {
   const box = byId('limit');
   box.hidden = !limit || limit.resets === dismissedLimit;
   if (!limit) return;
-  const usage = (label: string, style: string): HTMLElement => h('button', { class: style, click: () => post({ kind: 'openLink', url: 'https://claude.ai/settings/usage' }) }, label);
+  const usage = (label: string, style: string): HTMLElement =>
+    h('button', { class: style, click: () => post({ kind: 'openLink', url: 'https://claude.ai/settings/usage' }) }, label);
   const close = h('button', { class: 'ghost', label: 'Dismiss', click: () => ((dismissedLimit = limit.resets), (box.hidden = true)) }, icon('close', 14));
   box.replaceChildren(
     icon('warning'),
-    h('div', { class: 'limit-text' }, h('div', {}, h('strong', {}, limit.text), ` · resets ${limit.resetsText}${limit.credits ? ' · continue with usage credits' : ''}`)),
+    h(
+      'div',
+      { class: 'limit-text' },
+      h('div', {}, h('strong', {}, limit.text), ` · resets ${limit.resetsText}${limit.credits ? ' · continue with usage credits' : ''}`),
+    ),
     h('div', { class: 'limit-side' }, close, usage(limit.credits ? 'View usage' : 'Get more usage', 'limit-more')),
   );
 }

@@ -141,7 +141,14 @@ public sealed class SessionStore
     public IReadOnlyList<string> Turn(string folder, string id, string prompt, string? next)
     {
         var records = Transcript(folder, id);
-        bool Is(string line, string? wanted) => wanted != null && line.Contains(wanted) && TryParse(line, out var record) && (Text(record, "uuid") == wanted || record.TryGetProperty("attachment", out var queued) && queued.ValueKind == JsonValueKind.Object && Text(queued, "source_uuid") == wanted);
+        bool Is(string line, string? wanted) =>
+            wanted != null
+            && line.Contains(wanted)
+            && TryParse(line, out var record)
+            && (
+                Text(record, "uuid") == wanted
+                || record.TryGetProperty("attachment", out var queued) && queued.ValueKind == JsonValueKind.Object && Text(queued, "source_uuid") == wanted
+            );
         return records.SkipWhile(line => !Is(line, prompt)).Skip(1).TakeWhile(line => !Is(line, next)).ToList();
     }
 
@@ -154,15 +161,33 @@ public sealed class SessionStore
         {
             var name = Text(backup, "backupFileName");
             var full = ProjectFiles.OnDrive(Path.IsPathRooted(path) ? path : Path.Combine(folder, path));
-            if (full == null || name != null && !BackupName.IsMatch(name) || !DateTimeOffset.TryParse(Text(backup, "backupTime"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)) return;
+            if (
+                full == null
+                || name != null && !BackupName.IsMatch(name)
+                || !DateTimeOffset.TryParse(Text(backup, "backupTime"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)
+            )
+                return;
             found.Add(new Backup(full, time, name == null ? null : Path.Combine(Config, "file-history", id, name)));
         }
         using (var reader = new StreamReader(Open(Path.Combine(project, id + ".jsonl")), Encoding.UTF8))
             while (reader.ReadLine() is { } line)
             {
-                if (!line.Contains("\"file-history-") || !TryParse(line, out var record)) continue;
-                if (Text(record, "type") == "file-history-delta" && Text(record, "trackingPath") is { } tracked && record.TryGetProperty("backup", out var one) && one.ValueKind == JsonValueKind.Object) Add(tracked, one);
-                else if (Text(record, "type") == "file-history-snapshot" && record.TryGetProperty("snapshot", out var snapshot) && snapshot.ValueKind == JsonValueKind.Object && snapshot.TryGetProperty("trackedFileBackups", out var all) && all.ValueKind == JsonValueKind.Object)
+                if (!line.Contains("\"file-history-") || !TryParse(line, out var record))
+                    continue;
+                if (
+                    Text(record, "type") == "file-history-delta"
+                    && Text(record, "trackingPath") is { } tracked
+                    && record.TryGetProperty("backup", out var one)
+                    && one.ValueKind == JsonValueKind.Object
+                )
+                    Add(tracked, one);
+                else if (
+                    Text(record, "type") == "file-history-snapshot"
+                    && record.TryGetProperty("snapshot", out var snapshot)
+                    && snapshot.ValueKind == JsonValueKind.Object
+                    && snapshot.TryGetProperty("trackedFileBackups", out var all)
+                    && all.ValueKind == JsonValueKind.Object
+                )
                     foreach (var file in all.EnumerateObject())
                         if (file.Value.ValueKind == JsonValueKind.Object) Add(file.Name, file.Value);
             }
@@ -180,12 +205,18 @@ public sealed class SessionStore
                 {
                     var count = (int)Math.Min(Math.Min(size, stream.Length), MaxModeSearch);
                     foreach (var line in Enumerable.Reverse(Read(stream, stream.Length - count, count).Split('\n')))
-                        if (line.Contains("\"permissionMode\"") && TryParse(line, out var record) && Text(record, "type") == "user" && !Flag(record, "isSidechain") && Text(record, "permissionMode") is { } mode)
+                        if (
+                            line.Contains("\"permissionMode\"")
+                            && TryParse(line, out var record)
+                            && Text(record, "type") == "user"
+                            && !Flag(record, "isSidechain")
+                            && Text(record, "permissionMode") is { } mode
+                        )
                             return mode;
                     if (count == stream.Length || count == MaxModeSearch) return null;
                 }
         }
-        catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             return null;
         }
@@ -222,9 +253,18 @@ public sealed class SessionStore
                 var queued = type == "attachment" && IsQueued(record);
                 var boundary = type == "system" && Text(record, "subtype") == "compact_boundary";
                 var message = queued || type == "user" || type == "assistant";
-                var reply = type == "assistant" && record.TryGetProperty("message", out var body) && body.ValueKind == JsonValueKind.Object ? Text(body, "id") : null;
-                records[uuid] = new Record(line, Text(record, "parentUuid") ?? Text(record, "logicalParentUuid"), (message || boundary) && !Flag(record, "isMeta"), reply, Text(record, "sourceToolAssistantUUID"), queued ? Text(record.GetProperty("attachment"), "source_uuid") : null);
-                if (message) last = uuid;
+                var reply =
+                    type == "assistant" && record.TryGetProperty("message", out var body) && body.ValueKind == JsonValueKind.Object ? Text(body, "id") : null;
+                records[uuid] = new Record(
+                    line,
+                    Text(record, "parentUuid") ?? Text(record, "logicalParentUuid"),
+                    (message || boundary) && !Flag(record, "isMeta"),
+                    reply,
+                    Text(record, "sourceToolAssistantUUID"),
+                    queued ? Text(record.GetProperty("attachment"), "source_uuid") : null
+                );
+                if (message)
+                    last = uuid;
             }
         return records;
     }
@@ -254,7 +294,9 @@ public sealed class SessionStore
         try
         {
             var lines = Edges(file);
-            var title = LastText(lines, "custom-title", "customTitle") ?? LastText(lines, "ai-title", "aiTitle") ?? LastText(lines, "last-prompt", "lastPrompt")?.Split(AttachedFiles, StringSplitOptions.None)[0].Trim();
+            var title = LastText(lines, "custom-title", "customTitle")
+                ?? LastText(lines, "ai-title", "aiTitle")
+                ?? LastText(lines, "last-prompt", "lastPrompt")?.Split(AttachedFiles, StringSplitOptions.None)[0].Trim();
             var version = Version(file);
             return (version, title == null ? null : new SessionInfo(Path.GetFileNameWithoutExtension(file.Name), title, file.LastWriteTimeUtc, version));
         }
@@ -273,7 +315,8 @@ public sealed class SessionStore
         using (var stream = Open(file.FullName))
         {
             var length = stream.Length;
-            var text = length <= HeadSize + TailSize ? Read(stream, 0, (int)length) : Read(stream, 0, HeadSize) + "\n" + Read(stream, length - TailSize, TailSize);
+            var text =
+                length <= HeadSize + TailSize ? Read(stream, 0, (int)length) : Read(stream, 0, HeadSize) + "\n" + Read(stream, length - TailSize, TailSize);
             return text.Split('\n');
         }
     }

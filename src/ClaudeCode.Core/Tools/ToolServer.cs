@@ -25,7 +25,8 @@ public sealed class ToolResult
 
     public override string ToString()
     {
-        if (Head.Length > MaxText) return Head.Substring(0, MaxText) + $"\n{Head.Length - MaxText} more characters and {Entries.Count} more entries were left out.";
+        if (Head.Length > MaxText)
+            return Head.Substring(0, MaxText) + $"\n{Head.Length - MaxText} more characters and {Entries.Count} more entries were left out.";
         var text = new StringBuilder(Head);
         var shown = 0;
         while (shown < Entries.Count && shown < MaxEntries && text.Length + Entries[shown].Length < MaxText)

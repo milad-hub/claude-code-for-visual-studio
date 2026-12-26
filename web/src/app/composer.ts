@@ -77,25 +77,36 @@ async function addImages(files: Iterable<File>): Promise<void> {
   attach(pictures);
 }
 
+function useSuggestion(): void {
+  insert(state.suggestion.replace(/\s+/g, ' '));
+  render();
+}
+
+function nextMode(): void {
+  const at = modes.findIndex((mode) => mode.value === state.mode);
+  setMode(modes[(at + 1) % modes.length]!.value);
+}
+
+function actionOf({ key, shiftKey, ctrlKey, altKey, repeat }: KeyboardEvent): (() => void) | undefined {
+  const plain = !shiftKey && !ctrlKey && !altKey;
+  if (key === 'Enter' && plain) return repeat ? () => {} : submit;
+  if (key === 'Tab' && plain && suggestion()) return useSuggestion;
+  if (key === 'Tab' && shiftKey && !cards.firstChild) return nextMode;
+  const card = cards.querySelector<HTMLElement>('.card');
+  return key === 'ArrowUp' && !input.value && card ? () => card.focus() : undefined;
+}
+
+const isPanelCommand = (): boolean => !!commandPanels[/^\/([\w-]+)$/.exec(input.value.trim())?.[1] ?? ''];
+
 function onKey(event: KeyboardEvent): void {
   if (event.isComposing) return;
-  const exact = event.key === 'Enter' && menu.untouched && !!commandPanels[/^\/([\w-]+)$/.exec(input.value.trim())?.[1] ?? ''];
   if (event.key === 'Backspace' || event.key === 'Delete') selectLink(event.key === 'Backspace');
-  if (exact) menu.close();
+  if (event.key === 'Enter' && menu.untouched && isPanelCommand()) menu.close();
   else if (menu.typed && menu.key(event)) return;
-  if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey) {
+  const act = actionOf(event);
+  if (act) {
     event.preventDefault();
-    if (!event.repeat) submit();
-  } else if (event.key === 'Tab' && !event.shiftKey && !event.ctrlKey && !event.altKey && suggestion()) {
-    event.preventDefault();
-    insert(state.suggestion.replace(/\s+/g, ' '));
-    render();
-  } else if (event.key === 'Tab' && event.shiftKey && !cards.firstChild) {
-    event.preventDefault();
-    setMode(modes[(modes.findIndex((m) => m.value === state.mode) + 1) % modes.length]!.value);
-  } else if (event.key === 'ArrowUp' && !input.value && cards.firstChild) {
-    event.preventDefault();
-    cards.querySelector<HTMLElement>('.card')!.focus();
+    act();
   } else if (event.key === 'Escape' && state.busy) interrupt();
 }
 

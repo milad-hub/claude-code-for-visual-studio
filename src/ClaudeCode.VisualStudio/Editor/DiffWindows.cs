@@ -49,15 +49,22 @@ internal sealed class DiffWindows : IDisposable
             var signed = HasSignature(change.Path);
             var left = Save(Path.Combine(own, "before"), name, change.Before, signed, true);
             if (change.After != null) right = Save(Path.Combine(own, "after"), name, change.After, signed, !proposed || !change.Editable);
+            var (what, before, after) = Titles(proposed, turn, change.After != null);
             var state = __VSNEWDOCUMENTSTATE.NDS_Provisional | (proposed ? __VSNEWDOCUMENTSTATE.NDS_NoActivate : 0);
             using (new NewDocumentStateScope(state, VSConstants.NewDocumentStateReason.Navigation))
-                frame = service.OpenComparisonWindow2(left, right, proposed ? $"{name} (proposed)" : turn ? $"{name} (changes of a reply)" : $"{name} (session changes)", change.Path, proposed ? "Now" : turn ? "Before this reply" : "Before this session", proposed ? "Proposed" : turn && change.After != null ? "After this reply" : "Now", null, null, 0);
+                frame = service.OpenComparisonWindow2(left, right, $"{name} ({what})", change.Path, before, after, null, null, 0);
         }
         finally
         {
             if (frame == null) Delete(own);
         }
         if (frame != null) open[key] = new Window(this, key, frame, own, change, proposed && change.Editable ? Data(right) : null);
+    }
+
+    private static (string What, string Before, string After) Titles(bool proposed, bool turn, bool saved)
+    {
+        if (proposed) return ("proposed", "Now", "Proposed");
+        return turn ? ("changes of a reply", "Before this reply", saved ? "After this reply" : "Now") : ("session changes", "Before this session", "Now");
     }
 
     public void Close(string key)
@@ -95,7 +102,9 @@ internal sealed class DiffWindows : IDisposable
     private static IVsPersistDocData2? Data(string file)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        return Package.GetGlobalService(typeof(SVsRunningDocumentTable)) is IVsRunningDocumentTable4 documents && documents.IsMonikerValid(file) ? documents.GetDocumentData(documents.GetDocumentCookie(file)) as IVsPersistDocData2 : null;
+        return Package.GetGlobalService(typeof(SVsRunningDocumentTable)) is IVsRunningDocumentTable4 documents && documents.IsMonikerValid(file)
+            ? documents.GetDocumentData(documents.GetDocumentCookie(file)) as IVsPersistDocData2
+            : null;
     }
 
     private static bool HasSignature(string file)
@@ -113,7 +122,7 @@ internal sealed class DiffWindows : IDisposable
             foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
             Directory.Delete(folder, true);
         }
-        catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
         }
     }
@@ -136,9 +145,12 @@ internal sealed class DiffWindows : IDisposable
             Folder = folder;
             Change = change;
             this.data = data;
-            if (data == null) return;
-            if (ErrorHandler.Succeeded(frame.GetProperty((int)__VSFPROPID.VSFPROPID_DocView, out var view)) && view is IVsDifferenceCodeWindow difference) buffer = difference.DifferenceViewer.DifferenceBuffer.RightBuffer;
-            if (buffer == null) return;
+            if (data == null)
+                return;
+            if (ErrorHandler.Succeeded(frame.GetProperty((int)__VSFPROPID.VSFPROPID_DocView, out var view)) && view is IVsDifferenceCodeWindow difference)
+                buffer = difference.DifferenceViewer.DifferenceBuffer.RightBuffer;
+            if (buffer == null)
+                return;
             first = Text;
             buffer.Changed += TextChanged;
             buffer.PostChanged += NothingToSave;

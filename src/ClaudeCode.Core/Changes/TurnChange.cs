@@ -40,11 +40,16 @@ public sealed class TurnChange
     public void Undo(Action<string> recycle)
     {
         var name = Path.GetFileName(Change.Path);
-        if (!CanUndo) throw new InvalidOperationException($"{name} was not undone: {Note}.");
-        if (!IsAsLeft()) throw new InvalidOperationException($"{name} was not undone: changed since.");
-        if (Created) recycle(Change.Path);
-        else if ((File.GetAttributes(Change.Path) & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException($"{name} was not undone: it is a link.");
-        else Restore(name);
+        if (!CanUndo)
+            throw new InvalidOperationException($"{name} was not undone: {Note}.");
+        if (!IsAsLeft())
+            throw new InvalidOperationException($"{name} was not undone: changed since.");
+        if (Created)
+            recycle(Change.Path);
+        else if ((File.GetAttributes(Change.Path) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException($"{name} was not undone: it is a link.");
+        else
+            Restore(name);
     }
 
     private bool IsAsLeft() => File.Exists(Change.Path) && File.ReadAllBytes(Change.Path).SequenceEqual(current!);

@@ -9,7 +9,15 @@ const legs: Box[] = [[3, 7, 1, 3], [5, 7, 1, 3], [10, 7, 1, 3], [12, 7, 1, 3]];
 const body: Box = [2, 0, 12, 8];
 const arms: Box[] = [[0, 4, 2.1, 2], [13.9, 4, 2.1, 2]];
 const eyes: Box[] = [[4, 2, 1, 2], [11, 2, 1, 2]];
-const laptop: [Box, string][] = [[[-6.000, 4, 1, 1.200], 'lid'], [[-5.300, 5, 1, 1.200], 'lid'], [[-4.600, 6, 1, 1.200], 'lid'], [[-3.900, 7, 1, 1.200], 'lid'], [[-3.200, 8, 1, 1.200], 'lid'], [[-3.200, 9, 5.200, 1], 'base'], [[-1.600, 8.600, 3, .400], 'keys']];
+const laptop: [Box, string][] = [
+  [[-6.0, 4, 1, 1.2], 'lid'],
+  [[-5.3, 5, 1, 1.2], 'lid'],
+  [[-4.6, 6, 1, 1.2], 'lid'],
+  [[-3.9, 7, 1, 1.2], 'lid'],
+  [[-3.2, 8, 1, 1.2], 'lid'],
+  [[-3.2, 9, 5.2, 1], 'base'],
+  [[-1.6, 8.6, 3, 0.4], 'keys'],
+];
 const bubble: Box[] = [[1, 0, 9, 9], [0, 1, 11, 7], [3, 9, 3, 1], [3, 10, 1, 1]];
 const hi: Box[] = [[3, 2, 1, 5], [4, 4, 1, 1], [5, 2, 1, 5], [7, 2, 1, 1], [7, 4, 1, 3]];
 const unit = 2.25;
@@ -17,7 +25,16 @@ const entrance = ['arrive', 'greet', 'peek'];
 const pause = 20_000;
 const margin = 22;
 const drawn: Record<string, number> = { greet: 2400, stroll: 11_000, work: 10_000 };
-const parts: Record<string, string> = { all: '.mascot-all', hop: '.mascot-hop', top: '.mascot-top', left: '.mascot-arm:not(.right)', right: '.mascot-arm.right', eyes: '.mascot-eye', odd: '.mascot-leg:nth-child(odd)', even: '.mascot-leg:nth-child(even)' };
+const parts: Record<string, string> = {
+  all: '.mascot-all',
+  hop: '.mascot-hop',
+  top: '.mascot-top',
+  left: '.mascot-arm:not(.right)',
+  right: '.mascot-arm.right',
+  eyes: '.mascot-eye',
+  odd: '.mascot-leg:nth-child(odd)',
+  even: '.mascot-leg:nth-child(even)',
+};
 const rest: Required<Pose> = { x: 0, y: 0, r: 0, sx: 1, sy: 1, o: 1 };
 
 type Stage = 'welcome' | 'chat' | null;
@@ -61,7 +78,11 @@ function frames({ keys, smooth }: Track, time: number, hidden: boolean): Keyfram
   ];
   return kinds.filter(([names]) => names.some((name) => used.has(name))).map(([, style]) => {
     let pose = base;
-    const list = keys.map(([at, change, ease = 'linear']: Key) => ({ ...style((pose = { ...pose, ...change })), offset: at / time, easing: smooth ? ease : 'steps(1, end)' }));
+    const list = keys.map(([at, change, ease = 'linear']: Key) => ({
+      ...style((pose = { ...pose, ...change })),
+      offset: at / time,
+      easing: smooth ? ease : 'steps(1, end)',
+    }));
     const first = { ...style(base), offset: 0, easing: 'steps(1, end)' };
     return [first, ...list, { ...style(pose), offset: 1 }];
   });
@@ -184,8 +205,13 @@ export function perch(place: HTMLElement): (stage: Stage) => void {
   };
   const cheer = (): void => {
     if (calm() || place.dataset.act || doll.getAnimations({ subtree: true }).some((a) => a.id === 'cheer')) return;
-    doll.animate([{ translate: '0' }, { translate: '0 -9px' }, { translate: '0' }, { translate: '0 -4px' }, { translate: '0' }], { id: 'cheer', duration: 620, easing: 'ease-out' });
-    for (const arm of doll.querySelectorAll('.mascot-arm')) arm.animate([{ transform: 'none' }, { transform: 'translateY(-3px)' }, { transform: 'none' }], { id: 'cheer', duration: 310, iterations: 2 });
+    doll.animate([{ translate: '0' }, { translate: '0 -9px' }, { translate: '0' }, { translate: '0 -4px' }, { translate: '0' }], {
+      id: 'cheer',
+      duration: 620,
+      easing: 'ease-out',
+    });
+    for (const arm of doll.querySelectorAll('.mascot-arm'))
+      arm.animate([{ transform: 'none' }, { transform: 'translateY(-3px)' }, { transform: 'none' }], { id: 'cheer', duration: 310, iterations: 2 });
   };
   doll.addEventListener('pointerenter', cheer);
   doll.addEventListener('click', () => void (calm() || live(next())));

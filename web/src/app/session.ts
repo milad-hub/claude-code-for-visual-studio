@@ -133,13 +133,28 @@ export function openBookmarks(): void {
       else leave(() => openSession({ id: b.session, title: b.title }, b.id));
     },
   }));
-  panel.open({ kind: 'sessions', label: 'Bookmarks', groups: [{ items }], tab: 'Bookmarks', filter: 'Search bookmarks…', empty: 'No saved responses yet' }, byId('bookmarks'));
+  panel.open(
+    { kind: 'sessions', label: 'Bookmarks', groups: [{ items }], tab: 'Bookmarks', filter: 'Search bookmarks…', empty: 'No saved responses yet' },
+    byId('bookmarks'),
+  );
 }
 
 export function leave(then: () => void): void {
   if (state.rewinding?.restoring) return showNotice('Wait until the files are restored.');
   if (!state.busy) return then();
-  showNotice(h('div', { class: 'setup' }, h('p', {}, 'A reply is still running. Leaving stops it.'), h('div', { class: 'card-buttons' }, h('button', { class: 'secondary', click: () => void (notice.hidden = true) }, 'Stay'), h('button', { class: 'primary', click: () => ((notice.hidden = true), then()) }, 'Stop and leave'))));
+  showNotice(
+    h(
+      'div',
+      { class: 'setup' },
+      h('p', {}, 'A reply is still running. Leaving stops it.'),
+      h(
+        'div',
+        { class: 'card-buttons' },
+        h('button', { class: 'secondary', click: () => void (notice.hidden = true) }, 'Stay'),
+        h('button', { class: 'primary', click: () => ((notice.hidden = true), then()) }, 'Stop and leave'),
+      ),
+    ),
+  );
 }
 
 function drawContinue(): void {

@@ -22,7 +22,8 @@ internal static class OpenDocuments
     public static string? Save(Func<string, bool> wanted)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (!(Package.GetGlobalService(typeof(SVsRunningDocumentTable)) is IVsRunningDocumentTable table) || !(table is IVsRunningDocumentTable4 documents)) return null;
+        if (!(Package.GetGlobalService(typeof(SVsRunningDocumentTable)) is IVsRunningDocumentTable table) || !(table is IVsRunningDocumentTable4 documents))
+            return null;
         foreach (var document in Open(table))
         {
             if ((documents.GetDocumentFlags(document) & (uint)_VSRDTFLAGS4.RDT_PendingInitialization) != 0) continue;
@@ -42,7 +43,9 @@ internal static class OpenDocuments
         ThreadHelper.ThrowIfNotOnUIThread();
         if (!(Package.GetGlobalService(typeof(SVsRunningDocumentTable)) is IVsRunningDocumentTable4 documents) || !documents.IsMonikerValid(path)) return false;
         var document = documents.GetDocumentCookie(path);
-        return (documents.GetDocumentFlags(document) & (uint)_VSRDTFLAGS4.RDT_PendingInitialization) == 0 && documents.GetDocumentData(document) is IVsPersistDocData data && IsDirty(data);
+        return (documents.GetDocumentFlags(document) & (uint)_VSRDTFLAGS4.RDT_PendingInitialization) == 0
+            && documents.GetDocumentData(document) is IVsPersistDocData data
+            && IsDirty(data);
     }
 
     private static List<uint> Open(IVsRunningDocumentTable table)
@@ -62,7 +65,7 @@ internal static class OpenDocuments
         {
             return ErrorHandler.Succeeded(table.SaveDocuments((uint)__VSRDTSAVEOPTIONS.RDTSAVEOPT_SaveIfDirty, null, VSConstants.VSITEMID_NIL, document));
         }
-        catch (Exception error) when (error is COMException || error is IOException || error is UnauthorizedAccessException)
+        catch (Exception error) when (error is COMException or IOException or UnauthorizedAccessException)
         {
             return false;
         }

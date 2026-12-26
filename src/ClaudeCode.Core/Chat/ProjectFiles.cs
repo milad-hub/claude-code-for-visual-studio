@@ -9,7 +9,16 @@ public sealed class ProjectFiles
 {
     private const int MaxFiles = 50_000;
     private const int MaxResults = 40;
-    private static readonly HashSet<string> Skipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".git", ".vs", "bin", "obj", "node_modules", "packages", "TestResults" };
+    private static readonly HashSet<string> Skipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ".git",
+        ".vs",
+        "bin",
+        "obj",
+        "node_modules",
+        "packages",
+        "TestResults",
+    };
     private readonly object gate = new object();
     private string folder = "";
     private DateTime read;
@@ -36,7 +45,7 @@ public sealed class ProjectFiles
             var full = Path.GetFullPath(local);
             return HasDrive(full) ? full : null;
         }
-        catch (Exception error) when (error is ArgumentException || error is NotSupportedException || error is PathTooLongException)
+        catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
         {
             return null;
         }
@@ -53,7 +62,7 @@ public sealed class ProjectFiles
             var full = Path.IsPathRooted(local) ? OnDrive(local) : root == null ? null : Path.GetFullPath(Path.Combine(root, local));
             return full != null && File.Exists(full) ? full : null;
         }
-        catch (Exception error) when (error is ArgumentException || error is NotSupportedException || error is PathTooLongException)
+        catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
         {
             return null;
         }
@@ -83,7 +92,7 @@ public sealed class ProjectFiles
             {
                 entries = new DirectoryInfo(waiting.Dequeue()).GetFileSystemInfos();
             }
-            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 continue;
             }

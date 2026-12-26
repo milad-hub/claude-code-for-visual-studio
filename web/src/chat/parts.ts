@@ -7,22 +7,27 @@ export const isPart = (piece: Piece): piece is Part => !Array.isArray(piece);
 
 export function table(rows: number, columns: number, score: (row: number, column: number) => number): number[][] {
   const best = Array.from({ length: rows + 1 }, () => new Array<number>(columns + 1).fill(0));
-  for (let i = rows - 1; i >= 0; i--) for (let j = columns - 1; j >= 0; j--) best[i]![j] = Math.max(score(i, j) + best[i + 1]![j + 1]!, best[i + 1]![j]!, best[i]![j + 1]!);
+  for (let i = rows - 1; i >= 0; i--)
+    for (let j = columns - 1; j >= 0; j--) best[i]![j] = Math.max(score(i, j) + best[i + 1]![j + 1]!, best[i + 1]![j]!, best[i]![j + 1]!);
   return best;
 }
 
-export function split(before: string, after: string): Piece[] {
-  const [a, b] = [before.split('\n'), after.split('\n')];
+function sameEnds(a: string[], b: string[]): [number, number] {
   let start = 0;
   while (start < a.length && start < b.length && a[start] === b[start]) start++;
   let end = 0;
   while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+  return [start, end];
+}
+
+function score(old: string, fresh: string): number {
+  if (old !== fresh) return 0;
+  return /\w/.test(old) ? 4 : 1;
+}
+
+function compared(old: string[], fresh: string[]): Piece[] {
   const pieces: Piece[] = [];
-  const same = (line: string): void => {
-    const last = pieces.at(-1);
-    if (last && !isPart(last)) last.push(line);
-    else pieces.push([line]);
-  };
+  const best = table(old.length, fresh.length, (i, j) => score(old[i]!, fresh[j]!));
   const part = (): Part => {
     const last = pieces.at(-1);
     if (last && isPart(last)) return last;
@@ -30,24 +35,36 @@ export function split(before: string, after: string): Piece[] {
     pieces.push(made);
     return made;
   };
-  a.slice(0, start).forEach(same);
-  const [old, fresh] = [a.slice(start, a.length - end), b.slice(start, b.length - end)];
-  if (old.length * fresh.length > largest) pieces.push({ before: old, after: fresh });
-  else {
-    const score = (i: number, j: number): number => (old[i] !== fresh[j] ? 0 : /\w/.test(old[i]!) ? 4 : 1);
-    const best = table(old.length, fresh.length, score);
-    let [i, j] = [0, 0];
-    while (i < old.length || j < fresh.length) {
-      if (i < old.length && j < fresh.length && old[i] === fresh[j] && score(i, j) + best[i + 1]![j + 1]! === best[i]![j]!) {
-        same(old[i]!);
-        i++;
-        j++;
-      } else if (j >= fresh.length || (i < old.length && best[i + 1]![j]! >= best[i]![j + 1]!)) part().before.push(old[i++]!);
-      else part().after.push(fresh[j++]!);
-    }
+  let [i, j] = [0, 0];
+  while (i < old.length && j < fresh.length) {
+    if (old[i] === fresh[j] && score(old[i]!, fresh[j]!) + best[i + 1]![j + 1]! === best[i]![j]!) {
+      pieces.push([old[i]!]);
+      i++;
+      j++;
+    } else if (best[i + 1]![j]! >= best[i]![j + 1]!) part().before.push(old[i++]!);
+    else part().after.push(fresh[j++]!);
   }
-  a.slice(a.length - end).forEach(same);
-  return joined(pieces);
+  if (i < old.length) part().before.push(...old.slice(i));
+  if (j < fresh.length) part().after.push(...fresh.slice(j));
+  return pieces;
+}
+
+function merged(pieces: Piece[]): Piece[] {
+  const result: Piece[] = [];
+  for (const piece of pieces) {
+    const last = result.at(-1);
+    if (isPart(piece) || !last || isPart(last)) result.push(isPart(piece) ? piece : [...piece]);
+    else last.push(...piece);
+  }
+  return result.filter((piece) => isPart(piece) || piece.length);
+}
+
+export function split(before: string, after: string): Piece[] {
+  const [a, b] = [before.split('\n'), after.split('\n')];
+  const [start, end] = sameEnds(a, b);
+  const [old, fresh] = [a.slice(start, a.length - end), b.slice(start, b.length - end)];
+  const middle = old.length * fresh.length > largest ? [{ before: old, after: fresh }] : compared(old, fresh);
+  return joined(merged([a.slice(0, start), ...middle, a.slice(a.length - end)]));
 }
 
 function joined(pieces: Piece[]): Piece[] {
@@ -68,5 +85,6 @@ function joined(pieces: Piece[]): Piece[] {
 
 export function build(pieces: Piece[], taken: boolean[]): string {
   let at = 0;
-  return pieces.flatMap((piece) => (!isPart(piece) ? piece : taken[at++] ? piece.after : piece.before)).join('\n');
+  const chosen = (piece: Part): string[] => (taken[at++] ? piece.after : piece.before);
+  return pieces.flatMap((piece) => (isPart(piece) ? chosen(piece) : piece)).join('\n');
 }

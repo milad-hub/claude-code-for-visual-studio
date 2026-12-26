@@ -68,8 +68,17 @@ export function onFolderChanged(folder: string | null): void {
 function setup(message: Extract<HostMessage, { kind: 'state' }>): void {
   const choose = h('button', { class: message.trusted ? 'primary' : 'secondary', click: () => post({ kind: 'chooseFolder' }) }, 'Choose folder');
   if (!message.installed)
-    showNotice(h('div', { class: 'setup' }, h('h2', {}, 'Claude CLI not found'), h('p', {}, 'Install the claude command line tool, sign in once in a terminal, then try again.'), h('button', { class: 'primary', click: () => post({ kind: 'ready' }) }, 'Try again')));
-  else if (!message.folder) showNotice(h('div', { class: 'setup' }, h('h2', {}, 'No folder open'), h('p', {}, 'Open a solution or a folder, or choose one for this chat.'), choose));
+    showNotice(
+      h(
+        'div',
+        { class: 'setup' },
+        h('h2', {}, 'Claude CLI not found'),
+        h('p', {}, 'Install the claude command line tool, sign in once in a terminal, then try again.'),
+        h('button', { class: 'primary', click: () => post({ kind: 'ready' }) }, 'Try again'),
+      ),
+    );
+  else if (!message.folder)
+    showNotice(h('div', { class: 'setup' }, h('h2', {}, 'No folder open'), h('p', {}, 'Open a solution or a folder, or choose one for this chat.'), choose));
   else
     showNotice(
       h(
@@ -77,7 +86,11 @@ function setup(message: Extract<HostMessage, { kind: 'state' }>): void {
         { class: 'setup' },
         h('h2', {}, 'Do you trust this folder?'),
         h('p', { class: 'path' }, message.folder),
-        h('p', {}, 'Files in this folder can change how the assistant behaves, and it can read, edit and run code here. Continue only if you trust its contents.'),
+        h(
+          'p',
+          {},
+          'Files in this folder can change how the assistant behaves, and it can read, edit and run code here. Continue only if you trust its contents.',
+        ),
         h('div', { class: 'card-buttons' }, choose, h('button', { class: 'primary', click: () => post({ kind: 'trust' }) }, 'Trust this folder')),
       ),
     );

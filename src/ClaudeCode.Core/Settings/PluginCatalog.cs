@@ -38,7 +38,13 @@ internal sealed class PluginCatalog
             .OrderByDescending(p => words.Length > 0 && words.All(w => Has(p, "name", w)))
             .ThenByDescending(p => p["installCount"] is JsonValue count && count.TryGetValue<double>(out var installs) ? installs : 0)
             .ToList();
-        return new JsonObject { ["kind"] = "pluginResults", ["query"] = query, ["total"] = found.Count, ["items"] = new JsonArray(found.Take(40).Select(p => p.DeepClone()).ToArray()) }.ToJsonString();
+        return new JsonObject
+        {
+            ["kind"] = "pluginResults",
+            ["query"] = query,
+            ["total"] = found.Count,
+            ["items"] = new JsonArray(found.Take(40).Select(p => p.DeepClone()).ToArray()),
+        }.ToJsonString();
     }
 
     private JsonObject[] Known(string folder)
@@ -63,7 +69,10 @@ internal sealed class PluginCatalog
     }
 
     public string Options(string folder, string plugin) =>
-        Shown(plugin, JsonNode.Parse(ClaudeCommand.Run(executable(), ClaudeCommand.PluginOptions(plugin, false), folder)) as JsonObject ?? throw new JsonException());
+        Shown(
+            plugin,
+            JsonNode.Parse(ClaudeCommand.Run(executable(), ClaudeCommand.PluginOptions(plugin, false), folder)) as JsonObject ?? throw new JsonException()
+        );
 
     public void SetOptions(string folder, string plugin, string values) =>
         ClaudeCommand.Run(executable(), ClaudeCommand.PluginOptions(plugin, true), folder, 60000, values);
@@ -71,9 +80,19 @@ internal sealed class PluginCatalog
     private static string Shown(string name, JsonObject found)
     {
         if (found["schema"] is JsonObject schema && found["inputs"] is JsonObject inputs)
-            foreach (var secret in schema.Where(o => (o.Value as JsonObject)?["sensitive"] is JsonValue flag && flag.TryGetValue<bool>(out var on) && on).Select(o => o.Key).ToList())
+            foreach (
+                var secret in schema
+                    .Where(o => (o.Value as JsonObject)?["sensitive"] is JsonValue flag && flag.TryGetValue<bool>(out var on) && on)
+                    .Select(o => o.Key)
+                    .ToList()
+            )
                 inputs[secret] = "";
-        return new JsonObject { ["kind"] = "pluginOptions", ["name"] = name, ["options"] = Pick(found, new[] { "displayName", "schema", "inputs", "choices", "configured" }) }.ToJsonString();
+        return new JsonObject
+        {
+            ["kind"] = "pluginOptions",
+            ["name"] = name,
+            ["options"] = Pick(found, new[] { "displayName", "schema", "inputs", "choices", "configured" }),
+        }.ToJsonString();
     }
 
     private static JsonArray Pick(JsonArray? list, params string[] names) =>

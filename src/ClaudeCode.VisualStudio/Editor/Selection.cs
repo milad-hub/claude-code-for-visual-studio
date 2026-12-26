@@ -64,10 +64,19 @@ internal static class Selection
     internal static ITextView? View()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (!(Package.GetGlobalService(typeof(SVsTextManager)) is IVsTextManager texts) || ErrorHandler.Failed(texts.GetActiveView(0, null, out var view)) || view == null) return null;
+        if (
+            !(Package.GetGlobalService(typeof(SVsTextManager)) is IVsTextManager texts)
+            || ErrorHandler.Failed(texts.GetActiveView(0, null, out var view))
+            || view == null
+        )
+            return null;
         return (Package.GetGlobalService(typeof(SComponentModel)) as IComponentModel)?.GetService<IVsEditorAdaptersFactoryService>().GetWpfTextView(view);
     }
 
     internal static ITextDocument? Document(ITextView? view) =>
-        view != null && view.TextDataModel.DocumentBuffer.Properties.TryGetProperty(typeof(ITextDocument), out ITextDocument document) && File.Exists(document.FilePath) ? document : null;
+        view != null
+        && view.TextDataModel.DocumentBuffer.Properties.TryGetProperty(typeof(ITextDocument), out ITextDocument document)
+        && File.Exists(document.FilePath)
+            ? document
+            : null;
 }
