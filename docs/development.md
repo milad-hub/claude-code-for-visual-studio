@@ -126,11 +126,26 @@ node tools/vs/live/start.mjs
 
 After an install, `start.ps1` runs `/updateconfiguration`. Without that step, reinstalling the same version leaves the window blank.
 
-### On GitHub
+### User flows
 
-The workflow **User flows** runs only when it is started by hand: `gh workflow run user-flows.yml`. It installs the package in a fresh Visual Studio, opens the chat, uses it with a real click and real keys, and has one chat without a login (`tools/vs/e2e/trial.mjs`). It takes 6 to 9 minutes, most of it for the install, and Windows minutes count double. Pictures and the activity log are kept for three days.
+A user flow does what a person does in the real Visual Studio, from start to end: real clicks and keys, real files, and a [stand-in](#the-stand-in-for-claude) in place of `claude`, so no login is needed.
 
-### The stand-in for `claude`
+```powershell
+node tools/vs/e2e/run.mjs --vsix <package>
+node tools/vs/e2e/run.mjs first-start --times 10
+```
+
+`--vsix` installs the package first. Without names, all flows run. Visual Studio can take the focus for a moment when it starts.
+
+| Flow in `tools/vs/e2e/flows` | What it does |
+|---|---|
+| `first-start.mjs` | Opens a folder that is not trusted, checks that nothing starts, trusts it, picks a model, asks and asks again |
+
+`flow.mjs` starts and closes Visual Studio and `user.mjs` is the person: it clicks only what is visible, switched on and not covered, and waits for what it sees, never for a fixed time. When a step fails, the run prints the step and the types of all messages, and saves a picture in `tmp/user-flows`.
+
+On your computer the folder is trusted through the settings of the test, because the button writes to a list that your own Visual Studio uses too. The button itself is clicked on GitHub: `gh workflow run user-flows.yml` installs the package in a fresh Visual Studio and plays all flows. That takes 6 to 9 minutes, most of it for the install, and Windows minutes count double. It never starts by itself.
+
+### The stand-in for claude
 
 `tools/vs/e2e/cli` is a small program that speaks the same message format as `claude`, so whole chats run without a login and always get the same answers. `scenes.mjs` has the answers. The stand-in saves sessions, edits files, asks for permission and calls the tools of Visual Studio, but never runs a command. It ends with an error on every option, request or text it does not know.
 
