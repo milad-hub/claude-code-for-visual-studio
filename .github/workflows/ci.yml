@@ -28,11 +28,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
-      - run: npm run typecheck
-      - run: npm test
-      - run: node --test ../tools/updates/review.test.mjs
-      - run: npm run build
-      - run: npm audit --audit-level=high
+      - run: node ../tools/check.mjs web
 
   windows:
     name: windows
@@ -45,22 +41,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3
-      - name: Page
+      - run: npm ci --no-audit --no-fund
         working-directory: web
-        shell: bash
-        run: |
-          npm ci --no-audit --no-fund
-          npm run build
-      - name: Core tests
-        shell: bash
-        run: |
-          dotnet restore tests/ClaudeCode.Core.Tests -p:NuGetAudit=true -p:NuGetAuditMode=all "-warnaserror:NU1901;NU1902;NU1903;NU1904"
-          dotnet test tests/ClaudeCode.Core.Tests --no-restore
-      - name: Package
-        run: msbuild src/ClaudeCode.VisualStudio/ClaudeCode.VisualStudio.csproj -restore -p:Configuration=Release -p:NuGetAudit=true -p:NuGetAuditMode=all "-warnaserror:NU1901;NU1902;NU1903;NU1904" -v:m -nologo
-      - name: Package contents
-        run: node tools/package-files.mjs src/ClaudeCode.VisualStudio/bin/Release/ClaudeCode.VisualStudio.vsix
+      - run: node tools/check.mjs core package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vsix
@@ -87,7 +70,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
-      - run: npm run test:page
+      - run: node ../tools/check.mjs page
         env:
           PART: ${{ matrix.part }}/${{ strategy.job-total }}
 
@@ -100,13 +83,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Scan the history
-        env:
-          VERSION: 8.30.1
-          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-        run: |
-          cd "$RUNNER_TEMP"
-          curl -sSfLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
-          echo "$SHA256  gitleaks.tar.gz" | sha256sum -c -
-          tar xzf gitleaks.tar.gz gitleaks
-          ./gitleaks git --no-banner --redact "$GITHUB_WORKSPACE"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node tools/check.mjs secrets

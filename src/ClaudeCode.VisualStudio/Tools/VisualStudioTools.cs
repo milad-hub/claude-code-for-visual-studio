@@ -37,6 +37,7 @@ internal static class VisualStudioTools
             {
                 string? open = null;
                 var rows = await ErrorList.ReadAsync(() => open = Trusted(), cancel);
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancel);
                 return ErrorReport.Create(rows, input, folder(), open != null, KnownUIContexts.SolutionBuildingContext.IsActive);
             })
             {

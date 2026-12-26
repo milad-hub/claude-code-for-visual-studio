@@ -28,7 +28,7 @@
 | `web/demo` | A stand-in for the extension with sample data, for the browser |
 | `tests/ClaudeCode.Core.Tests` | xunit tests, some with a fake CLI. They need Node.js |
 | `web/test` | Tests of the page logic, and page checks in headless Edge |
-| `tools` | Scripts for the test Visual Studio, the review of Claude Code updates, and the list of files allowed in the package |
+| `tools` | The check command, the list of old exceptions from the limits, scripts for the test Visual Studio, the review of Claude Code updates, and the list of files allowed in the package |
 | `docs` | The list of features, this page, and what is taken over from new Claude Code versions |
 
 Each chat keeps one `claude -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio` process. The host passes its JSON lines to the page. The page sends back a fixed set of commands, which the host validates. Permission answers always use the request the CLI sent, never input from the page.
@@ -38,10 +38,21 @@ Each chat keeps one `claude -p --input-format stream-json --output-format stream
 Open `ClaudeCode.slnx` in Visual Studio, or build from a Developer PowerShell:
 
 ```powershell
-cd web; npm ci; npm run typecheck; npm test; npm run build; cd ..
-dotnet test tests\ClaudeCode.Core.Tests
-MSBuild.exe src\ClaudeCode.VisualStudio\ClaudeCode.VisualStudio.csproj -restore -p:Configuration=Release
+cd web; npm ci; cd ..
+node tools/check.mjs
 ```
+
+That checks everything and builds the package. The parts also run alone:
+
+| `node tools/check.mjs …` | What it does |
+|---|---|
+| `web` | Types, limits and lint, page tests, tests of the tools, known holes in npm packages |
+| `core` | C# format, known holes in NuGet packages, core tests with the analyzers |
+| `secrets` | Looks for secrets in the history and the files with gitleaks, which it downloads once to `tmp` |
+| `package` | Builds the page and the package, and checks the files in it |
+| `page` | Every page check in headless Edge |
+
+The first three run at the same time. The page checks run alone, because they need a quiet computer. [CONTRIBUTING.md](../CONTRIBUTING.md#quality) lists the rules and limits.
 
 The package is `src\ClaudeCode.VisualStudio\bin\Release\ClaudeCode.VisualStudio.vsix`.
 

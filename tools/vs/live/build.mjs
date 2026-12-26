@@ -40,7 +40,7 @@ try {
   chat = await connect();
   const { run, until } = chat;
   ok('the chat is ready', await until(`!document.getElementById('input').disabled`, 40));
-  const { answer, ask, made, post, send } = await talk(chat);
+  const { answer, made, post, send } = await talk(chat);
   sessions = made;
   await post({ kind: 'setMode', value: 'default' });
   const card = async () => (await until(`!!document.querySelector('.card')`, 40)) && run(`document.querySelector('.card-title').innerText.replace(/\\s+/g,' ').trim()`);

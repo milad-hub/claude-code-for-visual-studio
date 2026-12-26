@@ -37,8 +37,16 @@ public sealed class ClaudeCodePackage : AsyncPackage
 
     private void AddErrorCommand(OleMenuCommandService menu, int id, string action)
     {
-        var command = new OleMenuCommand((_, _) => SendErrors(action), new CommandID(Commands, id));
-        command.BeforeQueryStatus += (_, _) => command.Visible = command.Enabled = ErrorList.HasSelection;
+        var command = new OleMenuCommand((_, _) =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            SendErrors(action);
+        }, new CommandID(Commands, id));
+        command.BeforeQueryStatus += (_, _) =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            command.Visible = command.Enabled = ErrorList.HasSelection;
+        };
         menu.AddCommand(command);
     }
 
@@ -54,8 +62,16 @@ public sealed class ClaudeCodePackage : AsyncPackage
 
     private void AddCodeCommand(OleMenuCommandService menu, int id, string action)
     {
-        var command = new OleMenuCommand((_, _) => SendCode(action), new CommandID(Commands, id));
-        command.BeforeQueryStatus += (_, _) => command.Visible = command.Enabled = Selection.Available;
+        var command = new OleMenuCommand((_, _) =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            SendCode(action);
+        }, new CommandID(Commands, id));
+        command.BeforeQueryStatus += (_, _) =>
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            command.Visible = command.Enabled = Selection.Available;
+        };
         menu.AddCommand(command);
     }
 
@@ -67,7 +83,11 @@ public sealed class ClaudeCodePackage : AsyncPackage
         else Ask(new JsonObject { ["kind"] = "code", ["action"] = action, ["files"] = new JsonArray(file) });
     }
 
-    public void Ask(JsonObject question) => Show(LastUsed(), question);
+    public void Ask(JsonObject question)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        Show(LastUsed(), question);
+    }
 
     private int LastUsed() =>
         Enumerable.Range(0, MaxChats).Select(id => (Id: id, Window: FindToolWindow(typeof(ChatWindow), id, false) as ChatWindow)).Where(chat => chat.Window != null).OrderByDescending(chat => chat.Window!.LastUse).Select(chat => chat.Id).FirstOrDefault();
@@ -78,8 +98,10 @@ public sealed class ClaudeCodePackage : AsyncPackage
     private void Show(int id, JsonObject? question = null) =>
         JoinableTaskFactory.RunAsync(async () =>
         {
+            await JoinableTaskFactory.SwitchToMainThreadAsync(DisposalToken);
             var last = FindToolWindow(typeof(ChatWindow), id, false) == null ? FindToolWindow(typeof(ChatWindow), LastUsed(), false) as ChatWindow : null;
             if (!(await ShowToolWindowAsync(typeof(ChatWindow), id, true, DisposalToken) is ChatWindow window)) return;
+            await JoinableTaskFactory.SwitchToMainThreadAsync(DisposalToken);
             if (last?.InEditorArea == true) window.Move(true);
             window.FocusInput();
             if (question != null) window.Ask(question);

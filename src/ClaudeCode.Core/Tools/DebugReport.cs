@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -31,8 +32,8 @@ public sealed class DebugStop
     public string Exception { get; set; } = "";
     public int StoppedThread { get; set; }
     public int ShownThread { get; set; }
-    public IReadOnlyList<DebugThread> Threads { get; set; } = new DebugThread[0];
-    public IReadOnlyList<DebugFrame> Frames { get; set; } = new DebugFrame[0];
+    public IReadOnlyList<DebugThread> Threads { get; set; } = Array.Empty<DebugThread>();
+    public IReadOnlyList<DebugFrame> Frames { get; set; } = Array.Empty<DebugFrame>();
 }
 
 public static class DebugReport

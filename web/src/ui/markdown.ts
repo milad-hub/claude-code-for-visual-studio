@@ -6,7 +6,7 @@ import { icon } from './icons.ts';
 import { post } from '../host.ts';
 
 const marked = new Marked({ gfm: true, breaks: true });
-const allowedLinks = /^(?:https?:|mailto:|file:|[a-z]:[\\/]|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i;
+const allowedLinks = /^(?:https?:|mailto:|file:|[a-z]:[\\/]|[^a-z]|[a-z+.-]+(?:[^a-z+.:-]|$))/i;
 
 export function renderMarkdown(text: string, later = false): DocumentFragment {
   const fragment = DOMPurify.sanitize(marked.parse(text, { async: false }), {

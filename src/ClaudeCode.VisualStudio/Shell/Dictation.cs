@@ -17,6 +17,7 @@ internal static class Dictation
         keybd_event(WindowsKey, 0, Release, UIntPtr.Zero);
     }
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("user32.dll")]
     private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
 }

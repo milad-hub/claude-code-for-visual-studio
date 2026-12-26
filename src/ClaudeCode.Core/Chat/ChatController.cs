@@ -402,8 +402,15 @@ public sealed class ChatController : IDisposable
 
     private string Executable() => locate() ?? throw new IOException("The claude command was not found.");
 
-    private static async Task<bool> Finished(Task ending, TimeSpan limit) =>
-        await Task.WhenAny(ending, Task.Delay(limit)).ConfigureAwait(false) == ending;
+    private static async Task<bool> Finished(Task ending, TimeSpan limit)
+    {
+        using (var timer = new CancellationTokenSource())
+        {
+            var first = await Task.WhenAny(ending, Task.Delay(limit, timer.Token)).ConfigureAwait(false);
+            timer.Cancel();
+            return first == ending;
+        }
+    }
 
     private static IReadOnlyCollection<ImageAttachment> Images(JsonElement command)
     {

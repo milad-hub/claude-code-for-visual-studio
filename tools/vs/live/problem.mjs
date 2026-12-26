@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, symlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { connect, forget, openChat, script, sleep } from '../chat.mjs';
+import { connect, forget, script, sleep } from '../chat.mjs';
 
 const [folder, vsix] = process.argv.slice(2);
 if (!folder) throw new Error('Give the solution or folder to open, and the package if it should be installed.');
