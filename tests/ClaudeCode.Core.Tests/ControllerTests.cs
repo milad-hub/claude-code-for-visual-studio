@@ -160,6 +160,22 @@ public sealed class ControllerTests : IDisposable
         Assert.Equal("acceptEdits", (string?)answer["response"]!["updatedPermissions"]![0]!["mode"]);
     }
 
+    [Theory]
+    [InlineData("ExitPlanMode", "default", null)]
+    [InlineData("ExitPlanMode", "somethingElse", null)]
+    [InlineData("AskUserQuestion", null, "tea")]
+    public void PlansAndQuestionsAreAnsweredInTheirOwnWay(string tool, string? mode, string? drink)
+    {
+        Do("""{"kind":"start"}""");
+        var request = new { type = "control_request", request_id = "p1", request = new { subtype = "can_use_tool", tool_name = tool, input = new { a = 1 } } };
+        Do(JsonSerializer.Serialize(new { kind = "send", text = "raw " + JsonSerializer.Serialize(request) }));
+        Next(m => (string?)m["event"]?["type"] == "control_request");
+        Do($$$"""{"kind":"answer","id":"p1","allow":true,"answers":{"Drink?":"tea"},"mode":"{{{mode}}}"}""");
+        var answer = Echo("control_response")["response"]!["response"]!;
+        Assert.Equal(drink, (string?)answer["updatedInput"]!["answers"]?["Drink?"]);
+        Assert.Equal(mode == "default" ? mode : null, (string?)answer["updatedPermissions"]?[0]!["mode"]);
+    }
+
     [Fact]
     public void PlainNoStopsTheTurnAndUnknownRequestsAreRefused()
     {

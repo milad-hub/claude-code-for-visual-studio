@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect, openChat, script, sleep } from '../chat.mjs';
 import { checkClaude, makePlace, pathWithStandIn } from './place.mjs';
-import { studio } from './studio.mjs';
+import { studio, until } from './studio.mjs';
 import { createUser } from './user.mjs';
 
 const onGitHub = !!process.env.CI;
@@ -26,10 +26,19 @@ async function step(name, work) {
   }
 }
 
-function start(place, { studio, vsix }) {
+function start(place, { again, studio, vsix }) {
   const starter = fileURLToPath(new URL('../start.ps1', import.meta.url));
-  const more = [...(vsix ? ['-Vsix', vsix] : []), ...(studio ? ['-VisualStudio', studio] : [])];
+  const more = [...(again ? [] : ['-FirstLayout']), ...(vsix ? ['-Vsix', vsix] : []), ...(studio ? ['-VisualStudio', studio] : [])];
   return execFileSync('pwsh', ['-NoProfile', '-File', starter, '-Target', place.solution, '-Data', place.data, ...more], { encoding: 'utf8' }).trim();
+}
+
+async function newest() {
+  for (let i = 0, count = 1; i < count; i++) {
+    const chat = await connect(i);
+    count = chat.count;
+    if (await chat.run(`document.readyState==='complete'&&!window.known&&(window.known=true)`)) return chat;
+    chat.close();
+  }
 }
 
 async function visible(chat) {
@@ -49,8 +58,8 @@ async function trust({ chat, place, user }) {
 
 async function picture(chat, name) {
   mkdirSync(pictures, { recursive: true });
-  const { result } = await chat.send('Page.captureScreenshot', { format: 'png' });
-  if (result.data) writeFileSync(join(pictures, `${name}.png`), Buffer.from(result.data, 'base64'));
+  const { result } = await Promise.race([chat.send('Page.captureScreenshot', { format: 'png' }), sleep(5000).then(() => ({}))]);
+  if (result?.data) writeFileSync(join(pictures, `${name}.png`), Buffer.from(result.data, 'base64'));
 }
 
 export async function play(name, { files, run, trusted }, options) {
@@ -58,29 +67,38 @@ export async function play(name, { files, run, trusted }, options) {
   checkClaude(process.env.PATH);
   const place = makePlace({ files, trusted });
   let chat;
+  const others = [];
   let passed = false;
   try {
     const open = async (how) => {
       await step('start Visual Studio', () => start(place, how));
       await step('open the solution', () => script('first-start', '-Title', 'Shop'));
       await step('open the chat', openChat);
-      chat = await connect();
+      return reach();
+    };
+    const reach = async () => {
+      chat = await until(newest, 'The page of the chat did not come.');
       return createUser(chat);
+    };
+    const another = async () => {
+      studio.command('View.NewClaudeCodeChat');
+      others.push(await until(newest, 'No second chat opened.'));
+      return createUser(others.at(-1));
     };
     const user = await open(options);
     const restart = async () => {
       chat.close();
       await step('close Visual Studio', () => script('close'));
-      return open({ studio: options.studio });
+      return open({ again: true, studio: options.studio });
     };
-    await run({ place, restart, step, studio, trust: () => trust({ chat, place, user }), user, visible: () => visible(chat) });
+    await run({ another, place, reach, restart, step, studio, trust: () => trust({ chat, place, user }), user, visible: () => visible(chat) });
     await step('the stand-in had no problem', () => expect(!place.log().includes('FAIL'), 'It met something that it does not know.'));
     passed = true;
   } catch {
     console.log(place.log());
     if (chat) await picture(chat, name);
   }
-  chat?.close();
+  for (const open of [chat, ...others]) open?.close();
   try {
     await step('close Visual Studio', () => script('close'));
     await step('no claude is left', () => place.ended());

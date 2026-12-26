@@ -1,20 +1,21 @@
 import { realInput } from '../../../web/test/page/input.mjs';
 import { sleep } from '../chat.mjs';
 
-const keys = { Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], End: ['End', 35], Backspace: ['Backspace', 8] };
+const keys = { C: ['C', 67, 'C'], Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], End: ['End', 35], Backspace: ['Backspace', 8], Tab: ['Tab', 9] };
 
 function lookFor(name, beside) {
   const box = (el) => el.getBoundingClientRect();
   const shown = (el) => box(el).width > 0 && box(el).height > 0 && getComputedStyle(el).visibility !== 'hidden';
-  const names = (el) => [el.querySelector('.menu-label, kbd + span')?.textContent, el.textContent, el.getAttribute('aria-label'), el.title];
+  const names = (el) => [el.querySelector('.menu-label, .option-label, .dialog-label, .popup-row > span, kbd + span')?.textContent, el.textContent, el.getAttribute('aria-label'), el.title];
   const usable = 'button, a, input, label, textarea, [role=option], [role=tab]';
-  const near = (el) => !beside || el.closest('.menu-row, .queued, .bubble-row')?.textContent.includes(beside);
+  const near = (el) => !beside || el.closest('.menu-row, .queued, .bubble-row, .dialog-group')?.textContent.includes(beside);
   const named = (el) => /^[#.]/.test(name) || names(el).some((text) => text?.trim() === name);
   const found = [...document.querySelectorAll(/^[#.]/.test(name) ? name : usable)].filter((el) => shown(el) && near(el) && named(el));
   if (found.length !== 1) return { problem: `${found.length} of them are visible` };
   const [el] = found;
   if (document.getAnimations().some((animation) => animation instanceof CSSTransition && animation.playState === 'running')) return { problem: 'the page keeps moving' };
   if (el.disabled || el.getAttribute('aria-disabled') === 'true') return { problem: 'it is switched off' };
+  el.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   const { height, width, x, y } = box(el);
   const place = [x + width / 2, y + height / 2];
   const top = document.elementFromPoint(...place);
@@ -25,11 +26,11 @@ export function createUser(chat) {
   const input = realInput(chat);
   const look = (name, beside = '') => chat.run(`(${lookFor})(${JSON.stringify(name)},${JSON.stringify(beside)})`);
 
-  async function click(name, beside, seconds = 20) {
+  async function click(name, beside, { button = 'left' } = {}) {
     let before = {};
-    for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(100)) {
+    for (const end = Date.now() + 20_000; Date.now() < end; await sleep(100)) {
       const now = await look(name, beside);
-      if (now.place && `${now.place}` === `${before.place}`) return input.press(...now.place);
+      if (now.place && `${now.place}` === `${before.place}`) return input.press(...now.place, button);
       if (now.place) await input.move(...now.place);
       before = now;
     }
@@ -52,6 +53,12 @@ export function createUser(chat) {
     await presses('End');
     await input.type(text);
   }
+  const opens = (name) => click(name, '', { button: 'right' });
+  const writes = (text) => input.type(text);
+  async function commands(name) {
+    await click('#commands');
+    await click(name);
+  }
   async function clears() {
     await click('#input');
     await input.key('a', 'KeyA', 65, 2);
@@ -70,5 +77,5 @@ export function createUser(chat) {
     const last = `[...document.querySelectorAll('.answer')].at(-1)?.textContent.trim()`;
     if (!(await chat.until(`${last}===${JSON.stringify(answer)}`, seconds))) throw new Error(`The answer is not "${answer}" but "${await chat.run(`${last}??''`)}".`);
   }
-  return { adds, asks, clears, click, finds, has, hears, presses, sees, types, waits };
+  return { adds, asks, clears, click, commands, finds, has, hears, opens, presses, sees, types, waits, writes };
 }

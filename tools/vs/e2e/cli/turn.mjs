@@ -4,24 +4,26 @@ import { isAbsolute, join, relative } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { modelName, version } from './replies.mjs';
 import { play } from './scenes.mjs';
+import { findServers } from './servers.mjs';
 import { config } from './session.mjs';
-import { fileTools } from './tools.mjs';
+import { asksTheUser, fileTools } from './tools.mjs';
 
 const usage = { input_tokens: 2, cache_creation_input_tokens: 0, cache_read_input_tokens: 20_000, output_tokens: 5 };
 const pieces = (text) => text.match(/\S+\s*|\s+/g) ?? [''];
 
-export async function runTurn({ host, message, options, send, server, session, settings, stop, signal }) {
+export async function runTurn({ changeMode, host, message, options, send, server, session, settings, stop, signal }) {
   const began = Date.now();
   const model = modelName(options.model);
   let last = '';
+  let agent = null;
   let inTool = false;
   let steps = 0;
-  const emit = (event) => send({ ...event, session_id: session.id, uuid: event.uuid ?? randomUUID() });
-  const stream = (event) => emit({ type: 'stream_event', event, parent_tool_use_id: null });
+  const emit = (event) => send({ ...event, ...(event.message ? agent : {}), session_id: session.id, uuid: event.uuid ?? randomUUID() });
+  const stream = (event) => agent || emit({ type: 'stream_event', event, parent_tool_use_id: null });
   const heard = (content, more = {}) => {
     const uuid = more.uuid ?? randomUUID();
     const { tool_use_result: toolUseResult } = more;
-    session.add('user', { role: 'user', content }, uuid, { ...(toolUseResult === undefined ? {} : { toolUseResult }), ...(more.isReplay ? { permissionMode: options.mode } : {}) });
+    if (!agent) session.add('user', { role: 'user', content }, uuid, { ...(toolUseResult === undefined ? {} : { toolUseResult }), ...(more.isReplay ? { permissionMode: options.mode } : {}) });
     emit({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, timestamp: new Date().toISOString(), ...more, uuid });
   };
 
@@ -30,7 +32,7 @@ export async function runTurn({ host, message, options, send, server, session, s
     const base = { model, id, type: 'message', role: 'assistant', stop_reason: null, stop_sequence: null, usage };
     const said = (part, more = {}) => {
       const uuid = randomUUID();
-      session.add('assistant', { ...base, content: [part] }, uuid);
+      if (!agent) session.add('assistant', { ...base, content: [part] }, uuid);
       emit({ type: 'assistant', message: { ...base, content: [part] }, parent_tool_use_id: null, timestamp: new Date().toISOString(), ...more, uuid });
       return uuid;
     };
@@ -44,7 +46,7 @@ export async function runTurn({ host, message, options, send, server, session, s
     stream({ type: 'message_stop' });
   }
 
-  const say = (text, { waits = false } = {}) =>
+  const say = (text, { crashes = false, waits = false } = {}) =>
     reply('end_turn', { type: 'text', text: '' }, async (said, delta) => {
       let shown = '';
       const rest = async (ms) => {
@@ -58,6 +60,7 @@ export async function runTurn({ host, message, options, send, server, session, s
         shown += word;
         await rest(5);
       }
+      if (crashes) return new Promise(() => process.stdout.write('', () => process.exit(1)));
       while (waits && !existsSync(join(config, 'go'))) await rest(50);
       last = text;
       said({ type: 'text', text });
@@ -76,12 +79,14 @@ export async function runTurn({ host, message, options, send, server, session, s
   }
 
   const suggestion = (name) => (name.startsWith('mcp__') ? { type: 'addRules', rules: [{ toolName: name }], behavior: 'allow', destination: 'localSettings' } : { type: 'setMode', mode: 'acceptEdits', destination: 'session' });
-  const isFree = (name) => name === 'Read' || settings.allowed.has(name) || (options.mode === 'acceptEdits' && ['Edit', 'Write'].includes(name));
+  const isFree = (name) => ['Agent', 'Read'].includes(name) || settings.allowed.has(name) || (options.mode === 'acceptEdits' && ['Edit', 'Write'].includes(name));
 
   async function permission(name, input, id) {
     if (isFree(name)) return { input };
-    const inside = name.startsWith('mcp__') ? { mcp_server: { name: server.name, source: 'sdk' } } : { description: relative(session.cwd, input.file_path ?? session.cwd) };
-    const request = { subtype: 'can_use_tool', tool_name: name, display_name: name.split('__').at(-1), input, ...inside, permission_suggestions: [suggestion(name)], tool_use_id: id };
+    const [, owner] = name.split('__');
+    const inside = owner ? { mcp_server: { name: owner, source: owner === server?.name ? 'sdk' : 'local' } } : { description: relative(session.cwd, input.file_path ?? session.cwd) };
+    const about = asksTheUser[name] ? { requires_user_interaction: true } : { ...inside, permission_suggestions: [suggestion(name)] };
+    const request = { subtype: 'can_use_tool', tool_name: name, display_name: name.split('__').at(-1), input, ...about, tool_use_id: id, ...(agent ? { agent_id: agent.agent_id } : {}) };
     const { response, subtype } = await host.ask(request, { signal });
     if (subtype !== 'success' || !['allow', 'deny'].includes(response?.behavior)) throw new Error('the permission question got no valid answer');
     if (response.behavior === 'deny' && response.interrupt) stop();
@@ -89,43 +94,69 @@ export async function runTurn({ host, message, options, send, server, session, s
     if (response.behavior === 'deny') return { refused: response.message };
     if (!response.updatedInput) throw new Error('an approval needs updatedInput');
     for (const change of response.updatedPermissions ?? []) {
-      if (change.type === 'setMode') options.mode = change.mode;
+      if (change.type === 'setMode') changeMode(change.mode);
       else if (change.type === 'addRules') change.rules.forEach((rule) => settings.allowed.add(rule.toolName));
       else throw new Error(`the permission change ${change.type} is not known here`);
     }
     return { input: response.updatedInput };
   }
 
-  async function act(name, input, id, said) {
+  async function delegate(input, id, work) {
+    const task = { task_id: randomUUID().replaceAll('-', '').slice(0, 17), tool_use_id: id };
+    const { description, prompt, subagent_type } = input;
+    emit({ type: 'system', subtype: 'task_started', ...task, description, subagent_type, is_backgrounded: false, spawn_depth: 1, task_type: 'local_agent', prompt });
+    agent = { parent_tool_use_id: id, agent_id: task.task_id, subagent_type, task_description: description };
+    heard([{ type: 'text', text: prompt }]);
+    const text = await work();
+    agent = null;
+    emit({ type: 'system', subtype: 'task_updated', task_id: task.task_id, patch: { status: 'completed', end_time: Date.now() } });
+    emit({ type: 'system', subtype: 'task_notification', ...task, status: 'completed', summary: text });
+    const content = [{ type: 'text', text }];
+    return { text, content, result: { status: 'completed', prompt, agentId: task.task_id, agentType: subagent_type, content } };
+  }
+
+  async function fillIn(name) {
+    const form = { type: 'object', required: ['shop'], properties: { shop: { type: 'string', title: 'Shop' }, count: { type: 'integer', title: 'Employees', default: 3 } } };
+    const request = { subtype: 'elicitation', mcp_server_name: name, message: 'Which shop is this for?', mode: 'form', requested_schema: form, property_order: ['shop', 'count'] };
+    const { response } = await host.ask(request, { signal });
+    const content = [{ type: 'text', text: `The server got ${JSON.stringify(response)}` }];
+    return { text: content[0].text, content, result: content };
+  }
+
+  async function act(name, input, { id, said, work }) {
+    if (asksTheUser[name]) return asksTheUser[name](input);
+    if (name === 'Agent') return delegate(input, id, work);
+    const [, owner] = name.split('__');
+    if (owner && owner !== server?.name) return fillIn(owner);
     if (['Edit', 'Write'].includes(name)) session.copies.track(input.file_path, said);
     if (!name.startsWith('mcp__')) return { ...fileTools[name](input), content: null };
     const { content, isError } = await server.call('tools/call', { name: name.split('__').at(-1), arguments: input, _meta: { 'claudecode/toolUseId': id } }, signal);
     return { text: content.map((part) => part.text ?? '').join('\n'), content, result: content, failed: isError };
   }
 
-  async function step(name, input, id, said) {
+  async function step(name, input, { id, said, work }) {
     const refusal = await hook(name, input, id);
     const allowed = refusal ? { refused: refusal } : await permission(name, input, id);
     if (allowed.refused) {
       heard([{ type: 'tool_result', content: allowed.refused, is_error: true, tool_use_id: id }], { tool_use_result: `Error: ${allowed.refused}` });
       return { refused: allowed.refused, text: '' };
     }
-    const done = await act(name, allowed.input, id, said);
-    const userModified = JSON.stringify(allowed.input) !== JSON.stringify(input);
-    const text = done.text + (userModified ? '\n\nThe user modified your proposed changes before accepting them.' : '');
+    const done = await act(name, allowed.input, { id, said, work });
     const own = ['Edit', 'Write'].includes(name);
+    const userModified = own && JSON.stringify(allowed.input) !== JSON.stringify(input);
+    const text = done.text + (userModified ? '\n\nThe user modified your proposed changes before accepting them.' : '');
     heard([{ tool_use_id: id, type: 'tool_result', content: done.content ?? text, ...(done.failed ? { is_error: true } : {}) }], { tool_use_result: own ? { ...done.result, userModified } : done.result });
     return { text };
   }
 
-  async function use(name, input) {
+  async function use(name, input, task) {
     const id = `toolu_${randomUUID().replaceAll('-', '')}`;
     const part = { type: 'tool_use', id, name, input };
     let work;
     inTool = true;
     await reply('tool_use', { ...part, input: {} }, (said, delta) => {
       delta({ type: 'input_json_delta', partial_json: JSON.stringify(input) });
-      work = step(name, input, id, said(part));
+      work = step(name, input, { id, said: said(part), work: task });
       work.catch(() => {});
     });
     try {
@@ -140,7 +171,7 @@ export async function runTurn({ host, message, options, send, server, session, s
   }
 
   const tools = (await server?.tools()) ?? [];
-  const names = [...Object.keys(fileTools), ...tools.map((tool) => `mcp__${server.name}__${tool.name}`)];
+  const names = [...Object.keys(fileTools), ...tools.map((tool) => `mcp__${server.name}__${tool.name}`), ...findServers(options).map(({ name }) => `mcp__${name}__form`)];
   emit({ type: 'system', subtype: 'init', cwd: session.cwd, tools: names, mcp_servers: server ? [{ name: server.name, status: 'connected' }] : [], model, permissionMode: options.mode, slash_commands: ['compact', 'usage'], apiKeySource: 'none', claude_code_version: version, output_style: 'default' });
   const { text } = message.message.content.findLast((part) => part.type === 'text');
   const texts = session.texts();
