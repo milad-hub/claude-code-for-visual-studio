@@ -1,16 +1,16 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connect, openChat, script, sleep } from '../chat.mjs';
+import { checkClaude, makePlace, pathWithStandIn } from './place.mjs';
 
 const [vsix, studio] = process.argv.slice(2);
 const pictures = fileURLToPath(new URL('../../../tmp/trial/', import.meta.url));
 mkdirSync(pictures, { recursive: true });
-const place = mkdtempSync(join(tmpdir(), 'user-flows-'));
-writeFileSync(join(place, 'Shop.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n');
-writeFileSync(join(place, 'Shop.slnx'), '<Solution><Project Path="Shop.csproj" /></Solution>\n');
+process.env.PATH = pathWithStandIn(process.env.PATH);
+checkClaude(process.env.PATH);
+const place = makePlace();
 
 const step = async (name, work) => {
   const began = Date.now();
@@ -29,7 +29,7 @@ const expect = (value, what) => {
 let chat;
 try {
   const starter = fileURLToPath(new URL('../start.ps1', import.meta.url));
-  await step('install and start', () => execFileSync('pwsh', ['-NoProfile', '-File', starter, '-Target', join(place, 'Shop.slnx'), '-Vsix', vsix, '-VisualStudio', studio], { encoding: 'utf8' }).trim());
+  await step('install and start', () => execFileSync('pwsh', ['-NoProfile', '-File', starter, '-Target', place.solution, '-Vsix', vsix, '-VisualStudio', studio, '-Data', place.data], { encoding: 'utf8' }).trim());
   await step('answer the first questions', () => execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('../first-start.ps1', import.meta.url)), '-Title', 'Shop'], { encoding: 'utf8' }).trim());
   if (process.env.CI) desktop('started');
   await step('open the chat', openChat);
@@ -56,12 +56,23 @@ try {
     for (const type of ['rawKeyDown', 'keyUp']) await chat.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     expect(await chat.until(`!document.querySelector('.menu')`, 10), 'The menu did not close.');
   });
+  await step('a chat without a login', async () => {
+    expect(await chat.until(`!document.getElementById('input').disabled`, 30), 'The message box is not ready.');
+    await chat.run(`document.getElementById('input').focus()`);
+    await chat.send('Input.insertText', { text: 'Answer with the single word pear.' });
+    for (const type of ['keyDown', 'keyUp']) await chat.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) });
+    expect(await chat.until(`[...document.querySelectorAll('.answer')].some((row)=>row.textContent.trim()==='pear')`, 30), 'The answer did not come.');
+    const saved = readdirSync(join(place.config, 'projects'), { recursive: true }).filter((name) => name.endsWith('.jsonl'));
+    expect(saved.length === 1, `${saved.length} sessions were saved in the test folder.`);
+    expect(place.log().includes('> result') && !place.log().includes('FAIL'), 'The stand-in did not finish the turn.');
+  });
 } catch (error) {
   process.exitCode = 1;
   console.log('FAIL', error.message, error.stdout ?? '');
+  console.log(place.log());
 } finally {
   chat?.close();
   if (process.env.CI) desktop('end');
   await step('close', () => script('close')).catch((error) => console.log('FAIL close', error.message));
-  rmSync(place, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+  place.remove();
 }

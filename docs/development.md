@@ -108,7 +108,7 @@ node tools/vs/live/start.mjs
 
 | Script in `tools/vs` | Use |
 |---|---|
-| `start.ps1` | Installs the package if given, then starts the test Visual Studio with remote debugging for the chat page. `-VisualStudio` sets another install folder |
+| `start.ps1` | Installs the package if given, then starts the test Visual Studio with remote debugging for the chat page. `-VisualStudio` sets another install folder, and `-Data` keeps the settings and sessions of Claude Code and the browser data in a folder of its own |
 | `command.ps1` | Runs a Visual Studio command there, such as `View.ClaudeCode`, opens another solution with `-Solution`, or says with `-Building` whether a build runs |
 | `problem.ps1` | Reads the message shown when the chat cannot start, and presses its **Retry** button with `-Retry` |
 | `exception.ps1` | Says whether the exception window has **Ask Claude Code** and whether it is the first button, lists the buttons with `-List`, or presses it with `-Click` |
@@ -128,7 +128,15 @@ After an install, `start.ps1` runs `/updateconfiguration`. Without that step, re
 
 ### On GitHub
 
-The workflow **User flows** runs only when it is started by hand: `gh workflow run user-flows.yml`. It installs the package in a fresh Visual Studio, opens the chat and uses it with a real click and a real key (`tools/vs/e2e/trial.mjs`). It takes 6 to 9 minutes, most of it for the install, and Windows minutes count double. Pictures and the activity log are kept for three days.
+The workflow **User flows** runs only when it is started by hand: `gh workflow run user-flows.yml`. It installs the package in a fresh Visual Studio, opens the chat, uses it with a real click and real keys, and has one chat without a login (`tools/vs/e2e/trial.mjs`). It takes 6 to 9 minutes, most of it for the install, and Windows minutes count double. Pictures and the activity log are kept for three days.
+
+### The stand-in for `claude`
+
+`tools/vs/e2e/cli` is a small program that speaks the same message format as `claude`, so whole chats run without a login and always get the same answers. `scenes.mjs` has the answers. The stand-in saves sessions, edits files, asks for permission and calls the tools of Visual Studio, but never runs a command. It ends with an error on every option, request or text it does not know.
+
+`place.mjs` makes a sample solution and a settings folder of their own in the temporary folder, and stops before Visual Studio starts if another `claude` would be used. If a run fails, it prints the types of all messages.
+
+`node tools/updates/compatibility.mjs --stand-in` runs the same checks against the stand-in as against the real `claude`. `node tools/check.mjs web` includes it.
 
 ## Follow Claude Code
 
@@ -138,4 +146,4 @@ node tools/updates/compatibility.mjs
 node --test tools/updates/review.test.mjs
 ```
 
-`review.mjs` lists the public changelog after the version noted in [docs/claude-code-tracking.md](claude-code-tracking.md). A weekly workflow puts the same list into one issue. `compatibility.mjs` checks that the installed `claude` still speaks the format the panel uses. It takes a few seconds, needs your sign-in and uses a little of your plan, so it does not run in CI.
+`review.mjs` lists the public changelog after the version noted in [docs/claude-code-tracking.md](claude-code-tracking.md). A weekly workflow puts the same list into one issue. `compatibility.mjs` checks that the installed `claude` still speaks the format the panel uses. It takes a few seconds, needs your sign-in and uses a little of your plan, so CI runs it only against the stand-in.

@@ -15,6 +15,7 @@ const parts = {
     ['limits', ...node('tools/limits.mjs')],
     ['page tests', ...node('--test', 'test/*.test.ts'), web],
     ['tool tests', ...node('--test', 'tools/**/*.test.mjs')],
+    ['message formats', ...node('tools/updates/compatibility.mjs', '--stand-in')],
     ['packages', ...npm('audit', '--audit-level=high'), web],
   ],
   core: () => [
