@@ -1,28 +1,15 @@
 import { spawn } from 'node:child_process';
-import { readFile, readdir, rm } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { readdir, rm } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
-import { extname, join, normalize } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { serve } from './site.mjs';
 
 const folder = fileURLToPath(new URL('./checks/', import.meta.url));
 const out = fileURLToPath(new URL('../../tmp/page/', import.meta.url));
-const demo = fileURLToPath(new URL('../../tmp/demo/', import.meta.url));
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const limit = 120_000;
 
-const server = createServer(async (request, response) => {
-  const path = normalize(decodeURIComponent(new URL(request.url, 'http://localhost').pathname)).replace(/^[\\/]+/, '') || 'index.html';
-  try {
-    const body = await readFile(join(demo, path));
-    response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' }).end(body);
-  } catch {
-    response.writeHead(404).end();
-  }
-});
-await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-const site = `http://127.0.0.1:${server.address().port}`;
-
+const { site, server } = await serve();
 const wanted = process.argv.slice(2);
 const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
 if (!(part >= 1 && part <= parts)) throw new Error('PART must look like 2/4.');

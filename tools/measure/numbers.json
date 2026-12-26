@@ -1,0 +1,46 @@
+{
+  "first session list": {
+    "ms": 136.9,
+    "mb": 0.6
+  },
+  "next session list": {
+    "ms": 0.8,
+    "mb": 0.3
+  },
+  "open a 50 MB session": {
+    "ms": 446.3,
+    "mb": 331.8
+  },
+  "changes of a 50 MB session": {
+    "ms": 630.2,
+    "mb": 576.6
+  },
+  "first file search": {
+    "ms": 9.4,
+    "mb": 2.9
+  },
+  "next file search": {
+    "ms": 0.6,
+    "mb": 0
+  },
+  "page start": {
+    "ms": 124,
+    "mb": 2.6
+  },
+  "long answer": {
+    "ms": 726,
+    "mb": 6.7
+  },
+  "open a long session": {
+    "ms": 267.5,
+    "mb": 8.7
+  },
+  "open it a fifth time": {
+    "ms": 218.6,
+    "mb": 9
+  },
+  "new chat after it": {
+    "ms": 58,
+    "mb": 6.9
+  }
+}

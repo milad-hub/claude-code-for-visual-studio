@@ -50,6 +50,8 @@ Fixed:
 - Closing a chat also stops the programs that a `claude` installed by npm has started.
 - The card for a command says when the command runs outside the sandbox, and shows hidden control characters. The other cards and the edits do the same, so such characters cannot change how something looks before you approve it.
 - One message from Claude that cannot be read no longer freezes the chat.
+- Long answers are drawn piece by piece, so the panel stays quick while they grow, and text you selected in a finished part stays selected.
+- The first list of many sessions appears about four times faster and needs far less memory.
 - Moving the cursor and using the chat are lighter for Visual Studio: the list of trusted folders is read again only when it changed.
 - When an action in the chat fails inside Visual Studio, the chat says why instead of doing nothing.
 - Rewinding works again after a question appeared at the same moment.
