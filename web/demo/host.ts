@@ -212,7 +212,7 @@ function runDiffs(): void {
 }
 
 function longHistory(): CliEvent[] {
-  const at = (days: number, minutes = 0): string => new Date(Date.now() - days * 86_400_000 + minutes * 60_000).toISOString();
+  const at = (days: number, minutes = 0): string => new Date(new Date().setHours(12, 0, 0, 0) - days * 86_400_000 + minutes * 60_000).toISOString();
   const ask = (text: string, days: number, more: object = {}): CliEvent => ({ type: 'user', uuid: `u-${text}`, timestamp: at(days), message: { content: text }, ...more }) as CliEvent;
   const say = (text: string, days: number): CliEvent => ({ type: 'assistant', uuid: `a-${text}`, timestamp: at(days), message: { content: [{ type: 'text', text }] } }) as CliEvent;
   const use = (id: string, name: string, input: unknown, content: string, result?: unknown): CliEvent[] => [{ type: 'assistant', timestamp: at(2), message: { content: [{ type: 'tool_use', id, name, input }] } }, { type: 'user', timestamp: at(2), message: { content: [{ type: 'tool_result', tool_use_id: id, content }] }, toolUseResult: result }] as CliEvent[];
