@@ -33,7 +33,6 @@
   --edge: color-mix(in srgb, var(--text) 19%, var(--background));
   --selected: color-mix(in srgb, var(--text) 8%, transparent);
   --pressed: color-mix(in srgb, var(--text) 14%, transparent);
-  --chip: color-mix(in srgb, var(--text) 15%, var(--background));
   --table-head: color-mix(in srgb, var(--text) 4.5%, var(--background));
   --table: color-mix(in srgb, var(--text) 2.5%, var(--background));
   --code: color-mix(in srgb, var(--text) 8%, transparent);

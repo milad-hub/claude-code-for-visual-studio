@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { availableParallelism } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const folder = fileURLToPath(new URL('./checks/', import.meta.url));
+const out = fileURLToPath(new URL('../../tmp/page/', import.meta.url));
 const demo = fileURLToPath(new URL('../../tmp/demo/', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const limit = 120_000;
@@ -39,8 +40,9 @@ function check(file, port) {
     child.stdout.on('data', (data) => (output += data));
     child.stderr.on('data', (data) => (output += data));
     const timer = setTimeout(() => { output += '\nFAIL took too long'; child.kill(); }, limit);
-    child.on('close', (code) => {
+    child.on('close', async (code) => {
       clearTimeout(timer);
+      await rm(`${out}edge-${port}`, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
       resolve({ file, output, seconds: Math.round((Date.now() - began) / 1000), passed: code === 0 && !/^FAIL/m.test(output) });
     });
   });
