@@ -39,6 +39,7 @@ Taken over from Claude Code up to 2.1.358:
 Fixed:
 
 - In a project folder with `#` in its path, such as `C:\C#\Shop`, the content of attached files reaches Claude.
+- The chat is also visible on virtual machines without graphics hardware and when hardware graphics are switched off in Visual Studio. It was blank there.
 - The panel no longer stays blank when its browser part cannot start or stops. It says why and offers Retry, and the open session comes back.
 - An MCP server added during a session connects by itself.
 - With a `claude` installed by npm, a file named `node` in the project can no longer run in place of Node.js.

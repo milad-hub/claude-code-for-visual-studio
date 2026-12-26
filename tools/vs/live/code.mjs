@@ -42,7 +42,7 @@ try {
     open = code('-CloseChats') !== '0 chats closed';
     await sleep(1000);
   }
-  ok('no chat is open', !open);
+  ok('no chat is open', !open && !(await connect().catch(() => null)));
   code('-File', file, '-Insert', '// VAT is 9 percent\n', '-From', 4, '-To', 8);
   ok('the menu has the three commands', code('-Menu').split(/\r?\n/).join() === 'Add to Chat,Explain,Fix', code('-Menu'));
   command(`${menu}Explain`);

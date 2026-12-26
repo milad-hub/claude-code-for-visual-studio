@@ -10,13 +10,7 @@ if (-not $RootSuffix) { throw 'A root suffix is required, so your main Visual St
 $ide = Join-Path $VisualStudio 'Common7\IDE'
 $state = New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot '..\..\tmp')
 $pidFile = Join-Path $state 'test-vs.pid'
-if (Test-Path $pidFile) {
-    $old = Get-Process -Id ([int](Get-Content $pidFile)) -ErrorAction SilentlyContinue
-    if ($old -and $old.ProcessName -eq 'devenv') {
-        $null = $old.CloseMainWindow()
-        if (-not $old.WaitForExit(20000)) { throw 'The test Visual Studio did not close.' }
-    }
-}
+if (Test-Path $pidFile) { $null = & (Join-Path $PSScriptRoot 'close.ps1') }
 if ($Vsix) {
     $began = Get-Date
     $file = (Resolve-Path $Vsix).Path

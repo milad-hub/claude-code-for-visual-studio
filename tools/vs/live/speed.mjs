@@ -7,8 +7,8 @@ import { check } from '../setup.mjs';
 const pid = () => Number(readFileSync(fileURLToPath(new URL('../../../tmp/test-vs.pid', import.meta.url)), 'utf8'));
 const state = async () => {
   await sleep(4000);
-  const query = `$all=Get-CimInstance Win32_Process;$now=@(${pid()});$found=@();while($now){$now=@($all|Where-Object{$_.ParentProcessId -in $now});$found+=$now;$now=@($now.ProcessId)};"$((Get-Process -Id ${pid()}).PrivateMemorySize64)|$(@($found|Where-Object Name -eq 'claude.exe').Count)"`;
-  const [bytes, claude] = execFileSync('powershell.exe', ['-NoProfile', '-Command', query], { encoding: 'utf8' }).trim().split('|').map(Number);
+  const query = `$all=Get-CimInstance Win32_Process;$now=@(${pid()});$found=@();while($now){$now=@($all|Where-Object{$_.ParentProcessId -in $now -and $_.ProcessId -notin $found.ProcessId});$found+=$now;$now=@($now.ProcessId)};"$((Get-Process -Id ${pid()}).PrivateMemorySize64)|$(@($found|Where-Object Name -eq 'claude.exe').Count)"`;
+  const [bytes, claude] = execFileSync('powershell.exe', ['-NoProfile', '-Command', query], { encoding: 'utf8', timeout: 60_000 }).trim().split('|').map(Number);
   return { mb: Math.round(bytes / 1e6), claude };
 };
 const ready = `!document.getElementById('input').disabled&&__ready.length>0`;
@@ -36,7 +36,9 @@ await check('speed check', {}, async ({ chat, ok }) => {
   chat.close();
   const reopen = async (count) => {
     for (let i = 0; i < count; i++) {
-      script('code', '-CloseChats');
+      const closed = script('code', '-CloseChats');
+      if (closed !== '1 chats closed') console.log(`     ${closed}`);
+      if (closed.startsWith('0 ')) throw new Error('The chat was not closed.');
       await openChat();
       const next = await connect();
       if (!(await next.until(`!document.getElementById('input').disabled`, 40))) throw new Error('The chat did not open again.');

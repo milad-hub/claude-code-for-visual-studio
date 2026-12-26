@@ -8,7 +8,10 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
 using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Events;
@@ -38,7 +41,7 @@ internal sealed class ChatView : Grid, IDisposable
     private static int uses;
     private bool listening;
     private bool inEditorArea;
-    private WebView2CompositionControl web = new WebView2CompositionControl();
+    private IWebView2 web = NewBrowser();
     private CoreWebView2? page;
     private StartProblem? problem;
     private string? chosen;
@@ -93,7 +96,7 @@ internal sealed class ChatView : Grid, IDisposable
             problem.FocusRetry();
             return;
         }
-        web.Focus();
+        Browser.Focus();
         if (page != null) Post("{\"kind\":\"focus\"}");
     }
 
@@ -113,10 +116,18 @@ internal sealed class ChatView : Grid, IDisposable
         web.Dispose();
     }
 
+    private FrameworkElement Browser => (FrameworkElement)web;
+
+    private static IWebView2 NewBrowser()
+    {
+        var hasGraphics = RenderCapability.Tier >> 16 > 0 && RenderOptions.ProcessRenderMode != RenderMode.SoftwareOnly;
+        return hasGraphics ? new WebView2CompositionControl() : new WebView2();
+    }
+
     private void Open()
     {
-        web.PreviewKeyDown += ShortcutRouter.Offer;
-        Children.Add(web);
+        Browser.PreviewKeyDown += ShortcutRouter.Offer;
+        Children.Add(Browser);
         ThreadHelper.JoinableTaskFactory.RunAsync(OpenAsync).FileAndForget("claudeCode/start");
     }
 
@@ -141,7 +152,7 @@ internal sealed class ChatView : Grid, IDisposable
         var focused = IsKeyboardFocusWithin;
         page = null;
         listening = false;
-        Children.Remove(web);
+        Children.Remove(Browser);
         web.Dispose();
         Children.Add(problem = shown);
         if (focused) shown.FocusRetry();
@@ -153,9 +164,9 @@ internal sealed class ChatView : Grid, IDisposable
         Children.Remove(problem);
         problem = null;
         reloaded = false;
-        web = new WebView2CompositionControl();
+        web = NewBrowser();
         Open();
-        if (focused) web.Focus();
+        if (focused) Browser.Focus();
     }
 
     private async Task StartAsync()

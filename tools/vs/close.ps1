@@ -15,4 +15,5 @@ while (-not $studio.WaitForExit(4000)) {
     $studio.Refresh()
     $null = $studio.CloseMainWindow()
 }
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $PSScriptRoot '..\..\.vs\live-check.slnx')
 'The test Visual Studio is closed.'

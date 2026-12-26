@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { connect, openChat, script } from '../chat.mjs';
+import { connect, openChat, script, sleep } from '../chat.mjs';
 
 const [vsix, studio] = process.argv.slice(2);
 const pictures = fileURLToPath(new URL('../../../tmp/trial/', import.meta.url));
@@ -39,6 +39,14 @@ try {
     console.log(await chat.run(`JSON.stringify({text:document.body.innerText.slice(0,300),width:innerWidth,height:innerHeight,shown:document.visibilityState})`));
     writeFileSync(join(pictures, 'page.png'), Buffer.from((await chat.send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
   }
+  await step('the page is on the screen', async () => {
+    await chat.run(`document.body.append(Object.assign(document.createElement('div'),{id:'paint',style:'position:fixed;inset:0;background:#ff00c8;z-index:9999'}))`);
+    await sleep(1000);
+    const seen = Number(script('seen', '-Color', '#ff00c8'));
+    await chat.run(`document.getElementById('paint').remove()`);
+    expect(seen > 5, `Only ${seen} % of the window shows the page.`);
+    return `${seen} %`;
+  });
   await step('a click opens the command menu', async () => {
     const [x, y] = await chat.run(`(()=>{const r=document.getElementById('commands').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
     for (const type of ['mousePressed', 'mouseReleased']) await chat.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
