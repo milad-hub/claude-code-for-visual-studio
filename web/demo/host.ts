@@ -564,7 +564,7 @@ function handle(command: Command): void {
       }
       const file = location.hash.includes('edited') ? 'C:/Work/Shop/a.txt' : location.hash.includes('planned') ? 'C:/Users/you/.claude/plans/a.md' : '';
       const wrote = file ? [{ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'w1', name: 'Write', input: { file_path: file, content: 'x' } }] } }, { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'w1', content: 'ok' }] } }] : [];
-      emit({ kind: 'history', id: command.id, records: [{ type: 'user', message: { content: 'Fix the order total' } }, ...wrote, { type: 'assistant', uuid: 'h1', timestamp: new Date().toISOString(), message: { content: [{ type: 'text', text: answer }] } }] });
+      later(location.hash.includes('slow') ? 2500 : 0, () => emit({ kind: 'history', id: command.id, records: [{ type: 'user', message: { content: 'Fix the order total' } }, ...wrote, { type: 'assistant', uuid: 'h1', timestamp: new Date().toISOString(), message: { content: [{ type: 'text', text: answer }] } }] }));
       break;
     }
     case 'files':

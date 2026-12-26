@@ -8,7 +8,7 @@ import { icon } from '../ui/icons.ts';
 import { reviewTurn } from './changes.ts';
 import { contextItems, openCommands } from './commands.ts';
 import { openModels, openModes } from './models.ts';
-import { deliver } from './deliver.ts';
+import { hand } from './deliver.ts';
 import { showNotice } from './notice.ts';
 import { drawActive } from './render.ts';
 import { leftRewind } from './requests.ts';
@@ -79,6 +79,6 @@ export function connectPanels(): void {
   map.command = (tool) => String(transcript.inputOf(tool)?.command ?? '');
   usage.model = modelName;
   usage.blocked = () => (state.away ? 'Continue the session here first' : state.busy ? 'Stop the reply first' : transcript.empty ? 'No messages yet' : undefined);
-  usage.compact = () => void (leftRewind() && deliver({ text: '/compact', files: [] }));
+  usage.compact = () => void (leftRewind() && hand({ text: '/compact', files: [] }));
   usage.memory = () => openPanel('memory');
 }

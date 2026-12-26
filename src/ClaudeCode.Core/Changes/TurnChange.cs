@@ -41,8 +41,29 @@ public sealed class TurnChange
     {
         var name = Path.GetFileName(Change.Path);
         if (!CanUndo) throw new InvalidOperationException($"{name} was not undone: {Note}.");
-        if (!File.Exists(Change.Path) || !File.ReadAllBytes(Change.Path).SequenceEqual(current!)) throw new InvalidOperationException($"{name} was not undone: changed since.");
+        if (!IsAsLeft()) throw new InvalidOperationException($"{name} was not undone: changed since.");
         if (Created) recycle(Change.Path);
-        else File.WriteAllBytes(Change.Path, original!);
+        else if ((File.GetAttributes(Change.Path) & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException($"{name} was not undone: it is a link.");
+        else Restore(name);
+    }
+
+    private bool IsAsLeft() => File.Exists(Change.Path) && File.ReadAllBytes(Change.Path).SequenceEqual(current!);
+
+    private void Restore(string name)
+    {
+        var draft = $"{Change.Path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllBytes(draft, original!);
+            using (new FileStream(Change.Path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+            {
+                if (!IsAsLeft()) throw new InvalidOperationException($"{name} was not undone: changed since.");
+                File.Replace(draft, Change.Path, null);
+            }
+        }
+        finally
+        {
+            File.Delete(draft);
+        }
     }
 }

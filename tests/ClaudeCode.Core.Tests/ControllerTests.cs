@@ -401,6 +401,59 @@ public sealed class ControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task AnswersAboutAnEarlierFolderAreDropped()
+    {
+        var folder = "first";
+        using var moved = new ManualResetEventSlim();
+        var posted = new BlockingCollection<string>();
+        var work = new BackgroundWork(() => folder, posted.Add);
+        var late = work.Run(from => moved.Wait(TimeSpan.FromSeconds(10)) ? from : null);
+        folder = "second";
+        moved.Set();
+        await late.WaitAsync(TimeSpan.FromSeconds(10));
+        await work.Run(from => from).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(["second"], posted);
+    }
+
+    [Fact]
+    public void ARewindIsLookedUpWithoutHoldingUpTheCaller()
+    {
+        const string id = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";
+        var project = Directory.CreateDirectory(Path.Combine(root, "projects", SessionStore.EncodeFolder(root))).FullName;
+        var text = new string('x', 2000);
+        static string Name(int i) => $"00000000-0000-4000-8000-{i:D12}";
+        var lines = Enumerable.Range(0, 20_000).Select(i => $$"""{"type":"user","uuid":"{{Name(i)}}","parentUuid":{{(i == 0 ? "null" : $"\"{Name(i - 1)}\"")}},"text":"{{text}}"}""");
+        File.WriteAllLines(Path.Combine(project, id + ".jsonl"), lines);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Do($$"""{"kind":"start","resume":"{{id}}","rewindTo":"{{Name(19_999)}}"}""");
+        Do("""{"kind":"send","id":"5f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f","text":"right after"}""");
+        Assert.True(clock.ElapsedMilliseconds < 100, $"{clock.ElapsedMilliseconds} ms");
+        Assert.Contains(Name(19_998), Next(m => (string?)m["event"]?["type"] == "args").ToJsonString());
+        Assert.Contains("right after", Echo("user").ToJsonString());
+    }
+
+    [Fact]
+    public void AStopDuringTheLookupStartsNothing()
+    {
+        const string id = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";
+        Do($$"""{"kind":"start","resume":"{{id}}","rewindTo":"gone"}""");
+        chat.Stop();
+        Do("""{"kind":"start","model":"opus"}""");
+        Assert.Contains("opus", Next(m => (string?)m["event"]?["type"] == "args").ToJsonString());
+        Assert.DoesNotContain(messages, m => (string?)m["kind"] == "exit");
+    }
+
+    [Fact]
+    public void TheHistoryIsAlwaysAnswered()
+    {
+        const string id = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";
+        var project = Directory.CreateDirectory(Path.Combine(root, "projects", SessionStore.EncodeFolder(root))).FullName;
+        using var locked = new FileStream(Path.Combine(project, id + ".jsonl"), FileMode.Create, FileAccess.Write, FileShare.None);
+        Do($$"""{"kind":"history","id":"{{id}}"}""");
+        Assert.Empty(Next(m => (string?)m["kind"] == "history")["records"]!.AsArray());
+    }
+
+    [Fact]
     public void SessionActionsReportEachSessionAndSpareTheOpenOne()
     {
         const string open = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f", other = "4f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";

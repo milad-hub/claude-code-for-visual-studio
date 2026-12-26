@@ -71,9 +71,10 @@ public static class DebugValues
             var held = items.Where(v => !v.Unread && Holders.Contains(Plain(v.Name))).ToList();
             var labels = held.Count == 0 ? new List<DebugValue>() : items.Where(v => !v.Unread && Labels.Contains(Plain(v.Name))).ToList();
             var secret = labels.Any(v => SecretName.IsMatch(v.Value));
+            var pair = node != root && items.Count(v => !v.Unread) == 2;
             foreach (var value in items)
             {
-                var child = new Node(value, node.Depth + 1) { Hidden = secret && held.Contains(value) || !labels.Contains(value) && SecretName.IsMatch(value.Name) };
+                var child = new Node(value, node.Depth + 1) { Hidden = secret && held.Contains(value) || !(pair && labels.Contains(value)) && SecretName.IsMatch(value.Name) };
                 node.Children.Add(child);
                 if (child.Hidden && value.Value.StartsWith("\"", StringComparison.Ordinal) && value.Value.Trim('"') is { Length: >= MinSecret } said) secrets.Add(said);
                 if (!child.Hidden && !value.Unread && value.Open != null && child.Depth < MaxDepth) waiting.Enqueue(child);

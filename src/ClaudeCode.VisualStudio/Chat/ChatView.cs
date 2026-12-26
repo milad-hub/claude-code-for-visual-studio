@@ -218,7 +218,7 @@ internal sealed class ChatView : Grid, IDisposable
         using (var document = JsonDocument.Parse(e.WebMessageAsJson))
         {
             var command = document.RootElement;
-            if (NeedsTrust(Text(command, "kind")) && (chat.Folder == null || !trust.IsTrusted(chat.Folder)))
+            if (FolderTrust.IsNeededFor(Text(command, "kind")) && (chat.Folder == null || !trust.IsTrusted(chat.Folder)))
             {
                 Fail("Trust this folder first.");
                 return;
@@ -339,8 +339,6 @@ internal sealed class ChatView : Grid, IDisposable
         ThreadHelper.ThrowIfNotOnUIThread();
         return SaveHook.These(chat.Folder, Attachments.Paths(command).ToArray()) is { } wanted ? OpenDocuments.Save(wanted) : null;
     }
-
-    private static bool NeedsTrust(string? kind) => new[] { "start", "plugins", "pluginChange", "pluginOptions", "setPluginOptions", "pluginSearch", "openTerminal", "remoteControl", "resumeTerminal", "addRule", "removeRule", "saveHook", "removeHook", "addStyle", "setSkill", "setAutoMemory", "addMcp", "removeMcp", "undoChange" }.Contains(kind);
 
     private void Post(string message)
     {

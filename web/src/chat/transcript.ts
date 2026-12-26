@@ -121,6 +121,7 @@ export class Transcript {
     while (prompt.el.nextSibling) prompt.el.nextSibling.remove();
     prompt.el.remove();
     prompt.line?.remove();
+    for (const [id, step] of this.steps) if (!this.el.contains(step.el)) this.steps.delete(id);
     this.day = prompt.dayBefore;
     this.prompts.length = from;
     this.turn = this.body = this.lastText = null;

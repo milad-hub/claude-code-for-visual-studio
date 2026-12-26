@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -55,6 +56,7 @@ public sealed class SessionStore
     private static readonly Regex Uuid = new Regex(@"\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex BackupName = new Regex(@"\A[0-9a-f]+@v[0-9]+\z", RegexOptions.CultureInvariant);
     private readonly string projects;
+    private readonly ConcurrentDictionary<string, Dictionary<string, (string Version, SessionInfo? Info)>> described = new();
 
     public SessionStore(string? configFolder = null)
     {
@@ -85,20 +87,25 @@ public sealed class SessionStore
     {
         var project = ProjectFolder(folder, archived);
         if (project == null) return Array.Empty<SessionInfo>();
-        return new DirectoryInfo(project).EnumerateFiles("*.jsonl")
+        described.TryGetValue(project, out var before);
+        var sessions = new DirectoryInfo(project).EnumerateFiles("*.jsonl")
             .Where(f => IsSessionId(Path.GetFileNameWithoutExtension(f.Name)))
             .OrderByDescending(f => f.LastWriteTimeUtc)
-            .Select(Describe)
-            .OfType<SessionInfo>()
+            .Select(f => (Id: Path.GetFileNameWithoutExtension(f.Name), Found: Known(before, f) ?? Describe(f)))
             .ToList();
+        described[project] = sessions.Where(s => s.Found != null).ToDictionary(s => s.Id, s => s.Found!.Value);
+        return sessions.Select(s => s.Found?.Info).OfType<SessionInfo>().ToList();
     }
+
+    private static (string Version, SessionInfo? Info)? Known(Dictionary<string, (string Version, SessionInfo? Info)>? before, FileInfo file) =>
+        before != null && before.TryGetValue(Path.GetFileNameWithoutExtension(file.Name), out var same) && same.Version == Version(file) ? same : null;
 
     public string? Title(string folder, string id)
     {
         var project = ProjectFolder(folder);
         if (project == null || !IsSessionId(id)) return null;
         var file = new FileInfo(Path.Combine(project, id + ".jsonl"));
-        return file.Exists ? Describe(file)?.Title : null;
+        return file.Exists ? Describe(file)?.Info?.Title : null;
     }
 
     public IReadOnlyList<string> Transcript(string folder, string id)
@@ -242,13 +249,14 @@ public sealed class SessionStore
         return matches.Length == 1 ? matches[0] : null;
     }
 
-    private static SessionInfo? Describe(FileInfo file)
+    private static (string Version, SessionInfo? Info)? Describe(FileInfo file)
     {
         try
         {
             var lines = Edges(file);
             var title = LastText(lines, "custom-title", "customTitle") ?? LastText(lines, "ai-title", "aiTitle") ?? LastText(lines, "last-prompt", "lastPrompt")?.Split(AttachedFiles, StringSplitOptions.None)[0].Trim();
-            return title == null ? null : new SessionInfo(Path.GetFileNameWithoutExtension(file.Name), title, file.LastWriteTimeUtc, Version(file));
+            var version = Version(file);
+            return (version, title == null ? null : new SessionInfo(Path.GetFileNameWithoutExtension(file.Name), title, file.LastWriteTimeUtc, version));
         }
         catch (IOException)
         {
