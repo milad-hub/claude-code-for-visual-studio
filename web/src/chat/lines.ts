@@ -1,9 +1,10 @@
+import { finishedLength } from '../ui/blocks.ts';
 import { type Child, h, timeText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { copyText, renderMarkdown } from '../ui/markdown.ts';
 import { isBookmarked } from './bookmarks.ts';
 
-export interface TextRow { el: HTMLElement; text: string; id: string }
+export interface TextRow { el: HTMLElement; text: string; id: string; finished?: { length: number; nodes: number } }
 
 export const dayText = (time: number): string =>
   new Date(time).toLocaleDateString([], {
@@ -17,6 +18,21 @@ export const divider = (label: Child): HTMLElement => h('div', { class: 'divider
 export function draw(row: TextRow, later = false): void {
   row.el.dataset.source = row.text;
   row.el.replaceChildren(renderMarkdown(row.text, later));
+}
+
+export function drawGrowing(row: TextRow): void {
+  const { el } = row;
+  el.dataset.source = row.text;
+  const finished = (row.finished ??= { length: 0, nodes: 0 });
+  const rest = row.text.replace(/\r\n?/g, '\n').slice(finished.length);
+  const ready = finishedLength(rest);
+  while (el.childNodes.length > finished.nodes) el.lastChild!.remove();
+  if (ready) {
+    el.append(renderMarkdown(rest.slice(0, ready)));
+    finished.length += ready;
+    finished.nodes = el.childNodes.length;
+  }
+  el.append(renderMarkdown(rest.slice(ready)));
 }
 
 export function summaryToggle(label: string, text: string): { button: HTMLElement; box: HTMLElement } {

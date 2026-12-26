@@ -1,0 +1,25 @@
+import { ok, sleep, start } from '../check.mjs';
+
+const { js, say, finish } = await start(600, 500);
+await say('refuse');
+await sleep(300);
+const block = '## Part\n\nThe **total** is counted once.\n\n1. one\n\n2. two\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n```csharp\nvar total = 1;\n```\n\n';
+await js(`window.__cli=(event)=>demoHost.emit({kind:'cli',run:demoHost.log.filter((entry)=>entry.kind==='start').length,event});
+window.__part=(event)=>__cli({type:'stream_event',event});
+window.__grow=async(text)=>{for(let at=0;at<text.length;at+=9){__part({type:'content_block_delta',index:0,delta:{text:text.slice(at,at+9)}});await new Promise((done)=>setTimeout(done,4))}await new Promise((done)=>setTimeout(done,250))};
+window.__answer=()=>[...document.querySelectorAll('.answer')].at(-1);
+window.__looks=()=>{const copy=__answer().cloneNode(true);copy.normalize();return copy.innerHTML.replace(/>\\s+</g,'><')};
+__part({type:'message_start',message:{id:'g1'}});__part({type:'content_block_start',index:0,content_block:{type:'text'}})`);
+const text = block.repeat(6);
+await js(`__grow(${JSON.stringify(text.slice(0, 500))})`);
+await js(`window.__first=__answer().querySelector('h2');0`);
+await js(`__grow(${JSON.stringify(text.slice(500))})`);
+ok('finished parts stay in place', await js(`__first===__answer().querySelector('h2')&&__first.isConnected`));
+ok('the page follows the answer', await js(`(()=>{const s=document.getElementById('scroller');return s.scrollHeight-s.scrollTop-s.clientHeight<60})()`));
+ok('the source is complete', await js(`__answer().dataset.source===${JSON.stringify(text)}`));
+const growing = await js('__looks()');
+await js(`__cli({type:'assistant',uuid:'g1',message:{id:'g1',content:[{type:'text',text:${JSON.stringify(text)}}]}})`);
+await sleep(100);
+const whole = await js('__looks()');
+ok('it looks like the finished answer', growing === whole, `${growing.slice(0, 600)}\n${whole.slice(0, 600)}`);
+await finish();

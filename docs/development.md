@@ -60,6 +60,16 @@ The package is `src\ClaudeCode.VisualStudio\bin\Release\ClaudeCode.VisualStudio.
 
 `npm run test:page` builds that version and runs every page check in headless Edge, up to four at a time. GitHub shares them between four machines: `PART=2/4` runs the second quarter. Each file in `web/test/page/checks` is one check, named after what it tests; `check.mjs` beside that folder has the shared parts. After that, `node test/page/run.mjs mascot find` in `web` runs only the checks whose names start that way. Pictures go to `web/tmp/page/shots`. `SLOW=8` in the environment slows the browser down eight times, to find checks that depend on a fast computer.
 
+## Measure speed and memory
+
+```powershell
+node tools/measure/run.mjs
+```
+
+This takes under a minute and needs a quiet computer. `Program.cs` runs the core on the .NET Framework, like Visual Studio does: the list of 200 sessions, a session of 50 MB and the file search. `page.mjs` uses the sample page in headless Edge: page start, a 50 KB answer that arrives in small pieces, and a long session that is opened five times, which shows whether memory grows.
+
+`numbers.json` holds the recorded numbers of one computer. The run fails when something takes more than twice the time or 20 % more memory. The time limit is loose because times differ from run to run. On another computer, or after an improvement, record new numbers with `--record`.
+
 ## Test inside Visual Studio
 
 A root suffix keeps the test apart from your normal Visual Studio. Close the test window by itself; the scripts never touch other windows. The test one keeps its browser data in `tmp/webview2`, so your normal Visual Studio can stay open.
@@ -91,7 +101,8 @@ node tools/vs/live/start.mjs
 | `debugger.mjs` | Stops a sample program on an exception and checks what Claude can read |
 | `exception.mjs` | Stops a sample program on an exception and presses **Ask Claude Code** in the exception window |
 | `mascot.mjs` | Installs the given package and plays some acts of the character |
-| `updates.mjs` | Checks the improvements taken over from Claude Code |
+| `updates.mjs` | Checks the improvements taken over from Claude Code. It needs the folder that is open in the test Visual Studio |
+| `speed.mjs` | Starts 20 chats and opens the panel 8 times, prints how long a chat needs, and checks that no memory and no `claude` is left behind |
 | `trust.mjs` | Opens a folder that is not trusted and checks that no session starts there |
 
 | Script in `tools/vs` | Use |

@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
@@ -291,33 +292,36 @@ public sealed class SessionStore
 
     private static (string Version, SessionInfo? Info)? Describe(FileInfo file)
     {
+        var buffer = ArrayPool<byte>.Shared.Rent(HeadSize + 1 + TailSize);
         try
         {
-            var lines = Edges(file);
+            var lines = new ReadOnlySpan<byte>(buffer, 0, Edges(file, buffer));
             var title = LastText(lines, "custom-title", "customTitle")
                 ?? LastText(lines, "ai-title", "aiTitle")
                 ?? LastText(lines, "last-prompt", "lastPrompt")?.Split(AttachedFiles, StringSplitOptions.None)[0].Trim();
             var version = Version(file);
             return (version, title == null ? null : new SessionInfo(Path.GetFileNameWithoutExtension(file.Name), title, file.LastWriteTimeUtc, version));
         }
-        catch (IOException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             return null;
         }
-        catch (UnauthorizedAccessException)
+        finally
         {
-            return null;
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 
-    private static string[] Edges(FileInfo file)
+    private static int Edges(FileInfo file, byte[] buffer)
     {
         using (var stream = Open(file.FullName))
         {
             var length = stream.Length;
-            var text =
-                length <= HeadSize + TailSize ? Read(stream, 0, (int)length) : Read(stream, 0, HeadSize) + "\n" + Read(stream, length - TailSize, TailSize);
-            return text.Split('\n');
+            if (length <= HeadSize + TailSize) return Fill(stream, buffer, 0, (int)length);
+            var head = Fill(stream, buffer, 0, HeadSize);
+            buffer[head++] = (byte)'\n';
+            stream.Seek(length - TailSize, SeekOrigin.Begin);
+            return head + Fill(stream, buffer, head, TailSize);
         }
     }
 
@@ -325,20 +329,30 @@ public sealed class SessionStore
     {
         var buffer = new byte[count];
         stream.Seek(start, SeekOrigin.Begin);
+        return Encoding.UTF8.GetString(buffer, 0, Fill(stream, buffer, 0, count));
+    }
+
+    private static int Fill(Stream stream, byte[] buffer, int start, int count)
+    {
         var total = 0;
-        for (int read; total < count && (read = stream.Read(buffer, total, count - total)) > 0; total += read) { }
-        return Encoding.UTF8.GetString(buffer, 0, total);
+        for (int read; total < count && (read = stream.Read(buffer, start + total, count - total)) > 0; total += read) { }
+        return total;
     }
 
     private static FileStream Open(string file) =>
         new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
-    private static string? LastText(string[] lines, string type, string field)
+    private static string? LastText(ReadOnlySpan<byte> lines, string type, string field)
     {
-        var marker = $"\"type\":\"{type}\"";
-        for (var i = lines.Length - 1; i >= 0; i--)
-            if (lines[i].Contains(marker) && TryParse(lines[i], out var record) && Text(record, "type") == type)
-                return Text(record, field);
+        ReadOnlySpan<byte> marker = Encoding.UTF8.GetBytes($"\"type\":\"{type}\"");
+        for (int found; (found = lines.LastIndexOf(marker)) >= 0;)
+        {
+            var start = lines.Slice(0, found).LastIndexOf((byte)'\n') + 1;
+            var length = lines.Slice(start).IndexOf((byte)'\n');
+            var line = length < 0 ? lines.Slice(start) : lines.Slice(start, length);
+            if (TryParse(Encoding.UTF8.GetString(line.ToArray()), out var record) && Text(record, "type") == type) return Text(record, field);
+            lines = lines.Slice(0, start);
+        }
         return null;
     }
 

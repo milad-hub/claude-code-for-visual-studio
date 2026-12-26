@@ -41,7 +41,7 @@ Checked by tests and in review:
 - What starts something also ends it: processes, timers, listeners and entries in maps.
 - A crash or an edit at the same moment never costs the user a file.
 - No secrets, account details or chat content in logs, reports or test data.
-- Work that grows with the number of sessions or the length of a chat is measured first.
+- Work that grows with the number of sessions or the length of a chat is measured with `node tools/measure/run.mjs`, before and after.
 - The simple way first: one job per function, and no new package or layer without a need.
 
 ## Pull requests
