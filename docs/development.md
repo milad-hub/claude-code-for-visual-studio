@@ -102,6 +102,7 @@ node tools/vs/live/start.mjs
 | `exception.mjs` | Stops a sample program on an exception and presses **Ask Claude Code** in the exception window |
 | `mascot.mjs` | Installs the given package and plays some acts of the character |
 | `updates.mjs` | Checks the improvements taken over from Claude Code. It needs the folder that is open in the test Visual Studio |
+| `graphics.mjs` | Switches hardware graphics off in the test Visual Studio and checks that the chat is really on the screen |
 | `speed.mjs` | Starts 20 chats and opens the panel 8 times, prints how long a chat needs, and checks that no memory and no `claude` is left behind |
 | `trust.mjs` | Opens a folder that is not trusted and checks that no session starts there |
 
@@ -114,7 +115,8 @@ node tools/vs/live/start.mjs
 | `code.ps1` | Opens a file, selects lines, types text without saving, replaces text in a proposed edit with `-Find` and `-Replace`, lists the open documents, lists the Claude Code menu of the editor, or closes the chat |
 | `error-list.ps1` | Hides or shows the rows of the Error List, with `-Rows hide` or `-Rows show` |
 | `rows.ps1` | Lists the rows of the Error List, or selects the ones that match `-Match` |
-| `close.ps1` | Closes the test Visual Studio without saving |
+| `close.ps1` | Closes the test Visual Studio without saving, and removes the window layout of `live-check.slnx` |
+| `seen.ps1` | Says how much of the test Visual Studio's window has the colour given with `-Color` |
 | `first-start.ps1` | Answers the questions of a Visual Studio that starts for the first time, and waits for the solution |
 | `chat.mjs` | Opens the chat, reads the page and sends messages, for live checks |
 | `flashes.ps1` | Minimises the test Visual Studio and reports whether its taskbar button flashes |
