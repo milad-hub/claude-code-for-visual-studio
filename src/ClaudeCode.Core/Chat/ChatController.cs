@@ -310,6 +310,11 @@ public sealed class ChatController : IDisposable
             problem = error.Message;
         }
         if (current != Volatile.Read(ref run)) return;
+        if (Folder != folder)
+        {
+            Stop();
+            return;
+        }
         if (problem != null)
         {
             Stop();
