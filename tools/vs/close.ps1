@@ -13,5 +13,6 @@ while (-not $studio.WaitForExit(4000)) {
     }
     catch { "Waiting: $($_.Exception.InnerException.GetType().Name)" }
     $studio.Refresh()
+    $null = $studio.CloseMainWindow()
 }
 'The test Visual Studio is closed.'
