@@ -23,12 +23,17 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const site = `http://127.0.0.1:${server.address().port}`;
 
 const wanted = process.argv.slice(2);
-const files = (await readdir(folder)).filter((file) => !wanted.length || wanted.some((name) => file.startsWith(name)));
+const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number);
+if (!(part >= 1 && part <= parts)) throw new Error('PART must look like 2/4.');
+const files = (await readdir(folder))
+  .filter((file) => !wanted.length || wanted.some((name) => file.startsWith(name)))
+  .sort((a, b) => Number(b.startsWith('mascot')) - Number(a.startsWith('mascot')) || a.localeCompare(b, 'en'))
+  .filter((_, index) => index % parts === part - 1);
 if (!files.length) throw new Error('No matching checks.');
-files.sort((a, b) => Number(b.startsWith('mascot')) - Number(a.startsWith('mascot')));
 
 function check(file, port) {
   return new Promise((resolve) => {
+    const began = Date.now();
     const child = spawn(process.execPath, [join(folder, file)], { env: { ...process.env, PORT: String(port), SITE: site } });
     let output = '';
     child.stdout.on('data', (data) => (output += data));
@@ -36,7 +41,7 @@ function check(file, port) {
     const timer = setTimeout(() => { output += '\nFAIL took too long'; child.kill(); }, limit);
     child.on('close', (code) => {
       clearTimeout(timer);
-      resolve({ file, output, passed: code === 0 && !/^FAIL/m.test(output) });
+      resolve({ file, output, seconds: Math.round((Date.now() - began) / 1000), passed: code === 0 && !/^FAIL/m.test(output) });
     });
   });
 }
@@ -46,7 +51,7 @@ const failed = [];
 const work = async () => {
   for (let next = queue.shift(); next; next = queue.shift()) {
     const result = await check(...next);
-    console.log(`${result.passed ? 'ok  ' : 'FAIL'} ${result.file}`);
+    console.log(`${result.passed ? 'ok  ' : 'FAIL'} ${result.file} ${result.seconds} s`);
     if (!result.passed) failed.push(result);
   }
 };

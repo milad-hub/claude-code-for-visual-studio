@@ -57,9 +57,6 @@ jobs:
         run: |
           dotnet restore tests/ClaudeCode.Core.Tests -p:NuGetAudit=true -p:NuGetAuditMode=all "-warnaserror:NU1901;NU1902;NU1903;NU1904"
           dotnet test tests/ClaudeCode.Core.Tests --no-restore
-      - name: Page checks
-        working-directory: web
-        run: npm run test:page
       - name: Package
         run: msbuild src/ClaudeCode.VisualStudio/ClaudeCode.VisualStudio.csproj -restore -p:Configuration=Release -p:NuGetAudit=true -p:NuGetAuditMode=all "-warnaserror:NU1901;NU1902;NU1903;NU1904" -v:m -nologo
       - name: Package contents
@@ -70,6 +67,29 @@ jobs:
           path: src/ClaudeCode.VisualStudio/bin/Release/ClaudeCode.VisualStudio.vsix
           if-no-files-found: error
           retention-days: 7
+
+  page:
+    name: page ${{ matrix.part }}
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:page
+        env:
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
 
   secrets:
     name: secrets
