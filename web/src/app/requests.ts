@@ -28,12 +28,14 @@ export function onAnswered(id: string, problem?: string | null): void {
   showNotice(problem);
 }
 
+const ends = { retry_fallback: '', edit_prompt: 'edit' } as const;
+
 function answerFlagged(id: string, request: CliEvent, choice?: 'retry_fallback' | 'edit_prompt'): void {
   if (choice !== 'retry_fallback') for (const item of [...queue]) recall(item, () => setDraft(join(draft(), item)));
   post({ kind: 'answer', id, allow: false, choice });
   requests.delete(id);
   if (choice === 'retry_fallback') transcript.retract(request.payload?.retractedMessageUuids);
-  state.flaggedEnd = choice === 'retry_fallback' ? '' : choice === 'edit_prompt' ? 'edit' : 'stop';
+  state.flaggedEnd = choice ? ends[choice] : 'stop';
   drawCards();
   render();
 }
@@ -45,6 +47,30 @@ function previewEdit(id: string): void {
   if (previewed && !id) post({ kind: 'closePreview', id: previewed });
   if (id && !state.inEditorArea) post({ kind: 'previewEdit', id });
   previewed = id;
+}
+
+function answered(id: string): void {
+  requests.delete(id);
+  drawCards();
+  render();
+}
+
+function cardOf(id: string, request: CliEvent): HTMLElement {
+  if (isFlagged(request)) {
+    const { originalModel, fallbackModel } = request.payload ?? {};
+    return flaggedCard(nameOf(originalModel), nameOf(fallbackModel), (choice) => answerFlagged(id, request, choice));
+  }
+  if (isForm(request))
+    return formCard(request, (action, content, link) => {
+      if (link) post({ kind: 'openLink', url: link });
+      post({ kind: 'answerForm', id, action, content });
+      answered(id);
+    });
+  const card: HTMLElement = requestCard(id, request, state.solution, !!model()?.supportsAutoMode, (waits) => {
+    if (waits) card.inert = true;
+    else answered(id);
+  });
+  return card;
 }
 
 export function drawCards(): void {
@@ -60,25 +86,7 @@ export function drawCards(): void {
   if (cards.dataset.id === id && cards.firstChild) return;
   menu.close();
   cards.dataset.id = id;
-  const card: HTMLElement = isFlagged(request)
-    ? flaggedCard(nameOf(request.payload?.originalModel), nameOf(request.payload?.fallbackModel), (choice) => answerFlagged(id, request, choice))
-    : isForm(request)
-    ? formCard(request, (action, content, link) => {
-        if (link) post({ kind: 'openLink', url: link });
-        post({ kind: 'answerForm', id, action, content });
-        requests.delete(id);
-        drawCards();
-        render();
-      })
-    : requestCard(id, request, state.solution, !!model()?.supportsAutoMode, (waits) => {
-        if (waits) {
-          card.inert = true;
-          return;
-        }
-        requests.delete(id);
-        drawCards();
-        render();
-      });
+  const card = cardOf(id, request);
   reveal(card);
   cards.replaceChildren(card, ...(!isFlagged(request) && request.tool_name === 'AskUserQuestion' ? [mascot()] : []));
   if (!input.value && !dialogName()) card.focus();

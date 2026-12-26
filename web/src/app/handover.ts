@@ -10,8 +10,17 @@ import { preferences, state } from './state.ts';
 import { settle, start } from './turn.ts';
 import { transcript } from './view.ts';
 
-export const forkBlock = (): string | undefined =>
-  state.away ? 'Continue the session here first' : state.busy ? 'Stop the reply first' : backgroundTasks().length ? 'Wait until the running tasks finish' : !state.sessionId || transcript.empty ? 'No messages yet' : state.rewindTo || state.rewinding || state.fork ? 'Send a message first' : undefined;
+function blocked(away: string, changed: boolean): string | undefined {
+  if (state.away) return away;
+  if (state.busy) return 'Stop the reply first';
+  if (backgroundTasks().length) return 'Wait until the running tasks finish';
+  if (!state.sessionId || transcript.empty) return 'No messages yet';
+  return changed ? 'Send a message first' : undefined;
+}
+
+const rewinds = (): boolean => !!state.rewindTo || !!state.rewinding;
+export const forkBlock = (): string | undefined => blocked('Continue the session here first', rewinds() || state.fork);
+export const remoteBlock = (): string | undefined => blocked('This session is already open in a terminal', rewinds());
 
 export function forkSession(): void {
   const block = forkBlock();
@@ -24,9 +33,6 @@ export function forkSession(): void {
   render();
   scrollDown();
 }
-
-export const remoteBlock = (): string | undefined =>
-  state.away ? 'This session is already open in a terminal' : state.busy ? 'Stop the reply first' : backgroundTasks().length ? 'Wait until the running tasks finish' : !state.sessionId || transcript.empty ? 'No messages yet' : state.rewindTo || state.rewinding ? 'Send a message first' : undefined;
 
 export function startRemote(): void {
   const block = remoteBlock();

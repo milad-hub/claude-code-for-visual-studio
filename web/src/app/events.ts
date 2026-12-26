@@ -14,54 +14,67 @@ import { queue, requests, state } from './state.ts';
 import { askTitle, callUser, settle, trackCache } from './turn.ts';
 import { transcript } from './view.ts';
 
+const isReplyPart = (event: CliEvent): boolean => !event.parent_tool_use_id && /^(?:stream_event|assistant|result)$/.test(event.type);
+const startsTurn = (event: CliEvent): boolean => isReplyPart(event) || (!event.parent_tool_use_id && event.subtype === 'compact_boundary');
+
 export function onCli(event: CliEvent): void {
-  if (event.type === 'control_response') return onReply(event.response);
-  if (event.type === 'control_request') {
-    requests.set(event.request_id, event.request);
-    if (event.request.tool_name === 'ExitPlanMode') transcript.learn(event.request.tool_use_id, event.request.input ?? {});
-    askTitle();
-    drawCards();
-    render();
-    return callUser();
-  }
-  if (event.type === 'control_cancel_request') {
-    requests.delete(event.request_id);
-    drawCards();
-    render();
-    return;
-  }
+  if (onControl(event)) return;
   if (event.type === 'user' && event.isReplay) return onRead(event.uuid);
-  if (state.between && !event.parent_tool_use_id && (/^(?:stream_event|assistant|result)$/.test(event.type) || event.subtype === 'compact_boundary')) onTurnStarted();
+  if (state.between && startsTurn(event)) onTurnStarted();
   if (event.type === 'prompt_suggestion') {
     state.suggestion = state.busy || typeof event.suggestion !== 'string' ? '' : event.suggestion.trim();
     return render();
   }
   trackThinking(event);
   if (event.subtype === 'api_retry') state.retry = retryOf(event, Date.now());
-  else if (/^(?:stream_event|assistant|result)$/.test(event.type) && !event.parent_tool_use_id) state.retry = null;
+  else if (isReplyPart(event)) state.retry = null;
   const follow = nearBottom();
-  if (event.type === 'rate_limit_event') drawLimit(findLimit(event.rate_limit_info));
-  if (event.type === 'system') {
-    if (String(event.subtype).includes('task')) onTask(event);
-    if (event.session_id && state.fork && event.session_id !== state.sessionId) {
-      state.fork = false;
-      state.rewindTo = '';
-    }
-    if (event.session_id) state.sessionId = event.session_id;
-    if (event.permissionMode && event.permissionMode !== state.mode) state.mode = event.permissionMode;
-  }
-  if (event.type === 'assistant') state.rewindTo = '';
-  if (event.type === 'assistant' && !event.parent_tool_use_id) {
-    trackCache(event.message?.usage);
-    if (state.mode === 'plan') state.planModel = event.message?.model ?? '';
-    askTitle();
-  }
+  before[event.type]?.(event);
   transcript.handle(event);
-  if (event.subtype === 'model_refusal_fallback' || event.subtype === 'model_refusal_no_fallback') onFlagged(event);
+  if (/^model_refusal_(?:no_)?fallback$/.test(event.subtype)) onFlagged(event);
   if (event.type === 'result') onResult(event);
   render();
   if (follow) scrollDown();
   drawJump(!follow && event.type === 'assistant' && !event.parent_tool_use_id);
+}
+
+function onControl(event: CliEvent): boolean {
+  if (event.type === 'control_response') {
+    onReply(event.response);
+    return true;
+  }
+  if (event.type !== 'control_request' && event.type !== 'control_cancel_request') return false;
+  if (event.type === 'control_request') {
+    requests.set(event.request_id, event.request);
+    if (event.request.tool_name === 'ExitPlanMode') transcript.learn(event.request.tool_use_id, event.request.input ?? {});
+    askTitle();
+  } else requests.delete(event.request_id);
+  drawCards();
+  render();
+  if (event.type === 'control_request') callUser();
+  return true;
+}
+
+const before: Record<string, (event: CliEvent) => void> = {
+  rate_limit_event: (event) => drawLimit(findLimit(event.rate_limit_info)),
+  system: onSystem,
+  assistant: (event) => {
+    state.rewindTo = '';
+    if (event.parent_tool_use_id) return;
+    trackCache(event.message?.usage);
+    if (state.mode === 'plan') state.planModel = event.message?.model ?? '';
+    askTitle();
+  },
+};
+
+function onSystem(event: CliEvent): void {
+  if (String(event.subtype).includes('task')) onTask(event);
+  if (event.session_id && state.fork && event.session_id !== state.sessionId) {
+    state.fork = false;
+    state.rewindTo = '';
+  }
+  if (event.session_id) state.sessionId = event.session_id;
+  if (event.permissionMode) state.mode = event.permissionMode;
 }
 
 function trackThinking(event: CliEvent): void {
@@ -92,8 +105,7 @@ function onResult(event: CliEvent): void {
   settle();
   if (event.fast_mode_state) state.fast = event.fast_mode_state === 'on';
   const stopped = state.stopping || String(event.terminal_reason ?? '').startsWith('aborted');
-  const failure = String(event.result ?? event.errors?.join('\n') ?? 'The request failed.');
-  if (event.is_error && !stopped && failure !== transcript.lastFailure) transcript.failure(failure);
+  if (event.is_error && !stopped) onFailure(event);
   post({ kind: 'usage' });
   post({ kind: 'context' });
   post({ kind: 'listSessions' });
@@ -101,6 +113,11 @@ function onResult(event: CliEvent): void {
   runQueue();
   if (flagged) previewRewind(flagged, true);
   if (!stopped && !state.busy && !queue.length) callUser();
+}
+
+function onFailure(event: CliEvent): void {
+  const failure = String(event.result ?? event.errors?.join('\n') ?? 'The request failed.');
+  if (failure !== transcript.lastFailure) transcript.failure(failure);
 }
 
 function onTask(event: CliEvent): void {

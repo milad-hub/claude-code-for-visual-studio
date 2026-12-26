@@ -23,10 +23,14 @@ export function takeAsked(): void {
       render();
     } else if (leftRewind()) {
       const own: Attachment[] = [];
-      const text = askedText(message, own);
-      hand({ text: message.kind === 'code' ? `${askText[message.action]} ${text}` : message.items.length > 1 ? `Fix these errors:\n${text}` : `Fix this error: ${text}`, files: own });
+      hand({ text: `${request(message)}${askedText(message, own)}`, files: own });
     }
   }
+}
+
+function request(message: Extract<HostMessage, { kind: 'code' | 'errors' }>): string {
+  if (message.kind === 'code') return message.action === 'add' ? '' : `${askText[message.action]} `;
+  return message.items.length > 1 ? 'Fix these errors:\n' : 'Fix this error: ';
 }
 
 export function onAsked(message: (typeof asked)[number]): void {
@@ -43,7 +47,10 @@ function crashText({ exception, file, stack, more }: Extract<HostMessage, { kind
 function askedText(message: Exclude<(typeof asked)[number], { kind: 'crash' }>, files: Attachment[]): string {
   const link = (file: Attachment): string => token(add(files, ranged(file)));
   if (message.kind === 'code') return message.files.map(link).join(' ');
-  const lines = message.items.map(({ text, file, missing }) => `${inert(text)}${file ? ` ${link(file)}` : missing ? ` (${inert(missing)} is missing)` : ''}`);
+  const lines = message.items.map(({ text, file, missing }) => {
+    if (file) return `${inert(text)} ${link(file)}`;
+    return missing ? `${inert(text)} (${inert(missing)} is missing)` : inert(text);
+  });
   if (message.more) lines.push(`${message.more} more selected rows were left out.`);
   return lines.join('\n');
 }

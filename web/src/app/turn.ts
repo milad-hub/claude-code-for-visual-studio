@@ -8,7 +8,14 @@ import { transcript } from './view.ts';
 export function start(resume?: string, reopened = false): void {
   state.alive = true;
   state.run = -1;
-  post({ kind: 'start', ...preferences, ...(state.browser ? { browser: true } : {}), ...(resume ? { resume, ...(reopened ? { reopened } : modes.some((m) => m.value === state.mode) ? { mode: state.mode } : {}) } : {}), ...(resume && state.fork ? { fork: true } : {}), ...(resume && state.rewindTo ? { rewindTo: state.rewindTo } : {}) });
+  const { browser, fork, mode, rewindTo } = state;
+  const known = modes.some((m) => m.value === mode);
+  post({
+    kind: 'start',
+    ...preferences,
+    ...(browser && { browser }),
+    ...(resume && { resume, ...(reopened ? { reopened } : known && { mode }), ...(fork && { fork }), ...(rewindTo && { rewindTo }) }),
+  });
 }
 
 export function settle(): void {
