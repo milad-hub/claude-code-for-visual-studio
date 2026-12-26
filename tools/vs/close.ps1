@@ -8,7 +8,8 @@ while (-not $studio.WaitForExit(4000)) {
     if ((Get-Date) -gt $until) { throw 'The test Visual Studio did not close.' }
     try {
         $window = [Windows.Automation.AutomationElement]::FromHandle($studio.MainWindowHandle)
-        $button = $window.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, "Don't Save"))
+        $find = { param($name) $window.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $name)) }
+        $button = & $find $(if (& $find 'Do you want to stop debugging?') { 'Yes' } else { "Don't Save" })
         if ($button) { $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
     }
     catch { "Waiting: $($_.Exception.InnerException.GetType().Name)" }
