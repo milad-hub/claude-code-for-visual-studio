@@ -20,11 +20,11 @@ States: **done**, **planned**, **later** (looked at, not chosen now), **to choos
 
 | Version | Change | Where | State |
 |---|---|---|---|
-| 2.1.354 | Notification when Claude needs you and you are in another window | here | planned: the taskbar flashes (roadmap 3.3) |
+| 2.1.354 | Notification when Claude needs you and you are in another window | here | done: the taskbar flashes |
 | 2.1.354 | A failed request that waits for a retry is shown | here | done |
 | 2.1.354 | Warning when prompt caching is turned off by a variable | here | not for us: only for people who set that variable themselves |
 | 2.1.354 | Number and Enter in the message box answer a permission question | here | later |
-| 2.1.354 | Unsent text survives a crash or restart | here | planned (roadmap 3.4) |
+| 2.1.354 | Unsent text survives a crash or restart | here | done |
 | 2.1.354 | Rewind also offers messages from before a compaction | here | later |
 | 2.1.354 | The chat stays where you scrolled when you answer a question | here | later: check first |
 | 2.1.354 | Plan mode is kept on a rewind or fork at the first message | here | later: check first |
@@ -34,8 +34,8 @@ States: **done**, **planned**, **later** (looked at, not chosen now), **to choos
 | 2.1.354 | Opus 5.6 and Sonnet 5.6, effort starts at medium | both | free: the lists come from the CLI |
 | 2.1.354 | Files from connectors are saved in `connector-downloads` beside the sessions | both | done: neither lists it, because only files named like a session count |
 | 2.1.353 | `/plugin install name@marketplace` opens that plugin's install step | here | later |
-| 2.1.353 | Claude knows that a file it reads has unsaved changes | here | planned (roadmap 1.2) |
-| 2.1.353 | Part of a proposed edit can be refused | here | planned (roadmap 2.2) |
+| 2.1.353 | Claude knows that a file it reads has unsaved changes | here | done |
+| 2.1.353 | Part of a proposed edit can be refused | here | done |
 | 2.1.353 | A session keeps Manual mode when it is opened again (also 2.1.352) | here | done: plan and Manual are kept; automatic edits only if that is also your own last choice |
 | 2.1.353 | Sign-in with the Anthropic Console no longer makes an API key | here | free: sign-in runs in a terminal |
 | 2.1.352 | Warning in the last 3 days before the sign-in expires | here | later |
@@ -45,7 +45,7 @@ States: **done**, **planned**, **later** (looked at, not chosen now), **to choos
 | 2.1.349 | "No" to a subagent's question keeps the subagent's work | here | done |
 | 2.1.349 | The MCP card says why a server with a mistake in its settings did not load | here | done |
 | 2.1.349 | A plugin installed only for another project can be installed here | here | later: check first |
-| 2.1.349 | Files are also saved before `cat`, `head` and some `sed` commands | here | planned (roadmap 1.2) |
+| 2.1.349 | Files are also saved before `cat`, `head` and some `sed` commands | here | done |
 | 2.1.349 | Claude in Chrome follows the permission mode | here | free |
 | 2.1.349 to 2.1.354 | Other fixes for tabs, side bar, window reloads, remote windows, the new look and sign-in screens of VS Code | here | not for us: those parts do not exist here |
 | 2.1.349 to 2.1.354 | Other fixes for `claude -p`, sessions, hooks, models and permissions | both | free |
