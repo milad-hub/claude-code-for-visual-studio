@@ -39,9 +39,8 @@ try {
   await sleep(2000);
   let open = true;
   for (let i = 0; i < 6 && open; i++) {
-    code('-CloseChats');
+    open = code('-CloseChats') !== '0 chats closed';
     await sleep(1000);
-    open = await connect().then((page) => (page.close(), true), () => false);
   }
   ok('no chat is open', !open);
   code('-File', file, '-Insert', '// VAT is 9 percent\n', '-From', 4, '-To', 8);

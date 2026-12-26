@@ -27,7 +27,11 @@ export function previewRewind(prompt: Prompt, edit = false): void {
 
 export function showRewind(data: CliEvent, error = ''): void {
   const current = state.rewinding;
-  if (!current || state.busy || requests.size) return;
+  if (!current) return;
+  if (state.busy || requests.size) {
+    state.rewinding = null;
+    return;
+  }
   const files: string[] = data.filesChanged ?? [];
   const code = !!data.canRewind && files.length > 0;
   const restore = (conversation: boolean): void => {

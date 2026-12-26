@@ -215,35 +215,45 @@ internal sealed class ChatView : Grid, IDisposable
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         if (!e.Source.StartsWith(Origin, StringComparison.Ordinal)) return;
-        using (var document = JsonDocument.Parse(e.WebMessageAsJson))
+        try
         {
-            var command = document.RootElement;
-            if (FolderTrust.IsNeededFor(Text(command, "kind")) && (chat.Folder == null || !trust.IsTrusted(chat.Folder)))
-            {
-                Fail("Trust this folder first.");
-                return;
-            }
-            if (Text(command, "kind") == "send" && Unsaved(command) is { } unsaved)
-            {
-                Send(new JsonObject { ["kind"] = "notSent", ["id"] = Text(command, "id"), ["text"] = unsaved + " Save it, then send the message again." });
-                return;
-            }
-            if (Text(command, "kind") == "answer" && Flag(command, "allow") == true)
-            {
-                var id = Text(command, "id") ?? "";
-                var problem = review.TakeTyped(id);
-                if (problem == null) chat.Handle(command);
-                Send(new JsonObject { ["kind"] = "answered", ["id"] = id, ["problem"] = problem });
-                return;
-            }
-            if (Text(command, "kind") == "pick")
-            {
-                chat.Handle(command);
-                review.FollowPicks(Text(command, "id") ?? "");
-                return;
-            }
-            if (!chat.Handle(command)) Act(command);
+            using (var document = JsonDocument.Parse(e.WebMessageAsJson)) Run(document.RootElement);
         }
+        catch (Exception error)
+        {
+            ActivityLog.TryLogError(LogSource, error.ToString());
+            Fail(error.Message);
+        }
+    }
+
+    private void Run(JsonElement command)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (FolderTrust.IsNeededFor(Text(command, "kind")) && (chat.Folder == null || !trust.IsTrusted(chat.Folder)))
+        {
+            Fail("Trust this folder first.");
+            return;
+        }
+        if (Text(command, "kind") == "send" && Unsaved(command) is { } unsaved)
+        {
+            Send(new JsonObject { ["kind"] = "notSent", ["id"] = Text(command, "id"), ["text"] = unsaved + " Save it, then send the message again." });
+            return;
+        }
+        if (Text(command, "kind") == "answer" && Flag(command, "allow") == true)
+        {
+            var id = Text(command, "id") ?? "";
+            var problem = review.TakeTyped(id);
+            if (problem == null) chat.Handle(command);
+            Send(new JsonObject { ["kind"] = "answered", ["id"] = id, ["problem"] = problem });
+            return;
+        }
+        if (Text(command, "kind") == "pick")
+        {
+            chat.Handle(command);
+            review.FollowPicks(Text(command, "id") ?? "");
+            return;
+        }
+        if (!chat.Handle(command)) Act(command);
     }
 
     private void Act(JsonElement command)

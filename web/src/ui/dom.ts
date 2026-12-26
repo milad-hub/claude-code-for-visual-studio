@@ -26,6 +26,18 @@ export function byId<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
+const hidden = /\r(?!\n|$)|(?![\r\n\t])[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
+export const visible = (text: string): string => text.replace(hidden, (sign) => `⟨U+${sign.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}⟩`);
+
+export function reveal(el: HTMLElement): void {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    const text = visible(node.data);
+    if (text !== node.data) node.data = text;
+  }
+}
+
 export const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function spanText(ms: number): string {

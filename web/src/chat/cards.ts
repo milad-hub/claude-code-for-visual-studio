@@ -137,6 +137,7 @@ function permissionCard(id: string, request: CliEvent, solution: string, answer:
       shell && input.description && h('div', { class: 'muted' }, input.description),
       hunks.length > 0 && folder && h('div', { class: 'muted folder' }, folder),
       build ? h('div', { class: 'muted' }, 'A build can run scripts and tools of the project.') : parts ? parts : hunks.length ? diff(hunks, summary.path) : h('div', { class: 'detail-box' }, block(shell ? 'RUN' : 'IN', shell ? String(input.command) : JSON.stringify(input, null, 2))),
+      shell && input.dangerouslyDisableSandbox === true && h('div', { class: 'card-warning' }, 'This command runs outside the sandbox.'),
       isEdit(request) && h('div', { class: 'card-edited', role: 'status' }),
       request.decision_reason && h('div', { class: 'muted' }, String(request.decision_reason)),
     ],

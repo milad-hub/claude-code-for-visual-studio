@@ -4,6 +4,7 @@ import { flaggedCard, isEdit, isFlagged, requestCard } from '../chat/cards.ts';
 import { formCard, isForm } from '../chat/form.ts';
 import { type CliEvent, post } from '../host.ts';
 import { dialogName } from '../ui/dialog.ts';
+import { reveal } from '../ui/dom.ts';
 import { draft } from './draft.ts';
 import { showNotice } from './notice.ts';
 import { recall } from './queue.ts';
@@ -78,6 +79,7 @@ export function drawCards(): void {
         drawCards();
         render();
       });
+  reveal(card);
   cards.replaceChildren(card, ...(!isFlagged(request) && request.tool_name === 'AskUserQuestion' ? [mascot()] : []));
   if (!input.value && !dialogName()) card.focus();
   scrollDown();

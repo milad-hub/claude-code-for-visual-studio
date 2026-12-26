@@ -15,6 +15,7 @@ public sealed class FolderTrust
     };
     private readonly string accountFile;
     private readonly string ownFile;
+    private volatile Accepted? accepted;
 
     public FolderTrust(string? accountFile = null, string? ownFile = null)
     {
@@ -58,19 +59,37 @@ public sealed class FolderTrust
     {
         try
         {
-            using (var document = JsonDocument.Parse(File.ReadAllText(accountFile)))
-                return document.RootElement.TryGetProperty("projects", out var projects)
-                    && projects.ValueKind == JsonValueKind.Object
-                    && projects.EnumerateObject().Any(p =>
-                        Path.IsPathRooted(p.Name)
-                        && Normalize(p.Name) == Normalize(folder)
-                        && p.Value.ValueKind == JsonValueKind.Object
-                        && p.Value.TryGetProperty("hasTrustDialogAccepted", out var accepted)
-                        && accepted.ValueKind == JsonValueKind.True);
+            var version = SessionStore.Version(new FileInfo(accountFile));
+            var known = accepted;
+            if (known?.Version != version) accepted = known = new Accepted(version, ReadAccepted());
+            return known.Folders.Contains(Normalize(folder));
         }
         catch (Exception error) when (error is IOException || error is JsonException || error is UnauthorizedAccessException || error is ArgumentException || error is NotSupportedException)
         {
             return false;
         }
+    }
+
+    private HashSet<string> ReadAccepted()
+    {
+        using (var document = JsonDocument.Parse(File.ReadAllText(accountFile)))
+        {
+            if (!document.RootElement.TryGetProperty("projects", out var projects) || projects.ValueKind != JsonValueKind.Object) return new HashSet<string>();
+            return new HashSet<string>(projects.EnumerateObject()
+                .Where(p => Path.IsPathRooted(p.Name) && JsonFields.Flag(p.Value, "hasTrustDialogAccepted") == true)
+                .Select(p => Normalize(p.Name)));
+        }
+    }
+
+    private sealed class Accepted
+    {
+        public Accepted(string version, HashSet<string> folders)
+        {
+            Version = version;
+            Folders = folders;
+        }
+
+        public string Version { get; }
+        public HashSet<string> Folders { get; }
     }
 }

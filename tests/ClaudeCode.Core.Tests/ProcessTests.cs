@@ -30,6 +30,16 @@ public sealed class ProcessTests : IDisposable
     }
 
     [Fact]
+    public async Task ALineThatCannotBeHandledDoesNotStopTheNextOnes()
+    {
+        var next = new TaskCompletionSource();
+        var exit = new TaskCompletionSource<string>();
+        using var process = new ClaudeProcess(Node, Script("console.log('bad\\ngood')"), Path.GetTempPath(), line => { if (line == "bad") throw new ArgumentException("odd line"); next.TrySetResult(); }, (_, e) => exit.TrySetResult(e));
+        await next.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Contains("odd line", await exit.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
     public async Task ReportsACrashWithItsMessage()
     {
         var exit = new TaskCompletionSource<(int, string)>();

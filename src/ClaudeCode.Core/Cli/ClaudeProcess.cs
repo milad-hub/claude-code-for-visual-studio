@@ -62,11 +62,17 @@ public sealed class ClaudeProcess : IDisposable
     private static Task Run(Action action) =>
         Task.Factory.StartNew(action, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
-    private static void Read(StreamReader reader, Action<string> received)
+    private void Read(StreamReader reader, Action<string> received)
     {
         while (reader.ReadLine() is { } line)
-            if (line.Length > 0)
-                received(line);
+            try
+            {
+                if (line.Length > 0) received(line);
+            }
+            catch (Exception error) when (BackgroundWork.IsExpected(error))
+            {
+                KeepError(error.Message);
+            }
     }
 
     private void Write()
