@@ -17,14 +17,16 @@ import { transcript } from './view.ts';
 const isReplyPart = (event: CliEvent): boolean => !event.parent_tool_use_id && /^(?:stream_event|assistant|result)$/.test(event.type);
 const startsTurn = (event: CliEvent): boolean => isReplyPart(event) || (!event.parent_tool_use_id && event.subtype === 'compact_boundary');
 
+const onlyAddsText = (event: CliEvent): boolean => event.event?.delta?.text !== undefined && state.busy && !state.between && !state.retry;
+
 export function onCli(event: CliEvent): void {
+  if (onlyAddsText(event)) return transcript.handle(event);
   if (onControl(event)) return;
   if (event.type === 'user' && event.isReplay) return onRead(event.uuid);
   if (state.between && startsTurn(event)) onTurnStarted();
   if (event.type === 'prompt_suggestion') return onSuggestion(event.suggestion);
   trackThinking(event);
-  if (event.subtype === 'api_retry') state.retry = retryOf(event, Date.now());
-  else if (isReplyPart(event)) state.retry = null;
+  trackRetry(event);
   const follow = nearBottom();
   before[event.type]?.(event);
   transcript.handle(event);
@@ -33,6 +35,11 @@ export function onCli(event: CliEvent): void {
   render();
   if (follow) scrollDown();
   drawJump(!follow && event.type === 'assistant' && !event.parent_tool_use_id);
+}
+
+function trackRetry(event: CliEvent): void {
+  if (event.subtype === 'api_retry') state.retry = retryOf(event, Date.now());
+  else if (isReplyPart(event)) state.retry = null;
 }
 
 function onSuggestion(text: unknown): void {

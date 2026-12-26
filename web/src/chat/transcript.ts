@@ -4,7 +4,7 @@ import { calm, h, spanText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { type Attachment, type Embedded, fromCli, typedText } from './attachments.ts';
 import { toggleBookmark } from './bookmarks.ts';
-import { dayText, divider, draw, failureLine, footer, summaryToggle, taskNotice, type TextRow, thinkingStep, thoughtNote } from './lines.ts';
+import { dayText, divider, draw, drawGrowing, failureLine, footer, summaryToggle, taskNotice, type TextRow, thinkingStep, thoughtNote } from './lines.ts';
 import { markLong, noRewind, type Prompt, rewindButton, type Turn, userBubble } from './prompt.ts';
 import { cleanPrompt, compactLabel, isBoundary, isInterruption, isSummary, olderEnd, shownFrom, taskNote } from './records.ts';
 import { Step, type StepPlace } from './step.ts';
@@ -463,7 +463,7 @@ export class Transcript {
     this.redraw = 0;
     for (const open of this.dirty) {
       open.row!.text = open.text;
-      draw(open.row!);
+      drawGrowing(open.row!);
     }
     this.dirty.clear();
     this.el.dispatchEvent(new Event('grow', { bubbles: true }));

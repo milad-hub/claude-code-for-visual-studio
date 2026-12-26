@@ -1,11 +1,10 @@
 import DOMPurify from 'dompurify';
-import { Marked } from 'marked';
+import { marked } from './blocks.ts';
 import { h } from './dom.ts';
 import { languageName, paint, whenSeen } from './highlight.ts';
 import { icon } from './icons.ts';
 import { post } from '../host.ts';
 
-const marked = new Marked({ gfm: true, breaks: true });
 const allowedLinks = /^(?:https?:|mailto:|file:|[a-z]:[\\/]|[^a-z]|[a-z+.-]+(?:[^a-z+.:-]|$))/i;
 
 export function renderMarkdown(text: string, later = false): DocumentFragment {
