@@ -61,6 +61,9 @@ export function drawEdited(card: Element, state: keyof typeof editedText): void 
   parts?.dispatchEvent(new Event('edited'));
 }
 
+const hidden = /\r(?!\n)|(?![\r\n\t])[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
+const visible = (text: string): string => text.replace(hidden, (sign) => `⟨U+${sign.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}⟩`);
+
 const signed = (sign: string, lines: string[]): string[] => lines.map((line) => sign + line);
 
 function partsOf(id: string, input: CliEvent, path: string | undefined, changed: (hunks: Hunk[], taken: number, all: number, typed: boolean) => void): HTMLElement | null {
@@ -136,7 +139,8 @@ function permissionCard(id: string, request: CliEvent, solution: string, answer:
     [
       shell && input.description && h('div', { class: 'muted' }, input.description),
       hunks.length > 0 && folder && h('div', { class: 'muted folder' }, folder),
-      build ? h('div', { class: 'muted' }, 'A build can run scripts and tools of the project.') : parts ? parts : hunks.length ? diff(hunks, summary.path) : h('div', { class: 'detail-box' }, block(shell ? 'RUN' : 'IN', shell ? String(input.command) : JSON.stringify(input, null, 2))),
+      build ? h('div', { class: 'muted' }, 'A build can run scripts and tools of the project.') : parts ? parts : hunks.length ? diff(hunks, summary.path) : h('div', { class: 'detail-box' }, block(shell ? 'RUN' : 'IN', visible(shell ? String(input.command) : JSON.stringify(input, null, 2)))),
+      shell && input.dangerouslyDisableSandbox === true && h('div', { class: 'card-warning' }, 'This command runs outside the sandbox.'),
       isEdit(request) && h('div', { class: 'card-edited', role: 'status' }),
       request.decision_reason && h('div', { class: 'muted' }, String(request.decision_reason)),
     ],

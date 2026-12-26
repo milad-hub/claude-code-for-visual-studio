@@ -44,7 +44,10 @@ $id = [int](Get-Content (Join-Path $PSScriptRoot '..\..\tmp\test-vs.pid'))
 $studio = [RunningVisualStudio]::Find($id)
 if (-not $studio) { throw 'The test Visual Studio is not running or not ready.' }
 if ($CloseChats) {
-    $studio.Windows.Item('{4C1D7C7E-0D56-4E0B-8B57-3E7B5B2F6A11}').Close(2)
+    $chats = @($studio.Windows | Where-Object ObjectKind -eq '{4C1D7C7E-0D56-4E0B-8B57-3E7B5B2F6A11}')
+    $chats | ForEach-Object { $_.Close(2) }
+    "$($chats.Count) chats closed"
+    return
 }
 if ($Documents) {
     $studio.Documents | ForEach-Object FullName

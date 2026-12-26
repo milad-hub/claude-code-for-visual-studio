@@ -48,3 +48,8 @@ Fixed:
 - Undoing a file never overwrites an edit made in the same moment, and a folder link that leads out of the project no longer counts as part of it.
 - In the debugger, the value of a variable called `key` stays hidden also when a variable called `value` is beside it.
 - Closing a chat also stops the programs that a `claude` installed by npm has started.
+- The card for a command says when the command runs outside the sandbox, and shows hidden control characters instead of letting them change how the command looks.
+- One message from Claude that cannot be read no longer freezes the chat.
+- Moving the cursor and using the chat are lighter for Visual Studio: the list of trusted folders is read again only when it changed.
+- When an action in the chat fails inside Visual Studio, the chat says why instead of doing nothing.
+- Rewinding works again after a question appeared at the same moment.

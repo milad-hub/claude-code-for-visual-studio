@@ -21,7 +21,7 @@ code { font-family: var(--mono); }
 .form-problem { color: var(--red); }
 .form-problem:empty { display: none; }
 .form-link { padding: 6px 8px; border-radius: 6px; background: var(--well); font: 12px/18px var(--mono); overflow-wrap: anywhere; }
-.card-edited { color: var(--accent); }
+.card-edited, .card-warning { color: var(--accent); }
 .card-edited:empty { display: none; }
 .card-count { display: inline-flex; gap: 5px; margin-left: 8px; font-size: 12px; font-weight: 400; }
 .folder { font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
