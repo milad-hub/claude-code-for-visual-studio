@@ -90,7 +90,7 @@ internal sealed class Launcher
             Directory.CreateDirectory(full);
             Process.Start(Explorer($"\"{full}\""))?.Dispose();
         }
-        catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is ArgumentException || error is NotSupportedException || error is Win32Exception)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or Win32Exception)
         {
             fail(error.Message);
         }

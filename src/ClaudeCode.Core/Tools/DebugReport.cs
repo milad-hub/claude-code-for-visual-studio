@@ -38,7 +38,14 @@ public sealed class DebugStop
 
 public static class DebugReport
 {
-    public const string Properties = """{"thread":{"type":"integer","description":"Read the call stack of this thread, by its number in the list. Without it: the thread that stopped"}}""";
+    public const string Properties = """
+        {
+          "thread": {
+            "type": "integer",
+            "description": "Read the call stack of this thread, by its number in the list. Without it: the thread that stopped"
+          }
+        }
+        """;
     public const int MaxFrames = 50;
     private const int MaxAsked = 20;
     private const int MaxThreads = 30;
@@ -46,14 +53,28 @@ public static class DebugReport
 
     public static ToolResult Create(DebugMode mode, DebugStop? stop, string? folder)
     {
-        if (mode == DebugMode.Off) return new ToolResult("Visual Studio is not debugging.");
-        if (mode == DebugMode.Running || stop == null) return new ToolResult("The program is running in the debugger of Visual Studio, so there is no call stack to read. It has to stop first, for example at a breakpoint or an exception.");
+        if (mode == DebugMode.Off)
+            return new ToolResult("Visual Studio is not debugging.");
+        if (mode == DebugMode.Running || stop == null)
+            return new ToolResult(
+                "The program is running in the debugger of Visual Studio, so there is no call stack to read. "
+                    + "It has to stop first, for example at a breakpoint or an exception."
+            );
         var reason = stop.Exception.Length > 0 ? $"by an exception of type {Short(stop.Exception)}" : stop.Reason;
-        var threads = stop.Threads.Take(MaxThreads).Select(t => $"{t.Id}{(t.Name.Length > 0 ? " " + Short(t.Name) : "")}{(t.Id == stop.StoppedThread ? " (stopped here)" : "")}");
+        var threads = stop
+            .Threads.Take(MaxThreads)
+            .Select(t => $"{t.Id}{(t.Name.Length > 0 ? " " + Short(t.Name) : "")}{(t.Id == stop.StoppedThread ? " (stopped here)" : "")}");
         var more = stop.Threads.Count > MaxThreads ? $" and {stop.Threads.Count - MaxThreads} more" : "";
-        var head = $"The program is stopped {reason}. Values and the exception message are not part of this.\nThreads: {string.Join(", ", threads)}{more}\nCall stack of thread {stop.ShownThread}, newest first:";
-        var frames = stop.Frames.Take(MaxFrames).Select((f, i) => $"#{i} {Short(f.Function)}{(f.File.Length > 0 ? $" at {ErrorReport.Shown(f.File, folder)}({f.Line})" : "")}").ToList();
-        if (stop.Frames.Count > MaxFrames) frames.Add("Older frames were left out.");
+        var head =
+            $"The program is stopped {reason}. Values and the exception message are not part of this.\n"
+            + $"Threads: {string.Join(", ", threads)}{more}\n"
+            + $"Call stack of thread {stop.ShownThread}, newest first:";
+        var frames = stop
+            .Frames.Take(MaxFrames)
+            .Select((f, i) => $"#{i} {Short(f.Function)}{(f.File.Length > 0 ? $" at {ErrorReport.Shown(f.File, folder)}({f.Line})" : "")}")
+            .ToList();
+        if (stop.Frames.Count > MaxFrames)
+            frames.Add("Older frames were left out.");
         return new ToolResult(head, frames);
     }
 
@@ -64,8 +85,22 @@ public static class DebugReport
         {
             ["kind"] = "crash",
             ["exception"] = Short(exception),
-            ["file"] = place == null ? null : new JsonObject { ["name"] = Path.GetFileName(place.File), ["path"] = ProjectFiles.OnDrive(place.File), ["from"] = place.Line, ["to"] = place.Line },
-            ["stack"] = new JsonArray(frames.Take(MaxAsked).Select(f => (JsonNode?)(Short(f.Function) + (f.File.Length > 0 ? $" in {Path.GetFileName(f.File)}:{f.Line}" : ""))).ToArray()),
+            ["file"] =
+                place == null
+                    ? null
+                    : new JsonObject
+                    {
+                        ["name"] = Path.GetFileName(place.File),
+                        ["path"] = ProjectFiles.OnDrive(place.File),
+                        ["from"] = place.Line,
+                        ["to"] = place.Line,
+                    },
+            ["stack"] = new JsonArray(
+                frames
+                    .Take(MaxAsked)
+                    .Select(f => (JsonNode?)(Short(f.Function) + (f.File.Length > 0 ? $" in {Path.GetFileName(f.File)}:{f.Line}" : "")))
+                    .ToArray()
+            ),
             ["more"] = frames.Count > MaxAsked,
         };
     }
@@ -73,7 +108,9 @@ public static class DebugReport
     public static int? Thread(JsonObject input) => Number(input, "thread");
 
     internal static int? Number(JsonObject input, string name) =>
-        !(input[name] is { } value) ? (int?)null : value is JsonValue single && single.TryGetValue<int>(out var number) ? number : throw new System.ArgumentException($"{name} must be a whole number.");
+        !(input[name] is { } value) ? (int?)null
+        : value is JsonValue single && single.TryGetValue<int>(out var number) ? number
+        : throw new System.ArgumentException($"{name} must be a whole number.");
 
     private static string Short(string text)
     {

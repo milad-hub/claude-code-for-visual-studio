@@ -42,7 +42,14 @@ internal sealed class ActiveFile : IVsSelectionEvents, IDisposable
             if (span.Length <= SharedContext.MaxText) text = span.GetText();
             return (document.FilePath, lines.From, lines.To);
         }
-        return frame != null && ErrorHandler.Succeeded(frame.GetProperty((int)__VSFPROPID.VSFPROPID_pszMkDocument, out var name)) && name is string path && ProjectFiles.OnDrive(path) is { } file && File.Exists(file) ? (file, 0, 0) : ((string, int, int)?)null;
+        return
+            frame != null
+            && ErrorHandler.Succeeded(frame.GetProperty((int)__VSFPROPID.VSFPROPID_pszMkDocument, out var name))
+            && name is string path
+            && ProjectFiles.OnDrive(path) is { } file
+            && File.Exists(file)
+            ? (file, 0, 0)
+            : ((string, int, int)?)null;
     }
 
     public void Dispose()
@@ -60,7 +67,16 @@ internal sealed class ActiveFile : IVsSelectionEvents, IDisposable
         return VSConstants.S_OK;
     }
 
-    public int OnSelectionChanged(IVsHierarchy before, uint itemBefore, IVsMultiItemSelect manyBefore, ISelectionContainer containerBefore, IVsHierarchy now, uint item, IVsMultiItemSelect many, ISelectionContainer container) => VSConstants.S_OK;
+    public int OnSelectionChanged(
+        IVsHierarchy before,
+        uint itemBefore,
+        IVsMultiItemSelect manyBefore,
+        ISelectionContainer containerBefore,
+        IVsHierarchy now,
+        uint item,
+        IVsMultiItemSelect many,
+        ISelectionContainer container
+    ) => VSConstants.S_OK;
 
     public int OnCmdUIContextChanged(uint context, int active) => VSConstants.S_OK;
 
@@ -90,8 +106,12 @@ internal sealed class ActiveFile : IVsSelectionEvents, IDisposable
     private IVsWindowFrame? Frame()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        var frame = monitor != null && ErrorHandler.Succeeded(monitor.GetCurrentElementValue((uint)VSConstants.VSSELELEMID.SEID_DocumentFrame, out var value)) ? value as IVsWindowFrame : null;
-        if (frame == null || !IsChat(frame)) return document = frame;
+        var frame =
+            monitor != null && ErrorHandler.Succeeded(monitor.GetCurrentElementValue((uint)VSConstants.VSSELELEMID.SEID_DocumentFrame, out var value))
+                ? value as IVsWindowFrame
+                : null;
+        if (frame == null || !IsChat(frame))
+            return document = frame;
         return document != null && document.IsVisible() == VSConstants.S_OK ? document : null;
     }
 
@@ -104,6 +124,8 @@ internal sealed class ActiveFile : IVsSelectionEvents, IDisposable
     private static ITextView? View(IVsWindowFrame? frame)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        return frame != null && VsShellUtilities.GetTextView(frame) is { } shown ? (Package.GetGlobalService(typeof(SComponentModel)) as IComponentModel)?.GetService<IVsEditorAdaptersFactoryService>().GetWpfTextView(shown) : null;
+        return frame != null && VsShellUtilities.GetTextView(frame) is { } shown
+            ? (Package.GetGlobalService(typeof(SComponentModel)) as IComponentModel)?.GetService<IVsEditorAdaptersFactoryService>().GetWpfTextView(shown)
+            : null;
     }
 }

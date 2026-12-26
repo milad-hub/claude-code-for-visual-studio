@@ -43,5 +43,5 @@ internal sealed class BackgroundWork
     public void Fail(string text) => post(new JsonObject { ["kind"] = "error", ["text"] = text }.ToJsonString());
 
     public static bool IsExpected(Exception error) =>
-        error is IOException || error is UnauthorizedAccessException || error is JsonException || error is InvalidOperationException || error is Win32Exception || error is ArgumentException;
+        error is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or Win32Exception or ArgumentException;
 }

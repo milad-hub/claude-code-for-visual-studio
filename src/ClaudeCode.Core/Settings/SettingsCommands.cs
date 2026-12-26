@@ -19,7 +19,14 @@ internal sealed class SettingsCommands
     private readonly PluginCatalog catalog;
     private Task saves = Task.CompletedTask;
 
-    public SettingsCommands(Func<string?> folder, Action<string> post, ClaudeSettings settings, BackgroundWork background, Func<string> executable, Func<Action<string, Func<string, string>>> askLater)
+    public SettingsCommands(
+        Func<string?> folder,
+        Action<string> post,
+        ClaudeSettings settings,
+        BackgroundWork background,
+        Func<string> executable,
+        Func<Action<string, Func<string, string>>> askLater
+    )
     {
         this.folder = folder;
         this.post = post;
@@ -66,8 +73,14 @@ internal sealed class SettingsCommands
         switch (Text(command, "kind"))
         {
             case "addMcp":
-                string added = Text(command, "name") ?? "", scope = Text(command, "scope") ?? "", transport = Text(command, "transport") ?? "", target = Text(command, "target") ?? "", extra = Text(command, "extra") ?? "";
-                Task.Run(Change(command, "mcp_status", open => Mcp(open, McpServers.AddArguments(added, scope), McpServers.Definition(transport, target, extra))));
+                string added = Text(command, "name") ?? "",
+                    scope = Text(command, "scope") ?? "",
+                    transport = Text(command, "transport") ?? "",
+                    target = Text(command, "target") ?? "",
+                    extra = Text(command, "extra") ?? "";
+                Task.Run(
+                    Change(command, "mcp_status", open => Mcp(open, McpServers.AddArguments(added, scope), McpServers.Definition(transport, target, extra)))
+                );
                 return true;
             case "removeMcp":
                 string removed = Text(command, "name") ?? "", from = Text(command, "scope") ?? "";
@@ -105,11 +118,20 @@ internal sealed class SettingsCommands
                 });
                 return true;
             case "addStyle":
-                string styleName = (Text(command, "name") ?? "").Trim(), about = (Text(command, "description") ?? "").Trim(), instructions = Text(command, "instructions") ?? "";
-                bool shared = Flag(command, "project") == true, keep = Flag(command, "keepCoding") == true;
+                string styleName = (Text(command, "name") ?? "").Trim(),
+                    about = (Text(command, "description") ?? "").Trim(),
+                    instructions = Text(command, "instructions") ?? "";
+                bool shared = Flag(command, "project") == true,
+                    keep = Flag(command, "keepCoding") == true;
                 Save(command, "output_style", open =>
                 {
-                    OutputStyles.Create(Path.Combine(shared ? Path.Combine(open, ".claude") : SessionStore.DefaultConfigFolder(), "output-styles"), styleName, about, instructions, keep);
+                    OutputStyles.Create(
+                        Path.Combine(shared ? Path.Combine(open, ".claude") : SessionStore.DefaultConfigFolder(), "output-styles"),
+                        styleName,
+                        about,
+                        instructions,
+                        keep
+                    );
                     settings.SetOutputStyle(open, styleName);
                 });
                 return true;

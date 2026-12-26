@@ -108,28 +108,54 @@ public static class ClaudeProtocol
     public static string Initialize(string id, bool tools, bool saves)
     {
         var request = new JsonObject { ["subtype"] = "initialize", ["supportedDialogKinds"] = new JsonArray(FlaggedDialog) };
-        if (tools) request["sdkMcpServers"] = new JsonArray(ToolServer.Name);
-        if (saves) request["hooks"] = new JsonObject { ["PreToolUse"] = new JsonArray(new JsonObject { ["matcher"] = SaveHook.Matcher, ["hookCallbackIds"] = new JsonArray(SaveHook.Id) }) };
+        if (tools)
+            request["sdkMcpServers"] = new JsonArray(ToolServer.Name);
+        if (saves)
+            request["hooks"] = new JsonObject
+            {
+                ["PreToolUse"] = new JsonArray(new JsonObject { ["matcher"] = SaveHook.Matcher, ["hookCallbackIds"] = new JsonArray(SaveHook.Id) }),
+            };
         return Request(id, request);
     }
 
     public static string HookReply(string requestId, string? refusal) =>
-        Response(new JsonObject
-        {
-            ["subtype"] = "success",
-            ["request_id"] = requestId,
-            ["response"] = refusal == null
-                ? new JsonObject()
-                : new JsonObject { ["hookSpecificOutput"] = new JsonObject { ["hookEventName"] = "PreToolUse", ["permissionDecision"] = "deny", ["permissionDecisionReason"] = refusal } },
-        });
+        Response(
+            new JsonObject
+            {
+                ["subtype"] = "success",
+                ["request_id"] = requestId,
+                ["response"] =
+                    refusal == null
+                        ? new JsonObject()
+                        : new JsonObject
+                        {
+                            ["hookSpecificOutput"] = new JsonObject
+                            {
+                                ["hookEventName"] = "PreToolUse",
+                                ["permissionDecision"] = "deny",
+                                ["permissionDecisionReason"] = refusal,
+                            },
+                        },
+            }
+        );
 
     public static string McpReply(string requestId, JsonObject message) =>
         Response(new JsonObject { ["subtype"] = "success", ["request_id"] = requestId, ["response"] = new JsonObject { ["mcp_response"] = message } });
 
     public static string ToolsChanged(string id)
     {
-        var control = new JsonObject { ["subtype"] = "mcp_message", ["server_name"] = ToolServer.Name, ["message"] = new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "notifications/tools/list_changed" } };
-        return new JsonObject { ["type"] = "control_request", ["request_id"] = id, ["request"] = control }.ToJsonString();
+        var control = new JsonObject
+        {
+            ["subtype"] = "mcp_message",
+            ["server_name"] = ToolServer.Name,
+            ["message"] = new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "notifications/tools/list_changed" },
+        };
+        return new JsonObject
+        {
+            ["type"] = "control_request",
+            ["request_id"] = id,
+            ["request"] = control,
+        }.ToJsonString();
     }
 
     public static string Interrupt(string id, bool cancelQueued) => Control(id, "interrupt", "cancel_queued", cancelQueued);
@@ -151,7 +177,18 @@ public static class ClaudeProtocol
 
     public static string Context(string id) => Control(id, "get_context_usage");
 
-    public static readonly IReadOnlyCollection<string> Panels = new[] { "mcp_status", "get_hooks_listing", "get_memory_dialog", "get_sandbox_dialog", "get_skills_dialog", "get_status", "list_permission_rules", "get_chrome_dialog", "reload_plugins" };
+    public static readonly IReadOnlyCollection<string> Panels = new[]
+    {
+        "mcp_status",
+        "get_hooks_listing",
+        "get_memory_dialog",
+        "get_sandbox_dialog",
+        "get_skills_dialog",
+        "get_status",
+        "list_permission_rules",
+        "get_chrome_dialog",
+        "reload_plugins",
+    };
 
     public static string Panel(string id, string subtype) => Control(id, Checked(subtype, Panels.Contains));
 
@@ -165,7 +202,15 @@ public static class ClaudeProtocol
     }
 
     public static string SetOutputStyle(string id, string style) =>
-        Request(id, new JsonObject { ["subtype"] = "update_settings", ["source"] = "localSettings", ["settings"] = new JsonObject { ["outputStyle"] = Checked(style, IsServerName) } });
+        Request(
+            id,
+            new JsonObject
+            {
+                ["subtype"] = "update_settings",
+                ["source"] = "localSettings",
+                ["settings"] = new JsonObject { ["outputStyle"] = Checked(style, IsServerName) },
+            }
+        );
 
     private static string Request(string id, JsonObject request) =>
         new JsonObject { ["type"] = "control_request", ["request_id"] = id, ["request"] = request }.ToJsonString();

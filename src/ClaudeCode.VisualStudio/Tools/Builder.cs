@@ -25,9 +25,18 @@ internal sealed class Builder : IVsUpdateSolutionEvents2
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancel);
         check();
-        if (!KnownUIContexts.SolutionExistsAndFullyLoadedContext.IsActive || !(Package.GetGlobalService(typeof(SVsSolution)) is IVsSolution solution) || SolutionFile(solution) == null)
-            throw new InvalidOperationException(KnownUIContexts.SolutionOpeningContext.IsActive ? "The solution is still loading. Try again in a moment." : "No solution is open in Visual Studio, so there is nothing to build. A folder without a solution can only be built with a command.");
-        if (KnownUIContexts.DebuggingContext.IsActive) throw new InvalidOperationException("Visual Studio is debugging. Building has to wait until the user stops that.");
+        if (
+            !KnownUIContexts.SolutionExistsAndFullyLoadedContext.IsActive
+            || !(Package.GetGlobalService(typeof(SVsSolution)) is IVsSolution solution)
+            || SolutionFile(solution) == null
+        )
+            throw new InvalidOperationException(
+                KnownUIContexts.SolutionOpeningContext.IsActive
+                    ? "The solution is still loading. Try again in a moment."
+                    : "No solution is open in Visual Studio, so there is nothing to build. A folder without a solution can only be built with a command."
+            );
+        if (KnownUIContexts.DebuggingContext.IsActive)
+            throw new InvalidOperationException("Visual Studio is debugging. Building has to wait until the user stops that.");
         var manager = (IVsSolutionBuildManager2)Package.GetGlobalService(typeof(SVsSolutionBuildManager));
         ErrorHandler.ThrowOnFailure(manager.QueryBuildManagerBusy(out var busy));
         if (busy != 0) throw new InvalidOperationException("A build is already running in Visual Studio. Wait for it, then read the errors with get_errors.");
@@ -92,5 +101,6 @@ internal sealed class Builder : IVsUpdateSolutionEvents2
 
     public int OnActiveProjectCfgChange(IVsHierarchy project) => VSConstants.S_OK;
 
-    public int UpdateProjectCfg_Begin(IVsHierarchy project, IVsCfg projectConfiguration, IVsCfg solutionConfiguration, uint action, ref int cancel) => VSConstants.S_OK;
+    public int UpdateProjectCfg_Begin(IVsHierarchy project, IVsCfg projectConfiguration, IVsCfg solutionConfiguration, uint action, ref int cancel) =>
+        VSConstants.S_OK;
 }

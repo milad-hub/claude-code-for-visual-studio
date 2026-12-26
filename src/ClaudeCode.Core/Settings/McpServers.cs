@@ -34,13 +34,22 @@ public static class McpServers
         if (transport == "stdio")
         {
             var words = Words(target);
-            if (words.Count == 0) throw new ArgumentException("Write the command that starts the server.");
-            var server = new JsonObject { ["type"] = "stdio", ["command"] = words[0], ["args"] = new JsonArray(words.Skip(1).Select(w => (JsonNode?)w).ToArray()) };
-            if (pairs.Count > 0) server["env"] = pairs;
+            if (words.Count == 0)
+                throw new ArgumentException("Write the command that starts the server.");
+            var server = new JsonObject
+            {
+                ["type"] = "stdio",
+                ["command"] = words[0],
+                ["args"] = new JsonArray(words.Skip(1).Select(w => (JsonNode?)w).ToArray()),
+            };
+            if (pairs.Count > 0)
+                server["env"] = pairs;
             return server.ToJsonString();
         }
-        if (transport != "http" && transport != "sse") throw new ArgumentException($"Unexpected value: {transport}");
-        if (!Uri.TryCreate(target.Trim(), UriKind.Absolute, out var url) || (url.Scheme != "https" && url.Scheme != "http")) throw new ArgumentException("Write the full address, starting with https://.");
+        if (transport != "http" && transport != "sse")
+            throw new ArgumentException($"Unexpected value: {transport}");
+        if (!Uri.TryCreate(target.Trim(), UriKind.Absolute, out var url) || (url.Scheme != "https" && url.Scheme != "http"))
+            throw new ArgumentException("Write the full address, starting with https://.");
         var remote = new JsonObject { ["type"] = transport, ["url"] = target.Trim() };
         if (pairs.Count > 0) remote["headers"] = pairs;
         return remote.ToJsonString();

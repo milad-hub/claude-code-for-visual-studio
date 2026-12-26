@@ -32,7 +32,8 @@ internal sealed class FileOpener
             VsShellUtilities.OpenDocument(ServiceProvider.GlobalProvider, file, VSConstants.LOGVIEWID_TextView, out _, out _, out _, out var view);
             if (line <= 0 || view == null) return;
             view.SetCaretPos(line - 1, 0);
-            if (to >= line && ErrorHandler.Succeeded(view.GetBuffer(out var text)) && ErrorHandler.Succeeded(text.GetLengthOfLine(to - 1, out var length))) view.SetSelection(line - 1, 0, to - 1, length);
+            if (to >= line && ErrorHandler.Succeeded(view.GetBuffer(out var text)) && ErrorHandler.Succeeded(text.GetLengthOfLine(to - 1, out var length)))
+                view.SetSelection(line - 1, 0, to - 1, length);
             view.CenterLines(line - 1, Math.Max(1, to - line + 1));
         }
         catch (COMException error)
@@ -59,7 +60,7 @@ internal sealed class FileOpener
             }
             VsShellUtilities.OpenDocument(ServiceProvider.GlobalProvider, file);
         }
-        catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is COMException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or COMException)
         {
             fail($"Could not open {file}. {error.Message}");
         }

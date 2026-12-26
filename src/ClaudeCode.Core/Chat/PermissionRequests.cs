@@ -36,7 +36,12 @@ internal sealed class PermissionRequests
 
     public void Pick(string id, string text)
     {
-        if (pending.TryGetValue(id, out var asked) && asked["input"] is JsonObject input && FileChanges.Picked(asked["tool_name"]?.ToString() ?? "", input, text) is { } picked) Take(id, asked, picked);
+        if (
+            pending.TryGetValue(id, out var asked)
+            && asked["input"] is JsonObject input
+            && FileChanges.Picked(asked["tool_name"]?.ToString() ?? "", input, text) is { } picked
+        )
+            Take(id, asked, picked);
     }
 
     public string? Answer(JsonElement command)
@@ -78,7 +83,13 @@ internal sealed class PermissionRequests
 
     public async Task<string?> ConfirmAsync(string id, string tool, JsonObject about, Action<JsonObject> show, CancellationToken cancel)
     {
-        var body = new JsonObject { ["subtype"] = "can_use_tool", ["tool_name"] = ToolServer.Prefix + tool, ["input"] = about, ["mcp_server"] = new JsonObject { ["name"] = ToolServer.Name, ["source"] = "sdk" } };
+        var body = new JsonObject
+        {
+            ["subtype"] = "can_use_tool",
+            ["tool_name"] = ToolServer.Prefix + tool,
+            ["input"] = about,
+            ["mcp_server"] = new JsonObject { ["name"] = ToolServer.Name, ["source"] = "sdk" },
+        };
         var question = questions[id] = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         pending[id] = body;
         show(new JsonObject { ["type"] = "control_request", ["request_id"] = id, ["request"] = body.DeepClone() });

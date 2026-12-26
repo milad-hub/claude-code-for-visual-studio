@@ -90,7 +90,13 @@ public sealed class ClaudeCodePackage : AsyncPackage
     }
 
     private int LastUsed() =>
-        Enumerable.Range(0, MaxChats).Select(id => (Id: id, Window: FindToolWindow(typeof(ChatWindow), id, false) as ChatWindow)).Where(chat => chat.Window != null).OrderByDescending(chat => chat.Window!.LastUse).Select(chat => chat.Id).FirstOrDefault();
+        Enumerable
+            .Range(0, MaxChats)
+            .Select(id => (Id: id, Window: FindToolWindow(typeof(ChatWindow), id, false) as ChatWindow))
+            .Where(chat => chat.Window != null)
+            .OrderByDescending(chat => chat.Window!.LastUse)
+            .Select(chat => chat.Id)
+            .FirstOrDefault();
 
     private int FreeId() =>
         Enumerable.Range(0, MaxChats - 1).Where(id => FindToolWindow(typeof(ChatWindow), id, false) == null).DefaultIfEmpty(MaxChats - 1).First();

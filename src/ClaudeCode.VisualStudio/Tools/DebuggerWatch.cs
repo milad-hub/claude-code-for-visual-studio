@@ -18,10 +18,26 @@ internal sealed class DebuggerWatch : IDebugEventCallback2
 {
     private const uint Stopping = 2;
     private const uint CallTime = 1000;
-    private const enum_DEBUGPROP_INFO_FLAGS ValueFlags = enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_FULLNAME | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_NAME | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_TYPE | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_VALUE | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_ATTRIB | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_PROP
-        | (enum_DEBUGPROP_INFO_FLAGS)(enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_NOFUNCEVAL | enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_NOSIDEEFFECTS | enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_VALUE_NO_TOSTRING | enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_VALUE_RAW);
+    private const enum_DEBUGPROP_INFO_FLAGS ValueFlags =
+        enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_FULLNAME
+        | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_NAME
+        | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_TYPE
+        | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_VALUE
+        | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_ATTRIB
+        | enum_DEBUGPROP_INFO_FLAGS.DEBUGPROP_INFO_PROP
+        | (enum_DEBUGPROP_INFO_FLAGS)(
+            enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_NOFUNCEVAL
+            | enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_NOSIDEEFFECTS
+            | enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_VALUE_NO_TOSTRING
+            | enum_DEBUGPROP_INFO_FLAGS100.DEBUGPROP100_INFO_VALUE_RAW
+        );
     private static readonly Guid LocalsAndArguments = new Guid("e74721bb-10c0-40f5-807f-920d37f95419");
-    private const enum_FRAMEINFO_FLAGS FrameFlags = enum_FRAMEINFO_FLAGS.FIF_FRAME | enum_FRAMEINFO_FLAGS.FIF_FUNCNAME | enum_FRAMEINFO_FLAGS.FIF_FUNCNAME_ARGS | enum_FRAMEINFO_FLAGS.FIF_FUNCNAME_ARGS_TYPES | enum_FRAMEINFO_FLAGS.FIF_FILTER_NON_USER_CODE;
+    private const enum_FRAMEINFO_FLAGS FrameFlags =
+        enum_FRAMEINFO_FLAGS.FIF_FRAME
+        | enum_FRAMEINFO_FLAGS.FIF_FUNCNAME
+        | enum_FRAMEINFO_FLAGS.FIF_FUNCNAME_ARGS
+        | enum_FRAMEINFO_FLAGS.FIF_FUNCNAME_ARGS_TYPES
+        | enum_FRAMEINFO_FLAGS.FIF_FILTER_NON_USER_CODE;
     private static readonly Guid ExceptionEvent = typeof(IDebugExceptionEvent2).GUID;
     private static readonly Dictionary<Guid, string> Reasons = new Dictionary<Guid, string>
     {
@@ -53,7 +69,14 @@ internal sealed class DebuggerWatch : IDebugEventCallback2
         return DebugReport.Create(mode, mode == DebugMode.Stopped ? Known().Read(wanted) : null, folder);
     }
 
-    public static async Task<ToolResult> ValuesAsync(Action check, int? wanted, int number, string? folder, Func<JsonObject, CancellationToken, Task<string?>> confirm, CancellationToken cancel)
+    public static async Task<ToolResult> ValuesAsync(
+        Action check,
+        int? wanted,
+        int number,
+        string? folder,
+        Func<JsonObject, CancellationToken, Task<string?>> confirm,
+        CancellationToken cancel
+    )
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancel);
         check();
@@ -70,9 +93,14 @@ internal sealed class DebuggerWatch : IDebugEventCallback2
         using var simple = await Task.Run(() => new SimpleProperties(modules), cancel);
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancel);
         check();
-        if (Mode() != DebugMode.Stopped || known.stops != stop) throw new InvalidOperationException("The program went on while the question was open, so nothing was read.");
+        if (Mode() != DebugMode.Stopped || known.stops != stop)
+            throw new InvalidOperationException("The program went on while the question was open, so nothing was read.");
         var time = Stopwatch.StartNew();
-        return DebugValues.Create($"Values of {frame.Function}{(place.Length > 0 ? " at " + place : "")}.", new Reader(frames[number].m_pFrame, simple).Values(), () => time.Elapsed > DebugValues.Limit);
+        return DebugValues.Create(
+            $"Values of {frame.Function}{(place.Length > 0 ? " at " + place : "")}.",
+            new Reader(frames[number].m_pFrame, simple).Values(),
+            () => time.Elapsed > DebugValues.Limit
+        );
     }
 
     public static JsonObject Crash(IDebugExceptionEvent2? what, IDebugStackFrame2? at)
@@ -118,7 +146,11 @@ internal sealed class DebuggerWatch : IDebugEventCallback2
     }
 
     private static DebuggerWatch Known() =>
-        watch?.thread != null ? watch : throw new InvalidOperationException("The program stopped before this chat was open, so the chat does not know where. Let the user step or continue once, then try again.");
+        watch?.thread != null
+            ? watch
+            : throw new InvalidOperationException(
+                "The program stopped before this chat was open, so the chat does not know where. Let the user step or continue once, then try again."
+            );
 
     private DebugStop Read(int? wanted)
     {
@@ -174,7 +206,8 @@ internal sealed class DebuggerWatch : IDebugEventCallback2
         while (all.Next(1, one, ref got) == VSConstants.S_OK && got == 1)
         {
             var info = new MODULE_INFO[1];
-            if (one[0].GetInfo(enum_MODULE_INFO_FIELDS.MIF_URL, info) == VSConstants.S_OK && ProjectFiles.OnDrive(info[0].m_bstrUrl ?? "") is { } path) found.Add(path);
+            if (one[0].GetInfo(enum_MODULE_INFO_FIELDS.MIF_URL, info) == VSConstants.S_OK && ProjectFiles.OnDrive(info[0].m_bstrUrl ?? "") is { } path)
+                found.Add(path);
         }
         return found;
     }
@@ -186,7 +219,10 @@ internal sealed class DebuggerWatch : IDebugEventCallback2
     private static string Name(IDebugThread2 thread)
     {
         var found = new THREADPROPERTIES100[1];
-        var name = thread is IDebugThread100 named && named.GetThreadProperties100((uint)enum_THREADPROPERTY_FIELDS100.TPF100_DISPLAY_NAME, found) == VSConstants.S_OK ? found[0].bstrDisplayName ?? "" : "";
+        var name =
+            thread is IDebugThread100 named && named.GetThreadProperties100((uint)enum_THREADPROPERTY_FIELDS100.TPF100_DISPLAY_NAME, found) == VSConstants.S_OK
+                ? found[0].bstrDisplayName ?? ""
+                : "";
         return name.StartsWith("<", StringComparison.Ordinal) ? "" : name;
     }
 
@@ -206,13 +242,19 @@ internal sealed class DebuggerWatch : IDebugEventCallback2
         public IEnumerable<DebugValue> Values()
         {
             var filter = LocalsAndArguments;
-            return frame != null && frame.EnumProperties(ValueFlags, 10, ref filter, CallTime, out _, out var all) == VSConstants.S_OK && all != null ? Read(all, null) : Enumerable.Empty<DebugValue>();
+            return frame != null && frame.EnumProperties(ValueFlags, 10, ref filter, CallTime, out _, out var all) == VSConstants.S_OK && all != null
+                ? Read(all, null)
+                : Enumerable.Empty<DebugValue>();
         }
 
         private IEnumerable<DebugValue> Children(IDebugProperty2 property, string type)
         {
             var filter = Guid.Empty;
-            return property.EnumChildren(ValueFlags, 10, ref filter, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_ALL, null, CallTime, out var all) == VSConstants.S_OK && all != null ? Read(all, type) : Enumerable.Empty<DebugValue>();
+            return
+                property.EnumChildren(ValueFlags, 10, ref filter, enum_DBG_ATTRIB_FLAGS.DBG_ATTRIB_ALL, null, CallTime, out var all) == VSConstants.S_OK
+                && all != null
+                ? Read(all, type)
+                : Enumerable.Empty<DebugValue>();
         }
 
         private IEnumerable<DebugValue> Read(IEnumDebugPropertyInfo2 all, string? parent)

@@ -46,7 +46,12 @@ internal sealed class SessionActions
     }
 
     public string Listed(string folder, bool archived) =>
-        new JsonObject { ["kind"] = "sessions", ["archived"] = archived, ["items"] = new JsonArray(store.List(folder, archived).Select(Item).ToArray<JsonNode?>()) }.ToJsonString();
+        new JsonObject
+        {
+            ["kind"] = "sessions",
+            ["archived"] = archived,
+            ["items"] = new JsonArray(store.List(folder, archived).Select(Item).ToArray<JsonNode?>()),
+        }.ToJsonString();
 
     public string? PathOf(string? folder, string id, bool archived)
     {
@@ -65,7 +70,13 @@ internal sealed class SessionActions
         background.Run(folder =>
         {
             sessions.Export(folder, id, archived, target);
-            return new JsonObject { ["kind"] = "sessionDone", ["action"] = "export", ["done"] = new JsonArray(id), ["failed"] = new JsonArray() }.ToJsonString();
+            return new JsonObject
+            {
+                ["kind"] = "sessionDone",
+                ["action"] = "export",
+                ["done"] = new JsonArray(id),
+                ["failed"] = new JsonArray(),
+            }.ToJsonString();
         });
 
     public void Import(IReadOnlyList<string> files) =>
@@ -127,7 +138,13 @@ internal sealed class SessionActions
     }
 
     private static JsonNode Item(SessionInfo session) =>
-        new JsonObject { ["id"] = session.Id, ["title"] = session.Title, ["modified"] = new DateTimeOffset(session.Modified).ToUnixTimeMilliseconds(), ["version"] = session.Version };
+        new JsonObject
+        {
+            ["id"] = session.Id,
+            ["title"] = session.Title,
+            ["modified"] = new DateTimeOffset(session.Modified).ToUnixTimeMilliseconds(),
+            ["version"] = session.Version,
+        };
 
     private sealed class SessionAction
     {

@@ -28,7 +28,7 @@ internal static class Attachments
                 files.Add(attached);
             }
         }
-        catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             fail(error.Message);
         }

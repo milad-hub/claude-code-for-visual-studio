@@ -19,7 +19,9 @@ public static class ClaudeCommand
     public static readonly IReadOnlyCollection<string> Scopes = new[] { "user", "project", "local" };
 
     public static string SetPlugin(string id, string scope, bool on) =>
-        IsPluginId(id) && Scopes.Contains(scope) ? $"plugin {(on ? "enable" : "disable")} --scope {scope} {id}" : throw new ArgumentException($"Unexpected value: {id}");
+        IsPluginId(id) && Scopes.Contains(scope)
+            ? $"plugin {(on ? "enable" : "disable")} --scope {scope} {id}"
+            : throw new ArgumentException($"Unexpected value: {id}");
 
     public const string ListAvailable = "plugin list --json --available";
     public const string ListMarketplaces = "plugin marketplace list --json";
@@ -37,13 +39,20 @@ public static class ClaudeCommand
             case "install":
             case "uninstall":
             case "update":
-                return IsPluginId(id) && Scopes.Contains(scope) ? $"plugin {action} --scope {scope} {id}" : throw new ArgumentException($"Unexpected value: {id}");
+                return IsPluginId(id) && Scopes.Contains(scope)
+                    ? $"plugin {action} --scope {scope} {id}"
+                    : throw new ArgumentException($"Unexpected value: {id}");
             case "addMarket":
-                return IsMarketplaceSource(id) ? $"plugin marketplace add \"{id}\"" : throw new ArgumentException("Write a GitHub repository as owner/name, a web address or a folder.");
+                return IsMarketplaceSource(id)
+                    ? $"plugin marketplace add \"{id}\""
+                    : throw new ArgumentException("Write a GitHub repository as owner/name, a web address or a folder.");
             case "removeMarket":
             case "refreshMarket":
-                return IsPluginId(id) ? $"plugin marketplace {(action == "removeMarket" ? "remove" : "update")} {id}" : throw new ArgumentException($"Unexpected value: {id}");
-            default: throw new ArgumentException($"Unexpected value: {action}");
+                return IsPluginId(id)
+                    ? $"plugin marketplace {(action == "removeMarket" ? "remove" : "update")} {id}"
+                    : throw new ArgumentException($"Unexpected value: {id}");
+            default:
+                throw new ArgumentException($"Unexpected value: {action}");
         }
     }
 
@@ -54,7 +63,15 @@ public static class ClaudeCommand
     {
         try
         {
-            using (var kill = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "taskkill.exe"), $"/T /F /PID {id}") { UseShellExecute = false, CreateNoWindow = true }))
+            using (
+                var kill = Process.Start(
+                    new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "taskkill.exe"), $"/T /F /PID {id}")
+                    {
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                    }
+                )
+            )
                 kill?.WaitForExit(5000);
         }
         catch (System.ComponentModel.Win32Exception)
@@ -69,7 +86,7 @@ public static class ClaudeCommand
             using (var writer = new StreamWriter(stdin, new UTF8Encoding(false)))
                 if (input != null) writer.Write(input);
         }
-        catch (Exception error) when (error is IOException || error is ObjectDisposedException)
+        catch (Exception error) when (error is IOException or ObjectDisposedException)
         {
         }
     }
@@ -115,8 +132,10 @@ public static class ClaudeCommand
                 throw new IOException("The claude command took too long.");
             }
             process.WaitForExit();
-            if (!output.Wait(5000) || !errors.Wait(1000)) throw new IOException("The claude command did not finish its output.");
-            if (process.ExitCode != 0) throw new IOException(errors.Result.Trim().Length > 0 ? errors.Result.Trim() : $"The claude command failed with exit code {process.ExitCode}.");
+            if (!output.Wait(5000) || !errors.Wait(1000))
+                throw new IOException("The claude command did not finish its output.");
+            if (process.ExitCode != 0)
+                throw new IOException(errors.Result.Trim().Length > 0 ? errors.Result.Trim() : $"The claude command failed with exit code {process.ExitCode}.");
             return output.Result;
         }
     }

@@ -100,7 +100,9 @@ public sealed class ChatController : IDisposable
     public void Change(string id, FileChange shown, string text) => requests.Change(id, shown, text);
 
     public IReadOnlyList<TurnChange> TurnChanges(string session, string prompt, string? next) =>
-        Folder is { } folder ? FileChanges.InTurn(folder, store.Turn(folder, session, prompt, next), store.Backups(folder, session)) : Array.Empty<TurnChange>();
+        Folder is { } folder
+            ? FileChanges.InTurn(folder, store.Turn(folder, session, prompt, next), store.Backups(folder, session))
+            : Array.Empty<TurnChange>();
 
     public IReadOnlyList<FileChange> Changes(string session) =>
         Folder is { } folder ? FileChanges.InSession(store.Transcript(folder, session)) : Array.Empty<FileChange>();
@@ -114,7 +116,8 @@ public sealed class ChatController : IDisposable
     public Task<string?> ConfirmAsync(string tool, JsonObject about, CancellationToken cancel)
     {
         var from = Volatile.Read(ref run);
-        return requests.ConfirmAsync($"own-{Interlocked.Increment(ref request)}", tool, about, shown => post(new JsonObject { ["kind"] = "cli", ["run"] = from, ["event"] = shown }.ToJsonString()), cancel);
+        void Show(JsonNode shown) => post(new JsonObject { ["kind"] = "cli", ["run"] = from, ["event"] = shown }.ToJsonString());
+        return requests.ConfirmAsync($"own-{Interlocked.Increment(ref request)}", tool, about, Show, cancel);
     }
 
     private bool Talk(JsonElement command)
@@ -126,8 +129,10 @@ public sealed class ChatController : IDisposable
                 return true;
             case "send":
                 var now = Flag(command, "now") == true;
-                Say(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id"), now, Flag(command, "share") == true ? Context?.Invoke() : null));
-                if (now) Ask("sendNow", id => ClaudeProtocol.Interrupt(id, false));
+                var context = Flag(command, "share") == true ? Context?.Invoke() : null;
+                Say(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id"), now, context));
+                if (now)
+                    Ask("sendNow", id => ClaudeProtocol.Interrupt(id, false));
                 return true;
             case "taskOutput":
             case "liveOutput":
@@ -146,7 +151,12 @@ public sealed class ChatController : IDisposable
                 if (Text(command, "text") is { } picked) requests.Pick(Text(command, "id") ?? "", picked);
                 return true;
             case "sideQuestion":
-                if (Text(command, "question")?.Trim() is { Length: > 0 } question && command.TryGetProperty("number", out var number) && number.TryGetInt32(out var turn)) Ask($"sideQuestion-{turn}", id => ClaudeProtocol.SideQuestion(id, question));
+                if (
+                    Text(command, "question")?.Trim() is { Length: > 0 } question
+                    && command.TryGetProperty("number", out var number)
+                    && number.TryGetInt32(out var turn)
+                )
+                    Ask($"sideQuestion-{turn}", id => ClaudeProtocol.SideQuestion(id, question));
                 return true;
             case "answer":
                 if (process is { } asking && requests.Answer(command) is { } answer) asking.Send(answer);
@@ -209,7 +219,8 @@ public sealed class ChatController : IDisposable
             case "panel":
                 var panel = Text(command, "name") ?? "";
                 Ask(panel, id => ClaudeProtocol.Panel(id, panel));
-                if (panel == "mcp_status") background.Run(folder => new JsonObject { ["kind"] = "mcpProblems", ["items"] = McpServers.Problems(folder, store.AccountFile) }.ToJsonString());
+                if (panel == "mcp_status")
+                    background.Run(McpProblems);
                 return true;
             case "mcpReconnect":
                 var reconnect = Text(command, "name") ?? "";
@@ -225,7 +236,7 @@ public sealed class ChatController : IDisposable
                 return true;
             case "checkUpdate":
                 if (locate() is { } claude)
-                    background.Run(_ => updates.Check(claude) is { } found ? new JsonObject { ["kind"] = "update", ["current"] = found.Current, ["newer"] = found.Newer }.ToJsonString() : null);
+                    background.Run(_ => Update(claude));
                 return true;
             default:
                 return false;
@@ -245,16 +256,16 @@ public sealed class ChatController : IDisposable
                 return true;
             case "title":
                 var titled = Text(command, "id") ?? "";
-                background.Run(folder => store.Title(folder, titled) is { } name ? new JsonObject { ["kind"] = "title", ["id"] = titled, ["title"] = name }.ToJsonString() : null);
+                background.Run(folder => Title(folder, titled));
                 return true;
             case "changes":
                 var reviewed = Text(command, "id") ?? "";
-                background.Run(folder => new JsonObject { ["kind"] = "changes", ["id"] = reviewed, ["items"] = new JsonArray(Changes(reviewed).Select(c => (JsonNode?)new JsonObject { ["path"] = c.Path, ["added"] = c.Added, ["removed"] = c.Removed }).ToArray()) }.ToJsonString());
+                background.Run(_ => ChangeList(reviewed));
                 return true;
             case "turnChanges":
                 string of = Text(command, "id") ?? "", prompt = Text(command, "prompt") ?? "";
                 var next = Text(command, "next");
-                background.Run(folder => new JsonObject { ["kind"] = "turnChanges", ["id"] = of, ["prompt"] = prompt, ["items"] = new JsonArray(TurnChanges(of, prompt, next).Select(c => (JsonNode?)new JsonObject { ["path"] = c.Change.Path, ["added"] = c.Change.Added, ["removed"] = c.Change.Removed, ["created"] = c.Created, ["note"] = c.Note }).ToArray()) }.ToJsonString());
+                background.Run(_ => TurnChangeList(of, prompt, next));
                 return true;
             case "history":
                 var session = Text(command, "id") ?? "";
@@ -262,7 +273,7 @@ public sealed class ChatController : IDisposable
                 return true;
             case "files":
                 var query = Text(command, "query") ?? "";
-                background.Run(folder => new JsonObject { ["kind"] = "files", ["query"] = query, ["items"] = new JsonArray(files.Find(folder, query).Select(f => (JsonNode?)f).ToArray()) }.ToJsonString());
+                background.Run(folder => FileList(folder, query));
                 return true;
             default:
                 return false;
@@ -286,8 +297,10 @@ public sealed class ChatController : IDisposable
         var rewindTo = Text(command, "rewindTo");
         var reopened = Flag(command, "reopened") == true;
         var switchOnFlag = Flag(command, "switchOnFlag");
-        if (options.ResumeId is { } resume && Folder is { } folder && (reopened || rewindTo != null)) _ = StartAfterLookupAsync(options, folder, resume, rewindTo, reopened, switchOnFlag);
-        else Start(options, switchOnFlag);
+        if (options.ResumeId is { } resume && Folder is { } folder && (reopened || rewindTo != null))
+            _ = StartAfterLookupAsync(options, folder, resume, rewindTo, reopened, switchOnFlag);
+        else
+            Start(options, switchOnFlag);
     }
 
     private async Task StartAfterLookupAsync(StartOptions options, string folder, string resume, string? rewindTo, bool reopened, bool? switchOnFlag)
@@ -382,8 +395,15 @@ public sealed class ChatController : IDisposable
 
     private void Received(int from, ToolServer tools, string line)
     {
-        if (from != Volatile.Read(ref run) || line[0] != '{') return;
-        if (line.Contains("\"subtype\":\"init\"") && SessionStore.TryParse(line, out var init) && Text(init, "type") == "system" && Text(init, "session_id") is { } session) sessions.Claim(session, () => from == Volatile.Read(ref run));
+        if (from != Volatile.Read(ref run) || line[0] != '{')
+            return;
+        if (
+            line.Contains("\"subtype\":\"init\"")
+            && SessionStore.TryParse(line, out var init)
+            && Text(init, "type") == "system"
+            && Text(init, "session_id") is { } session
+        )
+            sessions.Claim(session, () => from == Volatile.Read(ref run));
         var shown = line.Contains("\"control_") ? Control(from, tools, line) : line;
         if (shown != null) post($"{{\"kind\":\"cli\",\"run\":{from},\"event\":{shown}}}");
     }
@@ -510,6 +530,44 @@ public sealed class ChatController : IDisposable
         var first = records.Count;
         var size = 0;
         while (first > 0 && size + records[first - 1].Length <= MaxHistory) size += records[--first].Length;
-        return $"{{\"kind\":\"history\",\"id\":{JsonSerializer.Serialize(session)},\"partial\":{(first > 0 ? "true" : "false")},\"records\":[{string.Join(",", records.Skip(first))}]}}";
+        var partial = first > 0 ? "true" : "false";
+        var shown = string.Join(",", records.Skip(first));
+        return $"{{\"kind\":\"history\",\"id\":{JsonSerializer.Serialize(session)},\"partial\":{partial},\"records\":[{shown}]}}";
+    }
+
+    private string McpProblems(string folder) =>
+        new JsonObject { ["kind"] = "mcpProblems", ["items"] = McpServers.Problems(folder, store.AccountFile) }.ToJsonString();
+
+    private string? Update(string claude) =>
+        updates.Check(claude) is { } found
+            ? new JsonObject { ["kind"] = "update", ["current"] = found.Current, ["newer"] = found.Newer }.ToJsonString()
+            : null;
+
+    private string? Title(string folder, string session) =>
+        store.Title(folder, session) is { } name ? new JsonObject { ["kind"] = "title", ["id"] = session, ["title"] = name }.ToJsonString() : null;
+
+    private string ChangeList(string session)
+    {
+        var items = Changes(session).Select(c => new JsonObject { ["path"] = c.Path, ["added"] = c.Added, ["removed"] = c.Removed });
+        return new JsonObject { ["kind"] = "changes", ["id"] = session, ["items"] = ListOf(items) }.ToJsonString();
+    }
+
+    private string TurnChangeList(string session, string prompt, string? next)
+    {
+        var items = TurnChanges(session, prompt, next).Select(c => new JsonObject
+        {
+            ["path"] = c.Change.Path,
+            ["added"] = c.Change.Added,
+            ["removed"] = c.Change.Removed,
+            ["created"] = c.Created,
+            ["note"] = c.Note,
+        });
+        return new JsonObject { ["kind"] = "turnChanges", ["id"] = session, ["prompt"] = prompt, ["items"] = ListOf(items) }.ToJsonString();
+    }
+
+    private string FileList(string folder, string query)
+    {
+        var items = files.Find(folder, query).Select(file => JsonValue.Create(file));
+        return new JsonObject { ["kind"] = "files", ["query"] = query, ["items"] = ListOf(items) }.ToJsonString();
     }
 }

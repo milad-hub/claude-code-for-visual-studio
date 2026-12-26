@@ -31,7 +31,9 @@ public sealed class ChatWindow : ToolWindowPane
         get
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            return Frame is IVsWindowFrame frame && ErrorHandler.Succeeded(frame.GetProperty((int)__VSFPROPID.VSFPROPID_FrameMode, out var mode)) && Convert.ToInt32(mode) == (int)VSFRAMEMODE.VSFM_MdiChild;
+            return Frame is IVsWindowFrame frame
+                && ErrorHandler.Succeeded(frame.GetProperty((int)__VSFPROPID.VSFPROPID_FrameMode, out var mode))
+                && Convert.ToInt32(mode) == (int)VSFRAMEMODE.VSFM_MdiChild;
         }
     }
 

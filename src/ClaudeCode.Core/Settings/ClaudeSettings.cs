@@ -15,9 +15,19 @@ public sealed class ClaudeSettings
     public static readonly IReadOnlyCollection<string> Behaviors = new[] { "allow", "ask", "deny" };
     public static readonly IReadOnlyCollection<string> SkillStates = new[] { "on", "name-only", "user-invocable-only", "off" };
     private static readonly Regex Rule = new Regex(@"\A[A-Za-z_][\w*\-]*(\(.+\))?\z", RegexOptions.CultureInvariant);
-    private static readonly JsonSerializerOptions Indented = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonSerializerOptions Indented = new JsonSerializerOptions
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
     private static readonly Regex HookEvent = new Regex(@"\A[A-Z][A-Za-z]{1,59}\z", RegexOptions.CultureInvariant);
-    private static readonly IReadOnlyDictionary<string, string> HookFields = new Dictionary<string, string> { ["command"] = "command", ["http"] = "url", ["prompt"] = "prompt", ["agent"] = "prompt" };
+    private static readonly IReadOnlyDictionary<string, string> HookFields = new Dictionary<string, string>
+    {
+        ["command"] = "command",
+        ["http"] = "url",
+        ["prompt"] = "prompt",
+        ["agent"] = "prompt",
+    };
     private static readonly object Gate = new object();
     private static readonly Encoding Strict = new UTF8Encoding(false, true);
     private readonly string configFolder;
@@ -27,7 +37,8 @@ public sealed class ClaudeSettings
     public void AddRule(string folder, string source, string behavior, string rule)
     {
         CheckBehavior(behavior);
-        if (rule.Length > 2000 || rule.Any(char.IsControl) || !Rule.IsMatch(rule)) throw new ArgumentException("Write a rule as Tool or Tool(pattern), for example Bash(npm test *).");
+        if (rule.Length > 2000 || rule.Any(char.IsControl) || !Rule.IsMatch(rule))
+            throw new ArgumentException("Write a rule as Tool or Tool(pattern), for example Bash(npm test *).");
         Edit(FileOf(folder, source), root =>
         {
             var rules = Rules(root, behavior, true)!;
@@ -54,7 +65,8 @@ public sealed class ClaudeSettings
 
     public void SetSkill(string folder, string name, string state)
     {
-        if (name.Length == 0 || name.Length > 200 || name.Any(char.IsControl) || !SkillStates.Contains(state)) throw new ArgumentException($"Unexpected value: {state}");
+        if (name.Length == 0 || name.Length > 200 || name.Any(char.IsControl) || !SkillStates.Contains(state))
+            throw new ArgumentException($"Unexpected value: {state}");
         Edit(FileOf(folder, "localSettings"), root => Section(root, "skillOverrides")[name] = state);
     }
 
@@ -94,12 +106,21 @@ public sealed class ClaudeSettings
 
     private static void CheckHook(string hookEvent, string matcher, JsonObject hook)
     {
-        if (!HookEvent.IsMatch(hookEvent)) throw new ArgumentException($"Unexpected value: {hookEvent}");
-        if (matcher.Length > 500 || matcher.Any(char.IsControl)) throw new ArgumentException("The matcher must be one line of up to 500 characters.");
-        var field = TextOf(hook["type"]) is { } type && HookFields.TryGetValue(type, out var name) ? name : throw new ArgumentException("Unexpected hook type.");
-        if (string.IsNullOrWhiteSpace(TextOf(hook[field])) || hook.ToJsonString().Length > 50000) throw new ArgumentException("Write what the hook runs.");
-        if (field == "url" && !(Uri.TryCreate(TextOf(hook[field]), UriKind.Absolute, out var url) && (url.Scheme == "http" || url.Scheme == "https"))) throw new ArgumentException("Write the full address, starting with https://.");
-        if (hook["timeout"] != null && !(hook["timeout"] is JsonValue timeout && timeout.TryGetValue<double>(out var seconds) && seconds > 0 && seconds <= 86400)) throw new ArgumentException("The timeout is a number of seconds.");
+        if (!HookEvent.IsMatch(hookEvent))
+            throw new ArgumentException($"Unexpected value: {hookEvent}");
+        if (matcher.Length > 500 || matcher.Any(char.IsControl))
+            throw new ArgumentException("The matcher must be one line of up to 500 characters.");
+        var field =
+            TextOf(hook["type"]) is { } type && HookFields.TryGetValue(type, out var name) ? name : throw new ArgumentException("Unexpected hook type.");
+        if (string.IsNullOrWhiteSpace(TextOf(hook[field])) || hook.ToJsonString().Length > 50000)
+            throw new ArgumentException("Write what the hook runs.");
+        if (field == "url" && !(Uri.TryCreate(TextOf(hook[field]), UriKind.Absolute, out var url) && (url.Scheme == "http" || url.Scheme == "https")))
+            throw new ArgumentException("Write the full address, starting with https://.");
+        if (
+            hook["timeout"] != null
+            && !(hook["timeout"] is JsonValue timeout && timeout.TryGetValue<double>(out var seconds) && seconds > 0 && seconds <= 86400)
+        )
+            throw new ArgumentException("The timeout is a number of seconds.");
     }
 
     private static JsonArray Groups(JsonObject root, string hookEvent)
@@ -179,12 +200,15 @@ public sealed class ClaudeSettings
             string after;
             try
             {
-                if (File.Exists(file)) before = File.ReadAllText(file, Strict);
-                var root = string.IsNullOrWhiteSpace(before) ? new JsonObject() : JsonNode.Parse(before!) as JsonObject ?? throw new IOException($"{file} is not a settings file, so nothing was changed.");
+                if (File.Exists(file))
+                    before = File.ReadAllText(file, Strict);
+                var root = string.IsNullOrWhiteSpace(before)
+                    ? new JsonObject()
+                    : JsonNode.Parse(before!) as JsonObject ?? throw new IOException($"{file} is not a settings file, so nothing was changed.");
                 change(root);
                 after = root.ToJsonString(Indented).Replace("\r\n", "\n") + (before == null || before.EndsWith("\n", StringComparison.Ordinal) ? "\n" : "");
             }
-            catch (Exception error) when (error is JsonException || error is ArgumentException)
+            catch (Exception error) when (error is JsonException or ArgumentException)
             {
                 throw new IOException($"{file} could not be read as settings, so nothing was changed. {error.Message}");
             }
@@ -196,7 +220,8 @@ public sealed class ClaudeSettings
     private static void Write(string file, string? before, string after)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        if (before != null && (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) throw new IOException($"{file} is a link, so nothing was changed. Edit the file it points to.");
+        if (before != null && (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException($"{file} is a link, so nothing was changed. Edit the file it points to.");
         var draft = $"{file}.{Guid.NewGuid():N}.tmp";
         try
         {

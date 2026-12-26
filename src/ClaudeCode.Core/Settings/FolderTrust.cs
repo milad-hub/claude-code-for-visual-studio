@@ -20,7 +20,8 @@ public sealed class FolderTrust
     public FolderTrust(string? accountFile = null, string? ownFile = null)
     {
         this.accountFile = accountFile ?? DefaultAccountFile();
-        this.ownFile = ownFile ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudeCodeUnofficial", "trusted-folders.txt");
+        this.ownFile = ownFile
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudeCodeUnofficial", "trusted-folders.txt");
     }
 
     public static bool IsNeededFor(string? command) => command == null || !AlwaysAllowed.Contains(command);
@@ -64,7 +65,7 @@ public sealed class FolderTrust
             if (known?.Version != version) accepted = known = new Accepted(version, ReadAccepted());
             return known.Folders.Contains(Normalize(folder));
         }
-        catch (Exception error) when (error is IOException || error is JsonException || error is UnauthorizedAccessException || error is ArgumentException || error is NotSupportedException)
+        catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return false;
         }

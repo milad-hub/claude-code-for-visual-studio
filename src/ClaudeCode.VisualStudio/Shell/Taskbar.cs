@@ -16,8 +16,15 @@ internal static class Taskbar
         if (!(Application.Current?.MainWindow is { } window)) return;
         GetWindowThreadProcessId(GetForegroundWindow(), out var front);
         using (var own = Process.GetCurrentProcess())
-            if (front == own.Id) return;
-        var info = new FlashInfo { Size = (uint)Marshal.SizeOf<FlashInfo>(), Window = new WindowInteropHelper(window).Handle, Flags = TaskbarButton, Count = Times };
+            if (front == own.Id)
+                return;
+        var info = new FlashInfo
+        {
+            Size = (uint)Marshal.SizeOf<FlashInfo>(),
+            Window = new WindowInteropHelper(window).Handle,
+            Flags = TaskbarButton,
+            Count = Times,
+        };
         FlashWindowEx(ref info);
     }
 

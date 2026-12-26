@@ -36,16 +36,24 @@ public static class DebugValues
     private const string ListType = "System.Collections.Generic.List";
     private const string DictionaryType = "System.Collections.Generic.Dictionary";
     private const string Hidden = "(hidden, because it looks like a secret)";
-    private static readonly Regex SecretName = new Regex("passw|passphrase|pwd|secret|token|key|credential", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex SecretName = new Regex(
+        "passw|passphrase|pwd|secret|token|key|credential",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    );
     private static readonly Regex Wrapping = new Regex("^(?:m_|[_<])+|>k__BackingField$", RegexOptions.CultureInvariant);
     private static readonly string[] Labels = { "key", "name", "item1" };
     private static readonly string[] Holders = { "value", "item2" };
-    private static readonly Regex SecretText = new Regex("""(?:(?:passw|passphrase|pwd|secret|token|key|credential)\w*[\\"']*\s*[=:]|\bbearer\s)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex SecretText = new Regex(
+        """(?:(?:passw|passphrase|pwd|secret|token|key|credential)\w*[\\"']*\s*[=:]|\bbearer\s)""",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    );
 
     public static int Frame(JsonObject input)
     {
         var frame = DebugReport.Number(input, "frame") ?? 0;
-        return frame >= 0 && frame < DebugReport.MaxFrames ? frame : throw new ArgumentException($"frame must be a number from 0 to {DebugReport.MaxFrames - 1}.");
+        return frame >= 0 && frame < DebugReport.MaxFrames
+            ? frame
+            : throw new ArgumentException($"frame must be a number from 0 to {DebugReport.MaxFrames - 1}.");
     }
 
     public static ToolResult Create(string frame, IEnumerable<DebugValue> found, Func<bool> late)
@@ -80,12 +88,27 @@ public static class DebugValues
         var fields = entry.Open?.Invoke().ToList();
         var key = fields?.FirstOrDefault(f => Plain(f.Name) == "key");
         var value = fields?.FirstOrDefault(f => Plain(f.Name) == "value");
-        if (key == null || value == null || Number(fields!, "next") < -1 || Number(fields!, "hashcode") == -1) return null;
-        return new DebugValue { Name = $"[{(key.Value.Length > 0 ? key.Value : key.Type)}]", Type = value.Type, Value = value.Value, Unread = value.Unread, Open = value.Open };
+        if (key == null || value == null || Number(fields!, "next") < -1 || Number(fields!, "hashcode") == -1)
+            return null;
+        return new DebugValue
+        {
+            Name = $"[{(key.Value.Length > 0 ? key.Value : key.Type)}]",
+            Type = value.Type,
+            Value = value.Value,
+            Unread = value.Unread,
+            Open = value.Open,
+        };
     }
 
     private static int? Number(List<DebugValue> fields, string name) =>
-        int.TryParse(fields.FirstOrDefault(f => !f.Unread && Plain(f.Name) == name)?.Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) ? number : (int?)null;
+        int.TryParse(
+            fields.FirstOrDefault(f => !f.Unread && Plain(f.Name) == name)?.Value,
+            NumberStyles.AllowLeadingSign,
+            CultureInfo.InvariantCulture,
+            out var number
+        )
+            ? number
+            : (int?)null;
 
     private static string Plain(string name) => Wrapping.Replace(name, "").ToLowerInvariant();
 
@@ -99,11 +122,16 @@ public static class DebugValues
             Write(child, text, secrets);
         }
         var unread = node.Children.Where(c => c.Value.Unread && c.Value.Name.IndexOf('.') < 0).Select(c => Line(c.Value.Name)).ToList();
-        if (unread.Count > 0) text.Append($"\n{indent}Not read: {string.Join(", ", unread.Take(MaxUnread))}{(unread.Count > MaxUnread ? $" and {unread.Count - MaxUnread} more" : "")}");
-        if (node.Cut) text.Append($"\n{indent}More values were left out.");
+        if (unread.Count > 0)
+            text.Append(
+                $"\n{indent}Not read: {string.Join(", ", unread.Take(MaxUnread))}{(unread.Count > MaxUnread ? $" and {unread.Count - MaxUnread} more" : "")}"
+            );
+        if (node.Cut)
+            text.Append($"\n{indent}More values were left out.");
     }
 
-    private static string Said(string value, List<string> secrets) => SecretText.IsMatch(value) || secrets.Any(s => value.IndexOf(s, StringComparison.Ordinal) >= 0) ? Hidden : Line(value);
+    private static string Said(string value, List<string> secrets) =>
+        SecretText.IsMatch(value) || secrets.Any(s => value.IndexOf(s, StringComparison.Ordinal) >= 0) ? Hidden : Line(value);
 
     private static string Line(string text)
     {
