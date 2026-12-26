@@ -63,15 +63,9 @@ public static class ClaudeCommand
     {
         try
         {
-            using (
-                var kill = Process.Start(
-                    new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "taskkill.exe"), $"/T /F /PID {id}")
-                    {
-                        UseShellExecute = false,
-                        CreateNoWindow = true,
-                    }
-                )
-            )
+            var taskkill = Path.Combine(Environment.SystemDirectory, "taskkill.exe");
+            var start = new ProcessStartInfo(taskkill, $"/T /F /PID {id}") { UseShellExecute = false, CreateNoWindow = true };
+            using (var kill = Process.Start(start))
                 kill?.WaitForExit(5000);
         }
         catch (System.ComponentModel.Win32Exception)
