@@ -18,7 +18,7 @@ public sealed class ErrorReportTests
     [Fact]
     public void PickedRowsNameTheirFileWhenItIsThere()
     {
-        var picked = ErrorReport.Picked([.. Rows, new() { Severity = ErrorSeverity.Warning, Code = "CS2029", Text = "Odd", File = @"C:\Work\Shop\CSC", Line = 1 }, new() { Severity = ErrorSeverity.Warning, Code = "CS2030", Text = "Odd too", File = "CSC" }], path => !path.Contains("Tax") && !path.EndsWith("CSC"));
+        var picked = ErrorReport.Picked([.. Rows, new() { Severity = ErrorSeverity.Warning, Code = "CS2029", Text = "Odd", File = @"C:\Work\Shop\CSC", Line = 1 }, new() { Severity = ErrorSeverity.Warning, Code = "CS2030", Text = "Odd too", File = "CSC" }], path => !path.Contains("Tax") && !path.EndsWith("CSC", StringComparison.Ordinal));
         Assert.Equal(0, (int)picked["more"]!);
         Assert.Equal(
         [

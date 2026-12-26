@@ -49,6 +49,7 @@ internal sealed class ChatView : Grid, IDisposable
 
     public ChatView(Action<bool> move)
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
         this.move = move;
         chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore()) { SaveFiles = OpenDocuments.SaveAsync, Context = Context };
         launcher = new Launcher(() => chat.Folder, Fail);
@@ -61,10 +62,7 @@ internal sealed class ChatView : Grid, IDisposable
         SolutionEvents.OnAfterOpenFolder += SolutionChanged;
         SolutionEvents.OnAfterCloseFolder += SolutionChanged;
         VSColorTheme.ThemeChanged += ThemeChanged;
-        active = new ActiveFile(() =>
-        {
-            if (listening) SendActive();
-        });
+        active = new ActiveFile(ActiveChanged);
         IsKeyboardFocusWithinChanged += (_, e) =>
         {
             if ((bool)e.NewValue) LastUse = ++uses;
@@ -406,6 +404,12 @@ internal sealed class ChatView : Grid, IDisposable
     {
         web.DefaultBackgroundColor = ThemeColors.Background;
         Send(ThemeColors.Message());
+    }
+
+    private void ActiveChanged()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (listening) SendActive();
     }
 
     private void SendActive()

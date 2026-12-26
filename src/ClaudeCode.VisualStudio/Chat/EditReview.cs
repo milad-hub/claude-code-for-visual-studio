@@ -56,7 +56,11 @@ internal sealed class EditReview : IDisposable
         diffs.ClosePreviews();
     }
 
-    public void ShowChange(string session, string path) => Show("change:" + path, session, path);
+    public void ShowChange(string session, string path)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        Show("change:" + path, session, path);
+    }
 
     public string? TakeTyped(string id)
     {

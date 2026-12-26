@@ -16,11 +16,12 @@ public sealed class ChatWindow : ToolWindowPane
 
     public ChatWindow() : base(null)
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
         Caption = TabTitle;
         BitmapImageMoniker = new ImageMoniker { Guid = new Guid("6A0B4C3E-9D52-4E0A-8C77-2F1D5B7E9A34"), Id = 1 };
         Content = view = new ChatView(Move);
-        view.Loaded += (_, _) => view.ShowPlace(InEditorArea);
-        view.SizeChanged += (_, _) => view.ShowPlace(InEditorArea);
+        view.Loaded += (_, _) => ShowPlace();
+        view.SizeChanged += (_, _) => ShowPlace();
     }
 
     public int LastUse => view.LastUse;
@@ -36,13 +37,19 @@ public sealed class ChatWindow : ToolWindowPane
 
     public void FocusInput() => view.FocusInput();
 
+    private void ShowPlace()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        view.ShowPlace(InEditorArea);
+    }
+
     public void Move(bool editor)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         if (!(Frame is IVsWindowFrame frame) || InEditorArea == editor) return;
         frame.SetProperty((int)__VSFPROPID.VSFPROPID_FrameMode, (int)(editor ? VSFRAMEMODE.VSFM_MdiChild : VSFRAMEMODE.VSFM_Dock));
         frame.Show();
-        view.ShowPlace(InEditorArea);
+        ShowPlace();
         FocusInput();
     }
 

@@ -73,6 +73,9 @@ export async function forget({ run, until }, sessions) {
     const done = await run(`__done.find((m)=>m.kind==='sessionDone')?.done??[]`);
     left = left.filter((id) => !done.includes(id));
   }
+  await run(`(()=>{const input=document.getElementById('input');input.value='';input.dispatchEvent(new Event('input'))})()`);
+  await sleep(500);
+  await run(`Object.keys(localStorage).filter((key)=>key.startsWith('draft:')).forEach((key)=>localStorage.removeItem(key))`);
   console.log(left.length ? `test sessions not deleted: ${left.join(', ')}` : `${sessions.length} test sessions deleted`);
 }
 

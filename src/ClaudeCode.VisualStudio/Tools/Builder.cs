@@ -46,7 +46,7 @@ internal sealed class Builder : IVsUpdateSolutionEvents2
         }
         finally
         {
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CancellationToken.None);
             manager.UnadviseUpdateSolutionEvents(cookie);
             if (builder.done.Task.IsCanceled) manager.CancelUpdateSolutionConfiguration();
         }

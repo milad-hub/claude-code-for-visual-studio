@@ -55,7 +55,7 @@ public sealed class ControllerTests : IDisposable
             }
     }
 
-    private bool Do(string json) => chat.Handle(JsonDocument.Parse(json).RootElement);
+    private bool Do(string json) => chat.Handle(JsonElement.Parse(json));
 
     private JsonNode Next(Func<JsonNode, bool> match)
     {

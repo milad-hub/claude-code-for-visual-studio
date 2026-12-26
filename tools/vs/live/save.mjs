@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { connect, forget, openChat, script, sleep, talk } from '../chat.mjs';
+import { connect, forget, openChat, script, talk } from '../chat.mjs';
 
 const vsix = process.argv[2];
 const root = fileURLToPath(new URL('../../../', import.meta.url));

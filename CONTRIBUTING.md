@@ -18,6 +18,32 @@ The commands to build, test and try the extension are in [docs/development.md](d
 - Do not copy code from the official Claude Code extension or from other extensions.
 - A new file in the package also goes into `tools/package-files.mjs`.
 
+## Quality
+
+`node tools/check.mjs` runs everything GitHub checks. It must pass before a pull request.
+
+Checked by that command:
+
+- The .NET analyzers, the Visual Studio analyzers and the C# compiler report nothing. A warning is an error.
+- TypeScript is strict, and oxlint reports nothing.
+- C# methods have a complexity of 25 at most, functions of the page 15, and blocks are nested four deep at most. No `?:` inside another `?:` in the page.
+- Lines in `src` and `web/src` have 160 characters at most. Lists of drawings for the character are free of that.
+- `tools/limits.json` counts the old places that break these rules. It only gets shorter: after a clean-up, run `node tools/limits.mjs --lower`. A new entry needs a reason in the pull request.
+- No comments, no secrets, no packages with known holes, and no unexpected file in the package.
+
+Checked by tests and in review:
+
+- A fix starts with a test that fails.
+- Data from the page, the CLI and files is checked where it comes in. A new command from the page works only in a trusted folder, unless it is harmless without.
+- Files are read and written only inside the allowed folder, also when a link leads out of it.
+- An answer that comes late belongs to its session and folder. When they changed, it is dropped.
+- Files, processes and the network are never waited for on the main thread of Visual Studio or on the thread that reads the CLI.
+- What starts something also ends it: processes, timers, listeners and entries in maps.
+- A crash or an edit at the same moment never costs the user a file.
+- No secrets, account details or chat content in logs, reports or test data.
+- Work that grows with the number of sessions or the length of a chat is measured first.
+- The simple way first: one job per function, and no new package or layer without a need.
+
 ## Pull requests
 
 Branch from `main` and keep the change small. Start commit messages with `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `ci:` or `chore:`. Update [docs/features.md](docs/features.md) and the Unreleased part of [CHANGELOG.md](CHANGELOG.md).

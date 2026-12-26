@@ -12,3 +12,20 @@ indent_size = 4
 [{src,tests}/**.cs]
 csharp_style_namespace_declarations = file_scoped
 dotnet_sort_system_directives_first = true
+dotnet_diagnostic.IDE0161.severity = warning
+dotnet_diagnostic.CA1502.severity = warning
+dotnet_diagnostic.CA2012.severity = warning
+dotnet_diagnostic.CA2016.severity = warning
+dotnet_diagnostic.CA2213.severity = warning
+dotnet_diagnostic.CA5392.severity = warning
+dotnet_diagnostic.VSSDK007.severity = none
+dotnet_diagnostic.CA1720.severity = none
+dotnet_diagnostic.CA1859.severity = none
+dotnet_diagnostic.CA1861.severity = none
+
+[tests/**.cs]
+dotnet_diagnostic.CA1001.severity = none
+dotnet_diagnostic.CA1050.severity = none
+dotnet_diagnostic.CA2016.severity = none
+dotnet_diagnostic.CA2201.severity = none
+dotnet_diagnostic.CA2213.severity = none

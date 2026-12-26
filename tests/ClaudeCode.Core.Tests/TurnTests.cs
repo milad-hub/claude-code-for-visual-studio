@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using ClaudeCode.Core;
@@ -26,7 +27,7 @@ public sealed class TurnTests : IDisposable
 
     private string At(string name) => Path.Combine(folder, name);
 
-    private string Time() => new DateTime(2026, 12, 25, 10, 0, 0, DateTimeKind.Utc).AddSeconds(clock++).ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+    private string Time() => new DateTime(2026, 12, 25, 10, 0, 0, DateTimeKind.Utc).AddSeconds(clock++).ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
 
     private void Prompt(string id, bool queued = false)
     {
