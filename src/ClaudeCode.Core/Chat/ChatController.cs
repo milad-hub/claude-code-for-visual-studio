@@ -412,14 +412,27 @@ public sealed class ChatController : IDisposable
                 tools.Cancel(id);
                 return line;
             case "control_response":
-                if (message["response"] is JsonObject servers && servers["request_id"]?.ToString().StartsWith("mcp_status-", StringComparison.Ordinal) == true && (servers["response"] as JsonObject)?["mcpServers"] is JsonArray list)
-                    foreach (var server in list.OfType<JsonObject>()) server.Remove("config");
-                if (message["response"] is JsonObject response && response["request_id"]?.ToString().StartsWith("settings-", StringComparison.Ordinal) == true && response["response"] is JsonObject settings)
-                    response["response"] = new JsonObject { ["applied"] = settings["applied"]?.DeepClone(), ["switchOnFlag"] = (settings["effective"] as JsonObject)?["switchModelsOnFlag"]?.DeepClone(), ["outputStyle"] = (settings["effective"] as JsonObject)?["outputStyle"]?.DeepClone() };
+                if (message["response"] is JsonObject response) KeepPrivate(response);
                 return message.ToJsonString();
             default:
                 return line;
         }
+    }
+
+    private static void KeepPrivate(JsonObject response)
+    {
+        var asked = response["request_id"]?.ToString() ?? "";
+        var answer = response["response"] as JsonObject;
+        if (asked.StartsWith("mcp_status-", StringComparison.Ordinal) && answer?["mcpServers"] is JsonArray servers)
+            foreach (var server in servers.OfType<JsonObject>()) server.Remove("config");
+        if (!asked.StartsWith("settings-", StringComparison.Ordinal) || answer == null) return;
+        var effective = answer["effective"] as JsonObject;
+        response["response"] = new JsonObject
+        {
+            ["applied"] = answer["applied"]?.DeepClone(),
+            ["switchOnFlag"] = effective?["switchModelsOnFlag"]?.DeepClone(),
+            ["outputStyle"] = effective?["outputStyle"]?.DeepClone(),
+        };
     }
 
     private bool Added(int from, string id, JsonObject body)

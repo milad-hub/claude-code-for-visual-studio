@@ -25,10 +25,9 @@
     "web/src/ui/menu.ts": 3
   },
   "long-line": {
-    "src/ClaudeCode.Core/Changes/FileChanges.cs": 10,
     "src/ClaudeCode.Core/Changes/TurnChange.cs": 1,
     "src/ClaudeCode.Core/Chat/BackgroundWork.cs": 1,
-    "src/ClaudeCode.Core/Chat/ChatController.cs": 16,
+    "src/ClaudeCode.Core/Chat/ChatController.cs": 13,
     "src/ClaudeCode.Core/Chat/JsonFields.cs": 2,
     "src/ClaudeCode.Core/Chat/PermissionRequests.cs": 2,
     "src/ClaudeCode.Core/Chat/ProjectFiles.cs": 1,
@@ -48,7 +47,7 @@
     "src/ClaudeCode.Core/Settings/SettingsCommands.cs": 5,
     "src/ClaudeCode.Core/Tools/BuildReport.cs": 4,
     "src/ClaudeCode.Core/Tools/DebugReport.cs": 8,
-    "src/ClaudeCode.Core/Tools/DebugValues.cs": 11,
+    "src/ClaudeCode.Core/Tools/DebugValues.cs": 7,
     "src/ClaudeCode.Core/Tools/ErrorReport.cs": 7,
     "src/ClaudeCode.Core/Tools/SimpleProperties.cs": 3,
     "src/ClaudeCode.Core/Tools/ToolServer.cs": 1,
@@ -170,7 +169,7 @@
     "web/src/ui/menu.ts": 2
   },
   "silenced": {
-    "src/ClaudeCode.Core/GlobalSuppressions.cs": 6,
+    "src/ClaudeCode.Core/GlobalSuppressions.cs": 3,
     "src/ClaudeCode.VisualStudio/GlobalSuppressions.cs": 4
   }
 }
