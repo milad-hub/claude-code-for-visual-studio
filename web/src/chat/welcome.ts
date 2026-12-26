@@ -3,7 +3,13 @@ import type { CliEvent } from '../host.ts';
 import { icon } from '../ui/icons.ts';
 
 const storageKey = 'known-models';
-const tips = ['Type /mcp to add and manage MCP servers.', 'Type @ to mention a file.', 'Type / to see every command.', 'Paste a screenshot to show Claude what you see.', 'Type /memory to see what Claude remembers.'];
+const tips = [
+  'Type /mcp to add and manage MCP servers.',
+  'Type @ to mention a file.',
+  'Type / to see every command.',
+  'Paste a screenshot to show Claude what you see.',
+  'Type /memory to see what Claude remembers.',
+];
 const tip = tips[Math.floor(Math.random() * tips.length)]!;
 
 export function drawTip(shown: boolean): void {
@@ -31,5 +37,8 @@ export function drawModelNews(models: CliEvent[]): void {
   card.hidden = !names.length;
   if (!names.length) return;
   const close = h('button', { class: 'ghost', label: 'Dismiss', click: () => (remember(), void (card.hidden = true)) }, icon('close'));
-  card.replaceChildren(h('div', {}, h('strong', {}, `New: ${new Intl.ListFormat('en').format(names)}`), h('span', {}, h('code', {}, '/model'), ' to switch')), close);
+  card.replaceChildren(
+    h('div', {}, h('strong', {}, `New: ${new Intl.ListFormat('en').format(names)}`), h('span', {}, h('code', {}, '/model'), ' to switch')),
+    close,
+  );
 }

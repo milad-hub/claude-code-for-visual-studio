@@ -110,7 +110,11 @@ export const acts: Record<string, Act> = {
         const p = half % 1;
         return { x: half < 1 ? p * 16 : 16 - p * 16, y: -4 * height * p * (1 - p) };
       };
-      const bonk = (p: number): Pose => p < .35 ? { x: 24 * p, y: -4 * 8 * (p / .35) * (1 - p / .35) - 4 * (p / .35) } : p < .62 ? { x: 8.4 - 40 * (p - .35), y: -4 - 60 * (p - .35) * (.62 - p) * 4 + 10 * ((p - .35) / .27) } : { x: -2.4 - 42 * (p - .62), y: 6 };
+      const bonk = (p: number): Pose => {
+        if (p < .35) return { x: 24 * p, y: -4 * 8 * (p / .35) * (1 - p / .35) - 4 * (p / .35) };
+        if (p < .62) return { x: 8.4 - 40 * (p - .35), y: -4 - 60 * (p - .35) * (.62 - p) * 4 + 10 * ((p - .35) / .27) };
+        return { x: -2.4 - 42 * (p - .62), y: 6 };
+      };
       const balls = [0, 1, 2].map((i) => {
         const from = 500 + i * 400;
         const to = 500 + 5 * turn + i * 400;

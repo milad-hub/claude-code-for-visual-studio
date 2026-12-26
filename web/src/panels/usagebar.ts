@@ -28,8 +28,12 @@ function describe(limit: CliEvent, now: number): string {
   const text = `${name}: ${limit.percent}% used · resets in ${clock(resets - now)} (${when})`;
   if (!known) return text;
   const gone = Math.max(0, Math.min(100, Math.round(100 - ((resets - now) / known.span) * 100)));
-  const pace = limit.percent > gone + tolerance ? 'ahead of pace' : limit.percent < gone - tolerance ? 'under pace' : 'on pace';
-  return `${text}, ${gone}% of the window gone: ${pace}`;
+  return `${text}, ${gone}% of the window gone: ${paceOf(limit.percent - gone)}`;
+}
+
+function paceOf(ahead: number): string {
+  if (ahead > tolerance) return 'ahead of pace';
+  return ahead < -tolerance ? 'under pace' : 'on pace';
 }
 
 export function drawUsageBar(button: HTMLElement, limits: CliEvent[], account: CliEvent | null, at: number): void {
@@ -47,6 +51,10 @@ export function drawUsageBar(button: HTMLElement, limits: CliEvent[], account: C
   }
   button.ariaLabel = `${percent}% of a usage limit used, open account and usage`;
   button.dataset.wide = '';
-  button.dataset.tip = [String(account?.subscriptionType ?? 'Claude'), ...limits.map((limit) => describe(limit, now)), account?.email && String(account.email)].filter(Boolean).join('\n');
-  button.dataset.hint = `Updated ${now - at < 60_000 ? 'just now' : `${spanText(Math.floor((now - at) / 60_000) * 60_000).replace(/ 0s$/, '')} ago`} · click for details`;
+  button.dataset.tip = [String(account?.subscriptionType ?? 'Claude'), ...limits.map((limit) => describe(limit, now)), account?.email && String(account.email)]
+    .filter(Boolean)
+    .join('\n');
+  const minutes = Math.floor((now - at) / 60_000);
+  const updated = minutes < 1 ? 'just now' : `${spanText(minutes * 60_000).replace(/ 0s$/, '')} ago`;
+  button.dataset.hint = `Updated ${updated} · click for details`;
 }

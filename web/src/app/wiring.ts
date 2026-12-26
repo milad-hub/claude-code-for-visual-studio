@@ -31,7 +31,9 @@ export function startButtons(): void {
   byId('history').addEventListener('click', () => sessions.toggle());
   changes.addEventListener('click', () => (panel.kind ? panel.close() : post({ kind: 'changes', id: state.sessionId })));
   byId('bookmarks').addEventListener('click', () => (panel.kind ? panel.close() : openBookmarks()));
-  byId('attach').addEventListener('click', () => (menu.kind === 'attach' ? menu.close() : menu.open({ kind: 'attach', label: 'Add context', groups: [{ items: contextItems() }] }, byId('attach'))));
+  byId('attach').addEventListener('click', () =>
+    menu.kind === 'attach' ? menu.close() : menu.open({ kind: 'attach', label: 'Add context', groups: [{ items: contextItems() }] }, byId('attach')),
+  );
   byId('commands').addEventListener('click', openCommands);
   byId('tasks').addEventListener('click', openMap);
   byId('context').addEventListener('click', openUsage);

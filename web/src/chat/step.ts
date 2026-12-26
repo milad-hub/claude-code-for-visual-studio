@@ -9,7 +9,17 @@ import { type Problems, problemsOf } from './problems.ts';
 import { agentView, answersView, block, isMcp, isPlanFile, resultText, resultView, summarize, type Summary } from './tools.ts';
 
 const longestOpenDiff = 60;
-const written: Record<string, string> = { Bash: 'command', PowerShell: 'command', Write: 'file', Edit: 'edit', MultiEdit: 'edits', NotebookEdit: 'edit', Agent: 'prompt', Task: 'prompt' };
+const written: Record<string, string> = {
+  Bash: 'command',
+  PowerShell: 'command',
+  Write: 'file',
+  Edit: 'edit',
+  MultiEdit: 'edits',
+  NotebookEdit: 'edit',
+  Agent: 'prompt',
+  Task: 'prompt',
+};
+const looks: Record<string, string> = { completed: 'done', failed: 'failed' };
 const refusals = /^The user (?:said no|doesn't want to)/;
 
 export interface StepPlace { folder: () => string; width: () => number; wide: () => boolean; loading: () => boolean; toBackground: (tool: string) => void }
@@ -130,7 +140,7 @@ export class Step {
   }
 
   backgroundEnded(status: string): void {
-    if (this.inBackground) this.el.classList.add(status === 'completed' ? 'done' : status === 'failed' ? 'failed' : 'stopped');
+    if (this.inBackground) this.el.classList.add(looks[status] ?? 'stopped');
   }
 
   resized(): void {
@@ -146,13 +156,23 @@ export class Step {
     if (isMcp(this.name)) this.live.replaceChildren(resultView(output, !!problemsOf(this.name, output)));
     this.doing = '';
     this.el.classList.remove('running');
-    this.el.classList.add(part.is_error && refusals.test(output) ? 'stopped' : part.is_error ? 'failed' : 'done');
-    if (this.isCommand && (this.is('failed') || this.inBackground || (!part.is_error && backgroundId(output)))) this.el.classList.add('open');
+    this.el.classList.add(part.is_error ? this.failedLook : 'done');
     if (this.inBackground) this.markBackground();
     if (!this.at.loading()) this.el.classList.add('landed');
-    const changed = part.is_error ? 0 : this.hunks.reduce((sum, hunk) => sum + hunk.lines.length, 0);
-    if ((changed && changed <= longestOpenDiff && !isPlanFile(this.input.file_path)) || result?.answers) this.el.classList.add('open');
+    if (this.opensItself(!!part.is_error)) this.el.classList.add('open');
     this.describe();
+  }
+
+  private get failedLook(): string {
+    return refusals.test(this.output ?? '') ? 'stopped' : 'failed';
+  }
+
+  private opensItself(failed: boolean): boolean {
+    if (this.result?.answers) return true;
+    if (this.isCommand && (this.is('failed') || this.inBackground || (!failed && backgroundId(this.output ?? '')))) return true;
+    if (failed || isPlanFile(this.input.file_path)) return false;
+    const changed = this.hunks.reduce((sum, hunk) => sum + hunk.lines.length, 0);
+    return changed > 0 && changed <= longestOpenDiff;
   }
 
   private markBackground(): void {
@@ -164,28 +184,42 @@ export class Step {
     this.el.classList.toggle('stopped', status === 'stopped');
   }
 
+  private get canMove(): boolean {
+    return this.output === undefined && this.task?.type === 'local_bash' && this.task.status === 'running' && !this.task.background;
+  }
+
   private describe(): void {
     const summary = summarize(this.name, this.input);
     const waiting = this.writing !== undefined;
     this.el.classList.toggle('writing', waiting);
-    this.action.hidden = !(this.task?.type === 'local_bash' && this.task.status === 'running' && !this.task.background && this.output === undefined);
-    const agent = summary.name === 'Agent';
-    const mcp = isMcp(this.name);
-    this.head.replaceChildren(h('span', { class: 'step-title' }, summary.name && h('span', { class: 'tool-name' }, summary.name, mcp && ' ·'), ' ', this.label(summary, waiting), ...(waiting ? [] : this.about(summary)), agent && !waiting && icon('right', 12)), this.count);
+    this.action.hidden = !this.canMove;
+    this.head.replaceChildren(this.title(summary, waiting), this.count);
     if (waiting) {
       this.count.replaceChildren(this.writing! > 1 ? `${this.writing} lines so far` : '');
       return;
     }
-    const done = this.is('done');
-    this.count.classList.toggle('opens', done && !!summary.opens);
-    this.count.replaceChildren(...this.outcome(summary, agent, mcp), ...(agent || (done && (summary.opens || this.name === 'Read')) ? [] : [icon('right', 12)]));
+    const opens = this.is('done') && !!summary.opens;
+    const plain = this.isAgent || opens || (this.is('done') && this.name === 'Read');
+    this.count.classList.toggle('opens', opens);
+    this.count.replaceChildren(...this.outcome(summary), ...(plain ? [] : [icon('right', 12)]));
     if (this.is('open')) this.fill();
+  }
+
+  private title(summary: Summary, waiting: boolean): HTMLElement {
+    const name = summary.name && h('span', { class: 'tool-name' }, summary.name, isMcp(this.name) && ' ·');
+    const rest = waiting ? [] : [...this.about(summary), this.isAgent && icon('right', 12)];
+    return h('span', { class: 'step-title' }, name, ' ', this.label(summary, waiting), ...rest);
   }
 
   private label(summary: Summary, waiting: boolean): HTMLElement {
     const target = summary.link ?? summary.path;
     if (waiting) return h('strong', {}, `Writing the ${written[this.name]}…`);
-    if (target) return h('a', { class: 'file', title: target, click: (event) => (event.stopPropagation(), event.preventDefault(), openTarget(target)) }, summary.text);
+    const open = (event: MouseEvent): void => {
+      event.stopPropagation();
+      event.preventDefault();
+      openTarget(target!);
+    };
+    if (target) return h('a', { class: 'file', title: target, click: open }, summary.text);
     return h(summary.code ? 'code' : 'strong', {}, summary.text);
   }
 
@@ -193,32 +227,44 @@ export class Step {
     const root = this.at.folder();
     const within = summary.within && relativePath(summary.within, root);
     const folder = summary.path && folderOf(summary.path, root);
-    return [summary.about && h('span', { class: 'about' }, summary.about), within && h('span', { class: 'about' }, `(in ${within})`), folder && h('span', { class: 'folder' }, folder)];
+    return [
+      summary.about && h('span', { class: 'about' }, summary.about),
+      within && h('span', { class: 'about' }, `(in ${within})`),
+      folder && h('span', { class: 'folder' }, folder),
+    ];
   }
 
-  private outcome(summary: Summary, agent: boolean, mcp: boolean): (string | Node)[] {
-    const parts: (string | Node)[] = [];
-    const { hunks } = this;
-    if (this.doing) parts.push(h('span', { class: 'doing' }, this.doing));
-    else if (this.is('failed')) {
-      const code = this.output === undefined ? undefined : exitCode(this.output);
-      parts.push(h('span', { class: 'badge bad' }, code ? `Exit code ${code}` : 'Failed'));
-    } else if (this.is('background')) parts.push(h('span', { class: 'badge' }, 'Running'));
-    else if (this.is('stopped')) parts.push('Stopped');
-    else if (this.inBackground) parts.push('');
-    else if (hunks.length) {
-      const { added, removed } = changeCount(hunks);
-      if (added) parts.push(h('span', { class: 'added' }, `+${added}`));
-      if (removed) parts.push(h('span', { class: 'removed' }, `−${removed}`));
-    } else if (this.output !== undefined && summary.done !== undefined) parts.push(summary.done);
-    else if (this.output !== undefined && !mcp && !agent) {
-      const lines = this.output ? this.output.replace(/\n$/, '').split('\n').length : 0;
-      parts.push(countOf(this.result) ?? (lines === 1 ? '1 line' : `${lines} lines`));
-    }
+  private outcome(summary: Summary): (string | Node)[] {
+    const mcp = isMcp(this.name);
     const problems = mcp && this.is('done') ? problemsOf(this.name, this.output ?? '') : null;
-    if (problems) parts.push(...problemCount(problems));
-    else if (mcp) parts.push('Request');
-    return parts;
+    const state = this.state(summary);
+    if (problems) return [...state, ...problemCount(problems)];
+    return mcp ? [...state, 'Request'] : state;
+  }
+
+  private state(summary: Summary): (string | Node)[] {
+    if (this.doing) return [h('span', { class: 'doing' }, this.doing)];
+    if (this.is('failed')) {
+      const code = exitCode(this.output ?? '');
+      return [h('span', { class: 'badge bad' }, code ? `Exit code ${code}` : 'Failed')];
+    }
+    if (this.is('background')) return [h('span', { class: 'badge' }, 'Running')];
+    if (this.is('stopped')) return ['Stopped'];
+    return this.inBackground ? [] : this.finished(summary);
+  }
+
+  private finished(summary: Summary): (string | Node)[] {
+    const { hunks, output } = this;
+    if (hunks.length) {
+      const { added, removed } = changeCount(hunks);
+      const plus = added ? [h('span', { class: 'added' }, `+${added}`)] : [];
+      return removed ? [...plus, h('span', { class: 'removed' }, `−${removed}`)] : plus;
+    }
+    if (output === undefined) return [];
+    if (summary.done !== undefined) return [summary.done];
+    if (this.isAgent || isMcp(this.name)) return [];
+    const lines = output ? output.replace(/\n$/, '').split('\n').length : 0;
+    return [countOf(this.result) ?? (lines === 1 ? '1 line' : `${lines} lines`)];
   }
 
   private fill(): void {
@@ -226,24 +272,42 @@ export class Step {
   }
 
   private content(): Node[] {
-    const { hunks, input, output, task } = this;
+    const { input, output } = this;
     if (this.result?.answers) return [answersView(input, this.result.answers)];
-    if (summarize(this.name, input).name === 'Agent') return [agentView(String(input.prompt ?? ''), output)];
+    if (this.isAgent) return [agentView(String(input.prompt ?? ''), output)];
     if (isMcp(this.name)) return [block('IN', JSON.stringify(input, null, 2))];
     const command = typeof input.command === 'string' ? input.command : '';
-    const failed = this.is('failed');
-    if (command && this.isCommand)
-      return commandBox({ command, power: this.name === 'PowerShell', folder: this.at.folder().split(/[\\/]/).filter(Boolean).pop() ?? '', output, failed, moved: !!this.result?.backgroundedByUser, running: task?.status === 'running', open: task && (() => openTask(task.id)) });
-    return [
-      ...(hunks.length ? [diff(hunks, summarize(this.name, input).path, { later: this.at.loading(), width: this.at.width() || 400, split: this.at.wide() })] : [block('IN', command || JSON.stringify(input, null, 2))]),
-      ...(output !== undefined && (!hunks.length || failed) ? [block('OUT', output || '(no output)')] : []),
-    ];
+    return command && this.isCommand ? this.commandContent(command) : this.plainContent(command);
+  }
+
+  private commandContent(command: string): Node[] {
+    const { output, task } = this;
+    return commandBox({
+      command,
+      power: this.name === 'PowerShell',
+      folder: this.at.folder().split(/[\\/]/).filter(Boolean).pop() ?? '',
+      output,
+      failed: this.is('failed'),
+      moved: !!this.result?.backgroundedByUser,
+      running: task?.status === 'running',
+      open: task && (() => openTask(task.id)),
+    });
+  }
+
+  private plainContent(command: string): Node[] {
+    const { hunks, input, output } = this;
+    const look = { later: this.at.loading(), width: this.at.width() || 400, split: this.at.wide() };
+    const said = hunks.length ? diff(hunks, summarize(this.name, input).path, look) : block('IN', command || JSON.stringify(input, null, 2));
+    const answered = output !== undefined && (!hunks.length || this.is('failed'));
+    return answered ? [said, block('OUT', output || '(no output)')] : [said];
   }
 }
 
 const problemCount = ({ errors, warnings, ended }: Problems): HTMLElement[] => {
-  const some = (count: number, kind: 'error' | 'warning'): HTMLElement | null => (count ? h('span', { class: `problem ${kind}` }, `${count} ${kind}${count === 1 ? '' : 's'}`) : null);
-  const found = [ended && !(ended === 'Build failed' && errors) ? h('span', {}, ended) : null, some(errors, 'error'), some(warnings, 'warning')].filter((part) => part !== null);
+  const some = (count: number, kind: 'error' | 'warning'): HTMLElement | null =>
+    count ? h('span', { class: `problem ${kind}` }, `${count} ${kind}${count === 1 ? '' : 's'}`) : null;
+  const end = ended && !(ended === 'Build failed' && errors) ? h('span', {}, ended) : null;
+  const found = [end, some(errors, 'error'), some(warnings, 'warning')].filter((part) => part !== null);
   return found.length ? found : [h('span', {}, 'No errors')];
 };
 

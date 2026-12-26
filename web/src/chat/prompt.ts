@@ -20,7 +20,11 @@ export function userBubble(text: string, files: Attachment[]): HTMLElement {
 }
 
 export function rewindButton(id: string, rewind: () => void): HTMLElement {
-  const back = h('button', { class: 'ghost bubble-rewind', label: 'Rewind to before this message', title: 'Rewind to before this message', click: rewind }, icon('rewind'));
+  const back = h(
+    'button',
+    { class: 'ghost bubble-rewind', label: 'Rewind to before this message', title: 'Rewind to before this message', click: rewind },
+    icon('rewind'),
+  );
   back.hidden = !id;
   return back;
 }

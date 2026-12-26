@@ -10,7 +10,8 @@ const chips = byId('chips');
 const tint = byId('tint');
 export const drafts = new DraftKeeper();
 export const draft = (): Message => ({ text: input.value, files: used(input.value, attached) });
-export const suggestion = (): string => (preferences.suggestions === false || state.busy || state.away || !state.ready || input.value || cards.firstChild ? '' : state.suggestion);
+export const suggestion = (): string =>
+  preferences.suggestions === false || state.busy || state.away || !state.ready || input.value || cards.firstChild ? '' : state.suggestion;
 
 export function insert(text: string): void {
   if (!text) return;
@@ -30,7 +31,15 @@ export function drawChips(change: (message: Message) => void): void {
   };
   chips.hidden = !files.length;
   chips.replaceChildren(
-    ...files.map((file) => h('span', { class: shownChips.includes(file) ? 'chip' : 'chip added-now' }, isPicture(file) ? picture(file) : icon('file', 14), h('span', { class: 'chip-name' }, file.name), h('button', { class: 'ghost', label: `Remove ${file.name}`, click: () => remove(file) }, icon('close', 12)))),
+    ...files.map((file) =>
+      h(
+        'span',
+        { class: shownChips.includes(file) ? 'chip' : 'chip added-now' },
+        isPicture(file) ? picture(file) : icon('file', 14),
+        h('span', { class: 'chip-name' }, file.name),
+        h('button', { class: 'ghost', label: `Remove ${file.name}`, click: () => remove(file) }, icon('close', 12)),
+      ),
+    ),
   );
   shownChips = files;
 }

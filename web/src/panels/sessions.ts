@@ -89,7 +89,18 @@ export class SessionList {
     this.archived = false;
     this.load();
     this.drawHead();
-    panel.open({ kind: 'sessions', label: 'Sessions', groups: this.groups(), tab: this.tab, tools: this.tools, filter: 'Search sessions…', empty: 'No sessions to show' }, opener);
+    panel.open(
+      {
+        kind: 'sessions',
+        label: 'Sessions',
+        groups: this.groups(),
+        tab: this.tab,
+        tools: this.tools,
+        filter: 'Search sessions…',
+        empty: 'No sessions to show',
+      },
+      opener,
+    );
   }
 
   done(message: Extract<HostMessage, { kind: 'sessionDone' }>): void {
@@ -101,7 +112,8 @@ export class SessionList {
       dropBookmarks(done);
       this.refresh();
     }
-    const good = action === 'import' ? `${plural(done.length)} imported.` : action === 'export' ? 'Session exported.' : '';
+    const texts: Record<string, string> = { import: `${plural(done.length)} imported.`, export: 'Session exported.' };
+    const good = texts[action] ?? '';
     const reasons = failed.slice(0, 3).map((f) => (action === 'import' ? `${f.id}: ${f.text}` : f.text));
     const bad = failed.length ? `${plural(failed.length)} ${action === 'import' ? 'skipped' : 'not changed'}. ${[...new Set(reasons)].join(' ')}` : '';
     const text = [done.length ? good : '', bad].filter(Boolean).join(' ');
@@ -247,7 +259,11 @@ export class SessionList {
       [
         { label: 'Export Claude Code Session…', run: () => chat.post({ kind: 'exportSession', id, archived }) },
         !locked && (archived ? { label: 'Unarchive', run: () => act('unarchive') } : { label: 'Archive', off: inUse, run: () => act('archive') }),
-        !locked && { label: 'Delete…', off: inUse, run: () => this.ask(`Delete “${session.title}”?`, 'This cannot be undone.', 'Delete', () => this.act('delete', [session], archived)) },
+        !locked && {
+          label: 'Delete…',
+          off: inUse,
+          run: () => this.ask(`Delete “${session.title}”?`, 'This cannot be undone.', 'Delete', () => this.act('delete', [session], archived)),
+        },
       ],
     ];
     popup(x, y, `Actions for ${session.title}`, groups.map((g) => g.filter((c): c is Choice => !!c)).filter((g) => g.length), closed);
@@ -289,7 +305,12 @@ export class SessionList {
       event.stopPropagation();
       save();
     });
-    const buttons = h('div', { class: 'dialog-buttons dialog-form-end' }, h('button', { class: 'dialog-button primary', click: save }, 'Rename'), h('button', { class: 'dialog-button', click: () => closeDialog() }, 'Cancel'));
+    const buttons = h(
+      'div',
+      { class: 'dialog-buttons dialog-form-end' },
+      h('button', { class: 'dialog-button primary', click: save }, 'Rename'),
+      h('button', { class: 'dialog-button', click: () => closeDialog() }, 'Cancel'),
+    );
     showDialog({ name: 'session', title: 'Rename session', draw: () => [h('div', { class: 'dialog-form-end' }, input), buttons] });
     input.select();
   }
@@ -297,14 +318,27 @@ export class SessionList {
   private bulk(days: number): Session[] {
     const flags = readFlags();
     const before = Date.now() - Math.max(recentlyUsed, days * day);
-    return this.list.filter((s) => s.modified < before && !flags.locked.includes(s.id) && !flags.pinned.includes(s.id) && !flags.hidden.includes(s.id) && (this.archived || s.id !== this.chat.current()));
+    return this.list.filter(
+      (s) =>
+        s.modified < before &&
+        !flags.locked.includes(s.id) &&
+        !flags.pinned.includes(s.id) &&
+        !flags.hidden.includes(s.id) &&
+        (this.archived || s.id !== this.chat.current()),
+    );
   }
 
   private askAge(): void {
     const draw = (): Child[] =>
       ages.map((days) => {
         const count = this.bulk(days).length;
-        return row(`age:${days}`, `Older than ${days} day${days === 1 ? '' : 's'}`, count ? `${plural(count)} to delete` : 'Nothing to delete', null, count ? () => this.askBulk(days) : undefined);
+        return row(
+          `age:${days}`,
+          `Older than ${days} day${days === 1 ? '' : 's'}`,
+          count ? `${plural(count)} to delete` : 'Nothing to delete',
+          null,
+          count ? () => this.askBulk(days) : undefined,
+        );
       });
     showDialog({ name: 'session', title: `Delete unlocked ${this.archived ? 'archived ' : ''}sessions`, draw });
   }
@@ -316,7 +350,10 @@ export class SessionList {
     const kept = (archived ? this.stored : this.active).length - chosen.length;
     const where = archived ? 'in the archive of this folder' : 'of this folder';
     const age = days ? ` not used for ${days} day${days === 1 ? '' : 's'}` : '';
-    const text = `These are all unlocked sessions ${where}${age}, whatever the search shows. ${kept ? `${plural(kept)} will stay: locked, pinned, hidden, open or used recently. ` : ''}This cannot be undone.`;
-    this.ask(`Delete ${plural(chosen.length)}?`, text, `Delete ${plural(chosen.length)}`, () => this.chat.post({ kind: 'sessionAction', action: 'delete', archived, items: chosen.map(({ id, version }) => ({ id, version })) }));
+    const stay = kept ? `${plural(kept)} will stay: locked, pinned, hidden, open or used recently. ` : '';
+    const text = `These are all unlocked sessions ${where}${age}, whatever the search shows. ${stay}This cannot be undone.`;
+    this.ask(`Delete ${plural(chosen.length)}?`, text, `Delete ${plural(chosen.length)}`, () =>
+      this.chat.post({ kind: 'sessionAction', action: 'delete', archived, items: chosen.map(({ id, version }) => ({ id, version })) }),
+    );
   }
 }

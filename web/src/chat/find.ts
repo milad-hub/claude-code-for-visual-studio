@@ -4,6 +4,8 @@ import { matches, wall } from './matches.ts';
 
 const skipped = 'button.older, .footer, .undo-change, svg';
 
+const watched = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] };
+
 export class FindBar {
   readonly el: HTMLElement;
   private readonly input = h('input', { label: 'Find in chat' });
@@ -27,8 +29,14 @@ export class FindBar {
   ) {
     this.input.placeholder = 'Find in chat';
     this.input.addEventListener('input', () => this.search(true));
-    const button = (label: string, name: 'up' | 'down' | 'close', click: () => void): HTMLElement => h('button', { class: 'ghost', label, title: label, click }, icon(name, 14));
-    this.el = h('div', { role: 'search' }, h('div', { class: 'find-row' }, this.input, this.count, button('Previous match (Shift+Enter)', 'up', () => this.step(-1)), button('Next match (Enter)', 'down', () => this.step(1)), button('Close (Esc)', 'close', () => this.close())), this.hint);
+    const button = (label: string, name: 'up' | 'down' | 'close', click: () => void): HTMLElement =>
+      h('button', { class: 'ghost', label, title: label, click }, icon(name, 14));
+    const buttons = [
+      button('Previous match (Shift+Enter)', 'up', () => this.step(-1)),
+      button('Next match (Enter)', 'down', () => this.step(1)),
+      button('Close (Esc)', 'close', () => this.close()),
+    ];
+    this.el = h('div', { role: 'search' }, h('div', { class: 'find-row' }, this.input, this.count, ...buttons), this.hint);
     this.el.id = 'find';
     this.el.hidden = true;
     this.el.addEventListener('keydown', (event) => {
@@ -43,8 +51,9 @@ export class FindBar {
 
   open(): void {
     const selected = String(getSelection()).trim();
-    if (selected && !selected.includes('\n') && selected.length < 100 && this.place.contains(getSelection()!.anchorNode)) this.input.value = selected;
-    if (this.el.hidden) this.observer.observe(this.place, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+    const usable = selected && !selected.includes('\n') && selected.length < 100;
+    if (usable && this.place.contains(getSelection()!.anchorNode)) this.input.value = selected;
+    if (this.el.hidden) this.observer.observe(this.place, watched);
     this.el.hidden = false;
     this.input.focus();
     this.input.select();
@@ -88,14 +97,18 @@ export class FindBar {
     const current = new Highlight(...(now ? [now] : []));
     current.priority = 1;
     CSS.highlights.set('found-now', current);
-    this.count.textContent = !this.input.value.trim() ? '' : now ? `${this.at + 1} of ${this.found.length}${this.found.length === 1000 ? '+' : ''}` : 'No results';
+    const place = now ? `${this.at + 1} of ${this.found.length}${this.found.length === 1000 ? '+' : ''}` : 'No results';
+    this.count.textContent = this.input.value.trim() ? place : '';
     const more = this.older();
     const folded = !!this.place.querySelector('.step:not(.open) > button');
-    this.hint.replaceChildren(...[folded && h('span', {}, 'Folded steps are not searched.'), more && h('button', { click: () => {
-      more();
+    const showMore = (): void => {
+      more!();
       this.search(true);
       this.input.focus();
-    } }, 'Show older messages')].filter((el) => !!el));
+    };
+    this.hint.replaceChildren();
+    if (folded) this.hint.append(h('span', {}, 'Folded steps are not searched.'));
+    if (more) this.hint.append(h('button', { click: showMore }, 'Show older messages'));
     this.hint.hidden = !this.hint.firstChild;
     if (scroll && now) this.show(now);
   }
@@ -110,13 +123,14 @@ export class FindBar {
     if (!query.trim()) return [];
     const nodes: { node: Text; from: number }[] = [];
     const blocks = new Map<Element, Element | null>();
+    const find = (el: Element): Element | null => {
+      if (!el.checkVisibility() || el.closest(skipped)) return null;
+      const inline = getComputedStyle(el).display.startsWith('inline');
+      return inline && el.parentElement ? blockOf(el.parentElement) : el;
+    };
     const blockOf = (el: Element): Element | null => {
-      let block = blocks.get(el);
-      if (block === undefined) {
-        block = !el.checkVisibility() || el.closest(skipped) ? null : getComputedStyle(el).display.startsWith('inline') && el.parentElement ? blockOf(el.parentElement) : el;
-        blocks.set(el, block);
-      }
-      return block;
+      if (!blocks.has(el)) blocks.set(el, find(el));
+      return blocks.get(el)!;
     };
     const walker = document.createTreeWalker(this.place, NodeFilter.SHOW_TEXT);
     let text = '';

@@ -82,24 +82,62 @@ export function effortItem(): Item[] {
 }
 
 export const ultracodeItem = (detail?: string): Item[] =>
-  state.ultracodeAvailable ? [{ label: 'Ultracode', detail, tip: 'Run dynamic workflows on every task (this session only)', right: knob(state.ultracode), keepOpen: true, run: toggleUltracode }] : [];
+  state.ultracodeAvailable
+    ? [
+        {
+          label: 'Ultracode',
+          detail,
+          tip: 'Run dynamic workflows on every task (this session only)',
+          right: knob(state.ultracode),
+          keepOpen: true,
+          run: toggleUltracode,
+        },
+      ]
+    : [];
 
 let allModels = false;
 
 function modelGroups(): Group[] {
-  const items = state.models.map((m): Item => ({ label: m.displayName, detail: m.description, checked: m.value === state.model, run: () => setModel(m.value) }));
-  const more: Item[] = items.length > 5 ? [{ label: 'More models', quiet: true, right: icon(allModels ? 'up' : 'down', 12), keepOpen: true, run: () => ((allModels = !allModels), menu.update(modelGroups())) }] : [];
+  const items = state.models.map((m): Item => ({
+    label: m.displayName,
+    detail: m.description,
+    checked: m.value === state.model,
+    run: () => setModel(m.value),
+  }));
+  const more: Item[] =
+    items.length > 5
+      ? [
+          {
+            label: 'More models',
+            quiet: true,
+            right: icon(allModels ? 'up' : 'down', 12),
+            keepOpen: true,
+            run: () => ((allModels = !allModels), menu.update(modelGroups())),
+          },
+        ]
+      : [];
   return [{ title: 'Model', items: [...items.slice(0, 5), ...more, ...(allModels ? items.slice(5) : [])] }, { items: [...effortItem(), ...ultracodeItem()] }];
 }
 
 export function openModels(): void {
   if (menu.kind === 'model') return menu.close();
   allModels = model() ? state.models.indexOf(model()!) >= 5 : false;
-  menu.open({ kind: 'model', label: 'Model', groups: modelGroups(), refresh: () => menu.update(modelGroups()), empty: 'Loading models…', closed: () => input.focus() }, pill);
+  menu.open(
+    { kind: 'model', label: 'Model', groups: modelGroups(), refresh: () => menu.update(modelGroups()), empty: 'Loading models…', closed: () => input.focus() },
+    pill,
+  );
 }
 
 export function openModes(): void {
   if (menu.kind === 'modes') return menu.close();
   const items = modes.map((m): Item => ({ label: m.label, detail: m.detail, icon: m.icon, checked: m.value === state.mode, run: () => setMode(m.value) }));
-  menu.open({ kind: 'modes', label: 'Mode', groups: [{ title: 'Mode', hint: () => h('span', {}, h('kbd', {}, 'Shift'), ' ', h('kbd', {}, 'Tab'), ' to switch'), items }], closed: () => input.focus() }, modeButton);
+  menu.open(
+    {
+      kind: 'modes',
+      label: 'Mode',
+      groups: [{ title: 'Mode', hint: () => h('span', {}, h('kbd', {}, 'Shift'), ' ', h('kbd', {}, 'Tab'), ' to switch'), items }],
+      closed: () => input.focus(),
+    },
+    modeButton,
+  );
 }

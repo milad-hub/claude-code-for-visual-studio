@@ -2,7 +2,7 @@ import type { CliEvent } from '../host.ts';
 import { type Task } from '../panels/tasks.ts';
 import { calm, h, spanText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
-import { type Attachment, fromCli, typedText } from './attachments.ts';
+import { type Attachment, type Embedded, fromCli, typedText } from './attachments.ts';
 import { toggleBookmark } from './bookmarks.ts';
 import { dayText, divider, draw, failureLine, footer, summaryToggle, taskNotice, type TextRow, thinkingStep, thoughtNote } from './lines.ts';
 import { markLong, noRewind, type Prompt, rewindButton, type Turn, userBubble } from './prompt.ts';
@@ -15,6 +15,22 @@ const longestUpdate = 400;
 const hiddenTools = new Set(['ToolSearch']);
 
 interface Stream { kind: string; text: string; row?: TextRow; step?: HTMLElement; started: number; tool?: string }
+
+function isUpdate(thought: string, display?: string): boolean {
+  if (display) return !!thought && display === 'updates';
+  return !!thought && thought.length <= longestUpdate;
+}
+
+const hasResult = (content: unknown): boolean => Array.isArray(content) && content.some((part) => part.type === 'tool_result');
+
+function promptOf(content: unknown): { raw: string; embedded: Embedded[] } {
+  const parts: CliEvent[] = typeof content === 'string' ? [{ type: 'text', text: content }] : ((content as CliEvent[]) ?? []);
+  const files = parts.filter((part) => (part.type === 'image' || part.type === 'document') && part.source?.type === 'base64');
+  return {
+    raw: typedText(parts.filter((part) => part.type === 'text').map((part) => part.text as string)),
+    embedded: files.map(({ source }) => ({ mediaType: source.media_type, data: source.data })),
+  };
+}
 
 export class Transcript {
   readonly el = h('div', { class: 'transcript' });
@@ -176,7 +192,8 @@ export class Transcript {
     if (!this.older.length) return;
     this.el.querySelector('.older')?.remove();
     const height = this.el.offsetHeight;
-    const kept = { nodes: [...this.el.childNodes], prompts: this.prompts, steps: this.steps, turn: this.turn, body: this.body, lastText: this.lastText, streams: this.streams, day: this.day, top: this.top, compact: this.compact };
+    const { prompts, steps, turn, body, lastText, streams, day, top, compact } = this;
+    const nodes = [...this.el.childNodes];
     const from = olderEnd(this.older);
     const records = this.older.slice(from);
     this.older = this.older.slice(0, from);
@@ -188,19 +205,15 @@ export class Transcript {
     this.day = 0;
     this.top = { day: 0 };
     this.read(records);
-    if (kept.compact) this.prompts.forEach(noRewind);
-    if (this.day && this.day === kept.top.day) kept.top.line?.remove();
-    else if (this.day && kept.top.day && !kept.top.line) this.el.append(divider(h('span', {}, dayText(kept.top.day))));
-    this.el.append(...kept.nodes.filter((node) => node !== kept.top.line || this.day !== kept.top.day));
-    if (!this.top.day) this.top = kept.top;
-    this.prompts.push(...kept.prompts);
-    for (const [id, step] of kept.steps) this.steps.set(id, step);
-    this.turn = kept.turn;
-    this.body = kept.body;
-    this.lastText = kept.lastText;
-    this.streams = kept.streams;
-    this.compact = kept.compact;
-    this.day = kept.day;
+    if (compact) this.prompts.forEach(noRewind);
+    const sameDay = this.day === top.day;
+    if (this.day && sameDay) top.line?.remove();
+    else if (this.day && top.day && !top.line) this.el.append(divider(h('span', {}, dayText(top.day))));
+    this.el.append(...nodes.filter((node) => node !== top.line || !sameDay));
+    if (!this.top.day) this.top = top;
+    this.prompts.push(...prompts);
+    for (const [id, step] of steps) this.steps.set(id, step);
+    Object.assign(this, { turn, body, lastText, streams, compact, day });
     this.offerOlder();
     this.el.dispatchEvent(new CustomEvent('older', { bubbles: true, detail: this.el.offsetHeight - height }));
   }
@@ -322,25 +335,25 @@ export class Transcript {
   private historyUser(record: CliEvent): void {
     const content = record.message?.content ?? record.attachment?.prompt;
     if (record.isCompactSummary) return this.compactSummary(resultText(content));
-    if (Array.isArray(content) && content.some((part) => part.type === 'tool_result')) {
-      this.results(record);
-      return;
-    }
-    const parts: CliEvent[] = typeof content === 'string' ? [{ type: 'text', text: content }] : (content ?? []);
-    const blocks = parts.filter((p) => p.type === 'text').map((p) => p.text as string);
-    const raw = typedText(blocks);
+    if (hasResult(content)) return this.results(record);
+    const { raw, embedded } = promptOf(content);
     if (isInterruption(raw)) {
       this.interrupted();
       return;
     }
     if (this.historyTask(raw)) return;
-    const embedded = parts.filter((p) => (p.type === 'image' || p.type === 'document') && p.source?.type === 'base64').map((p) => ({ mediaType: p.source.media_type, data: p.source.data }));
     const { text, files } = fromCli(cleanPrompt(raw), embedded);
     if (!text && !files.length) return;
     this.addUser(text, files, record.uuid ?? '', false, Date.parse(record.timestamp) || 0);
-    if (!this.compact?.manual || !/^\/compact\b/.test(text) || (this.compact.line.nextElementSibling?.matches('.compact-summary') ? this.compact.line.nextElementSibling : this.compact.line).nextElementSibling !== this.turn) return;
+    if (this.compact?.manual && /^\/compact\b/.test(text)) this.putBeforeLine(this.compact.line);
+  }
+
+  private putBeforeLine(line: HTMLElement): void {
+    const next = line.nextElementSibling;
+    const last = next?.matches('.compact-summary') ? next : line;
+    if (last.nextElementSibling !== this.turn) return;
     noRewind(this.prompts.at(-1)!);
-    this.compact.line.before(this.turn!);
+    line.before(this.turn!);
     this.turn = this.body = null;
   }
 
@@ -362,24 +375,32 @@ export class Transcript {
     for (const part of event.message?.content ?? []) {
       if (part.type === 'text' && failed) this.failure(part.text);
       else if (part.type === 'text') this.completeText(part.text, id, time);
-      else if (part.type === 'tool_use') {
-        this.tool(part.id, part.name, part.input ?? {});
-        const step = this.steps.get(part.id);
-        if (step) step.el.dataset.id = id;
-      } else if (part.type === 'thinking') {
-        for (const row of this.completeThinking(part.thinking, event.thinkingDurationMs, event.thinkingDisplay)) row.dataset.id = id;
-      }
+      else for (const el of this.addPart(part, event)) el.dataset.id = id;
     }
   }
 
-  private completeText(text: string, id: string, time?: number): void {
-    const open = [...this.streams.entries()].find(([, s]) => s.kind === 'text');
-    if (open) {
-      this.streams.delete(open[0]);
-      this.dirty.delete(open[1]);
+  private addPart(part: CliEvent, event: CliEvent): HTMLElement[] {
+    if (part.type === 'thinking') return this.completeThinking(part.thinking, event.thinkingDurationMs, event.thinkingDisplay);
+    if (part.type !== 'tool_use') return [];
+    this.tool(part.id, part.name, part.input ?? {});
+    const step = this.steps.get(part.id);
+    return step ? [step.el] : [];
+  }
+
+  private take(kind: string): Stream | undefined {
+    for (const [index, open] of this.streams) {
+      if (open.kind !== kind) continue;
+      this.streams.delete(index);
+      this.dirty.delete(open);
+      return open;
     }
+    return undefined;
+  }
+
+  private completeText(text: string, id: string, time?: number): void {
+    const open = this.take('text');
     if (!text.trim()) return;
-    const row = open?.[1].row ?? this.textRow();
+    const row = open?.row ?? this.textRow();
     row.text = text;
     row.id = id;
     row.el.dataset.id = id;
@@ -388,14 +409,14 @@ export class Transcript {
   }
 
   private completeThinking(text: string, ms?: number, display?: string): HTMLElement[] {
-    const open = [...this.streams.entries()].find(([, s]) => s.kind === 'thinking');
-    const thought = text || open?.[1].text || '';
+    const open = this.take('thinking');
+    const thought = text || open?.text || '';
     if (!open && !thought && !ms) return [];
-    if (open) this.streams.delete(open[0]);
-    const span = ms || (open && Date.now() - open[1].started);
-    const update = !!thought && (display ? display === 'updates' : thought.length <= longestUpdate);
-    const row = this.thinkingRow(span ? `Thought for ${spanText(Math.max(1000, Math.round(span / 1000) * 1000))}` : 'Thought', update ? '' : thought, !open);
-    open?.[1].step?.replaceWith(row);
+    const span = ms || (open && Date.now() - open.started);
+    const title = span ? `Thought for ${spanText(Math.max(1000, Math.round(span / 1000) * 1000))}` : 'Thought';
+    const update = isUpdate(thought, display);
+    const row = this.thinkingRow(title, update ? '' : thought, !open);
+    open?.step?.replaceWith(row);
     if (!update) return [row];
     const note = thoughtNote(thought);
     row.after(note);
@@ -406,31 +427,36 @@ export class Transcript {
     if (event.type === 'message_start') {
       this.streamMessage = event.message?.id ?? '';
       this.streams.clear();
-    } else if (event.type === 'content_block_start') {
-      const started: Stream = { kind: event.content_block.type, text: '', started: Date.now() };
-      if (started.kind === 'text') started.row = this.textRow();
-      if (started.kind === 'thinking') started.step = this.thinkingRow('Thinking…', '');
-      if (started.kind === 'tool_use') {
-        started.tool = event.content_block.id;
-        this.tool(event.content_block.id, event.content_block.name, {});
-        this.steps.get(started.tool!)?.startWriting();
-      }
-      this.streams.set(event.index, started);
-    } else if (event.type === 'content_block_delta') {
+    } else if (event.type === 'content_block_start') this.startBlock(event);
+    else if (event.type === 'content_block_delta') {
       const open = this.streams.get(event.index);
-      if (!open) return;
-      if (event.delta.type === 'input_json_delta') {
-        const lines = `${open.text}${event.delta.partial_json}`.match(/(?<!\\)(?:\\\\)*\\n/g)?.length ?? 0;
-        open.text = /\\+$/.exec(event.delta.partial_json)?.[0] ?? '';
-        this.steps.get(open.tool ?? '')?.wrote(lines);
-        return;
-      }
-      open.text += event.delta.text ?? event.delta.thinking ?? '';
-      if (open.row) {
-        this.dirty.add(open);
-        this.redraw ||= requestAnimationFrame(() => setTimeout(() => this.flush(), 60));
-      }
+      if (open) this.grow(open, event.delta);
     }
+  }
+
+  private startBlock({ index, content_block: made }: CliEvent): void {
+    const started: Stream = { kind: made.type, text: '', started: Date.now() };
+    if (started.kind === 'text') started.row = this.textRow();
+    if (started.kind === 'thinking') started.step = this.thinkingRow('Thinking…', '');
+    if (started.kind === 'tool_use') {
+      started.tool = made.id;
+      this.tool(made.id, made.name, {});
+      this.steps.get(made.id)?.startWriting();
+    }
+    this.streams.set(index, started);
+  }
+
+  private grow(open: Stream, delta: CliEvent): void {
+    if (delta.type === 'input_json_delta') {
+      const lines = `${open.text}${delta.partial_json}`.match(/(?<!\\)(?:\\\\)*\\n/g)?.length ?? 0;
+      open.text = /\\+$/.exec(delta.partial_json)?.[0] ?? '';
+      this.steps.get(open.tool ?? '')?.wrote(lines);
+      return;
+    }
+    open.text += delta.text ?? delta.thinking ?? '';
+    if (!open.row) return;
+    this.dirty.add(open);
+    this.redraw ||= requestAnimationFrame(() => setTimeout(() => this.flush(), 60));
   }
 
   private flush(): void {

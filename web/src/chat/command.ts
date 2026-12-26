@@ -24,7 +24,19 @@ export function fold<T>(items: T[], head: number, tail: number, draw: (item: T, 
   const hidden = items.length - head - tail;
   const drawn = (from: number, to: number): Node[] => items.slice(from, to).map((item, i) => draw(item, from + i));
   if (hidden < 2) return drawn(0, items.length);
-  const more = h('button', { class: 'fold-lines', click: () => more.replaceWith(...drawn(head, Math.min(head + maxShown, items.length - tail)), ...(hidden > maxShown ? [h('div', { class: 'fold-rest' }, `${hidden - maxShown} more lines are not shown`)] : [])) }, h('span', {}, `${hidden} more lines`), icon('down', 11));
+  const more = h(
+    'button',
+    {
+      class: 'fold-lines',
+      click: () =>
+        more.replaceWith(
+          ...drawn(head, Math.min(head + maxShown, items.length - tail)),
+          ...(hidden > maxShown ? [h('div', { class: 'fold-rest' }, `${hidden - maxShown} more lines are not shown`)] : []),
+        ),
+    },
+    h('span', {}, `${hidden} more lines`),
+    icon('down', 11),
+  );
   return [...drawn(0, head), more, ...drawn(items.length - tail, items.length)];
 }
 
@@ -40,7 +52,9 @@ function commandLines(view: CommandView): HTMLElement {
 }
 
 function outputLines(text: string, failed: boolean): Node[] {
-  return fold(text.replace(/\s+$/, '').split('\n'), 3, 5, (line) => h('div', { class: failed && badLine.test(line) ? 'output-line bad' : 'output-line' }, line || ' '));
+  return fold(text.replace(/\s+$/, '').split('\n'), 3, 5, (line) =>
+    h('div', { class: failed && badLine.test(line) ? 'output-line bad' : 'output-line' }, line || ' '),
+  );
 }
 
 export function commandBox(view: CommandView): HTMLElement[] {
@@ -50,7 +64,8 @@ export function commandBox(view: CommandView): HTMLElement[] {
   let text = view.output.replace(/^Exit code \d+\n?/, '');
   if (id) text = text.replace(backgroundLine, '').trim();
   const label = view.moved ? 'Moved to the background' : 'Started in the background';
-  const notice = id && h('div', { class: 'output-line' }, view.open && !view.running ? h('button', { class: 'output-link', click: view.open }, label) : label, ` · ${id}`);
+  const notice =
+    id && h('div', { class: 'output-line' }, view.open && !view.running ? h('button', { class: 'output-link', click: view.open }, label) : label, ` · ${id}`);
   const link = id && view.open && view.running && h('button', { class: 'output-link show', click: view.open }, 'Show output');
   if (!id && !text.trim()) text = '(no output)';
   box.push(h('div', { class: 'output-lines' }, link, notice, ...(text.trim() ? outputLines(text, view.failed) : [])));

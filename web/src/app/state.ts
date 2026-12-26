@@ -4,9 +4,31 @@ import { type Prompt } from '../chat/prompt.ts';
 import { type CliEvent } from '../host.ts';
 import { type IconName } from '../ui/icons.ts';
 
-interface Model { value: string; resolvedModel: string; displayName: string; description: string; supportedEffortLevels?: string[]; supportsFastMode?: boolean; supportsAutoMode?: boolean }
+interface Model {
+  value: string;
+  resolvedModel: string;
+  displayName: string;
+  description: string;
+  supportedEffortLevels?: string[];
+  supportsFastMode?: boolean;
+  supportsAutoMode?: boolean;
+}
 export interface SlashCommand { name: string; description: string; argumentHint?: string }
-interface Preferences { model?: string; effort?: string; mode?: string; switchOnFlag?: boolean; suggestions?: boolean; saveAll?: boolean; readDebugger?: boolean; flash?: boolean; share?: boolean; focusView?: boolean; updateCheck?: boolean; browserDefault?: boolean; skippedUpdate?: string }
+interface Preferences {
+  model?: string;
+  effort?: string;
+  mode?: string;
+  switchOnFlag?: boolean;
+  suggestions?: boolean;
+  saveAll?: boolean;
+  readDebugger?: boolean;
+  flash?: boolean;
+  share?: boolean;
+  focusView?: boolean;
+  updateCheck?: boolean;
+  browserDefault?: boolean;
+  skippedUpdate?: string;
+}
 
 export const modes: { value: string; label: string; detail: string; icon: IconName }[] = [
   { value: 'default', label: 'Manual', detail: 'Asks before edits and most commands', icon: 'hand' },
@@ -87,7 +109,8 @@ export function prefer(change: Preferences): void {
   localStorage.setItem('preferences', JSON.stringify(preferences));
 }
 
-export const nameOf = (id: unknown): string => state.models.find((m) => m.value !== 'default' && (m.resolvedModel === id || m.value === id))?.displayName ?? (typeof id === 'string' ? id : 'another model');
+export const nameOf = (id: unknown): string =>
+  state.models.find((m) => m.value !== 'default' && (m.resolvedModel === id || m.value === id))?.displayName ?? (typeof id === 'string' ? id : 'another model');
 export const model = (): Model | undefined => state.models.find((m) => m.value === state.model);
 
 export function modelName(): string {

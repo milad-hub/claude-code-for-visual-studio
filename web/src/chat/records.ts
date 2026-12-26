@@ -3,7 +3,10 @@ import type { CliEvent } from '../host.ts';
 const recordsShown = 400;
 const fewestShown = 20;
 const summaryStart = 'This session is being continued from a previous conversation';
-const isPromptRecord = ({ type, message, isCompactSummary }: CliEvent): boolean => type === 'user' && !isCompactSummary && (typeof message?.content === 'string' || (Array.isArray(message?.content) && message.content.every((part: CliEvent) => part.type !== 'tool_result')));
+const isPromptRecord = ({ type, message, isCompactSummary }: CliEvent): boolean =>
+  type === 'user' &&
+  !isCompactSummary &&
+  (typeof message?.content === 'string' || (Array.isArray(message?.content) && message.content.every((part: CliEvent) => part.type !== 'tool_result')));
 
 export const isBoundary = (record: CliEvent): boolean => record.type === 'system' && record.subtype === 'compact_boundary';
 export const isSummary = (event: CliEvent, text: string): boolean => !!event.isCompactSummary || text.startsWith(summaryStart);
@@ -24,7 +27,7 @@ export function cleanPrompt(raw: string): string {
   const command = /<command-name>(.*?)<\/command-name>/s.exec(raw)?.[1]?.trim();
   if (command) return `${command} ${/<command-args>(.*?)<\/command-args>/s.exec(raw)?.[1] ?? ''}`.trim();
   return raw
-    .replace(/<(system-reminder|ide_selection|ide_opened_file|ide_diagnostics|local-command-stdout|local-command-stderr|local-command-caveat|task-notification)>.*?<\/\1>/gs, '')
+    .replace(/<(system-reminder|task-notification|ide_(?:selection|opened_file|diagnostics)|local-command-(?:stdout|stderr|caveat))>.*?<\/\1>/gs, '')
     .trim();
 }
 
@@ -37,5 +40,8 @@ export function taskNote(raw: string): { tool: string; summary: string; status: 
 export function compactLabel(event: CliEvent): { label: string; manual: boolean } {
   const about = event.compact_metadata ?? event.compactMetadata ?? {};
   const tokens = Number(about.pre_tokens ?? about.preTokens) || 0;
-  return { label: ['Compacted', about.trigger, tokens && `from ${tokens < 1000 ? tokens : `${Math.round(tokens / 1000)}k`} tokens`].filter(Boolean).join(' · '), manual: about.trigger === 'manual' };
+  return {
+    label: ['Compacted', about.trigger, tokens && `from ${tokens < 1000 ? tokens : `${Math.round(tokens / 1000)}k`} tokens`].filter(Boolean).join(' · '),
+    manual: about.trigger === 'manual',
+  };
 }

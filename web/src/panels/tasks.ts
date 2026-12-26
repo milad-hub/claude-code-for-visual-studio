@@ -49,7 +49,24 @@ export const backgroundTasks = (): Task[] => activeTasks().filter((t) => t.backg
 const isShell = (task: Task): boolean => task.type !== 'local_agent' && task.type !== 'local_workflow';
 
 function add(event: CliEvent): Task {
-  const task: Task = { id: event.task_id, tool: event.tool_use_id ?? '', type: event.task_type ?? '', agent: event.subagent_type ?? '', title: event.description || 'Task', prompt: event.prompt ?? '', background: !!event.is_backgrounded, ambient: !!event.ambient, status: 'running', started: Date.now(), ended: 0, doing: '', tokens: 0, uses: 0, summary: '', stopping: false };
+  const task: Task = {
+    id: event.task_id,
+    tool: event.tool_use_id ?? '',
+    type: event.task_type ?? '',
+    agent: event.subagent_type ?? '',
+    title: event.description || 'Task',
+    prompt: event.prompt ?? '',
+    background: !!event.is_backgrounded,
+    ambient: !!event.ambient,
+    status: 'running',
+    started: Date.now(),
+    ended: 0,
+    doing: '',
+    tokens: 0,
+    uses: 0,
+    summary: '',
+    stopping: false,
+  };
   tasks.set(task.id, task);
   return task;
 }
@@ -60,43 +77,54 @@ function end(task: Task, status: Task['status']): void {
   map.changed(task);
 }
 
-export function trackTask(event: CliEvent): Task | undefined {
-  if (event.subtype === 'background_tasks_changed') {
-    const live = (event.tasks ?? []) as CliEvent[];
-    for (const item of live) {
-      const task = tasks.get(item.task_id) ?? add(item);
-      task.background = true;
-      task.ambient = !!item.ambient;
-      map.changed(task);
-    }
-    for (const task of tasks.values()) if (task.background && task.status === 'running' && !live.some((item) => item.task_id === task.id)) end(task, 'completed');
-    redraw();
-    return;
+function onList(live: CliEvent[]): void {
+  for (const item of live) {
+    const task = tasks.get(item.task_id) ?? add(item);
+    task.background = true;
+    task.ambient = !!item.ambient;
+    map.changed(task);
   }
-  let task = tasks.get(event.task_id);
-  if (event.subtype === 'task_started') {
-    const earlier = task;
-    task = add(event);
-    task.prompt ||= earlier?.prompt ?? '';
-  }
-  if (!task) return;
-  if (event.subtype === 'task_updated') {
-    const patch = event.patch ?? {};
+  const listed = new Set(live.map((item) => item.task_id));
+  for (const task of tasks.values()) if (task.background && task.status === 'running' && !listed.has(task.id)) end(task, 'completed');
+  redraw();
+}
+
+function start(event: CliEvent): Task {
+  const earlier = tasks.get(event.task_id);
+  const task = add(event);
+  task.prompt ||= earlier?.prompt ?? '';
+  return task;
+}
+
+const updates: Record<string, (task: Task, event: CliEvent) => void> = {
+  task_updated: (task, { patch = {} }) => {
     if (patch.is_backgrounded !== undefined) task.background = patch.is_backgrounded;
     if (patch.description) task.title = patch.description;
     if (endings[patch.status]) end(task, endings[patch.status]!);
-  }
-  if (event.usage) {
-    task.tokens = event.usage.total_tokens ?? 0;
-    task.uses = event.usage.tool_uses ?? 0;
-  }
-  if (event.subtype === 'task_progress') task.doing = event.summary || event.description || '';
-  if (event.subtype === 'task_notification') {
+  },
+  task_progress: (task, event) => {
+    task.doing = event.summary || event.description || '';
+  },
+  task_notification: (task, event) => {
     end(task, endings[event.status] ?? 'completed');
     task.summary = event.summary ?? '';
     if (event.duration_ms) task.ended = task.started + event.duration_ms;
     if (shown === task.id) askOutput();
+  },
+};
+
+export function trackTask(event: CliEvent): Task | undefined {
+  if (event.subtype === 'background_tasks_changed') {
+    onList(event.tasks ?? []);
+    return undefined;
   }
+  const task = event.subtype === 'task_started' ? start(event) : tasks.get(event.task_id);
+  if (!task) return undefined;
+  if (event.usage) {
+    task.tokens = event.usage.total_tokens ?? 0;
+    task.uses = event.usage.tool_uses ?? 0;
+  }
+  updates[event.subtype]?.(task, event);
   map.changed(task);
   redraw();
   return task;
@@ -113,7 +141,10 @@ function redraw(): void {
 }
 
 const dot = (running: boolean): HTMLElement => h('span', { class: running ? 'task-dot live' : 'task-dot' }, running && icon('task', 14));
-const kind = (task: Task): string => (task.type === 'local_agent' ? task.agent || 'agent' : task.type.replace(/^local_/, '').replace(/^bash$|^$/, 'shell').replace(/_/g, ' '));
+const kind = (task: Task): string => {
+  if (task.type === 'local_agent') return task.agent || 'agent';
+  return task.type.replace(/^local_/, '').replace(/^bash$|^$/, 'shell').replace(/_/g, ' ');
+};
 const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function elapsed(task: Task): HTMLElement {
@@ -126,6 +157,13 @@ function chevron(): HTMLElement {
   return h('span', { class: 'dialog-side' }, icon('right', 14));
 }
 
+function group(title: string, items: Task[]): Child[] {
+  if (!items.length) return [];
+  const about = (task: Task): string => `${kind(task)}${task.doing ? ` · ${task.doing}` : ''}`;
+  const rows = items.map((task) => entry(task.id, task.title, about(task), true, () => openTask(task.id), elapsed(task)));
+  return [h('div', { class: 'dialog-sub map-title' }, title), ...rows];
+}
+
 export function openMap(): void {
   shown = '';
   showDialog({
@@ -134,10 +172,14 @@ export function openMap(): void {
     draw: () => {
       const main = map.main();
       const live = activeTasks();
-      const group = (title: string, items: Task[]): Child[] => (items.length ? [h('div', { class: 'dialog-sub map-title' }, title), ...items.map((t) => entry(t.id, t.title, `${kind(t)}${t.doing ? ` · ${t.doing}` : ''}`, true, () => openTask(t.id), elapsed(t)))] : []);
       const agents = live.filter((t) => !isShell(t));
       const shells = live.filter(isShell);
-      return [entry('main', main.title, `Main agent · ${main.detail}`, main.busy, openMain), live.length > 0 && h('div', { class: 'map-line' }), ...group(count(agents.length, 'subagent'), agents), ...group(count(shells.length, 'background task'), shells)];
+      return [
+        entry('main', main.title, `Main agent · ${main.detail}`, main.busy, openMain),
+        live.length > 0 && h('div', { class: 'map-line' }),
+        ...group(count(agents.length, 'subagent'), agents),
+        ...group(count(shells.length, 'background task'), shells),
+      ];
     },
   });
 }
@@ -151,7 +193,16 @@ function entry(key: string, title: string, detail: string, running: boolean, run
 function openMain(): void {
   const main = map.main();
   shown = '';
-  showDialog({ name: 'agent', title: main.title, back: openMap, mark: () => dot(map.main().busy), draw: () => [h('div', { class: 'task-state' }, h('strong', {}, map.main().busy ? 'Working' : 'Idle'), ` · ${map.main().detail}`)] });
+  showDialog({
+    name: 'agent',
+    title: main.title,
+    back: openMap,
+    mark: () => dot(map.main().busy),
+    draw: () => {
+      const { busy, detail } = map.main();
+      return [h('div', { class: 'task-state' }, h('strong', {}, busy ? 'Working' : 'Idle'), ` · ${detail}`)];
+    },
+  });
 }
 
 export function openTask(id: string): void {
@@ -165,34 +216,63 @@ export function openTask(id: string): void {
     title: first.title,
     back: openMap,
     mark: () => dot(tasks.get(id)?.status === 'running'),
-    draw: () => {
-      const task = tasks.get(id) ?? first;
-      const running = task.status === 'running';
-      const command = isShell(task) ? map.command(task.tool) || task.prompt : '';
-      const details = [task.tokens > 0 && `${tokensText(task.tokens)} tokens`, task.uses > 0 && count(task.uses, 'tool use')].filter(Boolean).join(' · ');
-      const stop = h('button', { class: 'dialog-button', click: () => stopTask(task) }, task.stopping ? 'Stopping…' : 'Stop');
-      stop.disabled = task.stopping;
-      stop.dataset.key = 'stop';
-      const toggle = h('button', { class: 'task-heading', click: () => ((outputOpen = !outputOpen), redraw(), outputOpen && askOutput()) }, 'Output', icon(outputOpen ? 'down' : 'right', 12));
-      toggle.dataset.key = 'output';
-      toggle.setAttribute('aria-expanded', String(outputOpen));
-      return [
-        h('div', { class: 'task-state' }, h('strong', { class: task.status }, statusNames[task.status]), ` · ${kind(task)} · `, elapsed(task), details && ` · ${details}`),
-        command && h('div', { class: 'task-code command' }, h('span', { class: 'prompt' }, '$ '), command),
-        !isShell(task) && task.prompt && h('div', { class: 'task-heading' }, 'Prompt'),
-        !isShell(task) && task.prompt && h('div', { class: 'task-code' }, task.prompt),
-        !isShell(task) && running && task.doing && h('div', { class: 'task-state' }, task.doing),
-        !running && task.summary && h('div', { class: 'task-state' }, task.summary),
-        isShell(task) && toggle,
-        isShell(task) && outputOpen && outputBox(),
-        running && h('div', { class: 'task-end' }, stop),
-      ];
-    },
+    draw: () => drawTask(tasks.get(id) ?? first),
   });
   askOutput();
 }
 
-const outputNote = (): string => (output?.error ? `Could not read the output. ${output.error}` : !output ? 'Loading…' : output.text ? '' : 'No output yet');
+function drawTask(task: Task): Child[] {
+  const running = task.status === 'running';
+  return [
+    taskState(task),
+    ...(isShell(task) ? shellParts(task) : agentParts(task, running)),
+    !running && task.summary && h('div', { class: 'task-state' }, task.summary),
+    ...(isShell(task) ? outputParts() : []),
+    running && h('div', { class: 'task-end' }, stopButton(task)),
+  ];
+}
+
+function taskState(task: Task): HTMLElement {
+  const tokens = task.tokens > 0 && `${tokensText(task.tokens)} tokens`;
+  const details = [tokens, task.uses > 0 && count(task.uses, 'tool use')].filter(Boolean).join(' · ');
+  const status = h('strong', { class: task.status }, statusNames[task.status]);
+  return h('div', { class: 'task-state' }, status, ` · ${kind(task)} · `, elapsed(task), details && ` · ${details}`);
+}
+
+function shellParts(task: Task): Child[] {
+  const command = map.command(task.tool) || task.prompt;
+  return [command && h('div', { class: 'task-code command' }, h('span', { class: 'prompt' }, '$ '), command)];
+}
+
+function agentParts(task: Task, running: boolean): Child[] {
+  const prompt = task.prompt ? [h('div', { class: 'task-heading' }, 'Prompt'), h('div', { class: 'task-code' }, task.prompt)] : [];
+  return [...prompt, running && task.doing && h('div', { class: 'task-state' }, task.doing)];
+}
+
+function stopButton(task: Task): HTMLElement {
+  const stop = h('button', { class: 'dialog-button', click: () => stopTask(task) }, task.stopping ? 'Stopping…' : 'Stop');
+  stop.disabled = task.stopping;
+  stop.dataset.key = 'stop';
+  return stop;
+}
+
+function outputParts(): Child[] {
+  const flip = (): void => {
+    outputOpen = !outputOpen;
+    redraw();
+    if (outputOpen) askOutput();
+  };
+  const toggle = h('button', { class: 'task-heading', click: flip }, 'Output', icon(outputOpen ? 'down' : 'right', 12));
+  toggle.dataset.key = 'output';
+  toggle.setAttribute('aria-expanded', String(outputOpen));
+  return [toggle, outputOpen && outputBox()];
+}
+
+function outputNote(): string {
+  if (output?.error) return `Could not read the output. ${output.error}`;
+  if (!output) return 'Loading…';
+  return output.text ? '' : 'No output yet';
+}
 
 const atEnd = (box: HTMLElement): boolean => box.scrollHeight - box.scrollTop - box.clientHeight < 20;
 

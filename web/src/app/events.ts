@@ -21,10 +21,7 @@ export function onCli(event: CliEvent): void {
   if (onControl(event)) return;
   if (event.type === 'user' && event.isReplay) return onRead(event.uuid);
   if (state.between && startsTurn(event)) onTurnStarted();
-  if (event.type === 'prompt_suggestion') {
-    state.suggestion = state.busy || typeof event.suggestion !== 'string' ? '' : event.suggestion.trim();
-    return render();
-  }
+  if (event.type === 'prompt_suggestion') return onSuggestion(event.suggestion);
   trackThinking(event);
   if (event.subtype === 'api_retry') state.retry = retryOf(event, Date.now());
   else if (isReplyPart(event)) state.retry = null;
@@ -36,6 +33,11 @@ export function onCli(event: CliEvent): void {
   render();
   if (follow) scrollDown();
   drawJump(!follow && event.type === 'assistant' && !event.parent_tool_use_id);
+}
+
+function onSuggestion(text: unknown): void {
+  state.suggestion = state.busy || typeof text !== 'string' ? '' : text.trim();
+  render();
 }
 
 function onControl(event: CliEvent): boolean {

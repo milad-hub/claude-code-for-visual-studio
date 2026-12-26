@@ -33,6 +33,7 @@ interface Options {
   closed?: () => void;
 }
 
+const moves: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 let keyboard = false;
 document.addEventListener('keydown', () => (keyboard = true), true);
 document.addEventListener('mousedown', () => (keyboard = false), true);
@@ -50,7 +51,8 @@ export class Menu {
     document.addEventListener('mousedown', (event) => {
       const target = event.target as Node;
       if (target instanceof Element && target.closest('#dialog-place')) return;
-      if (this.el && !this.el.contains(target) && !this.opener?.contains(target) && !(this.options?.typed && target instanceof HTMLTextAreaElement)) this.close();
+      if (this.el && !this.el.contains(target) && !this.opener?.contains(target) && !(this.options?.typed && target instanceof HTMLTextAreaElement))
+        this.close();
     });
   }
 
@@ -74,12 +76,7 @@ export class Menu {
     opener?.setAttribute('aria-expanded', 'true');
     this.list = h('div', { class: 'menu-list', role: 'listbox', label: options.label });
     this.el = h('div', { class: `menu menu-${options.kind}`, role: 'dialog', label: options.label });
-    if (options.filter && !options.typed) {
-      const input = h('input', { class: 'menu-filter', label: options.filter });
-      input.placeholder = options.filter;
-      input.addEventListener('input', () => this.search(input.value));
-      this.el.append(options.tab ? h('div', { class: 'menu-head' }, h('span', { class: 'menu-tab' }, options.tab), h('label', { class: 'menu-search' }, icon('search'), input), options.tools) : input);
-    }
+    if (options.filter && !options.typed) this.el.append(this.filterBox(options, options.filter));
     if (options.top) this.el.append(options.top);
     this.el.append(this.list);
     this.list.addEventListener('mouseleave', () => {
@@ -88,15 +85,29 @@ export class Menu {
     this.el.addEventListener('keydown', (event) => this.key(event));
     this.place.append(this.el);
     this.draw('');
-    if (!options.typed) {
-      const checked = this.rows.findIndex((row) => row.item.checked);
-      this.select(keyboard && this.rows.length ? Math.max(0, checked) : options.kind === 'model' ? checked : -1, keyboard);
-    }
-    if (!options.typed) (this.el.querySelector('input') ?? this.el).focus();
-    if (!options.typed && !options.filter) {
-      this.el.tabIndex = -1;
-      this.el.focus();
-    }
+    if (!options.typed) this.takeFocus(this.el, options);
+  }
+
+  private filterBox(options: Options, text: string): HTMLElement {
+    const input = h('input', { class: 'menu-filter', label: text });
+    input.placeholder = text;
+    input.addEventListener('input', () => this.search(input.value));
+    if (!options.tab) return input;
+    return h(
+      'div',
+      { class: 'menu-head' },
+      h('span', { class: 'menu-tab' }, options.tab),
+      h('label', { class: 'menu-search' }, icon('search'), input),
+      options.tools,
+    );
+  }
+
+  private takeFocus(el: HTMLElement, options: Options): void {
+    const checked = this.rows.findIndex((row) => row.item.checked);
+    if (keyboard && this.rows.length) this.select(Math.max(0, checked), true);
+    else this.select(options.kind === 'model' ? checked : -1, keyboard);
+    if (!options.filter) el.tabIndex = -1;
+    (el.querySelector('input') ?? el).focus();
   }
 
   update(groups: Group[], query = ''): void {
@@ -135,20 +146,28 @@ export class Menu {
       event.preventDefault();
       return true;
     }
-    if (event.key === 'Enter' && !item && this.options?.typed && this.options.kind === 'commands') {
+    if (event.key === 'Enter' && !item && this.typed && this.kind === 'commands') {
       this.close();
       return false;
     }
-    const moves: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
-    const move = moves[event.key];
-    const count = this.rows.length;
-    if (move && count) this.select(this.current < 0 ? (move > 0 ? 0 : count - 1) : (this.current + move + count) % count, true);
-    else if (event.key === 'Enter' || (event.key === 'Tab' && this.options?.typed)) this.run(this.current);
-    else if (event.key === 'Escape') this.close();
-    else return false;
+    if (!this.act(event.key)) return false;
     event.preventDefault();
     event.stopPropagation();
     return true;
+  }
+
+  private act(key: string): boolean {
+    const move = moves[key];
+    if (move && this.rows.length) this.step(move);
+    else if (key === 'Enter' || (key === 'Tab' && this.typed)) this.run(this.current);
+    else if (key === 'Escape') this.close();
+    else return false;
+    return true;
+  }
+
+  private step(move: number): void {
+    const from = this.current < 0 && move < 0 ? 0 : this.current;
+    this.select((from + move + this.rows.length) % this.rows.length, true);
   }
 
   private draw(query: string): void {
@@ -160,31 +179,37 @@ export class Menu {
       if (!items.length) continue;
       const box = h('div', { class: 'menu-group', role: 'group' });
       if (group.title) box.append(h('div', { class: 'menu-title' }, h('span', {}, group.title), group.hint?.()));
-      for (const item of items) {
-        const index = this.rows.length;
-        const el = h(
-          'div',
-          { class: ['menu-row', item.off && 'off', item.current && 'current', item.quiet && 'quiet'].filter(Boolean).join(' '), role: 'option', title: item.off ?? item.tip, click: () => this.run(index) },
-          item.icon && h('span', { class: 'menu-icon' }, icon(item.icon)),
-          h('span', { class: 'menu-label' }, item.label),
-          item.detail && h('span', { class: 'menu-detail' }, ...this.detail(item.detail)),
-          (item.right || item.checked) && h('span', { class: 'menu-right' }, item.checked ? icon('check') : item.right),
-        );
-        if (item.off) el.setAttribute('aria-disabled', 'true');
-        if (item.menu)
-          el.addEventListener('contextmenu', (event) => {
-            event.preventDefault();
-            this.select(index, false);
-            item.menu?.(event.clientX, event.clientY);
-          });
-        el.addEventListener('mousemove', (event) => (event.movementX || event.movementY) && (this.current !== index || this.keys) && this.select(index, false));
-        this.rows.push({ item, el });
-        box.append(el);
-      }
+      for (const item of items) box.append(this.addRow(item));
       this.list.append(box);
     }
     if (!this.rows.length) this.list.append(h('div', { class: 'menu-empty' }, this.options?.empty ?? 'Nothing found'));
     this.select(this.rows.length ? 0 : -1, true);
+  }
+
+  private addRow(item: Item): HTMLElement {
+    const index = this.rows.length;
+    const look = ['menu-row', item.off && 'off', item.current && 'current', item.quiet && 'quiet'].filter(Boolean).join(' ');
+    const el = h(
+      'div',
+      { class: look, role: 'option', title: item.off ?? item.tip, click: () => this.run(index) },
+      item.icon && h('span', { class: 'menu-icon' }, icon(item.icon)),
+      h('span', { class: 'menu-label' }, item.label),
+      item.detail && h('span', { class: 'menu-detail' }, ...this.detail(item.detail)),
+      (item.right || item.checked) && h('span', { class: 'menu-right' }, item.checked ? icon('check') : item.right),
+    );
+    if (item.off) el.setAttribute('aria-disabled', 'true');
+    if (item.menu)
+      el.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        this.select(index, false);
+        item.menu?.(event.clientX, event.clientY);
+      });
+    el.addEventListener('mousemove', (event) => {
+      const moved = event.movementX || event.movementY;
+      if (moved && (this.current !== index || this.keys)) this.select(index, false);
+    });
+    this.rows.push({ item, el });
+    return el;
   }
 
   private detail(text: string): (Node | string)[] {

@@ -1,7 +1,23 @@
 import { type CliEvent, post } from '../host.ts';
 import { closeDialog, link, matches, note, row, section } from '../ui/dialog.ts';
 import { type Child, h } from '../ui/dom.ts';
-import { ask, button, dialogState, field, first, formButtons, headButton, labelled, loaded, places, redrawPanels, save, select, show, waiting } from './shared.ts';
+import {
+  ask,
+  button,
+  dialogState,
+  field,
+  first,
+  formButtons,
+  headButton,
+  labelled,
+  loaded,
+  places,
+  redrawPanels,
+  save,
+  select,
+  show,
+  waiting,
+} from './shared.ts';
 
 function openRuleForm(behavior: 'allow' | 'ask' | 'deny'): void {
   const rule = field('rule', 'Bash(npm test *)');
@@ -23,14 +39,24 @@ function openRuleForm(behavior: 'allow' | 'ask' | 'deny'): void {
   show({ name: 'rule-add', title: `Add ${behavior} rule`, draw: () => [...form, formButtons('Add rule', send, showPermissions)] });
 }
 
-const sources: Record<string, string> = { userSettings: 'User', projectSettings: 'Project', localSettings: 'Local', policySettings: 'Managed', flagSettings: 'Session', cliArg: 'Command line', session: 'Session' };
+const sources: Record<string, string> = {
+  userSettings: 'User',
+  projectSettings: 'Project',
+  localSettings: 'Local',
+  policySettings: 'Managed',
+  flagSettings: 'Session',
+  cliArg: 'Command line',
+  session: 'Session',
+};
 
 function drawPermissions(query: string): Child[] {
   const data = loaded('list_permission_rules');
   const rules = data?.state?.rules as CliEvent[] | undefined;
   if (!rules) return waiting('list_permission_rules');
   const shown = rules.filter((r) => matches(query, r.rule, r.description?.prefix, r.description?.emphasis));
-  const groups = (['allow', 'ask', 'deny'] as const).map((behavior) => [behavior, shown.filter((r) => r.behavior === behavior)] as const).filter(([, list]) => list.length || !query);
+  const groups = (['allow', 'ask', 'deny'] as const)
+    .map((behavior) => [behavior, shown.filter((r) => r.behavior === behavior)] as const)
+    .filter(([, list]) => list.length || !query);
   const titles = { allow: 'Allow', ask: 'Ask', deny: 'Deny' };
   return [
     ...groups.map(([behavior, list]) => {
@@ -40,7 +66,9 @@ function drawPermissions(query: string): Child[] {
         const source = sources[rule.source] ?? rule.source;
         if (source !== from) children.push(h('div', { class: 'dialog-sub' }, `From ${String(source).toLowerCase()} settings`));
         from = source;
-        const description = rule.description ? h('span', {}, rule.description.prefix ?? '', rule.description.emphasis ? h('strong', {}, rule.description.emphasis) : null) : null;
+        const description = rule.description
+          ? h('span', {}, rule.description.prefix ?? '', rule.description.emphasis ? h('strong', {}, rule.description.emphasis) : null)
+          : null;
         const editable = rule.editability === 'persistent' && places.some(([id]) => id === rule.source);
         const remove = button('Remove', () => {
           rules.splice(rules.indexOf(rule), 1);
@@ -50,7 +78,15 @@ function drawPermissions(query: string): Child[] {
         remove.setAttribute('aria-label', `Remove ${behavior} rule ${rule.rule}`);
         children.push(row(`rule:${behavior}:${i}`, h('code', {}, String(rule.rule)), description, editable ? remove : null));
       }
-      return section(h('span', { class: 'dialog-heading' }, `${titles[behavior]} (${list.length})`, headButton('Add rule', () => openRuleForm(behavior))), ...children);
+      return section(
+        h(
+          'span',
+          { class: 'dialog-heading' },
+          `${titles[behavior]} (${list.length})`,
+          headButton('Add rule', () => openRuleForm(behavior)),
+        ),
+        ...children,
+      );
     }),
     shown.length ? null : note(query ? 'No rules match.' : 'No permission rules yet.', 'quiet'),
     link('Open user settings file', () => {

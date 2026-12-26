@@ -22,7 +22,19 @@ export function showDialog(dialog: Dialog): void {
   closeDialog(false);
   const body = h('div', { class: 'dialog-body' });
   const close = h('button', { class: 'ghost dialog-close', label: 'Close', click: () => closeDialog() }, icon('close'));
-  const card = h('section', { class: 'dialog', role: 'dialog', label: dialog.title }, h('div', { class: 'dialog-head' }, dialog.back && h('button', { class: 'ghost dialog-back', label: 'Back', click: dialog.back }, icon('right')), dialog.mark && h('span', { class: 'dialog-mark' }), h('h2', {}, dialog.title), dialog.action ?? null, close));
+  const card = h(
+    'section',
+    { class: 'dialog', role: 'dialog', label: dialog.title },
+    h(
+      'div',
+      { class: 'dialog-head' },
+      dialog.back && h('button', { class: 'ghost dialog-back', label: 'Back', click: dialog.back }, icon('right')),
+      dialog.mark && h('span', { class: 'dialog-mark' }),
+      h('h2', {}, dialog.title),
+      dialog.action ?? null,
+      close,
+    ),
+  );
   card.setAttribute('aria-modal', 'true');
   open = { ...dialog, body, query: '', opener };
   if (dialog.top) card.append(dialog.top);
@@ -42,7 +54,12 @@ export function showDialog(dialog: Dialog): void {
   place.hidden = false;
   for (const el of background()) el.inert = true;
   redrawDialog(dialog.name);
-  (card.querySelector<HTMLElement>('.dialog-filter') ?? body.querySelector<HTMLElement>('[data-first]') ?? body.querySelector<HTMLElement>('button:not(:disabled), a, input, select, textarea') ?? close).focus();
+  (
+    card.querySelector<HTMLElement>('.dialog-filter') ??
+    body.querySelector<HTMLElement>('[data-first]') ??
+    body.querySelector<HTMLElement>('button:not(:disabled), a, input, select, textarea') ??
+    close
+  ).focus();
 }
 
 export function redrawDialog(name: string, top = false): void {
@@ -53,8 +70,8 @@ export function redrawDialog(name: string, top = false): void {
   open.body.scrollTop = scroll;
   if (open.mark) place.querySelector('.dialog-mark')?.replaceChildren(open.mark());
   if (!focused) return;
-  const { key } = focused.dataset;
-  const again = focused.isConnected ? focused : key ? open.body.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) : null;
+  const key = CSS.escape(focused.dataset.key ?? '');
+  const again = focused.isConnected ? focused : open.body.querySelector<HTMLElement>(`[data-key="${key}"]`);
   if (again && !(again as HTMLButtonElement).disabled) again.focus();
   else place.querySelector<HTMLElement>('.dialog-filter, .dialog-close')?.focus();
 }
@@ -69,7 +86,8 @@ export function closeDialog(restore = true): void {
   if (restore && opener instanceof HTMLElement && opener.isConnected) opener.focus();
 }
 
-const background = (): HTMLElement[] => [...document.body.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== place && el.tagName !== 'SCRIPT');
+const background = (): HTMLElement[] =>
+  [...document.body.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== place && el.tagName !== 'SCRIPT');
 
 function trap(event: KeyboardEvent): void {
   if (event.repeat && (event.key === 'Enter' || event.key === ' ') && !(event.target as HTMLElement).matches('input, textarea')) {
@@ -83,7 +101,9 @@ function trap(event: KeyboardEvent): void {
     return;
   }
   if (event.key !== 'Tab') return;
-  const all = [...place.querySelectorAll<HTMLElement>('button:not(:disabled), input, select, textarea, a[href], [tabindex="0"]')].filter((el) => el.getClientRects().length);
+  const all = [...place.querySelectorAll<HTMLElement>('button:not(:disabled), input, select, textarea, a[href], [tabindex="0"]')].filter(
+    (el) => el.getClientRects().length,
+  );
   const first = all[0];
   const last = all.at(-1);
   if (event.shiftKey && document.activeElement === first) {
@@ -98,7 +118,10 @@ function trap(event: KeyboardEvent): void {
 export const matches = (query: string, ...texts: (string | undefined)[]): boolean => !query || texts.some((t) => t?.toLowerCase().includes(query));
 
 export function row(key: string, label: Child, detail?: Child, right?: Child, run?: () => void): HTMLElement {
-  const content: Child[] = [h('span', { class: 'dialog-text' }, h('span', { class: 'dialog-label' }, label), detail ? h('span', { class: 'dialog-detail' }, detail) : null), right ?? null];
+  const content: Child[] = [
+    h('span', { class: 'dialog-text' }, h('span', { class: 'dialog-label' }, label), detail ? h('span', { class: 'dialog-detail' }, detail) : null),
+    right ?? null,
+  ];
   const el = run ? h('button', { class: 'dialog-row', click: run }, ...content) : h('div', { class: 'dialog-row' }, ...content);
   el.dataset.key = key;
   return el;

@@ -5,7 +5,13 @@ import { isBookmarked } from './bookmarks.ts';
 
 export interface TextRow { el: HTMLElement; text: string; id: string }
 
-export const dayText = (time: number): string => new Date(time).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', ...(new Date(time).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+export const dayText = (time: number): string =>
+  new Date(time).toLocaleDateString([], {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(new Date(time).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+  });
 export const divider = (label: Child): HTMLElement => h('div', { class: 'divider' }, h('i', {}), label, h('i', {}));
 
 export function draw(row: TextRow, later = false): void {
@@ -32,7 +38,13 @@ export function failureLine(text: string): HTMLElement {
 
 export function taskNotice(title: string, status: string, agent: boolean, about: string): HTMLElement {
   const names: Record<string, string> = { completed: 'Finished', failed: 'Failed', killed: 'Stopped', stopped: 'Stopped' };
-  return h('div', { class: 'step-notice', title: about }, icon('info', 13), h('span', { class: 'step-title' }, h('b', {}, agent ? 'Agent' : 'Command'), ` “${title}”`), h('span', { class: status === 'failed' ? 'count bad' : 'count' }, names[status] ?? 'Finished'));
+  return h(
+    'div',
+    { class: 'step-notice', title: about },
+    icon('info', 13),
+    h('span', { class: 'step-title' }, h('b', {}, agent ? 'Agent' : 'Command'), ` “${title}”`),
+    h('span', { class: status === 'failed' ? 'count bad' : 'count' }, names[status] ?? 'Finished'),
+  );
 }
 
 export function thinkingStep(label: string, text: string): HTMLElement {
@@ -54,7 +66,11 @@ export function thoughtNote(text: string): HTMLElement {
 export function footer(row: TextRow, time: number | undefined, bookmark: () => boolean): HTMLElement {
   const at = Number(row.el.dataset.time) || time;
   const copy = h('button', { class: 'ghost', label: 'Copy response', title: 'Copy response', click: () => copyText(row.text, copy) }, icon('copy'));
-  const save = h('button', { class: 'ghost', label: 'Bookmark response', title: 'Bookmark response', click: () => (save.classList.add('pressed'), mark(bookmark())) }, icon('bookmark'));
+  const save = h(
+    'button',
+    { class: 'ghost', label: 'Bookmark response', title: 'Bookmark response', click: () => (save.classList.add('pressed'), mark(bookmark())) },
+    icon('bookmark'),
+  );
   const mark = (on: boolean): void => void save.classList.toggle('on', on);
   mark(isBookmarked(row.id));
   return h('div', { class: 'footer' }, copy, save, h('span', { class: 'time' }, at ? timeText(at) : ''));

@@ -82,7 +82,8 @@ export function field(key: string, placeholder: string, lines = 1): HTMLInputEle
   return el;
 }
 
-export const labelled = (text: string, el: HTMLElement, hint = ''): HTMLElement => h('label', { class: 'dialog-field' }, h('span', {}, text), el, hint ? h('span', { class: 'dialog-detail' }, hint) : null);
+export const labelled = (text: string, el: HTMLElement, hint = ''): HTMLElement =>
+  h('label', { class: 'dialog-field' }, h('span', {}, text), el, hint ? h('span', { class: 'dialog-detail' }, hint) : null);
 export const headButton = (text: string, run: () => void): HTMLElement => h('button', { class: 'dialog-add', click: run }, icon('plus', 16), text);
 
 export const places: [string, string][] = [
@@ -91,15 +92,39 @@ export const places: [string, string][] = [
   ['userSettings', 'All your projects'],
 ];
 
-export const formButtons = (text: string, send: () => void, back: () => void): HTMLElement => h('div', { class: 'dialog-buttons dialog-form-end' }, button(dialogState.request ? 'Saving…' : text, send, 'dialog-button primary', dialogState.request > 0, 'send'), button('Cancel', back));
+export const formButtons = (text: string, send: () => void, back: () => void): HTMLElement =>
+  h(
+    'div',
+    { class: 'dialog-buttons dialog-form-end' },
+    button(dialogState.request ? 'Saving…' : text, send, 'dialog-button primary', dialogState.request > 0, 'send'),
+    button('Cancel', back),
+  );
 
 export function show(dialog: Dialog): void {
   dialogState.request = 0;
   dialogState.confirming = '';
   dialogState.problem = '';
   dialogState.message = '';
-  showDialog({ ...dialog, draw: (query) => [dialogState.problem ? note(dialogState.problem, 'bad') : null, dialogState.message ? note(dialogState.message, 'quiet') : null, ...dialog.draw(query)] });
+  showDialog({
+    ...dialog,
+    draw: (query) => [
+      dialogState.problem ? note(dialogState.problem, 'bad') : null,
+      dialogState.message ? note(dialogState.message, 'quiet') : null,
+      ...dialog.draw(query),
+    ],
+  });
 }
 
-export const scopes: Record<string, string> = { user: 'User', project: 'Project', local: 'Local', claudeai: 'claude.ai', 'claude.ai': 'claude.ai', plugin: 'Plugin', sdk: 'This extension', dynamic: 'Dynamic', enterprise: 'Managed', managed: 'Managed' };
+export const scopes: Record<string, string> = {
+  user: 'User',
+  project: 'Project',
+  local: 'Local',
+  claudeai: 'claude.ai',
+  'claude.ai': 'claude.ai',
+  plugin: 'Plugin',
+  sdk: 'This extension',
+  dynamic: 'Dynamic',
+  enterprise: 'Managed',
+  managed: 'Managed',
+};
 export const first = (el: HTMLElement): HTMLElement => ((el.dataset.first = ''), el);

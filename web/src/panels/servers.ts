@@ -2,7 +2,25 @@ import { type CliEvent, type McpProblem, post } from '../host.ts';
 import { link, matches, note, row, section } from '../ui/dialog.ts';
 import { type Child, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
-import { ask, button, dialogState, field, first, formButtons, headButton, https, labelled, loaded, redrawPanels, replies, save, scopes, select, show, waiting } from './shared.ts';
+import {
+  ask,
+  button,
+  dialogState,
+  field,
+  first,
+  formButtons,
+  headButton,
+  https,
+  labelled,
+  loaded,
+  redrawPanels,
+  replies,
+  save,
+  scopes,
+  select,
+  show,
+  waiting,
+} from './shared.ts';
 
 export const openServers = new Set<string>();
 export const busyServers = new Set<string>();
@@ -21,8 +39,21 @@ function openServerForm(): void {
   const name = field('name', 'my-server');
   const target = field('target', '');
   const extra = field('extra', '', 3);
-  const scope = select('scope', 'Available in', 'local', [['local', 'This project, only you'], ['project', 'This project, shared'], ['user', 'All your projects']], (value) => (shared.hidden = value !== 'project'));
-  const shared = note('This is saved in .mcp.json, which your team shares. Do not type keys here. Write ${API_KEY} and set that variable on each computer.', 'warn');
+  const scope = select(
+    'scope',
+    'Available in',
+    'local',
+    [
+      ['local', 'This project, only you'],
+      ['project', 'This project, shared'],
+      ['user', 'All your projects'],
+    ],
+    (value) => (shared.hidden = value !== 'project'),
+  );
+  const shared = note(
+    'This is saved in .mcp.json, which your team shares. Do not type keys here. Write ${API_KEY} and set that variable on each computer.',
+    'warn',
+  );
   shared.hidden = true;
   const targetText = h('span', {}, '');
   const extraText = h('span', {}, '');
@@ -37,7 +68,14 @@ function openServerForm(): void {
   describe();
   const send = (): void => {
     if (!name.value.trim() || !target.value.trim() || dialogState.request) return;
-    dialogState.request = save({ kind: 'addMcp', name: name.value.trim(), scope: scope.value, transport: transport.value, target: target.value, extra: extra.value });
+    dialogState.request = save({
+      kind: 'addMcp',
+      name: name.value.trim(),
+      scope: scope.value,
+      transport: transport.value,
+      target: target.value,
+      extra: extra.value,
+    });
     redrawPanels();
   };
   const form = [
@@ -69,60 +107,80 @@ function badge(status: string): HTMLElement {
 function serverRow(server: CliEvent): HTMLElement {
   const name = String(server.name);
   const expanded = openServers.has(name);
-  const head = row(`mcp:${name}`, name, null, h('span', { class: 'dialog-side' }, badge(busyServers.has(name) || removing.has(name) ? 'pending' : server.status), icon('right', 14)), () => {
-    if (expanded) openServers.delete(name);
-    else openServers.add(name);
-    redrawPanels();
-  });
+  const head = row(
+    `mcp:${name}`,
+    name,
+    null,
+    h('span', { class: 'dialog-side' }, badge(busyServers.has(name) || removing.has(name) ? 'pending' : server.status), icon('right', 14)),
+    () => {
+      if (expanded) openServers.delete(name);
+      else openServers.add(name);
+      redrawPanels();
+    },
+  );
   head.setAttribute('aria-expanded', String(expanded));
   head.classList.toggle('open', expanded);
   if (!expanded) return head;
-  const builtIn = server.source === 'sdk';
+  const details = server.source === 'sdk'
+    ? [note('Lets Claude use this Visual Studio window. It is part of the extension.', 'quiet')]
+    : [serverFacts(server), serverProblem(server), h('div', { class: 'dialog-buttons' }, ...serverButtons(server, name))];
+  return h('div', { class: 'dialog-group' }, head, h('div', { class: 'dialog-more' }, ...details));
+}
+
+function serverFacts({ transport, serverInfo }: CliEvent): Child {
+  const version = serverInfo?.name && serverInfo?.version ? `${serverInfo.name} ${serverInfo.version}` : '';
+  const facts = [transport, version].filter(Boolean).join(' · ');
+  return facts && h('div', { class: 'dialog-detail' }, facts);
+}
+
+const serverProblem = ({ status, error }: CliEvent): Child => status === 'failed' && error && note(String(error), 'bad');
+
+function serverButtons(server: CliEvent, name: string): Child[] {
   const off = server.status === 'disabled';
   const busy = busyServers.size + removing.size > 0;
-  const act = (kind: 'mcpReconnect' | 'mcpToggle', on?: boolean) => () => {
+  const act = (command: { kind: 'mcpReconnect'; name: string } | { kind: 'mcpToggle'; name: string; on: boolean }) => (): void => {
     busyServers.add(name);
     replies.delete('mcp_error');
-    post(kind === 'mcpToggle' ? { kind, name, on: !!on } : { kind, name });
+    post(command);
     redrawPanels();
   };
+  const reconnect = act({ kind: 'mcpReconnect', name });
+  const flip = act({ kind: 'mcpToggle', name, on: off });
   const own = ['user', 'project', 'local'].includes(server.scope) && server.source !== 'plugin';
-  const login = (): void => {
-    dialogState.message = 'Finish signing in with your browser, then choose Reconnect.';
-    post({ kind: 'openTerminal', mcp: server.scope === 'claudeai' && !name.startsWith('claude.ai ') ? `claude.ai ${name}` : name });
-    redrawPanels();
-  };
+  return [
+    server.status === 'needs-auth' && button('Sign in', () => signIn(server, name), 'dialog-button primary', false, `sign-in:${name}`),
+    !off && button('Reconnect', reconnect, 'dialog-button', busy, `reconnect:${name}`),
+    button(off ? 'Enable in this project' : 'Disable in this project', flip, 'dialog-button', busy, `switch:${name}`),
+    own && removeButton(name, String(server.scope), busy),
+  ];
+}
+
+function signIn(server: CliEvent, name: string): void {
+  dialogState.message = 'Finish signing in with your browser, then choose Reconnect.';
+  post({ kind: 'openTerminal', mcp: server.scope === 'claudeai' && !name.startsWith('claude.ai ') ? `claude.ai ${name}` : name });
+  redrawPanels();
+}
+
+function removeButton(name: string, scope: string, busy: boolean): HTMLElement {
+  const asked = dialogState.confirming === name;
   const remove = (): void => {
-    if (dialogState.confirming !== name) {
-      dialogState.confirming = name;
-      return redrawPanels();
+    dialogState.confirming = asked ? '' : name;
+    if (asked) {
+      removing.add(name);
+      save({ kind: 'removeMcp', name, scope });
     }
-    dialogState.confirming = '';
-    removing.add(name);
-    save({ kind: 'removeMcp', name, scope: String(server.scope) });
     redrawPanels();
   };
-  const facts = [server.transport, server.serverInfo?.name && server.serverInfo?.version ? `${server.serverInfo.name} ${server.serverInfo.version}` : ''].filter(Boolean).join(' · ');
-  return h(
-    'div',
-    { class: 'dialog-group' },
-    head,
-    h(
-      'div',
-      { class: 'dialog-more' },
-      builtIn ? note('Lets Claude use this Visual Studio window. It is part of the extension.', 'quiet') : null,
-      facts && !builtIn ? h('div', { class: 'dialog-detail' }, facts) : null,
-      server.status === 'failed' && server.error ? note(String(server.error), 'bad') : null,
-      builtIn ? null : h('div', { class: 'dialog-buttons' }, server.status === 'needs-auth' ? button('Sign in', login, 'dialog-button primary', false, `sign-in:${name}`) : null, off ? null : button('Reconnect', act('mcpReconnect'), 'dialog-button', busy, `reconnect:${name}`), button(off ? 'Enable in this project' : 'Disable in this project', act('mcpToggle', off), 'dialog-button', busy, `switch:${name}`), own ? button(dialogState.confirming === name ? 'Remove for good?' : 'Remove', remove, `dialog-button${dialogState.confirming === name ? ' danger' : ''}`, busy, `remove:${name}`) : null),
-    ),
-  );
+  return button(asked ? 'Remove for good?' : 'Remove', remove, `dialog-button${asked ? ' danger' : ''}`, busy, `remove:${name}`);
 }
 
 function drawMcp(query: string): Child[] {
   const data = loaded('mcp_status');
   if (!data?.mcpServers) return waiting('mcp_status');
   const servers = (data.mcpServers as CliEvent[]).filter((s) => !removedServers.has(String(s.name)) && matches(query, s.name));
-  const groups = new Map<string, CliEvent[]>(['User', 'Project', 'Local', 'claude.ai', 'Plugin', 'Managed', 'Dynamic', 'This extension'].map((title) => [title, []]));
+  const groups = new Map<string, CliEvent[]>(
+    ['User', 'Project', 'Local', 'claude.ai', 'Plugin', 'Managed', 'Dynamic', 'This extension'].map((title) => [title, []]),
+  );
   for (const server of servers) {
     const title = server.source === 'plugin' ? 'Plugin' : (scopes[server.source === 'sdk' ? 'sdk' : server.scope] ?? String(server.scope ?? 'Other'));
     groups.set(title, [...(groups.get(title) ?? []), server]);
@@ -132,7 +190,9 @@ function drawMcp(query: string): Child[] {
   const skipped = mcpProblems.filter((p) => !p.name || (!names.has(p.name) && matches(query, p.name)));
   return [
     error ? note(error, 'bad') : null,
-    skipped.length ? section(`Not loaded (${skipped.length})`, ...skipped.map((p) => note(p.name ? `${p.name} (${scopes[p.scope]}): ${p.text}` : p.text, 'bad'))) : null,
+    skipped.length
+      ? section(`Not loaded (${skipped.length})`, ...skipped.map((p) => note(p.name ? `${p.name} (${scopes[p.scope]}): ${p.text}` : p.text, 'bad')))
+      : null,
     ...[...groups].filter(([, list]) => list.length).map(([title, list]) => section(`${title} (${list.length})`, ...list.map(serverRow))),
     servers.length ? null : note(query ? 'No servers match.' : 'No MCP servers yet.', 'quiet'),
     data.connectorsPending ? note('Loading claude.ai connectors…', 'quiet') : null,

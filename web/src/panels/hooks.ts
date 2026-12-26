@@ -2,7 +2,24 @@ import { type CliEvent } from '../host.ts';
 import { link, note, row, section } from '../ui/dialog.ts';
 import { type Child, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
-import { ask, button, dialogState, field, first, formButtons, headButton, https, labelled, loaded, places, redrawPanels, save, select, show, waiting } from './shared.ts';
+import {
+  ask,
+  button,
+  dialogState,
+  field,
+  first,
+  formButtons,
+  headButton,
+  https,
+  labelled,
+  loaded,
+  places,
+  redrawPanels,
+  save,
+  select,
+  show,
+  waiting,
+} from './shared.ts';
 
 const kinds: Record<string, [string, string, string]> = {
   command: ['Command', 'command', 'npm run lint'],
@@ -11,8 +28,27 @@ const kinds: Record<string, [string, string, string]> = {
   agent: ['Agent prompt', 'prompt', 'Check that all tests pass. $ARGUMENTS'],
 };
 
-const promptEvents = new Set(['PermissionDenied', 'PermissionRequest', 'PostToolBatch', 'PostToolUse', 'PostToolUseFailure', 'PreToolUse', 'Stop', 'SubagentStop', 'TaskCompleted', 'TaskCreated', 'TeammateIdle', 'UserPromptExpansion', 'UserPromptSubmit']);
-const typesFor = (event: string): string[] => (event === 'Setup' || event === 'SessionStart' ? ['command'] : promptEvents.has(event) ? ['command', 'http', 'prompt'] : ['command', 'http']);
+const promptEvents = new Set([
+  'PermissionDenied',
+  'PermissionRequest',
+  'PostToolBatch',
+  'PostToolUse',
+  'PostToolUseFailure',
+  'PreToolUse',
+  'Stop',
+  'SubagentStop',
+  'TaskCompleted',
+  'TaskCreated',
+  'TeammateIdle',
+  'UserPromptExpansion',
+  'UserPromptSubmit',
+]);
+
+function typesFor(event: string): string[] {
+  if (event === 'Setup' || event === 'SessionStart') return ['command'];
+  return promptEvents.has(event) ? ['command', 'http', 'prompt'] : ['command', 'http'];
+}
+
 const canEdit = (hook: CliEvent): boolean => !!hook.editable?.config && places.some(([id]) => id === hook.source);
 const hookSource = (hook: CliEvent): string => String(hook.sourceLabel ?? hook.source ?? '').split(' (')[0]!.replace(/ settings$/, '');
 
@@ -23,9 +59,19 @@ function openHook(hook: CliEvent): void {
     name: 'hook',
     title: `${hook.event} hook`,
     draw: () => [
-      h('dl', { class: 'dialog-facts' }, ...fact('Matcher', hook.matcher), ...fact('Source', hookSource(hook)), ...fact('Plugin', hook.pluginName), ...fact('Type', hook.type), ...fact('Timeout', hook.timeout && `${hook.timeout} seconds`)),
+      h(
+        'dl',
+        { class: 'dialog-facts' },
+        ...fact('Matcher', hook.matcher),
+        ...fact('Source', hookSource(hook)),
+        ...fact('Plugin', hook.pluginName),
+        ...fact('Type', hook.type),
+        ...fact('Timeout', hook.timeout && `${hook.timeout} seconds`),
+      ),
       h('pre', { class: 'dialog-code' }, String(hook.commandText ?? hook.displayText ?? '')),
-      canEdit(hook) ? null : note(hook.source === 'pluginHook' ? 'This hook comes from a plugin. Turn the plugin off to stop it.' : 'This hook cannot be changed here.', 'quiet'),
+      canEdit(hook)
+        ? null
+        : note(hook.source === 'pluginHook' ? 'This hook comes from a plugin. Turn the plugin off to stop it.' : 'This hook cannot be changed here.', 'quiet'),
       h('div', { class: 'dialog-buttons dialog-form-end' }, canEdit(hook) ? removeHook(hook) : null, button('Back', showHooks)),
     ],
   });
@@ -35,22 +81,35 @@ function removeHook(hook: CliEvent): HTMLElement {
   const sure = dialogState.confirming === 'hook';
   const run = (): void => {
     if (dialogState.request) return;
-    if (sure) dialogState.request = save({ kind: 'removeHook', source: String(hook.source), event: String(hook.event), matcher: String(hook.editable.matcher ?? ''), hook: hook.editable.config });
+    if (sure)
+      dialogState.request = save({
+        kind: 'removeHook',
+        source: String(hook.source),
+        event: String(hook.event),
+        matcher: String(hook.editable.matcher ?? ''),
+        hook: hook.editable.config,
+      });
     dialogState.confirming = sure ? '' : 'hook';
     redrawPanels();
   };
   return button(sure ? 'Remove for good?' : 'Remove', run, `dialog-button${sure ? ' danger' : ''}`, dialogState.request > 0, 'remove');
 }
 
+function hookEvents(): { name: string; summary: string; matches: boolean }[] {
+  const data = loaded('get_hooks_listing');
+  const events = (data?.eventCatalog ?? data?.events ?? []) as CliEvent[];
+  return events.map((e) => ({ name: String(e.name), summary: String(e.summary ?? ''), matches: e.supportsMatcher !== false }));
+}
+
 function openHookForm(hook?: CliEvent): void {
   const config = (hook?.editable.config ?? { type: 'command' }) as CliEvent;
-  const data = loaded('get_hooks_listing');
-  const catalog = ((data?.eventCatalog ?? data?.events ?? []) as CliEvent[]).map((e) => ({ name: String(e.name), summary: String(e.summary ?? ''), matches: e.supportsMatcher !== false }));
+  const oldMatcher = String(hook?.editable.matcher ?? '');
+  const catalog = hookEvents();
   const event = select('event', 'Event', String(hook?.event ?? 'PreToolUse'), catalog.map((e) => [e.name, e.name]), () => describe());
   event.disabled = !!hook;
   const summary = h('span', { class: 'dialog-detail' });
   const matcher = field('matcher', 'Edit|Write');
-  matcher.value = String(hook?.editable.matcher ?? '');
+  matcher.value = oldMatcher;
   const matcherField = labelled('Matcher (optional)', matcher, 'Which tools or events it runs for. Empty means all.');
   const type = select('type', 'Type', config.type, Object.entries(kinds).map(([id, [text]]) => [id, text]), () => describe());
   const value = field('value', '', 3);
@@ -74,15 +133,16 @@ function openHookForm(hook?: CliEvent): void {
   describe();
   const send = (): void => {
     if (dialogState.request) return;
-    const seconds = Number(timeout.value.trim());
-    if (!value.value.trim() || (timeout.value.trim() && !(seconds > 0))) {
-      dialogState.problem = value.value.trim() ? 'The timeout is a number of seconds.' : 'Write what the hook runs.';
+    const [text, limit] = [value.value.trim(), timeout.value.trim()];
+    if (!text || (limit && !(Number(limit) > 0))) {
+      dialogState.problem = text ? 'The timeout is a number of seconds.' : 'Write what the hook runs.';
       return redrawPanels();
     }
     const { timeout: _, ...rest } = config;
-    const base = type.value === config.type ? rest : {};
-    const next = { ...base, type: type.value, [kinds[type.value]![1]]: value.value.trim(), ...(timeout.value.trim() ? { timeout: seconds } : {}) };
-    dialogState.request = save({ kind: 'saveHook', source: source.value, event: event.value, matcher: matcherField.hidden ? '' : matcher.value, hook: next, ...(hook ? { oldMatcher: String(hook.editable.matcher ?? ''), oldHook: config } : {}) });
+    const kept = type.value === config.type ? rest : {};
+    const next = { ...kept, type: type.value, [kinds[type.value]![1]]: text, ...(limit && { timeout: Number(limit) }) };
+    const wanted = { source: source.value, event: event.value, matcher: matcherField.hidden ? '' : matcher.value, hook: next };
+    dialogState.request = save({ kind: 'saveHook', ...wanted, ...(hook && { oldMatcher, oldHook: config }) });
     redrawPanels();
   };
   const form = [
@@ -114,7 +174,15 @@ function drawHooks(): Child[] {
         h('span', { class: 'dialog-event' }, event.name, h('span', { class: 'dialog-detail' }, event.summary)),
         ...hooks
           .filter((hook) => hook.event === event.name)
-          .map((hook, i) => row(`hook:${event.name}:${i}`, h('code', { class: 'clamp' }, String(hook.displayText ?? '')), [hookSource(hook), hook.matcher ? `Matcher: ${hook.matcher}` : ''].filter(Boolean).join(' · '), icon('right', 14), () => openHook(hook))),
+          .map((hook, i) =>
+            row(
+              `hook:${event.name}:${i}`,
+              h('code', { class: 'clamp' }, String(hook.displayText ?? '')),
+              [hookSource(hook), hook.matcher ? `Matcher: ${hook.matcher}` : ''].filter(Boolean).join(' · '),
+              icon('right', 14),
+              () => openHook(hook),
+            ),
+          ),
       ),
     ),
     events.length ? null : note('No hooks yet.', 'quiet'),
