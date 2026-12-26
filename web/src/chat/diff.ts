@@ -1,5 +1,5 @@
 import { fold } from './command.ts';
-import { h } from '../ui/dom.ts';
+import { h, visible } from '../ui/dom.ts';
 import { languageOf, paint, whenSeen } from '../ui/highlight.ts';
 import type { CliEvent } from '../host.ts';
 import { table } from './parts.ts';
@@ -37,7 +37,7 @@ function linesOf(hunk: Hunk): Line[] {
   return hunk.lines.filter((line) => line[0] !== '\\').map((line) => {
     const sign = line[0] ?? ' ';
     const numbers = [sign === '+' ? '' : before++, sign === '-' ? '' : after++].map((n) => (known ? String(n) : ''));
-    return { sign, number: numbers[sign === '-' ? 0 : 1]!, other: numbers[0]!, text: line.slice(1), marks: [] };
+    return { sign, number: numbers[sign === '-' ? 0 : 1]!, other: numbers[0]!, text: visible(line.slice(1)), marks: [] };
   });
 }
 
