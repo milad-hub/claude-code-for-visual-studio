@@ -40,7 +40,7 @@ export async function run({ place, step, studio, user }) {
 
   await step('unsaved text in the editor is not lost', async () => {
     await change('Unsaved.cs');
-    studio.typeAbove(place.path('Unsaved.cs'), '// not saved\n');
+    studio.typeAbove(place.path('Unsaved.cs'), '// not saved\r\n');
     await user.click('Yes');
     await user.sees('unsaved changes in the editor');
     expect(place.read('Unsaved.cs') === before, JSON.stringify(place.read('Unsaved.cs')));

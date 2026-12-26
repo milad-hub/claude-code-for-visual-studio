@@ -4,7 +4,7 @@
 .queued-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .queued-side { flex: none; display: grid; align-items: center; justify-items: end; }
 .queued-side > * { grid-area: 1 / 1; transition: opacity .12s; }
-.queued-label { color: var(--muted); }
+.queued-label { color: var(--muted); pointer-events: none; }
 .queued-actions { display: flex; opacity: 0; }
 .queued-actions .ghost { width: 24px; height: 24px; color: var(--muted); }
 .queued-actions .ghost:hover { color: var(--text); }

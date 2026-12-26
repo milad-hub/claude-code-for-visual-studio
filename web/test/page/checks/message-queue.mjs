@@ -11,7 +11,9 @@ ok('sent to the CLI at once', (await log('send')).length === 2 && (await log('se
 ok('label first, buttons hidden', await js(`getComputedStyle(document.querySelector('.queued-actions')).opacity==='0' && getComputedStyle(document.querySelector('.queued-label')).opacity==='1'`));
 await p.shot('queued'); await js(`document.querySelector('.queued [aria-label="Edit"]').focus()`);
 ok('buttons replace the label on focus', await wait(() => js(`getComputedStyle(document.querySelector('.queued-actions')).opacity==='1' && getComputedStyle(document.querySelector('.queued-label')).opacity==='0'`))); await p.shot('actions');
-await act('Edit'); await sleep(80); ok('Edit takes it back into the box', (await value()) === 'second' && (await queued()) === '' && (await log('cancelQueued')).length === 1); await clear();
+await p.hover('.queued .pencil'); await sleep(400);
+for (const name of ['trash', 'pencil', 'send']) ok(`the pointer reaches ${name}`, await js(`(()=>{const el=document.querySelector('.queued .${name}');const r=el.getBoundingClientRect();return [.2,.5,.8].every((at)=>el.contains(document.elementFromPoint(r.x+r.width*at,r.y+r.height/2)))})()`));
+await p.click('.queued .pencil'); await sleep(80); ok('Edit takes it back into the box', (await value()) === 'second' && (await queued()) === '' && (await log('cancelQueued')).length === 1); await clear();
 await say('third'); await act('Remove'); await sleep(80); ok('Remove drops it', (await queued()) === '' && (await value()) === '');
 await say('fourth'); ok('card waits', await wait(() => js(`!!document.querySelector('.card')`))); await js(`[...document.querySelectorAll('.card button')].find(b=>/Yes/.test(b.innerText)).click()`); await sleep(150);
 ok('read between steps, inside the turn', (await bubbles()) === 'first|fourth' && (await queued()) === '' && await busy(), await bubbles());

@@ -21,6 +21,7 @@ export async function run({ place, step, studio, user }) {
     await build();
     await user.click('No');
     await user.waits();
+    await user.finds(`!document.querySelector('.answer')`, 'It was built after a No.', 1);
     expect(!studio.building() && !built(), 'It was built after a No.');
   });
   await step('allow it', async () => {

@@ -13,6 +13,7 @@ function lookFor(name, beside) {
   const found = [...document.querySelectorAll(/^[#.]/.test(name) ? name : usable)].filter((el) => shown(el) && near(el) && named(el));
   if (found.length !== 1) return { problem: `${found.length} of them are visible` };
   const [el] = found;
+  if (document.getAnimations().some((animation) => animation instanceof CSSTransition && animation.playState === 'running')) return { problem: 'the page keeps moving' };
   if (el.disabled || el.getAttribute('aria-disabled') === 'true') return { problem: 'it is switched off' };
   const { height, width, x, y } = box(el);
   const place = [x + width / 2, y + height / 2];
@@ -29,6 +30,7 @@ export function createUser(chat) {
     for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(100)) {
       const now = await look(name, beside);
       if (now.place && `${now.place}` === `${before.place}`) return input.press(...now.place);
+      if (now.place) await input.move(...now.place);
       before = now;
     }
     throw new Error(`${name} cannot be clicked: ${before.problem ?? 'it keeps moving'}.`);

@@ -11,6 +11,7 @@ export async function run({ place, step, studio, user }) {
     studio.select(place.path('Order.cs'), 1, 5);
     studio.command('EditorContextMenus.CodeWindow.ClaudeCode.AddtoChat');
     await user.has(`${link} `);
+    expect(place.read('Order.cs').startsWith('// VAT is 9 percent'), 'Claude would read the file without the new line.');
   });
   await step('send it with a question', async () => {
     await user.adds('Read these lines again.');
