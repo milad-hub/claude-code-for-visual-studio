@@ -137,7 +137,7 @@ node tools/vs/e2e/run.mjs --vsix <package>
 node tools/vs/e2e/run.mjs first-start --times 10
 ```
 
-`--vsix` installs the package first. Without names, all flows run. Visual Studio can take the focus for a moment when it starts, and in `exception.mjs` when the program stops. What you type in that moment goes into the test and can fail it.
+`--vsix` installs the package first. Without names, all flows run. Visual Studio runs on a second, invisible Windows desktop, so you see nothing and can go on working. `--show` runs it on your own desktop: it can then take the focus, and what you type in that moment goes into the test. Windows does not draw an invisible desktop, so only `--show` and GitHub check that the page is really on the screen.
 
 | Flow in `tools/vs/e2e/flows` | What it does |
 |---|---|

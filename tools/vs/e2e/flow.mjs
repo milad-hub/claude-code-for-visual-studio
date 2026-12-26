@@ -42,6 +42,7 @@ async function newest() {
 }
 
 async function visible(chat) {
+  if (process.env.HIDDEN_DESKTOP) return 'not checked, Windows does not draw a hidden desktop';
   await chat.run(`document.body.append(Object.assign(document.createElement('div'),{id:'paint',style:'position:fixed;inset:0;background:#ff00c8;z-index:9999'}))`);
   await sleep(1000);
   const seen = Number(script('seen', '-Color', '#ff00c8'));
