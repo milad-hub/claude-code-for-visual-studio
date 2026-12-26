@@ -53,7 +53,8 @@ async function visible(chat) {
 async function trust({ chat, place, user }) {
   if (onGitHub) return user.click('Trust this folder');
   place.trust();
-  await chat.run(`setTimeout(()=>location.reload(),50)`);
+  await chat.run(`window.old=true;setTimeout(()=>location.reload(),50)`);
+  await user.finds(`!window.old&&document.readyState==='complete'`, 'The page did not load again.');
 }
 
 async function picture(chat, name) {

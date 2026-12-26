@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
-import { script, sleep } from '../chat.mjs';
+import { port, script, sleep } from '../chat.mjs';
 
 export async function until(look, what, seconds = 30) {
   let problem = '';
@@ -24,9 +23,9 @@ export const studio = {
     script('debug', '-Start');
     await until(() => script('debug', '-Mode') === 'stopped', 'The program did not stop.', 60);
   },
-  endBrowser(data) {
-    const own = `Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like '*${join(data, 'webview2')}\\*' -and $_.CommandLine -notlike '*--type=*' }`;
-    const ended = execFileSync('powershell.exe', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter "${own} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force; $_.ProcessId }`], { encoding: 'utf8' }).trim();
+  endBrowser() {
+    const find = `Get-Process -Id (Get-NetTCPConnection -LocalPort ${port} -State Listen).OwningProcess | Where-Object ProcessName -eq msedgewebview2`;
+    const ended = execFileSync('powershell.exe', ['-NoProfile', '-Command', `${find} | ForEach-Object { Stop-Process $_ -Force; $_.Id }`], { encoding: 'utf8' }).trim();
     if (!/^\d+$/.test(ended)) throw new Error(`Not one browser was ended: ${ended}`);
   },
   open: (solution) => until(() => script('command', '-Solution', solution), 'The solution did not open.'),

@@ -19,7 +19,7 @@ export async function run({ place, reach, step, studio, user }) {
     await user.waits();
   });
   await step('the browser ends', async () => {
-    studio.endBrowser(place.data);
+    studio.endBrowser();
     const { length } = /The browser part of the chat stopped\./.exec(await studio.problem()) ?? [];
     expect(length, 'The message names another problem.');
   });
