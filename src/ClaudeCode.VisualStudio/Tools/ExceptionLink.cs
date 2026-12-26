@@ -7,12 +7,14 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Debugger.UI;
 using Microsoft.VisualStudio.Debugger.UI.Interfaces;
 using Microsoft.VisualStudio.Imaging.Interop;
+using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.Text.Editor;
@@ -80,7 +82,17 @@ namespace ClaudeCode.VisualStudio
             try
             {
                 foreach (var shown in view.GetAdornmentLayer(Layer).Elements)
-                    if (Inside(shown.Adornment).OfType<Button>().FirstOrDefault(b => AutomationProperties.GetName(b) == Label) is { } button && !(button.Style is OrangeStyle)) button.Style = new OrangeStyle(button.Style);
+                    if (Inside(shown.Adornment).OfType<Button>().FirstOrDefault(b => AutomationProperties.GetName(b) == Label) is { } button && !(button.Style is TintStyle))
+                    {
+                        var back = VSColorTheme.GetThemedColor(EnvironmentColors.ToolWindowBackgroundColorKey);
+                        ImageThemingUtilities.SetImageBackgroundColor(button, Color.FromRgb(back.R, back.G, back.B));
+                        button.Style = new TintStyle(button.Style);
+                        foreach (var part in Inside(button).Skip(1))
+                        {
+                            part.ClearValue(TextElement.ForegroundProperty);
+                            part.ClearValue(ImageThemingUtilities.ImageBackgroundColorProperty);
+                        }
+                    }
             }
             catch (ArgumentException)
             {
@@ -94,35 +106,35 @@ namespace ClaudeCode.VisualStudio
                 foreach (var found in Inside(VisualTreeHelper.GetChild(from, i))) yield return found;
         }
 
-        private sealed class OrangeStyle : Style
+        private sealed class TintStyle : Style
         {
-            private static readonly Brush Text = Colored(0x1F, 0x1E, 0x1D);
+            private static readonly Brush Edge = Orange(0.45);
+            private static readonly DynamicResourceExtension Text = new DynamicResourceExtension(EnvironmentColors.ToolWindowTextBrushKey);
 
-            public OrangeStyle(Style? before) : base(typeof(Button), before)
+            public TintStyle(Style? before) : base(typeof(Button), before)
             {
-                Fill(Setters, Colored(0xDE, 0x7A, 0x50));
-                Setters.Add(new Setter(Control.ForegroundProperty, Text));
-                When(UIElement.IsMouseOverProperty, Colored(0xE8, 0x93, 0x6E));
-                When(ButtonBase.IsPressedProperty, Colored(0xCF, 0x6C, 0x43));
+                Fill(Setters, Orange(0.22));
+                When(UIElement.IsMouseOverProperty, Orange(0.36));
+                When(ButtonBase.IsPressedProperty, Orange(0.5));
             }
 
             private void When(DependencyProperty state, Brush fill)
             {
                 var trigger = new Trigger { Property = state, Value = true };
                 Fill(trigger.Setters, fill);
-                trigger.Setters.Add(new Setter(Control.ForegroundProperty, Text));
                 Triggers.Add(trigger);
             }
 
             private static void Fill(SetterBaseCollection setters, Brush fill)
             {
                 setters.Add(new Setter(Control.BackgroundProperty, fill));
-                setters.Add(new Setter(Control.BorderBrushProperty, fill));
+                setters.Add(new Setter(Control.BorderBrushProperty, Edge));
+                setters.Add(new Setter(Control.ForegroundProperty, Text));
             }
 
-            private static Brush Colored(byte red, byte green, byte blue)
+            private static Brush Orange(double strength)
             {
-                var brush = new SolidColorBrush(Color.FromRgb(red, green, blue));
+                var brush = new SolidColorBrush(Color.FromArgb((byte)(strength * 255), 0xDE, 0x7A, 0x50));
                 brush.Freeze();
                 return brush;
             }
