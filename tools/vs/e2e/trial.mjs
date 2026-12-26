@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { connect, openChat, script } from '../chat.mjs';
+import { connect, openChat, script, sleep } from '../chat.mjs';
 
 const [vsix, studio] = process.argv.slice(2);
 const pictures = fileURLToPath(new URL('../../../tmp/trial/', import.meta.url));
@@ -32,7 +32,17 @@ try {
   await step('install and start', () => execFileSync('pwsh', ['-NoProfile', '-File', starter, '-Target', join(place, 'Shop.slnx'), '-Vsix', vsix, '-VisualStudio', studio], { encoding: 'utf8' }).trim());
   await step('answer the first questions', () => execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('../first-start.ps1', import.meta.url)), '-Title', 'Shop'], { encoding: 'utf8' }).trim());
   if (process.env.CI) desktop('started');
-  await step('open the chat', openChat);
+  await step('open the chat', () => openChat().catch(async (error) => {
+    for (let i = 0; i < 5; i++) {
+      await sleep(15_000);
+      const query = `Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)".Substring(0, 700) }; Get-NetTCPConnection -LocalPort 9333 -ErrorAction SilentlyContinue | Format-Table | Out-String`;
+      console.log(`after ${(i + 1) * 15} s more`, spawnSync('powershell.exe', ['-NoProfile', '-Command', i === 1 ? query : '1'], { encoding: 'utf8' }).stdout);
+      const pages = await fetch('http://127.0.0.1:9333/json').then((answer) => answer.text(), (problem) => String(problem.cause ?? problem));
+      console.log(pages.slice(0, 600));
+      desktop(`blank-${i}`);
+    }
+    throw error;
+  }));
   chat = await connect();
   await step('the page is ready', async () => expect(await chat.until(`document.readyState==='complete'&&!!document.getElementById('commands').firstChild`), 'The page did not start.'));
   await step('a click opens the command menu', async () => {
