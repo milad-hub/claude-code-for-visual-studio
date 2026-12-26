@@ -140,14 +140,21 @@ node tools/vs/e2e/run.mjs first-start --times 10
 | Flow in `tools/vs/e2e/flows` | What it does |
 |---|---|
 | `first-start.mjs` | Opens a folder that is not trusted, checks that nothing starts, trusts it, picks a model, asks and asks again |
+| `edit.mjs` | Looks at a change in the diff, says No, asks again, says Yes. The file is the same after No and right to the byte after Yes |
+| `change-the-proposal.mjs` | Types in the diff, then Yes. Nothing is overwritten when the file changed on disk or has unsaved text |
+| `undo.mjs` | Takes two of three parts, undoes one of two files, goes back to before an earlier message |
+| `code.mjs` | Sends selected code that was not saved yet, clicks the links in the message and in the answer |
+| `broken-build.mjs` | Refuses a build, allows it, fixes the error from the Error List, builds again, stops a long build |
+| `busy-chat.mjs` | Queues messages during a reply, edits one, asks on the side with `/btw`, stops, sends again. No message is sent twice |
+| `restart.mjs` | Restarts Visual Studio with a message that was not sent, continues the session and sends it |
 
-`flow.mjs` starts and closes Visual Studio and `user.mjs` is the person: it clicks only what is visible, switched on and not covered, and waits for what it sees, never for a fixed time. When a step fails, the run prints the step and the types of all messages, and saves a picture in `tmp/user-flows`.
+`flow.mjs` starts and closes Visual Studio and `user.mjs` is the person: it clicks only what is visible, switched on and not covered, and waits for what it sees, never for a fixed time. `studio.mjs` does what happens in Visual Studio itself: selecting code, typing in a diff, using the Error List. When a step fails, the run prints the step and the types of all messages, and saves a picture in `tmp/user-flows`.
 
 On your computer the folder is trusted through the settings of the test, because the button writes to a list that your own Visual Studio uses too. The button itself is clicked on GitHub: `gh workflow run user-flows.yml` installs the package in a fresh Visual Studio and plays all flows. That takes 6 to 9 minutes, most of it for the install, and Windows minutes count double. It never starts by itself.
 
 ### The stand-in for claude
 
-`tools/vs/e2e/cli` is a small program that speaks the same message format as `claude`, so whole chats run without a login and always get the same answers. `scenes.mjs` has the answers. The stand-in saves sessions, edits files, asks for permission and calls the tools of Visual Studio, but never runs a command. It ends with an error on every option, request or text it does not know.
+`tools/vs/e2e/cli` is a small program that speaks the same message format as `claude`, so whole chats run without a login and always get the same answers. `scenes.mjs` has the answers. The stand-in saves sessions, edits files, asks for permission and calls the tools of Visual Studio, but never runs a command. It ends with an error on every option, request or text it does not know. `Count until I stop you.` gives a reply that goes on until the flow lets it end (`place.go()`) or stops it.
 
 `place.mjs` makes a sample solution and a settings folder of their own in the temporary folder, and stops before Visual Studio starts if another `claude` would be used. If a run fails, it prints the types of all messages.
 

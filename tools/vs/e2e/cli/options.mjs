@@ -1,7 +1,7 @@
 const fixed = { '--input-format': 'stream-json', '--output-format': 'stream-json', '--permission-prompt-tool': 'stdio' };
 const switches = ['-p', '--verbose', '--include-partial-messages', '--replay-user-messages'];
 const extra = ['--no-session-persistence', '--prompt-suggestions', '--strict-mcp-config'];
-const values = { '--effort': 'effort', '--model': 'model', '--permission-mode': 'mode', '--resume': 'resume', '--setting-sources': 'sources' };
+const values = { '--effort': 'effort', '--model': 'model', '--permission-mode': 'mode', '--resume': 'resume', '--resume-session-at': 'resumeAt', '--setting-sources': 'sources' };
 
 export function readOptions(list) {
   const options = { mode: 'default', model: 'default', saves: !list.includes('--no-session-persistence') };

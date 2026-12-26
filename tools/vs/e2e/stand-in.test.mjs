@@ -41,12 +41,14 @@ for (const [name, [args, messages, reason]] of Object.entries(wrong))
 test('a chat is saved where the extension looks for it', () => {
   const { config, events, status } = run(usual, say('Answer with the single word pear.'));
   assert.equal(status, 0);
-  assert.equal(events.at(-1).result, 'pear');
+  const { result, session_id } = events.findLast((event) => event.type === 'result');
+  assert.equal(result, 'pear');
   const [project] = readdirSync(join(config, 'projects'));
   assert.match(project, /^[a-zA-Z0-9-]+$/);
-  const lines = readFileSync(join(config, 'projects', project, `${events.at(-1).session_id}.jsonl`), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
-  assert.deepEqual(lines.map((line) => line.type), ['user', 'assistant']);
-  assert.equal(lines[1].parentUuid, id);
+  const lines = readFileSync(join(config, 'projects', project, `${session_id}.jsonl`), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  assert.deepEqual(lines.map((line) => line.type), ['user', 'file-history-snapshot', 'assistant', 'last-prompt']);
+  assert.equal(lines[3].lastPrompt, 'Answer with the single word pear.');
+  assert.equal(lines[2].parentUuid, id);
 });
 
 test('an edit keeps the byte order mark and Windows line endings', () => {
