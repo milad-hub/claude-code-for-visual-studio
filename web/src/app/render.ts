@@ -4,7 +4,7 @@ import { retryText } from '../chat/retry.ts';
 import { tokensText } from '../panels/context.ts';
 import { byId, h, spanText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
-import { draft, drafts, drawChips, drawTint, suggestion } from './draft.ts';
+import { draft, drafts, drawChips, drawTint, openSessionId, suggestion } from './draft.ts';
 import { drawPerch, stir } from './idle.ts';
 import { attached, effortNames, model, modelName, modes, preferences, requests, state } from './state.ts';
 import { cards, composer, input, modeButton, pill, send, title, transcript, working } from './view.ts';
@@ -93,7 +93,7 @@ function drawSend(): void {
 export function render(): void {
   drawTint();
   if (state.ready && state.folder) {
-    drafts.save(state.folder, state.sessionId, draft());
+    drafts.save(state.folder, openSessionId(), { ...draft(), cursor: input.selectionStart });
     if (state.sessionId && !transcript.empty) rememberSession(state.folder, state.sessionId);
   }
   drawActive();

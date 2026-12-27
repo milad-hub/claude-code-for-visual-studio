@@ -1,12 +1,15 @@
 import { pieces, token, used, type Attachment, type Message } from './attachments.ts';
 
-interface Kept { owner: string; session: string; text: string; files: Attachment[]; reread: string[]; lost: boolean }
+export interface Draft extends Message { cursor: number }
+interface Reduced extends Message { reread: string[]; lost: boolean }
+interface Kept extends Reduced { owner: string; time: number; cursor: number }
 
 const delay = 300;
-const draftKey = (folder: string): string => `draft:${folder.toLowerCase()}`;
+const longest = 30 * 86_400_000;
+const draftKey = (folder: string, session: string): string => `draft:${folder.toLowerCase()}|${session}`;
 const lastKey = (folder: string): string => `last:${folder.toLowerCase()}`;
 
-export function reduce(message: Message): Pick<Kept, 'text' | 'files' | 'reread' | 'lost'> {
+export function reduce(message: Message): Reduced {
   const files = used(message.text, message.files);
   const gone = files.filter((file) => !file.path);
   const left = files.filter((file) => file.path);
@@ -20,31 +23,93 @@ export function reduce(message: Message): Pick<Kept, 'text' | 'files' | 'reread'
   };
 }
 
-export function readKept(folder: string): Kept | null {
+function read(key: string): Kept | null {
   try {
-    const kept = JSON.parse(localStorage.getItem(draftKey(folder)) ?? 'null');
+    const kept = JSON.parse(localStorage.getItem(key) ?? 'null');
     return typeof kept?.text === 'string' && Array.isArray(kept.files) && Array.isArray(kept.reread) ? kept : null;
   } catch {
     return null;
   }
 }
 
+export function tidy(): void {
+  const now = Date.now();
+  for (const key of Object.keys(localStorage).filter((name) => name.startsWith('draft:'))) {
+    const kept: (Kept & { session?: string }) | null = read(key);
+    if (key.includes('|')) {
+      if (!kept || now - kept.time > longest) localStorage.removeItem(key);
+      continue;
+    }
+    localStorage.removeItem(key);
+    const place = `${key}|${kept?.session ?? ''}`;
+    if (kept && !read(place)) localStorage.setItem(place, JSON.stringify({ ...kept, time: now, cursor: kept.text.length }));
+  }
+}
+
+const isFree = (owner: string): Promise<boolean> => navigator.locks.request(owner, { ifAvailable: true }, (lock) => !!lock);
+
 export class DraftKeeper {
   private readonly owner = crypto.randomUUID();
+  private readonly pictures = new Map<string, { time: number; draft: Draft }>();
   private timer?: number;
+  private key = '';
 
-  save(folder: string, session: string, message: Message): void {
+  constructor() {
+    tidy();
+    void navigator.locks.request(this.owner, () => new Promise(() => {}));
+  }
+
+  holds(folder: string, session: string): boolean {
+    return this.key === draftKey(folder, session);
+  }
+
+  has(folder: string, session: string): boolean {
+    return !!read(draftKey(folder, session));
+  }
+
+  save(folder: string, session: string, draft: Draft): void {
+    this.move(draftKey(folder, session));
+    this.timer = window.setTimeout(() => this.write(draft, this.owner), delay);
+  }
+
+  leave(draft: Draft): boolean {
     clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => {
-      const kept = reduce(message);
-      if (kept.text.trim() || kept.lost) localStorage.setItem(draftKey(folder), JSON.stringify({ owner: this.owner, session, ...kept }));
-      else if (readKept(folder)?.owner === this.owner) localStorage.removeItem(draftKey(folder));
-    }, delay);
+    if (!this.key) return false;
+    this.write(draft, '');
+    this.key = '';
+    return true;
+  }
+
+  async take(folder: string, session: string): Promise<(Reduced & Draft) | null> {
+    const key = draftKey(folder, session);
+    this.move(key);
+    const kept = read(key);
+    if (!kept || (kept.owner && !(await isFree(kept.owner))) || this.key !== key) return null;
+    localStorage.setItem(key, JSON.stringify({ ...kept, owner: this.owner }));
+    const whole = this.pictures.get(key);
+    return whole?.time === kept.time ? { ...whole.draft, reread: [], lost: false } : kept;
   }
 
   forget(folder: string, sessions: string[]): void {
-    const kept = readKept(folder);
-    if (kept?.session && sessions.includes(kept.session) && kept.owner !== this.owner) localStorage.removeItem(draftKey(folder));
+    for (const key of sessions.map((session) => draftKey(folder, session))) if (key !== this.key) localStorage.removeItem(key);
+  }
+
+  private move(key: string): void {
+    clearTimeout(this.timer);
+    if (this.key && this.key !== key) this.drop();
+    this.key = key;
+  }
+
+  private drop(): void {
+    if (read(this.key)?.owner === this.owner) localStorage.removeItem(this.key);
+  }
+
+  private write(draft: Draft, owner: string): void {
+    const kept = reduce(draft);
+    if (!kept.text.trim() && !kept.lost) return this.drop();
+    const time = Date.now();
+    localStorage.setItem(this.key, JSON.stringify({ ...kept, owner, time, cursor: draft.cursor }));
+    if (!owner && kept.lost) this.pictures.set(this.key, { time, draft });
   }
 }
 

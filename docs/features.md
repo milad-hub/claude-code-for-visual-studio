@@ -52,7 +52,8 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - A session opened again keeps Plan or Manual mode. Automatic edits come back only if they are also your own last choice
 - Fork a session from any message. The original session stays as it was
 - `/fork` continues the session in a copy, also when the session belongs to another sign-in
-- After a restart, unsent text comes back with its attached files, and **Continue** opens the session that was open last. Pasted pictures are not kept. With several chats on one folder, the text typed last comes back in the first chat that opens
+- Every session keeps its own unsent text with its attached files and the cursor, and new chats share one place. Switching sessions brings the text back, also after a restart. Text that is open in another chat stays there. A pasted picture survives a switch but not a restart. Text is dropped with its session or after 30 days
+- After a restart, **Continue** opens the session that was open last and says when unsent text waits there
 - Remote Control (`/remote-control` or `/rc`): `claude` can start it only from a terminal, so after a confirmation the chat stops here and the same session opens in a terminal with `--remote-control`. Close it there, then press Continue here
 
 ## Models and usage
