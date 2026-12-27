@@ -19,12 +19,26 @@ public sealed class ChatWindow : ToolWindowPane
         ThreadHelper.ThrowIfNotOnUIThread();
         Caption = TabTitle;
         BitmapImageMoniker = new ImageMoniker { Guid = new Guid("6A0B4C3E-9D52-4E0A-8C77-2F1D5B7E9A34"), Id = 1 };
-        Content = view = new ChatView(Move);
+        Content = view = new ChatView(this);
         view.Loaded += (_, _) => ShowPlace();
         view.SizeChanged += (_, _) => ShowPlace();
     }
 
     public int LastUse => view.LastUse;
+    public bool Started => view.Started;
+    public string Session => view.Session;
+    public string? Folder => view.Folder;
+
+    public int Number
+    {
+        get
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return Frame is IVsWindowFrame frame && ErrorHandler.Succeeded(frame.GetProperty((int)__VSFPROPID.VSFPROPID_MultiInstanceToolNum, out var number))
+                ? Convert.ToInt32(number)
+                : 0;
+        }
+    }
 
     public bool InEditorArea
     {
@@ -49,17 +63,36 @@ public sealed class ChatWindow : ToolWindowPane
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         if (!(Frame is IVsWindowFrame frame) || InEditorArea == editor) return;
-        frame.SetProperty((int)__VSFPROPID.VSFPROPID_FrameMode, (int)(editor ? VSFRAMEMODE.VSFM_MdiChild : VSFRAMEMODE.VSFM_Dock));
+        Put(frame, editor);
         frame.Show();
         ShowPlace();
         FocusInput();
+    }
+
+    public void Reveal(bool editor)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (!(Frame is IVsWindowFrame frame) || frame.IsVisible() == VSConstants.S_OK) return;
+        if (InEditorArea != editor) Put(frame, editor);
+        frame.ShowNoActivate();
+    }
+
+    private static void Put(IVsWindowFrame frame, bool editor)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        frame.SetProperty((int)__VSFPROPID.VSFPROPID_FrameMode, (int)(editor ? VSFRAMEMODE.VSFM_MdiChild : VSFRAMEMODE.VSFM_Dock));
     }
 
     public void Ask(JsonObject message) => view.Ask(message);
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) view.Dispose();
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (disposing)
+        {
+            ChatWindows.Closed(this);
+            view.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

@@ -44,7 +44,7 @@ internal static class ShortcutRouter
     {
         if (key >= Key.LeftShift && key <= Key.RightAlt) return false;
         if (inChord || (key >= Key.F1 && key <= Key.F24)) return true;
-        if (key == Key.F && modifiers == ModifierKeys.Control) return false;
+        if (key == Key.F && modifiers == ModifierKeys.Control || key == Key.T && modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) return false;
         return (modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) != 0 && !EditingKeys.Contains(key);
     }
 }

@@ -53,7 +53,9 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - Fork a session from any message. The original session stays as it was
 - `/fork` continues the session in a copy, also when the session belongs to another sign-in
 - Every session keeps its own unsent text with its attached files and the cursor, and new chats share one place. Switching sessions brings the text back, also after a restart. Text that is open in another chat stays there. A pasted picture survives a switch but not a restart. Text is dropped with its session or after 30 days
-- After a restart, **Continue** opens the session that was open last and says when unsent text waits there
+- After a restart, the chats that were open come back in their places with their sessions, each solution with its own. When you open another solution, its chats come back beside the ones that are still open. A chat behind another tab starts `claude` only when you look at it, and nothing is sent by itself. A second Visual Studio with the same solution starts with an empty chat
+- **Ctrl+Shift+T** in a chat, or **Reopen closed chat** in the command menu, brings back the chat you closed last
+- In a new chat, **Continue** opens the session that was open last and says when unsent text waits there
 - Remote Control (`/remote-control` or `/rc`): `claude` can start it only from a terminal, so after a confirmation the chat stops here and the same session opens in a terminal with `--remote-control`. Close it there, then press Continue here
 
 ## Models and usage

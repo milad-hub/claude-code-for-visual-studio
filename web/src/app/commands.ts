@@ -56,6 +56,7 @@ export function commandGroups(): Group[] {
         { label: 'Bookmarks', detail: 'Saved responses', run: openBookmarks },
         { label: 'Find in chat', detail: 'Ctrl+F', run: () => find.open() },
         { label: 'Export session', detail: 'Copy as text', run: exportSession },
+        { label: 'Reopen closed chat', detail: 'Ctrl+Shift+T', run: () => post({ kind: 'reopenChat' }) },
         { label: 'Clear session', detail: 'Start a new session', run: () => leave(newSession) },
       ],
     },

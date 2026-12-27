@@ -1,7 +1,7 @@
 import { realInput } from '../../../web/test/page/input.mjs';
 import { sleep } from '../chat.mjs';
 
-const keys = { C: ['C', 67, 'C'], Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], End: ['End', 35], Backspace: ['Backspace', 8], Tab: ['Tab', 9] };
+const keys = { C: ['C', 67, 'C'], Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], End: ['End', 35], Backspace: ['Backspace', 8], Tab: ['Tab', 9], 'Ctrl+Shift+T': ['KeyT', 84, undefined, 10] };
 
 function lookFor(name, beside) {
   const box = (el) => el.getBoundingClientRect();
@@ -46,8 +46,8 @@ export function createUser(chat, real) {
   }
   const waits = () => finds(`document.getElementById('send').ariaLabel!=='Stop'`, 'Claude does not stop.');
   async function presses(name) {
-    const [code, number, text] = keys[name];
-    await input.key(name, code, number, 0, text);
+    const [code, number, text, modifiers = 0] = keys[name];
+    await input.key(name.split('+').at(-1), code, number, modifiers, text);
   }
   async function adds(text) {
     await presses('End');

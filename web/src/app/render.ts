@@ -1,6 +1,7 @@
 import { type Message } from '../chat/attachments.ts';
 import { rememberSession } from '../chat/kept.ts';
 import { retryText } from '../chat/retry.ts';
+import { post } from '../host.ts';
 import { tokensText } from '../panels/context.ts';
 import { byId, h, spanText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
@@ -90,11 +91,20 @@ function drawSend(): void {
   send.disabled = !state.ready || state.away || (!stop && !typed);
 }
 
+let told = '';
+function tellSession(): void {
+  const id = openSessionId();
+  if (id === told) return;
+  told = id;
+  post({ kind: 'sessionShown', id });
+}
+
 export function render(): void {
   drawTint();
   if (state.ready && state.folder) {
     drafts.save(state.folder, openSessionId(), { ...draft(), cursor: input.selectionStart });
     if (state.sessionId && !transcript.empty) rememberSession(state.folder, state.sessionId);
+    tellSession();
   }
   drawActive();
   drawChips(setDraft);

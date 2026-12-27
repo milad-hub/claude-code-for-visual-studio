@@ -5,4 +5,8 @@ ok('its history is asked for', (await log('history'))[0]?.id === starts[0].resum
 ok('its title is back', await until(async () => !['', 'New session'].includes(await js(`document.getElementById('title').textContent`))), await js(`document.getElementById('title').textContent`));
 ok('other sessions are listed', (await log('listSessions')).length === 1);
 await p.shot('restored');
+const shown = async () => (await log('sessionShown')).map((m) => m.id).join(); ok('the window learns which session it shows', (await shown()) === starts[0].resume, await shown());
+const press = (shiftKey) => js(`document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyT',ctrlKey:true,shiftKey:${shiftKey},bubbles:true}))`);
+await press(false); ok('Ctrl+T does nothing', (await log('reopenChat')).length === 0); await press(true); ok('Ctrl+Shift+T asks for the closed chat', (await log('reopenChat')).length === 1);
+await js(`document.getElementById('new').click()`); ok('a new chat shows no session', await until(async () => (await shown()) === `${starts[0].resume},`), await shown());
 await p.finish();
