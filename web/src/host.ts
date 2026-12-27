@@ -18,6 +18,8 @@ interface StartOptions {
 
 export type PluginAction = 'enable' | 'disable' | 'install' | 'uninstall' | 'update' | 'addMarket' | 'removeMarket' | 'refreshMarket';
 
+export type ChatState = '' | 'working' | 'needs' | 'done' | 'error';
+
 export type Command =
   | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'importSessions' | 'context' | 'settings' }
   | { kind: 'attach' | 'dictate' | 'plugins' | 'checkUpdate' | 'reopenChat' }
@@ -68,6 +70,7 @@ export type Command =
   | { kind: 'attention' }
   | { kind: 'moveChat'; editor: boolean }
   | { kind: 'sessionShown'; id: string }
+  | { kind: 'chatState'; state: ChatState; title: string }
   | { kind: 'readFiles'; paths: string[] }
   | { kind: 'setFastMode' | 'setSwitchOnFlag' | 'setSaveAll' | 'setReadDebugger' | 'setUltracode'; on: boolean }
   | { kind: 'files'; query: string }

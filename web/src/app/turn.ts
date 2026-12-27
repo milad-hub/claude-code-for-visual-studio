@@ -33,6 +33,11 @@ export function askTitle(): void {
   post({ kind: 'title', id: state.sessionId });
 }
 
+export function tellEnd(failed: boolean): void {
+  state.ended = failed ? 'error' : 'done';
+  callUser();
+}
+
 export function callUser(): void {
   if (preferences.flash !== false) post({ kind: 'attention' });
 }

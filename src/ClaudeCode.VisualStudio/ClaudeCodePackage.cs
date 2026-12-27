@@ -34,6 +34,13 @@ public sealed class ClaudeCodePackage : AsyncPackage
         AddErrorCommand(menu, 0x0121, "add");
     }
 
+    protected override int QueryClose(out bool canClose)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        ChatWindows.HideStates();
+        return base.QueryClose(out canClose);
+    }
+
     private void AddErrorCommand(OleMenuCommandService menu, int id, string action)
     {
         var command = new OleMenuCommand((_, _) =>

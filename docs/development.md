@@ -14,7 +14,7 @@
 | `…Core/Settings` | Claude's settings files, plugins, MCP servers, output styles and trusted folders |
 | `…Core/Tools` | The server for tools that run inside Visual Studio, and their reports |
 | `src/ClaudeCode.VisualStudio` | Everything that needs Visual Studio. `ClaudeCodePackage.cs` has the menu commands |
-| `…VisualStudio/Chat` | The tool window. `ChatView` hosts the page and answers its messages; `ChatWindows` brings chats back after a restart; `EditReview` shows and undoes edits |
+| `…VisualStudio/Chat` | The tool window. `ChatView` hosts the page and answers its messages; `ChatWindows` brings chats back after a restart and shows their state on the tabs; `EditReview` shows and undoes edits |
 | `…VisualStudio/Editor` | Open documents, the selection, opening files and diff windows |
 | `…VisualStudio/Tools` | Build, Error List and debugger for Claude |
 | `…VisualStudio/Shell` | Solution, theme colours, shortcuts, taskbar, dictation, and starting terminals and links |
@@ -146,6 +146,7 @@ node tools/vs/e2e/run.mjs --real
 | `busy-chat.mjs` | Queues messages during a reply, edits one, asks on the side with `/btw`, stops, sends again. No message is sent twice |
 | `restart.mjs` | Restarts Visual Studio with a message that was not sent, continues the session and sends it |
 | `chats-reopen.mjs` | Three chats, one in the editor area, are back after a restart, also with another solution in between. Reopens a closed chat |
+| `tab-state.mjs` | Reads the names of the tabs while Claude works, needs an answer, is done or ends behind another window, with one and two chats and after a restart |
 | `two-chats.mjs` | One chat in the editor area, one at the side. One answers while the other is busy, another solution is opened during the reply, and selected code goes to the chat that is still open |
 | `crash.mjs` | `claude` ends in the middle of a reply, then the browser part of the chat. **Retry** brings the conversation back |
 | `plan-and-questions.mjs` | Changes a plan, accepts it, answers two questions, says No to a subagent |

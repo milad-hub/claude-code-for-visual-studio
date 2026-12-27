@@ -1,7 +1,7 @@
 import { type Message } from '../chat/attachments.ts';
 import { rememberSession } from '../chat/kept.ts';
 import { retryText } from '../chat/retry.ts';
-import { post } from '../host.ts';
+import { type ChatState, post } from '../host.ts';
 import { tokensText } from '../panels/context.ts';
 import { byId, h, spanText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
@@ -99,6 +99,20 @@ function tellSession(): void {
   post({ kind: 'sessionShown', id });
 }
 
+function chatState(): ChatState {
+  if (requests.size) return 'needs';
+  return state.busy ? 'working' : state.ended;
+}
+
+let toldState = '';
+function tellState(): void {
+  if (!document.hidden) state.ended = '';
+  const now = { state: chatState(), title: state.title };
+  if (toldState === JSON.stringify(now)) return;
+  toldState = JSON.stringify(now);
+  post({ kind: 'chatState', ...now });
+}
+
 export function render(): void {
   drawTint();
   if (state.ready && state.folder) {
@@ -106,6 +120,7 @@ export function render(): void {
     if (state.sessionId && !transcript.empty) rememberSession(state.folder, state.sessionId);
     tellSession();
   }
+  tellState();
   drawActive();
   drawChips(setDraft);
   title.textContent = state.title || 'New session';

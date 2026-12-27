@@ -38,5 +38,6 @@ public sealed class TrustTests : IDisposable
     [InlineData("trust")]
     [InlineData("chooseFolder")]
     [InlineData("openLink")]
+    [InlineData("chatState")]
     public void WhatLeadsToATrustedFolderWorksWithoutOne(string kind) => Assert.False(FolderTrust.IsNeededFor(kind));
 }

@@ -64,6 +64,21 @@ internal static class ChatWindows
         return Tabs().ContainsKey(id);
     }
 
+    public static void ShowStates()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var several = Tabs().Count > 1;
+        foreach (var chat in All) chat.ShowState(several, chat.State);
+    }
+
+    public static void HideStates()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var several = Tabs().Count > 1;
+        foreach (var chat in All) chat.ShowState(several, "");
+        ShowStatesWhenIdle();
+    }
+
     public static void Asked(int id) => asked.Add(id);
 
     public static string? Session(string folder, int id) => open?.Session(folder, id) is { } session && sessions.Has(folder, session) ? session : null;
@@ -74,6 +89,7 @@ internal static class ChatWindows
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         asked.Remove(window.Number);
+        ShowStatesWhenIdle();
         if (VsShellUtilities.ShutdownToken.IsCancellationRequested || (window.Folder ?? Solution.Folder()) is not { } folder) return;
         if (open?.In(folder).FirstOrDefault(chat => chat.Window == window.Number) is not { } last) return;
         closed.Add((folder, last));
@@ -108,6 +124,8 @@ internal static class ChatWindows
         foreach (var chat in chats)
             if (!IsOpen(chat.Session)) Open(folder, chat);
     }
+
+    private static void ShowStatesWhenIdle() => ThreadHelper.JoinableTaskFactory.StartOnIdle(ShowStates).FileAndForget("claudeCode/tabs");
 
     private static void RestoreWhenIdle() => ThreadHelper.JoinableTaskFactory.StartOnIdle(Restore).FileAndForget("claudeCode/restore");
 

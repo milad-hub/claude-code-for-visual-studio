@@ -22,6 +22,7 @@ Added:
 - `/btw` asks a quick side question, also while Claude works. It opens a panel with its own text box that you can minimize. Questions and answers stay out of the session.
 - A button opens the chat in the editor area, as a wide tab, and moves it back.
 - The taskbar button flashes when a reply is done or a question waits and Visual Studio is not in front. It can be turned off.
+- The tab of a chat shows whether Claude is working, needs you, is done or stopped with an error, and the name of the session when several chats are open.
 - The chats that were open come back with their sessions when the solution opens again, and Ctrl+Shift+T reopens the chat closed last.
 - Every session keeps its own unsent text, also when you switch sessions or restart, and the session that was open last is offered with one click.
 - Forms and links that MCP servers send are shown as a card with **Send**, **Decline** and **Cancel**.

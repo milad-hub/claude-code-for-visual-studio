@@ -5,19 +5,19 @@ using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Imaging.Interop;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
+using ClaudeCode.Core;
 
 namespace ClaudeCode.VisualStudio;
 
 [Guid("4C1D7C7E-0D56-4E0B-8B57-3E7B5B2F6A11")]
 public sealed class ChatWindow : ToolWindowPane
 {
-    private const string TabTitle = "Claude Code";
     private readonly ChatView view;
 
     public ChatWindow() : base(null)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        Caption = TabTitle;
+        Caption = ChatTab.Name;
         BitmapImageMoniker = new ImageMoniker { Guid = new Guid("6A0B4C3E-9D52-4E0A-8C77-2F1D5B7E9A34"), Id = 1 };
         Content = view = new ChatView(this);
         view.Loaded += (_, _) => ShowPlace();
@@ -28,6 +28,7 @@ public sealed class ChatWindow : ToolWindowPane
     public bool Started => view.Started;
     public string Session => view.Session;
     public string? Folder => view.Folder;
+    public string State => view.State;
 
     public int Number
     {
@@ -49,6 +50,14 @@ public sealed class ChatWindow : ToolWindowPane
                 && ErrorHandler.Succeeded(frame.GetProperty((int)__VSFPROPID.VSFPROPID_FrameMode, out var mode))
                 && Convert.ToInt32(mode) == (int)VSFRAMEMODE.VSFM_MdiChild;
         }
+    }
+
+    public void ShowState(bool several, string state)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var caption = ChatTab.Caption(state, view.Title, several);
+        if (caption != Caption) Caption = caption;
+        (Frame as IVsWindowFrame)?.SetProperty((int)__VSFPROPID5.VSFPROPID_OverrideToolTip, ChatTab.Tip(state, view.Title));
     }
 
     public void FocusInput() => view.FocusInput();

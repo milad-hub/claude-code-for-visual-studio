@@ -33,6 +33,7 @@ document.addEventListener('click', (event) => {
   event.preventDefault();
   openTarget(href);
 });
+document.addEventListener('visibilitychange', render);
 startScroll();
 setInterval(drawTime, 1000);
 startUpdates();

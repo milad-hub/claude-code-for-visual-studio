@@ -75,6 +75,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Trust | `TrustTests` | `first-run-tips` | | `first-start`, `trust` (live) | The button only on GitHub |
 | Start problems and Retry | | | | `crash`, `problem` (live) | |
 | Update notice | `UpdateTests` | `update-notice` | | | The update itself |
+| State on the tab | `ChatTabTests` | `tab-state` | | `tab-state` | How the signs look on the screen |
 | Flash | | `attention` | | `flash` (live) | |
 | Look, character, small windows | | `card-look`, `small-window`, the `mascot` checks | | `graphics` (live) | High contrast, a screen reader and Remote Desktop |
 | Speed and memory | | | | `speed` (live), `tools/measure` | |
