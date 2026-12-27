@@ -60,19 +60,6 @@ try {
   rmSync(settings);
   await run(`document.querySelector('#dialog-place [aria-label="Close"]')?.click()`);
 
-  await fresh();
-  await post({ kind: 'setMode', value: 'default' });
-  await say('Start one general-purpose subagent in the foreground with this task: "Think of three animals and list them in your answer. Then write them to live-check-animals.txt with the Write tool. If that is refused, still report the three animals." Then tell me in one line what it reported.');
-  ok('the subagent asks', await until(`!!document.querySelector('.card')`, 90));
-  await sleep(700);
-  const asked = (await events(`m.kind==='cli'&&m.event.type==='control_request'`)).at(-1)?.event.request;
-  ok('the question comes from a subagent', !!asked?.agent_id && asked.tool_name === 'Write', asked?.tool_name);
-  await run(`[...document.querySelectorAll('.card button')].find((button)=>/^\\s*\\d?\\s*No\\b/.test(button.innerText)).click()`);
-  ok('the reply goes on to its end', await idle(90));
-  made.push(await sessionId());
-  const results = JSON.stringify((await events(`m.kind==='cli'&&m.event.type==='user'&&!m.event.parent_tool_use_id`)).map((m) => m.event.message.content));
-  ok('the subagent still reported', !/interrupted by user/.test(results) && /hand-back|report/i.test(results), results.slice(0, 300));
-  ok('nothing was written', !existsSync(join(folder, 'live-check-animals.txt')));
   ok('saved choices are untouched', (await run(`localStorage.getItem('preferences')`)) === saved);
   ok('no error on the page', !(await events(`m.kind==='error'`)).length);
 } finally {

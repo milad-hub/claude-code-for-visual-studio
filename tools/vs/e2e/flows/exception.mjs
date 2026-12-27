@@ -23,7 +23,10 @@ async function debug({ place, step, studio, user }) {
   const secret = () => expect(!JSON.stringify(place.sessions()).includes('sk-112233'), 'Claude got the secret.');
   await step('the program stops at its exception', () => studio.debug());
   await step('Ask Claude Code', async () => {
-    await studio.askAboutException();
+    const { first, keyboard } = await studio.askAboutException();
+    expect(first && keyboard, 'Ask Claude Code is not the first button, or the keyboard does not reach it.');
+    await user.sees('Program.Parse(string, int) in Program.cs:10');
+    await user.sees('Program.Main() in Program.cs:5');
     await user.hears('Line 10 of Program.cs throws a System.FormatException.', 40);
     await user.waits();
     expect(!JSON.stringify(place.sessions()).includes('tea and milk'), 'Claude got a value without a question.');

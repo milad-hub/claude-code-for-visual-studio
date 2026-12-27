@@ -7,10 +7,10 @@ Which test looks at which feature, and what nothing looks at. The features are t
 | Core | `tests/ClaudeCode.Core.Tests` | The C# part without Visual Studio: files, sessions, messages to `claude` |
 | Page | `web/test`, `web/test/page/checks` | The chat page in Edge, with a made-up host |
 | Contract | `tools/updates/compatibility.mjs` | The installed `claude`, without the panel |
-| Flow | `tools/vs/e2e/flows` | Visual Studio, the package and the page. Only `claude` is replaced |
+| Flow | `tools/vs/e2e/flows` | Visual Studio, the package and the page. Only `claude` is replaced. With `--real` five flows use your own `claude` |
 | Live | `tools/vs/live` | Everything, with your sign-in |
 
-Core, page and the contract checks against the stand-in run for every pull request. Flows run by hand before a release, and contract checks after each update of `claude`. A name in the table is the file without its ending.
+Core, page and the contract checks against the stand-in run for every pull request. Flows run by hand before a release, the five real ones too, and contract checks after each update of `claude`. A name in the table is the file without its ending.
 
 ## Chat
 
@@ -23,7 +23,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | A request that is tried again | | `retry-and-server-errors`, `retry` | | | A real outage cannot be ordered |
 | No to a subagent | `ControllerTests` | | a refused subagent | `plan-and-questions` | |
 | Side question `/btw` | `ControllerTests` | `side-question` | side question | `busy-chat` | |
-| Find, jump to the end, long sessions | `StoreTests` | `find`, `jump-to-latest`, `long-history` | | `find` (live) | |
+| Find, jump to the end, long sessions | `StoreTests` | `find`, `jump-to-latest`, `long-history` | | | |
 | Several chats, editor area | `ControllerTests` | `editor-area` | | `two-chats` | More than two chats |
 
 ## Files and approval
@@ -75,5 +75,5 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Start problems and Retry | | | | `crash`, `problem` (live) | |
 | Update notice | `UpdateTests` | `update-notice` | | | The update itself |
 | Flash | | `attention` | | `flash` (live) | |
-| Look, character, small windows | | `card-look`, `small-window`, the `mascot` checks | | `mascot`, `graphics` (live) | High contrast, a screen reader and Remote Desktop |
+| Look, character, small windows | | `card-look`, `small-window`, the `mascot` checks | | `graphics` (live) | High contrast, a screen reader and Remote Desktop |
 | Speed and memory | | | | `speed` (live), `tools/measure` | |
