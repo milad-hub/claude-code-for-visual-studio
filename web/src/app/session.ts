@@ -16,7 +16,7 @@ import { render, setDraft } from './render.ts';
 import { drawCards } from './requests.ts';
 import { scrollDown } from './scroll.ts';
 import { attached, preferences, queue, requests, state } from './state.ts';
-import { callUser, settle, start, trackCache } from './turn.ts';
+import { settle, start, tellEnd, trackCache } from './turn.ts';
 import { aside, changes, input, panel, sessions, transcript } from './view.ts';
 
 function putTextAway(next: string): void {
@@ -58,7 +58,7 @@ export function resetConversation(): void {
   state.rewinding = null;
   state.rewindTo = '';
   state.partial = false;
-  state.flaggedEnd = '';
+  state.flaggedEnd = state.ended = '';
   state.planModel = '';
   state.fork = false;
   state.away = false;
@@ -110,7 +110,7 @@ export function onExit(code: number, error: string): void {
   state.stopping = state.askedStop = state.between = false;
   giveBack(() => true);
   settle();
-  if (wasBusy) callUser();
+  if (wasBusy) tellEnd(true);
   if (wasBusy || error) transcript.note(error || `The claude process ended (code ${code}). Your next message continues this session.`, true);
   render();
 }

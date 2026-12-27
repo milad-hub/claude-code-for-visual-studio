@@ -78,6 +78,8 @@ internal sealed class ChatView : Grid, IDisposable
     public bool Started { get; private set; }
     public string Session { get; private set; } = "";
     public string? Folder => chat.Folder;
+    public string State { get; private set; } = "";
+    public string Title { get; private set; } = "";
 
     public void Ask(JsonObject message)
     {
@@ -167,10 +169,12 @@ internal sealed class ChatView : Grid, IDisposable
 
     private void Show(StartProblem shown)
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
         if (disposed || problem != null) return;
         var focused = IsKeyboardFocusWithin;
         page = null;
         listening = false;
+        ShowState("", Title);
         Children.Remove(Browser);
         web.Dispose();
         Children.Add(problem = shown);
@@ -298,6 +302,7 @@ internal sealed class ChatView : Grid, IDisposable
         {
             case "ready":
                 review.Close();
+                ShowState("", Title);
                 SendTheme();
                 SendPlace();
                 SendState();
@@ -312,6 +317,9 @@ internal sealed class ChatView : Grid, IDisposable
             case "sessionShown":
                 Session = Text(command, "id") ?? "";
                 Remember();
+                break;
+            case "chatState":
+                ShowState(Text(command, "state") ?? "", Text(command, "title") ?? "");
                 break;
             case "reopenChat":
                 (window.Package as ClaudeCodePackage)?.Reopen();
@@ -467,6 +475,14 @@ internal sealed class ChatView : Grid, IDisposable
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         if (listening && chosen == null && chat.Folder != null) ChatWindows.Keep(chat.Folder, window.Number, Session, inEditorArea);
+    }
+
+    private void ShowState(string state, string title)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        State = state;
+        Title = title;
+        ChatWindows.ShowStates();
     }
 
     private void SendPlace() => Send(new JsonObject { ["kind"] = "place", ["editor"] = inEditorArea });

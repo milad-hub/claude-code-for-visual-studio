@@ -98,6 +98,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 
 ## Notices and updates
 
+- The tab shows the state of its chat: `◔` Claude is working, `●` it needs you, `✓` it is done, `⚠` it stopped with an error. The last two appear only when the chat was hidden, and go away when you look at it. With several chats open, each tab has the name of its session
 - The taskbar button flashes three times and stays lit when a reply is done or a question waits while another program is in front. Turn it off with **Flash when Claude needs you** in the command menu
 - Update notice when a newer `claude` is out. **Update** runs `claude update` in a terminal; nothing updates without a click. Switch it off with Command menu > Settings > Check for Claude updates
 - When the chat cannot start or its browser part stops, the panel says why and offers **Retry**, which also brings the open session back. A reply that was still running is stopped

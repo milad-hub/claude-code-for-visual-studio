@@ -39,6 +39,7 @@ export const studio = {
   showTabBehind: () => until(() => script('tabs', '-Behind') === '', 'No tab is behind another.'),
   showTab: (number) => script('tabs', '-Select', String(number)),
   stopDebugging: () => script('debug', '-Stop'),
+  tabNames: () => script('tabs', '-Names').split(/\r?\n/),
   tabs: () => Number(script('tabs')),
   typeAbove: (file, text) => code('-File', file, '-Insert', text),
   typeInDiff: (find, replace) => code('-Find', find, '-Replace', replace),

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Title, [int]$Seconds = 90)
+param([Parameter(Mandatory)][string]$Title, [int]$Seconds = 50)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $automation = [Windows.Automation.AutomationElement]

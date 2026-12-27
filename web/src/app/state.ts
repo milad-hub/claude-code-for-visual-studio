@@ -86,6 +86,7 @@ export const state = {
   away: false,
   inEditorArea: false,
   lastOpen: '',
+  ended: '' as '' | 'done' | 'error',
   titleAsked: 0,
   rewinding: null as { prompt: Prompt; conversation: boolean; edit: boolean; restoring?: boolean } | null,
 };

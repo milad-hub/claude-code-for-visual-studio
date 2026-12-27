@@ -11,7 +11,7 @@ import { drawCards } from './requests.ts';
 import { previewRewind } from './rewind.ts';
 import { drawJump, nearBottom, scrollDown } from './scroll.ts';
 import { queue, requests, state } from './state.ts';
-import { askTitle, callUser, settle, trackCache } from './turn.ts';
+import { askTitle, callUser, settle, tellEnd, trackCache } from './turn.ts';
 import { transcript } from './view.ts';
 
 const isReplyPart = (event: CliEvent): boolean => !event.parent_tool_use_id && /^(?:stream_event|assistant|result)$/.test(event.type);
@@ -121,7 +121,7 @@ function onResult(event: CliEvent): void {
   if (state.stopping || ended || (stopped && !queue.some((m) => m.sent))) giveBack((m) => !m.sent || (state.stopping && !state.askedStop));
   runQueue();
   if (flagged) previewRewind(flagged, true);
-  if (!stopped && !state.busy && !queue.length) callUser();
+  if (!stopped && !state.busy && !queue.length) tellEnd(!!event.is_error);
 }
 
 function onFailure(event: CliEvent): void {
