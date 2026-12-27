@@ -37,7 +37,7 @@ async function newest() {
   for (let i = 0, count = 1; i < count; i++) {
     const chat = await connect(i);
     count = chat.count;
-    if (await chat.run(`document.readyState==='complete'&&!window.known&&(window.known=true)`)) return chat;
+    if (await chat.run(`document.readyState==='complete'&&!!document.getElementById('place')&&!window.known&&(window.known=true)`)) return chat;
     chat.close();
   }
 }
@@ -94,20 +94,24 @@ export async function play(name, flow, options) {
       chat = await until(newest, 'The page of the chat did not come.');
       return createUser(chat, place.real);
     };
-    const another = async () => {
-      studio.command('View.NewClaudeCodeChat');
-      others.push(await until(newest, 'No second chat opened.'));
+    const appears = async () => {
+      others.push(await until(newest, 'No other chat opened.'));
       return createUser(others.at(-1));
+    };
+    const another = () => {
+      studio.command('View.NewClaudeCodeChat');
+      return appears();
     };
     const user = await open(options);
     if (place.real && name !== 'first-start') await step('pick a cheap model', () => pickHaiku(user));
-    const restart = async () => {
+    const restart = async (between) => {
       await place.note?.(chat);
       chat.close();
       await step('close Visual Studio', () => script('close'));
+      between?.();
       return open({ again: true, studio: options.studio });
     };
-    await flow.run({ another, place, reach, restart, sessions: () => (place.real ? place.sessions(chat) : place.sessions()), step, studio, trust: () => trust({ chat, place, user }), user, visible: () => visible(chat) });
+    await flow.run({ another, appears, place, reach, restart, sessions: () => (place.real ? place.sessions(chat) : place.sessions()), step, studio, trust: () => trust({ chat, place, user }), user, visible: () => visible(chat) });
     await step('the stand-in had no problem', () => expect(!place.log().includes('FAIL'), 'It met something that it does not know.'));
     passed = true;
   } catch {

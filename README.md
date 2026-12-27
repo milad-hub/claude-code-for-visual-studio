@@ -36,7 +36,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 
 ## Your data
 
-The extension reads sessions from `~/.claude/projects`. The CLI writes them; the extension changes them only when you rename, archive, import or delete one. It keeps trusted folders, web view data and the last update check in `%LOCALAPPDATA%\ClaudeCodeUnofficial`.
+The extension reads sessions from `~/.claude/projects`. The CLI writes them; the extension changes them only when you rename, archive, import or delete one. It keeps trusted folders, the list of open chats, web view data and the last update check in `%LOCALAPPDATA%\ClaudeCodeUnofficial`.
 
 The update check is the only request the extension itself makes to the internet. At most once a day it reads the public version list of `@anthropic-ai/claude-code` from `registry.npmjs.org` and sends nothing about you or the project. It follows `autoUpdatesChannel` in your user settings and does not run when `DISABLE_UPDATES` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set.
 

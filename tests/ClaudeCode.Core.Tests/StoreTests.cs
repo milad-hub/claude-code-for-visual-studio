@@ -28,6 +28,9 @@ public sealed class StoreTests : IDisposable
         Assert.Equal("Mine", new SessionStore(root).Title(@"C:\work\app", Id));
         Assert.Null(new SessionStore(root).Title(@"C:\work\app", "22222222-2222-2222-2222-222222222222"));
         Assert.Null(new SessionStore(root).Title(@"C:\work\app", "../notes"));
+        Assert.True(new SessionStore(root).Has(@"C:\work\app", Id));
+        Assert.False(new SessionStore(root).Has(@"C:\work\app", "22222222-2222-2222-2222-222222222222"));
+        Assert.False(new SessionStore(root).Has(@"C:\work\app", "notes"));
     }
 
     [Fact]

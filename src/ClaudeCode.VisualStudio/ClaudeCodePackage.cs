@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel.Design;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -19,15 +18,15 @@ namespace ClaudeCode.VisualStudio;
 public sealed class ClaudeCodePackage : AsyncPackage
 {
     public const string PackageGuid = "8E2F3F7A-5C43-4D0B-9C57-0E9A4D5B1C21";
-    private const int MaxChats = 20;
     private static readonly Guid Commands = new Guid("D1B6A7C2-2F0E-4E55-8E0E-6B5B0B7C3A42");
 
     protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
     {
         await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        ChatWindows.Start(this);
         if (!(await GetServiceAsync(typeof(IMenuCommandService)) is OleMenuCommandService menu)) return;
-        menu.AddCommand(new MenuCommand((_, _) => Show(0), new CommandID(Commands, 0x0100)));
-        menu.AddCommand(new MenuCommand((_, _) => Show(FreeId()), new CommandID(Commands, 0x0101)));
+        menu.AddCommand(new MenuCommand((_, _) => Show(() => 0), new CommandID(Commands, 0x0100)));
+        menu.AddCommand(new MenuCommand((_, _) => Show(ChatWindows.FreeNumber), new CommandID(Commands, 0x0101)));
         AddCodeCommand(menu, 0x0110, "add");
         AddCodeCommand(menu, 0x0111, "explain");
         AddCodeCommand(menu, 0x0112, "fix");
@@ -86,29 +85,26 @@ public sealed class ClaudeCodePackage : AsyncPackage
     public void Ask(JsonObject question)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        Show(LastUsed(), question);
+        Show(ChatWindows.LastUsed, question);
     }
 
-    private int LastUsed() =>
-        Enumerable
-            .Range(0, MaxChats)
-            .Select(id => (Id: id, Window: FindToolWindow(typeof(ChatWindow), id, false) as ChatWindow))
-            .Where(chat => chat.Window != null)
-            .OrderByDescending(chat => chat.Window!.LastUse)
-            .Select(chat => chat.Id)
-            .FirstOrDefault();
+    public void Reopen()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (ChatWindows.TakeClosed() is { } chat) Show(() => chat.Id, editor: chat.Editor);
+    }
 
-    private int FreeId() =>
-        Enumerable.Range(0, MaxChats - 1).Where(id => FindToolWindow(typeof(ChatWindow), id, false) == null).DefaultIfEmpty(MaxChats - 1).First();
-
-    private void Show(int id, JsonObject? question = null) =>
+    private void Show(Func<int> choose, JsonObject? question = null, bool? editor = null) =>
         JoinableTaskFactory.RunAsync(async () =>
         {
             await JoinableTaskFactory.SwitchToMainThreadAsync(DisposalToken);
-            var last = FindToolWindow(typeof(ChatWindow), id, false) == null ? FindToolWindow(typeof(ChatWindow), LastUsed(), false) as ChatWindow : null;
+            ChatWindows.Restore();
+            var id = choose();
+            ChatWindows.Asked(id);
+            var last = ChatWindows.HasTab(id) ? null : ChatWindows.Find(ChatWindows.LastUsed());
             if (!(await ShowToolWindowAsync(typeof(ChatWindow), id, true, DisposalToken) is ChatWindow window)) return;
             await JoinableTaskFactory.SwitchToMainThreadAsync(DisposalToken);
-            if (last?.InEditorArea == true) window.Move(true);
+            if (editor ?? last?.InEditorArea == true) window.Move(true);
             window.FocusInput();
             if (question != null) window.Ask(question);
         }).FileAndForget("claudeCode/open");

@@ -36,7 +36,10 @@ export const studio = {
   select: (file, from, to) => code('-File', file, '-From', from, '-To', to),
   selectRow: (match) => script('rows', '-Match', match),
   selection: () => code(),
+  showTabBehind: () => until(() => script('tabs', '-Behind') === '', 'No tab is behind another.'),
+  showTab: (number) => script('tabs', '-Select', String(number)),
   stopDebugging: () => script('debug', '-Stop'),
+  tabs: () => Number(script('tabs')),
   typeAbove: (file, text) => code('-File', file, '-Insert', text),
   typeInDiff: (find, replace) => code('-Find', find, '-Replace', replace),
 };

@@ -36,7 +36,7 @@ internal sealed class ChatView : Grid, IDisposable
     private readonly FileOpener files;
     private readonly EditReview review;
     private readonly ActiveFile active;
-    private readonly Action<bool> move;
+    private readonly ChatWindow window;
     private readonly List<JsonObject> asked = new List<JsonObject>();
     private static int uses;
     private bool listening;
@@ -50,10 +50,10 @@ internal sealed class ChatView : Grid, IDisposable
     private int sending;
     private bool disposed;
 
-    public ChatView(Action<bool> move)
+    public ChatView(ChatWindow window)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        this.move = move;
+        this.window = window;
         chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore()) { SaveFiles = OpenDocuments.SaveAsync, Context = Context };
         launcher = new Launcher(() => chat.Folder, Fail);
         files = new FileOpener(() => chat.Folder, Fail);
@@ -70,10 +70,14 @@ internal sealed class ChatView : Grid, IDisposable
         {
             if ((bool)e.NewValue) LastUse = ++uses;
         };
-        Open();
+        Children.Add(Browser);
+        IsVisibleChanged += ShownOrHidden;
     }
 
     public int LastUse { get; private set; }
+    public bool Started { get; private set; }
+    public string Session { get; private set; } = "";
+    public string? Folder => chat.Folder;
 
     public void Ask(JsonObject message)
     {
@@ -83,8 +87,10 @@ internal sealed class ChatView : Grid, IDisposable
 
     public void ShowPlace(bool editor)
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
         if (inEditorArea == editor) return;
         inEditorArea = editor;
+        Remember();
         if (listening) SendPlace();
     }
 
@@ -124,10 +130,23 @@ internal sealed class ChatView : Grid, IDisposable
         return hasGraphics ? new WebView2CompositionControl() : new WebView2();
     }
 
+    private void ShownOrHidden(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (!Started && IsVisible) ThreadHelper.JoinableTaskFactory.StartOnIdle(OpenWhenShown).FileAndForget("claudeCode/shown");
+    }
+
+    private void OpenWhenShown()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (Started || disposed || !IsVisible) return;
+        Started = true;
+        IsVisibleChanged -= ShownOrHidden;
+        Open();
+    }
+
     private void Open()
     {
         Browser.PreviewKeyDown += ShortcutRouter.Offer;
-        Children.Add(Browser);
         ThreadHelper.JoinableTaskFactory.RunAsync(OpenAsync).FileAndForget("claudeCode/start");
     }
 
@@ -165,6 +184,7 @@ internal sealed class ChatView : Grid, IDisposable
         problem = null;
         reloaded = false;
         web = NewBrowser();
+        Children.Add(Browser);
         Open();
         if (focused) Browser.Focus();
     }
@@ -289,12 +309,19 @@ internal sealed class ChatView : Grid, IDisposable
                 if (chat.Folder != null) trust.Trust(chat.Folder);
                 SendState();
                 break;
+            case "sessionShown":
+                Session = Text(command, "id") ?? "";
+                Remember();
+                break;
+            case "reopenChat":
+                (window.Package as ClaudeCodePackage)?.Reopen();
+                break;
             case "moveChat":
                 var editor = Flag(command, "editor") == true;
                 ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
                 {
                     await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(alwaysYield: true);
-                    if (!disposed) move(editor);
+                    if (!disposed) window.Move(editor);
                 }).FileAndForget("claudeCode/move");
                 break;
             case "chooseFolder":
@@ -414,8 +441,10 @@ internal sealed class ChatView : Grid, IDisposable
         ThreadHelper.ThrowIfNotOnUIThread();
         var before = chat.Folder;
         chat.Folder = chosen ?? Solution.Folder();
-        var resume = chat.Folder == before ? interrupted : null;
+        if (before != null && chat.Folder != null && before != chat.Folder) ChatWindows.Keep(before, window.Number, "", false);
+        var resume = chat.Folder == before && interrupted != null ? interrupted : Remembered();
         interrupted = null;
+        Session = resume ?? "";
         Send(new JsonObject
         {
             ["kind"] = "state",
@@ -426,6 +455,18 @@ internal sealed class ChatView : Grid, IDisposable
             ["solution"] = Solution.Name(),
         });
         SendActive();
+    }
+
+    private string? Remembered()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        return chosen == null && chat.Folder != null ? ChatWindows.Session(chat.Folder, window.Number) : null;
+    }
+
+    private void Remember()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (listening && chosen == null && chat.Folder != null) ChatWindows.Keep(chat.Folder, window.Number, Session, inEditorArea);
     }
 
     private void SendPlace() => Send(new JsonObject { ["kind"] = "place", ["editor"] = inEditorArea });

@@ -82,6 +82,9 @@ public sealed class SessionStore
 
     public static bool IsSessionId(string value) => Uuid.IsMatch(value);
 
+    public bool Has(string folder, string id) =>
+        IsSessionId(id) && ProjectFolder(folder) is { } project && File.Exists(Path.Combine(project, id + ".jsonl"));
+
     public static string EncodeFolder(string folder) => Regex.Replace(folder, "[^a-zA-Z0-9]", "-");
 
     public IReadOnlyList<SessionInfo> List(string folder, bool archived = false)

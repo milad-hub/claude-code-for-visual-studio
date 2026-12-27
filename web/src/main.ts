@@ -19,7 +19,9 @@ startIdle();
 startButtons();
 startComposer();
 document.addEventListener('keydown', (event) => {
-  if (!event.ctrlKey || event.shiftKey || event.altKey || event.code !== 'KeyF' || !byId('dialog-place').hidden) return;
+  if (!event.ctrlKey || event.altKey || !byId('dialog-place').hidden) return;
+  if (event.shiftKey && event.code === 'KeyT' && !event.repeat) return post({ kind: 'reopenChat' });
+  if (event.shiftKey || event.code !== 'KeyF') return;
   event.preventDefault();
   menu.close();
   panel.close();

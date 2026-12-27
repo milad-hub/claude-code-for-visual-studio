@@ -58,6 +58,11 @@ export function makePlace({ files = {}, trusted = true } = {}) {
     const files = existsSync(projects) ? readdirSync(projects, { recursive: true }).filter((name) => name.endsWith('.jsonl')) : [];
     return files.map((name) => readFileSync(join(projects, name), 'utf8').trim().split('\n').map((line) => JSON.parse(line)));
   };
+  const forgetSession = (word) => {
+    const projects = join(config, 'projects');
+    const name = readdirSync(projects, { recursive: true }).find((one) => one.endsWith('.jsonl') && readFileSync(join(projects, one), 'utf8').includes(`Remember the word ${word}.`));
+    rmSync(join(projects, name));
+  };
   const ended = () => {
     const left = [...log().matchAll(/^\S+ (\d+) start /gm)].map(([, id]) => Number(id)).filter(isRunning);
     if (left.length) throw new Error(`Still running: ${left}`);
@@ -66,6 +71,7 @@ export function makePlace({ files = {}, trusted = true } = {}) {
     config,
     data,
     ended,
+    forgetSession,
     exists: (name) => existsSync(path(name)),
     go: () => writeFileSync(go, ''),
     hold: () => rmSync(go, { force: true }),

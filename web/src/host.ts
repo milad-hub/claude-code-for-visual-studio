@@ -19,7 +19,8 @@ interface StartOptions {
 export type PluginAction = 'enable' | 'disable' | 'install' | 'uninstall' | 'update' | 'addMarket' | 'removeMarket' | 'refreshMarket';
 
 export type Command =
-  | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'importSessions' | 'context' | 'settings' | 'attach' | 'dictate' | 'plugins' | 'checkUpdate' }
+  | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'importSessions' | 'context' | 'settings' }
+  | { kind: 'attach' | 'dictate' | 'plugins' | 'checkUpdate' | 'reopenChat' }
   | { kind: 'listSessions'; archived?: boolean }
   | {
       kind: 'sessionAction';
@@ -66,6 +67,7 @@ export type Command =
   | { kind: 'usage'; full?: boolean }
   | { kind: 'attention' }
   | { kind: 'moveChat'; editor: boolean }
+  | { kind: 'sessionShown'; id: string }
   | { kind: 'readFiles'; paths: string[] }
   | { kind: 'setFastMode' | 'setSwitchOnFlag' | 'setSaveAll' | 'setReadDebugger' | 'setUltracode'; on: boolean }
   | { kind: 'files'; query: string }

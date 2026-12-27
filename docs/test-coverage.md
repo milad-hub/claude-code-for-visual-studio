@@ -24,7 +24,8 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | No to a subagent | `ControllerTests` | | a refused subagent | `plan-and-questions` | |
 | Side question `/btw` | `ControllerTests` | `side-question` | side question | `busy-chat` | |
 | Find, jump to the end, long sessions | `StoreTests` | `find`, `jump-to-latest`, `long-history` | | | |
-| Several chats, editor area | `ControllerTests` | `editor-area` | | `two-chats` | More than two chats |
+| Several chats, editor area | `ControllerTests` | `editor-area` | | `two-chats` | |
+| Chats come back after a restart | `OpenChatsTests` | `restore-session` | | `chats-reopen` | Two Visual Studio windows with the same solution |
 
 ## Files and approval
 
