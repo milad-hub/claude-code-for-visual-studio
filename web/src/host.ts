@@ -94,6 +94,7 @@ export type HostMessage =
   | { kind: 'cli'; run: number; event: CliEvent }
   | { kind: 'exit'; run: number; code: number; error: string }
   | { kind: 'started'; run: number }
+  | { kind: 'sameFile'; run: number; tool: string; path: string; chat: string }
   | { kind: 'history'; id: string; records: CliEvent[]; partial?: boolean }
   | { kind: 'sessions'; items: Session[]; archived?: boolean }
   | { kind: 'sessionDone'; action: string; done: string[]; failed: { id: string; text: string }[] }

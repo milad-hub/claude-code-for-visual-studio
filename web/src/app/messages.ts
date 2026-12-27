@@ -15,6 +15,7 @@ import { onHandedOff } from './handover.ts';
 import { showNotice } from './notice.ts';
 import { drawActive, drawPlace, render } from './render.ts';
 import { onAnswered } from './requests.ts';
+import { onSameFile } from './same-file.ts';
 import { onExit, onHistory, onSessions } from './session.ts';
 import { attached, state } from './state.ts';
 import { onUpdate } from './updates.ts';
@@ -47,6 +48,9 @@ const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
   },
   cli: ({ run, event }) => {
     if (run === state.run) onCli(event);
+  },
+  sameFile: (message) => {
+    if (message.run === state.run) onSameFile(message);
   },
   exit: ({ run, code, error }) => {
     if (run === state.run) onExit(code, error);

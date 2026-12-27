@@ -481,7 +481,7 @@ internal sealed class ChatView : Grid, IDisposable
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         State = state;
-        Title = title;
+        Title = chat.Name = title;
         ChatWindows.ShowStates();
     }
 
