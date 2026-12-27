@@ -45,6 +45,7 @@ const send = (message) => {
   process.stdout.write(`${JSON.stringify(message)}\n`);
 };
 const host = createHost(send);
+send({ type: 'system', subtype: 'hook_started', hook_event: 'SessionStart', uuid: randomUUID(), session_id: session.id });
 
 const stop = () => current?.abort(new Error('stopped'));
 const progress = ({ uuid }, state) => send({ type: 'command_lifecycle', command_uuid: uuid, state, uuid: randomUUID(), session_id: session.id });

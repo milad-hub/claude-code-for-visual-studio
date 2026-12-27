@@ -47,7 +47,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 |---|---|---|---|---|---|
 | Session list: rename, pin, archive, delete | `SessionFilesTests`, `StoreTests` | `session-list`, `session-menu` | a renamed copy | `sessions` | Import, export and the file windows; the deletes of many sessions |
 | Copy of a session | `ProtocolTests` | `suggestion` | a renamed copy | `sessions` | “Fork session from here” of an earlier message |
-| Text and session after a restart | | `drafts`, `kept` | | `restart` | |
+| Unsent text per session, and the session after a restart | | `drafts`, `kept` | | `restart` | |
 | Remote Control, terminal | `ProtocolTests` | `remote-control` | | | The terminal itself is never opened in a test |
 | Model, effort, mode | `ProtocolTests`, `ControllerTests` | `model-menu`, `menus-and-keys` | start, models and an answer; requests behind the menus | `first-start` | Effort, fast mode and Ultracode with a real `claude` |
 | A flagged message | `ControllerTests` | | | | The card has no page check |

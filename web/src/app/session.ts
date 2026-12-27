@@ -1,3 +1,4 @@
+import { join } from '../chat/attachments.ts';
 import { bookmarks } from '../chat/bookmarks.ts';
 import { drawTip } from '../chat/welcome.ts';
 import { type CliEvent, post, type Session } from '../host.ts';
@@ -7,20 +8,41 @@ import { type Item } from '../ui/menu.ts';
 import { takeAsked } from './asked.ts';
 import { drawChanges } from './changes.ts';
 import { runQueue } from './deliver.ts';
+import { draft, drafts, openSessionId } from './draft.ts';
 import { drawTasks } from './meters.ts';
 import { notice, showNotice } from './notice.ts';
 import { drawQueue, giveBack } from './queue.ts';
-import { render } from './render.ts';
+import { render, setDraft } from './render.ts';
 import { drawCards } from './requests.ts';
 import { scrollDown } from './scroll.ts';
-import { preferences, queue, requests, state } from './state.ts';
+import { attached, preferences, queue, requests, state } from './state.ts';
 import { callUser, settle, start, trackCache } from './turn.ts';
 import { aside, changes, input, panel, sessions, transcript } from './view.ts';
 
+function putTextAway(next: string): void {
+  giveBack(() => true);
+  if (openSessionId() === next || !drafts.leave({ ...draft(), cursor: input.selectionStart })) return;
+  input.value = '';
+  attached.length = 0;
+}
+
+async function bringTextBack(): Promise<void> {
+  if (!state.folder || drafts.holds(state.folder, openSessionId())) return;
+  const kept = await drafts.take(state.folder, openSessionId());
+  if (!kept) return;
+  setDraft(join(draft(), kept));
+  const cursor = input.value.length - kept.text.length + kept.cursor;
+  input.setSelectionRange(cursor, cursor);
+  if (kept.reread.length) post({ kind: 'readFiles', paths: kept.reread });
+  if (kept.lost) showNotice('Your unsent text is back. Pasted pictures were not kept.');
+}
+
 export function newSession(): void {
+  putTextAway('');
   resetConversation();
   state.title = '';
   if (state.stale) state.ready = false;
+  else void bringTextBack();
   if (state.ready) start();
   else post({ kind: 'ready' });
   state.stale = false;
@@ -59,9 +81,11 @@ export function resetConversation(): void {
 }
 
 export function openSession(session: Pick<Session, 'id' | 'title'>, reveal = ''): void {
+  putTextAway(session.id);
   resetConversation();
   state.title = session.title;
   state.sessionId = state.restoring = session.id;
+  void bringTextBack();
   state.reveal = reveal;
   post({ kind: 'history', id: session.id });
   start(session.id, true);
@@ -158,11 +182,12 @@ export function leave(then: () => void): void {
 }
 
 function drawContinue(): void {
-  const session = state.lastOpen && !state.sessionId ? sessions.find(state.lastOpen) : undefined;
+  const session = state.lastOpen && !openSessionId() ? sessions.find(state.lastOpen) : undefined;
   const button = byId('continue');
   button.hidden = !session;
   if (!session) return;
-  button.replaceChildren('Continue ', h('strong', {}, session.title));
+  const unsent = !!state.folder && drafts.has(state.folder, session.id);
+  button.replaceChildren('Continue ', h('strong', {}, session.title), unsent ? ' with unsent text' : '');
   button.title = session.title;
   button.onclick = () => openSession(session);
 }

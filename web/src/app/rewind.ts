@@ -82,8 +82,10 @@ export function showRewind(data: CliEvent, error = ''): void {
 
 function rewindConversation(prompt: Prompt, fork = false): void {
   const next = join(prompt, draft());
-  if (prompt.first && !state.partial) newSession();
-  else {
+  if (prompt.first && !state.partial) {
+    setDraft({ text: '', files: [] });
+    newSession();
+  } else {
     transcript.cut(prompt);
     state.rewindTo = prompt.id;
     state.cacheEnds = 0;

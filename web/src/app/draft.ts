@@ -4,11 +4,12 @@ import { picture } from '../chat/prompt.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { attached, preferences, state } from './state.ts';
-import { cards, input } from './view.ts';
+import { cards, input, transcript } from './view.ts';
 
 const chips = byId('chips');
 const tint = byId('tint');
 export const drafts = new DraftKeeper();
+export const openSessionId = (): string => state.restoring || (transcript.empty ? '' : state.sessionId);
 export const draft = (): Message => ({ text: input.value, files: used(input.value, attached) });
 export const suggestion = (): string =>
   preferences.suggestions === false || state.busy || state.away || !state.ready || input.value || cards.firstChild ? '' : state.suggestion;
