@@ -1,7 +1,9 @@
 import { retryOf } from '../chat/retry.ts';
+import { spokenText } from '../chat/spoken.ts';
 import { type CliEvent, post } from '../host.ts';
 import { findLimit } from '../panels/limits.ts';
 import { trackTask } from '../panels/tasks.ts';
+import { say } from '../ui/say.ts';
 import { runQueue } from './deliver.ts';
 import { drawLimit, drawTasks } from './meters.ts';
 import { giveBack, onRead, onTurnStarted } from './queue.ts';
@@ -117,6 +119,7 @@ function onResult(event: CliEvent): void {
   if (event.fast_mode_state) state.fast = event.fast_mode_state === 'on';
   const stopped = state.stopping || String(event.terminal_reason ?? '').startsWith('aborted');
   if (event.is_error && !stopped) onFailure(event);
+  say(endText(stopped, !!event.is_error));
   post({ kind: 'usage' });
   post({ kind: 'context' });
   post({ kind: 'listSessions' });
@@ -124,6 +127,13 @@ function onResult(event: CliEvent): void {
   runQueue();
   if (flagged) previewRewind(flagged, true);
   if (!stopped && !state.busy && !queue.length) tellEnd(!!event.is_error);
+}
+
+function endText(stopped: boolean, failed: boolean): string {
+  if (stopped) return 'Claude stopped.';
+  if (failed) return `Error: ${transcript.lastFailure}`;
+  const reply = transcript.lastReply;
+  return `Claude is done. ${reply ? spokenText(reply) : ''}`;
 }
 
 function onFailure(event: CliEvent): void {

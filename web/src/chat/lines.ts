@@ -4,6 +4,7 @@ import { type Child, h, momentText, spanText, timeText, tokensText } from '../ui
 import { icon } from '../ui/icons.ts';
 import { copyText, renderMarkdown } from '../ui/markdown.ts';
 import { isBookmarked } from './bookmarks.ts';
+import { setOpen } from './folded.ts';
 
 export interface TextRow { el: HTMLElement; text: string; id: string; finished?: { length: number; nodes: number } }
 
@@ -67,8 +68,9 @@ export function taskNotice(title: string, status: string, agent: boolean, about:
 export function thinkingStep(label: string, text: string): HTMLElement {
   const detail = h('div', { class: 'detail thinking-text' });
   const row = h('div', { class: 'step thinking' });
-  const head = h('button', { class: 'step-head', click: () => row.classList.toggle('open') }, h('span', {}, label));
+  const head = h('button', { class: 'step-head', click: () => setOpen(row) }, h('span', {}, label));
   head.disabled = !text;
+  if (text) head.ariaExpanded = 'false';
   if (text) detail.append(renderMarkdown(text));
   row.append(head, detail);
   return row;

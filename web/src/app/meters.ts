@@ -8,6 +8,7 @@ import { activeTasks, backgroundTasks } from '../panels/tasks.ts';
 import { drawUsageBar } from '../panels/usagebar.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
+import { say } from '../ui/say.ts';
 import { state } from './state.ts';
 
 let dismissedLimit = 0;
@@ -42,8 +43,10 @@ export function drawContext(data: CliEvent): void {
 
 export function drawLimit(limit: Limit | null): void {
   const box = byId('limit');
+  const was = box.hidden;
   box.hidden = !limit || limit.resets === dismissedLimit;
   if (!limit) return;
+  if (was && !box.hidden) say(`${limit.text}, resets ${limit.resetsText}`);
   const usage = (label: string, style: string): HTMLElement =>
     h('button', { class: style, click: () => post({ kind: 'openLink', url: 'https://claude.ai/settings/usage' }) }, label);
   const close = h('button', { class: 'ghost', label: 'Dismiss', click: () => ((dismissedLimit = limit.resets), (box.hidden = true)) }, icon('close', 14));

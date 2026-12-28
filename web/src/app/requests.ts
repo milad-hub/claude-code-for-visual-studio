@@ -5,6 +5,7 @@ import { formCard, isForm } from '../chat/form.ts';
 import { type CliEvent, post } from '../host.ts';
 import { dialogName } from '../ui/dialog.ts';
 import { h, reveal } from '../ui/dom.ts';
+import { say } from '../ui/say.ts';
 import { draft } from './draft.ts';
 import { showNotice } from './notice.ts';
 import { recall } from './queue.ts';
@@ -74,6 +75,13 @@ function cardOf(id: string, request: CliEvent): HTMLElement {
   return card;
 }
 
+const longestAbout = 400;
+
+function aboutCard(card: HTMLElement): string {
+  const text = [...card.querySelectorAll('.card-warning, .card-body > .muted, .detail-box pre')].map((el) => el.textContent.trim()).join('. ');
+  return text.length > longestAbout ? `${text.slice(0, longestAbout)}…` : text;
+}
+
 export function drawCards(): void {
   const first = requests.entries().next().value;
   previewEdit(first && isEdit(first[1]) ? first[0] : '');
@@ -92,7 +100,9 @@ export function drawCards(): void {
   if (warning) card.querySelector('.card-body')?.prepend(h('div', { class: 'card-warning' }, warning));
   reveal(card);
   cards.replaceChildren(card, ...(!isFlagged(request) && request.tool_name === 'AskUserQuestion' ? [mascot()] : []));
+  card.ariaDescription = aboutCard(card);
   if (!input.value && !dialogName()) card.focus();
+  else say(`Claude asks: ${card.ariaLabel}. ${card.ariaDescription}`);
   scrollDown();
 }
 

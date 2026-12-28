@@ -4,6 +4,7 @@ import { retryText } from '../chat/retry.ts';
 import { type ChatState, post } from '../host.ts';
 import { byId, h, spanText, tokensText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
+import { say } from '../ui/say.ts';
 import { draft, drafts, drawChips, drawTint, openSessionId, suggestion } from './draft.ts';
 import { drawPerch, stir } from './idle.ts';
 import { attached, effortNames, model, modelName, modes, preferences, requests, state } from './state.ts';
@@ -112,6 +113,12 @@ function tellState(): void {
   post({ kind: 'chatState', ...now });
 }
 
+let saidBusy = false;
+function sayBusy(): void {
+  if (state.busy && !saidBusy) say('Claude is working.');
+  saidBusy = state.busy;
+}
+
 export function render(): void {
   drawTint();
   if (state.ready && state.folder) {
@@ -120,6 +127,7 @@ export function render(): void {
     tellSession();
   }
   tellState();
+  sayBusy();
   drawActive();
   drawChips(setDraft);
   title.textContent = state.title || 'New session';

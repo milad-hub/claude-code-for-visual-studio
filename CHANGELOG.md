@@ -31,6 +31,7 @@ Added:
 - Ctrl with the mouse wheel, Ctrl+Plus, Ctrl+Minus and Ctrl+0 change the text size of the chat.
 - Two new settings: **Send with Ctrl+Enter** and **Esc stops Claude**.
 - **Ctrl+F** also finds text in folded steps and in older messages.
+- Screen readers read out finished replies, questions, errors, and when Claude works. Every message has a heading.
 - Ctrl+F finds text in the chat.
 - `/btw` asks a quick side question, also while Claude works. It opens a panel with its own text box that you can minimize. Questions and answers stay out of the session.
 - A button opens the chat in the editor area, as a wide tab, and moves it back.
