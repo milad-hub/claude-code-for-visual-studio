@@ -153,7 +153,7 @@ node tools/vs/e2e/run.mjs --real
 | `solution-explorer.mjs` | Adds files, a linked file, a folder, a project and a solution folder from Solution Explorer and sends them. The same in Folder View |
 | `broken-build.mjs` | Refuses a build, allows it, fixes the error from the Error List, builds again, stops a long build |
 | `busy-chat.mjs` | Queues messages during a reply, edits one, asks on the side with `/btw`, stops, sends again, quotes a reply. No message is sent twice |
-| `restart.mjs` | Restarts Visual Studio with a message that was not sent, continues the session and sends it |
+| `restart.mjs` | Restarts Visual Studio with a message that was not sent, continues the session, sends it, and brings earlier prompts back with the Up arrow |
 | `chats-reopen.mjs` | Three chats, one in the editor area, are back after a restart, also with another solution in between. Reopens a closed chat |
 | `same-file.mjs` | Two chats change the same file. The card of the second one names the first, an edit without a question leaves a note, and nothing is said when the first chat is done |
 | `tab-state.mjs` | Reads the names of the tabs while Claude works, needs an answer, is done or ends behind another window, with one and two chats and after a restart |

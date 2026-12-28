@@ -75,6 +75,10 @@ export class Transcript {
     return this.prompts.filter((p) => p.id);
   }
 
+  get said(): Prompt[] {
+    return this.prompts.toReversed();
+  }
+
   get edited(): boolean {
     return [...this.steps.values()].some((step) => step.changedFile);
   }

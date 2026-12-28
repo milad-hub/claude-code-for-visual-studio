@@ -1,4 +1,5 @@
 import { add, type Attachment, gitText, isLong, maxEmbedded, pastedText, token } from '../chat/attachments.ts';
+import { pastOf, PastPrompts } from '../chat/past.ts';
 import { type GitItem, post } from '../host.ts';
 import { type Group, type Item } from '../ui/menu.ts';
 import { commandGroups, updateCommands } from './commands.ts';
@@ -6,17 +7,18 @@ import { interrupt } from './deliver.ts';
 import { draft, drawTint, insert, suggestion } from './draft.ts';
 import { setMode } from './models.ts';
 import { showNotice } from './notice.ts';
-import { render } from './render.ts';
+import { render, setDraft } from './render.ts';
 import { submit } from './send.ts';
 import { commandPanels } from './slash.ts';
 import { attached, modes, state } from './state.ts';
-import { cards, input, menu, send } from './view.ts';
+import { cards, input, menu, send, transcript } from './view.ts';
 
 const imageTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 const maxImage = 5 * 1024 * 1024;
 const firstGitItems = 5;
 let found: { query: string; files: string[] } = { query: '', files: [] };
 let gitItems: GitItem[] = [];
+const past = new PastPrompts();
 
 export function typed(): void {
   const before = input.value.slice(0, input.selectionStart);
@@ -118,8 +120,25 @@ function actionOf({ key, shiftKey, ctrlKey, altKey, repeat }: KeyboardEvent): ((
   if (key === 'Enter' && plain) return repeat ? () => {} : submit;
   if (key === 'Tab' && plain && suggestion()) return useSuggestion;
   if (key === 'Tab' && shiftKey && !cards.firstChild) return nextMode;
+  return plain && /^Arrow(?:Up|Down)$/.test(key) ? arrow(key === 'ArrowUp') : undefined;
+}
+
+function arrow(up: boolean): (() => void) | undefined {
   const card = cards.querySelector<HTMLElement>('.card');
-  return key === 'ArrowUp' && !input.value && card ? () => card.focus() : undefined;
+  if (!card) return pastPrompt(up);
+  return up && !input.value ? () => card.focus() : undefined;
+}
+
+function pastPrompt(back: boolean): (() => void) | undefined {
+  if (input.selectionStart !== input.selectionEnd) return undefined;
+  const found = past.step(back, draft(), input.selectionStart, () => [...transcript.said, ...pastOf(state.folder ?? '')]);
+  if (!found) return undefined;
+  return () => {
+    setDraft(found);
+    const cursor = back ? 0 : input.value.length;
+    input.setSelectionRange(cursor, cursor);
+    if (found.reread?.length) post({ kind: 'readFiles', paths: found.reread });
+  };
 }
 
 const isPanelCommand = (): boolean => !!commandPanels[/^\/([\w-]+)$/.exec(input.value.trim())?.[1] ?? ''];

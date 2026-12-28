@@ -34,8 +34,17 @@ function read(key: string): Kept | null {
   }
 }
 
+function timeOf(key: string): number {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null')?.time;
+  } catch {
+    return 0;
+  }
+}
+
 export function tidy(): void {
   const now = Date.now();
+  for (const key of Object.keys(localStorage).filter((name) => name.startsWith('past:'))) if (!(now - timeOf(key) < longest)) localStorage.removeItem(key);
   for (const key of Object.keys(localStorage).filter((name) => name.startsWith('draft:'))) {
     const kept: (Kept & { session?: string }) | null = read(key);
     if (key.includes('|')) {
