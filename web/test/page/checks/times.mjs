@@ -1,0 +1,12 @@
+import { ok, sleep, start } from '../check.mjs';
+const p = await start(620, 700, true, '#restore'); const { js, say, until } = p; await until(`document.querySelector('.footer')`);
+const work = () => js(`[...document.querySelectorAll('.footer')].at(-1).querySelector('.work')?.textContent??''`);
+ok('a restored reply has its time only', (await work()) === '' && await js(`/\\d/.test(document.querySelector('.footer .time').textContent)`));
+await until(`!document.getElementById('input').disabled`); await say('fix'); await until(`!!document.querySelector('.card .choice')`); await sleep(500); await js(`document.querySelector('.card .choice').click()`);
+await until(`document.getElementById('send').ariaLabel!=='Stop'&&document.querySelectorAll('.footer').length===2`);
+ok('a finished reply shows its length and tokens', (await work()) === '1m 4s · 1.2k tokens', await work());
+const about = await js(`document.querySelector('.work').dataset.tip`); ok('with the details in its tip', about === 'Worked for 1m 4s. Wrote 1,234 tokens and read 69,662, 61,458 of them from the cache', about);
+const year = new Date().getFullYear(); const tip = async (selector) => { await p.move(5, 60); await sleep(80); await p.hover(selector); await until(`document.querySelector('.tip')`); return js(`document.querySelector('.tip')?.innerText??''`); };
+const message = await tip('.turn:last-child .bubble'); ok('a message shows its date', message.includes(year) && /\d:\d\d/.test(message), message);
+const reply = await tip('.turn:last-child .footer .time'); ok('so does a reply', reply.includes(year), reply); await p.shot('reply');
+await p.finish();

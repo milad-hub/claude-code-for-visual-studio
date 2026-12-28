@@ -1,6 +1,6 @@
 import type { CliEvent } from '../host.ts';
 import { type Task } from '../panels/tasks.ts';
-import { calm, h, spanText } from '../ui/dom.ts';
+import { calm, h, momentText, spanText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { type Attachment, type Embedded, fromCli, pastedTexts, typedText } from './attachments.ts';
 import { toggleBookmark } from './bookmarks.ts';
@@ -128,6 +128,7 @@ export class Transcript {
     const dayBefore = this.day;
     const line = this.startDay(time);
     const bubble = userBubble(text, files);
+    if (time) bubble.dataset.tip = momentText(time);
     this.body = h('div', { class: 'turn-body' });
     this.turn = h('section', { class: 'turn' }, h('div', { class: 'bubble-row' }, rewindButton(id, () => this.rewind(prompt)), bubble), this.body);
     if (id) this.turn.dataset.prompt = id;
@@ -264,12 +265,12 @@ export class Transcript {
     this.steps.get(tool)?.learn(input);
   }
 
-  finish(time = Date.now()): void {
+  finish(result?: CliEvent): void {
     this.flush();
     for (const open of this.streams.values()) open.step?.replaceWith(this.thinkingRow('Thought', open.text, false));
     this.streams.clear();
     for (const step of this.steps.values()) step.stop();
-    this.closeTurn(time);
+    this.closeTurn(Date.now(), result);
   }
 
   note(text: string, error = false): void {
@@ -529,12 +530,12 @@ export class Transcript {
     body.append(line);
   }
 
-  private closeTurn(time?: number): void {
+  private closeTurn(time?: number, result?: CliEvent): void {
     this.markChanges();
     const row = this.lastText;
     this.lastText = null;
     if (!row?.text || !this.body) return;
-    this.body.append(footer(row, time, () => this.bookmark(row)));
+    this.body.append(footer(row, time, () => this.bookmark(row), result));
   }
 
   private bookmark(row: TextRow): boolean {

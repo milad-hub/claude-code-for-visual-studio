@@ -1,5 +1,5 @@
 import { closeDialog, dialogName, link, redrawDialog, showDialog } from '../ui/dialog.ts';
-import { h, type Child } from '../ui/dom.ts';
+import { type Child, h, tokensText } from '../ui/dom.ts';
 import type { CliEvent } from '../host.ts';
 
 export const usage = {
@@ -13,11 +13,6 @@ export const usage = {
 const order = ['used', 'free', 'buffer'];
 const firstAgents = 5;
 let everyAgent = false;
-
-export function tokensText(count: number): string {
-  if (count < 1000) return String(count);
-  return count < 999_950 ? `${(count / 1000).toFixed(1).replace(/\.0$/, '')}k` : `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
-}
 
 const homePath = (path: string): string => path.replace(/^[A-Za-z]:\\Users\\[^\\]+(?=\\)/, '~').replace(/^\/(?:home|Users)\/[^/]+(?=\/)/, '~');
 

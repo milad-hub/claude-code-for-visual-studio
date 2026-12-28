@@ -1,6 +1,5 @@
-import { tokensText } from './context.ts';
 import { dialogName, redrawDialog, row, showDialog } from '../ui/dialog.ts';
-import { h, spanText, type Child } from '../ui/dom.ts';
+import { type Child, h, spanText, tokensText } from '../ui/dom.ts';
 import { post, type CliEvent } from '../host.ts';
 import { icon } from '../ui/icons.ts';
 

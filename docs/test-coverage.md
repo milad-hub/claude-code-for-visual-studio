@@ -25,6 +25,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Code and paths in a reply | `ControllerTests` | `code-and-paths` | | `code-from-reply` | |
 | Earlier prompts with the Up arrow | | `earlier-prompts` | | `restart` | |
 | Message at the top, Ctrl+Alt+Up and Down | | `pinned-prompt` | | | The keys through Visual Studio |
+| Times, length and tokens of a reply | | `times` | | | |
 | Quote or ask about selected text | | `quote` | | `busy-chat` | |
 | Side question `/btw` | `ControllerTests` | `side-question` | side question | `busy-chat` | |
 | Find, jump to the end, long sessions | `StoreTests` | `find`, `jump-to-latest`, `long-history` | | | |

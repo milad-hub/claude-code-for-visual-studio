@@ -19,12 +19,12 @@ export function start(resume?: string, reopened = false): void {
   });
 }
 
-export function settle(): void {
+export function settle(result?: CliEvent): void {
   state.busy = false;
   forgetSameFiles();
   endForeground();
   drawTasks();
-  transcript.finish();
+  transcript.finish(result);
   requests.clear();
   drawCards();
 }
