@@ -21,6 +21,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 
 - `/` commands, `@` file mentions, bookmarks
 - Every attached file, of any type and from any folder, is a link with its name in your message, such as `Look [@screenshot.jpg], it should match [@rules.pdf]`. Claude gets the files in that order. Pasted and dropped pictures work the same way. Backspace removes a whole link
+- Pasted text over 2,000 characters or 40 lines becomes a small attachment, such as `[@Pasted text, 120 lines]`. Click it above the message box to read it, or turn it back into normal text with the button beside it. Claude gets the whole text. Commands and `@` files inside it are not run. In a message that starts with `/`, text stays as you pasted it
 - Browse the web: the first message with `@browser` restarts the CLI with `--chrome` and resumes the session. Needs the Claude in Chrome extension
 
 ## Approve and review
@@ -52,7 +53,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - A session opened again keeps Plan or Manual mode. Automatic edits come back only if they are also your own last choice
 - Fork a session from any message. The original session stays as it was
 - `/fork` continues the session in a copy, also when the session belongs to another sign-in
-- Every session keeps its own unsent text with its attached files and the cursor, and new chats share one place. Switching sessions brings the text back, also after a restart. Text that is open in another chat stays there. A pasted picture survives a switch but not a restart. Text is dropped with its session or after 30 days
+- Every session keeps its own unsent text with its attached files and the cursor, and new chats share one place. Switching sessions brings the text back, also after a restart. Text that is open in another chat stays there. A pasted picture, or more than a million characters of pasted text, survives a switch but not a restart. Text is dropped with its session or after 30 days
 - After a restart, the chats that were open come back in their places with their sessions, each solution with its own. When you open another solution, its chats come back beside the ones that are still open. A chat behind another tab starts `claude` only when you look at it, and nothing is sent by itself. A second Visual Studio with the same solution starts with an empty chat
 - **Ctrl+Shift+T** in a chat, or **Reopen closed chat** in the command menu, brings back the chat you closed last
 - In a new chat, **Continue** opens the session that was open last and says when unsent text waits there

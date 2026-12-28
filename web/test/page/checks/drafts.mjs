@@ -9,7 +9,7 @@ ok('nothing is offered the first time', (await offered()) === '' && (await text(
 await js(`demoHost.emit({kind:'attached',files:[{name:'Tax.cs',path:'C:\\\\Work\\\\Shop\\\\Tax.cs'},{name:'shot.png',path:'C:\\\\shot.png',mediaType:'image/png',data:'iVBORw0KGgo='},{name:'image.png',mediaType:'image/png',data:'iVBORw0KGgo='}]})`); await sleep(100);
 await write((await text()) + 'please look'); await restart();
 ok('unsent text and files by path come back', /\[@Tax\.cs\].*\[@shot\.png\].*please look/.test(await text()) && !/image\.png/.test(await text()), await text());
-ok('with a note about the pasted picture', await js(`/Pasted pictures were not kept/.test(document.getElementById('notice').innerText)`)); await p.shot('back');
+ok('with a note about the pasted picture', await js(`/Pasted pictures .*were not kept/.test(document.getElementById('notice').innerText)`)); await p.shot('back');
 ok('a picture on disk is read again', await js(`demoHost.log.some(x=>x.kind==='readFiles'&&x.paths.join()==='C:\\\\shot.png')`));
 await js(`document.getElementById('send').click()`); await sleep(200);
 ok('and is sent as a picture', await js(`(()=>{const m=demoHost.log.findLast(x=>x.kind==='send');return m.images.length===1&&m.text.includes('Tax.cs')})()`));

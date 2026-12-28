@@ -46,6 +46,22 @@ test('keeps files by path and drops pasted pictures', () => {
   });
 });
 
+test('keeps pasted text, unless there is too much of it', async () => {
+  const message = { text: 'see [@Pasted text, 50 lines] now', files: [{ name: 'Pasted text, 50 lines', text: 'row\n'.repeat(50) }] };
+  assert.deepEqual(reduce(message), { ...message, reread: [], lost: false });
+  assert.deepEqual(reduce(message, 10), { text: 'see  now', files: [], reread: [], lost: true });
+  Object.defineProperty(store(), 'setItem', { value(this: Store, key: string, text: string) {
+    if (text.length > 200) throw new Error('full');
+    this[key] = text;
+  } });
+  const keeper = new DraftKeeper();
+  keeper.save(place, 'one', { ...message, cursor: 0 });
+  await waited();
+  open.clear();
+  const back = await new DraftKeeper().take(place, 'one');
+  assert.deepEqual([back?.text, back?.lost], ['see  now', true]);
+});
+
 test('text without files stays as typed', () => assert.deepEqual(reduce({ text: ' two\nlines ', files: [] }), { text: ' two\nlines ', files: [], reread: [], lost: false }));
 
 test('every session has its own text, with the cursor', async () => {

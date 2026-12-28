@@ -56,8 +56,11 @@ body:has(#cards:not(:empty)) .aside-thread { max-height: 16vh; }
 .chip img { width: 22px; height: 16px; object-fit: cover; border-radius: 2px; }
 .chip .icon:first-child { margin-left: 2px; color: var(--muted); }
 .chip-name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.chip-name:hover { text-decoration: underline; }
 .file-link { color: var(--link); text-decoration: none; }
-a.file-link:hover { text-decoration: underline; }
+button.file-link { display: inline; padding: 0; font: inherit; text-align: start; }
+.pasted-text { margin: 0; padding: 4px 12px 12px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+:is(a, button).file-link:hover { text-decoration: underline; }
 .chip .ghost { min-width: 20px; height: 20px; border-radius: 4px; color: var(--muted); }
 .bar { display: flex; align-items: center; gap: 1.5px; height: 32px; padding: 1px 5px 5px 5.5px; }
 .pill { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 6px; border-radius: 6px; font-size: 11.05px; white-space: nowrap; transition: background-color .12s, transform .12s var(--ease); }

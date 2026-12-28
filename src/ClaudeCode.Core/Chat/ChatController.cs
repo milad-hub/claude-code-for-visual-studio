@@ -138,7 +138,7 @@ public sealed class ChatController : IDisposable
             case "send":
                 var now = Flag(command, "now") == true;
                 var context = Flag(command, "share") == true ? Context?.Invoke() : null;
-                Say(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id"), now, context));
+                Say(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id"), now, Pasted(command).Append(context)));
                 if (now)
                     Ask("sendNow", id => ClaudeProtocol.Interrupt(id, false));
                 return true;
@@ -530,6 +530,11 @@ public sealed class ChatController : IDisposable
             return first == ending;
         }
     }
+
+    private static IEnumerable<string?> Pasted(JsonElement command) =>
+        command.TryGetProperty("pasted", out var texts) && texts.ValueKind == JsonValueKind.Array
+            ? texts.EnumerateArray().Where(t => t.ValueKind == JsonValueKind.String).Select(t => t.GetString())
+            : Array.Empty<string>();
 
     private static IReadOnlyCollection<ImageAttachment> Images(JsonElement command)
     {
