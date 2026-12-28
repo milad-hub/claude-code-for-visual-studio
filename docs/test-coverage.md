@@ -28,6 +28,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Times, length and tokens of a reply | | `times` | | | |
 | Text size | | `text-size` | | `two-chats`, `restart` | The keys and the wheel through Visual Studio |
 | Keys to send and to stop | | `send-and-stop-keys` | | | Ctrl+Enter through Visual Studio |
+| Screen reader | | `screen-reader` | | | Narrator |
 | Quote or ask about selected text | | `quote` | | `busy-chat` | |
 | Side question `/btw` | `ControllerTests` | `side-question` | side question | `busy-chat` | |
 | Find, jump to the end, long sessions | `StoreTests` | `find`, `jump-to-latest`, `long-history` | | | |

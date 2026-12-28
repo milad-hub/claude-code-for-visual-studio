@@ -5,7 +5,7 @@ import { icon } from '../ui/icons.ts';
 import { openTarget } from '../ui/markdown.ts';
 import { backgroundId, commandBox, exitCode } from './command.ts';
 import { changeCount, diff, folderOf, hunksOf, relativePath } from './diff.ts';
-import { peek } from './folded.ts';
+import { peek, setOpen } from './folded.ts';
 import { matches } from './matches.ts';
 import { type Problems, problemsOf } from './problems.ts';
 import { wordsIn } from './records.ts';
@@ -52,8 +52,9 @@ export class Step {
     this.action.hidden = true;
     this.head.addEventListener('click', () => {
       if (this.output !== undefined && name === 'Read' && this.is('done')) return;
-      if (this.el.classList.toggle('open')) this.fill();
+      if (setOpen(this.el)) this.fill();
     });
+    this.head.ariaExpanded = 'false';
     this.el.append(this.head, this.action, this.detail, this.live);
   }
 
@@ -163,7 +164,8 @@ export class Step {
     this.el.classList.add(part.is_error ? this.failedLook : 'done');
     if (this.inBackground) this.markBackground();
     if (!this.at.loading()) this.el.classList.add('landed');
-    if (this.opensItself(!!part.is_error)) this.el.classList.add('open');
+    setOpen(this.el, this.is('open') || this.opensItself(!!part.is_error));
+    if (this.name === 'Read' && this.is('done')) this.head.ariaExpanded = null;
     this.describe();
   }
 

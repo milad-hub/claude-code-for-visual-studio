@@ -1,8 +1,10 @@
 import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { renderMarkdown } from '../ui/markdown.ts';
+import { say } from '../ui/say.ts';
 import { sends } from '../ui/send-key.ts';
 import { withQuote } from './quote-text.ts';
+import { spokenText } from './spoken.ts';
 import { type Exchange, sideQuestion, withEarlier } from './side-question.ts';
 
 interface Waiting {
@@ -12,7 +14,7 @@ interface Waiting {
 
 export class AsidePanel {
   readonly el = h('div', { class: 'aside-panel', role: 'region', label: 'Side question' });
-  private readonly note = h('span', { class: 'aside-note', role: 'status' });
+  private readonly note = h('span', { class: 'aside-note' });
   private readonly fold = h('button', { class: 'ghost aside-fold' });
   private readonly thread = h('div', { class: 'aside-thread' });
   private readonly input = h('textarea', { label: 'Side question' });
@@ -69,7 +71,7 @@ export class AsidePanel {
     this.open();
     this.run = number;
     this.last = question;
-    const place = h('div', { class: 'aside-answer', role: 'status', label: 'Waiting for the answer' }, dots());
+    const place = h('div', { class: 'aside-answer', role: 'group', label: 'Waiting for the answer' }, dots());
     this.waiting.set(number, { question, place });
     this.thread.append(h('div', { class: 'aside-exchange' }, h('div', { class: 'aside-question' }, question), place));
     this.thread.scrollTop = this.thread.scrollHeight;
@@ -85,6 +87,7 @@ export class AsidePanel {
     asked.place.classList.add(failed ? 'failed' : 'md');
     asked.place.removeAttribute('aria-label');
     asked.place.replaceChildren(failed ? text : renderMarkdown(text));
+    say(`Side question: ${spokenText(asked.place)}`);
     const exchange = asked.place.parentElement!;
     if (!exchange.nextSibling) this.thread.scrollTop = exchange.offsetTop;
     this.el.classList.toggle('fresh', this.small);

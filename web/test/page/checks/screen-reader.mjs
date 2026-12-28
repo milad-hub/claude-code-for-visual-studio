@@ -1,0 +1,21 @@
+import { ok, sleep, start } from '../check.mjs';
+const p = await start(786, 796); const { js, say, until } = p; await until(`!document.getElementById('input').disabled`); await sleep(200);
+const used = new Set(['button', 'link', 'textbox', 'checkbox', 'radio', 'tab', 'combobox', 'searchbox', 'slider', 'switch', 'menuitem', 'option', 'listbox', 'dialog', 'alertdialog', 'img', 'image', 'treeitem']);
+const tree = async () => (await p.send('Accessibility.getFullAXTree')).result.nodes.filter((node) => !node.ignored).map(({ role, name, description }) => ({ role: role?.value, name: name?.value?.trim() ?? '', about: description?.value ?? '' }));
+const named = async (where) => { const without = (await tree()).filter(({ role, name }) => used.has(role) && !name); ok(`everything has a name: ${where}`, !without.length, JSON.stringify(without)); };
+await js(`(()=>{window.__said=[];new MutationObserver(()=>__said.push(...[...document.getElementById('spoken').children].map(line=>line.textContent))).observe(document.getElementById('spoken'),{childList:true})})()`);
+const said = () => js(`__said.join('|')`), quiet = () => js(`__said.length=0`);
+ok('one place speaks', await js(`document.querySelectorAll('[role=status],[role=log],[aria-live]').length===1`));
+await named('start'); for (const button of ['#commands', '#model', '#mode', '#attach', '#history', '#bookmarks']) { await p.click(button); await sleep(300); await named(button); await p.key('Escape', 'Escape', 27); await sleep(250); }
+await say('fix'); await until(`__said.length`); ok('says that Claude works', (await said()) === 'Claude is working.', await said());
+await until(`!!document.querySelector('.card .choice')`); await sleep(500); const card = (await tree()).find(({ role }) => role === 'alertdialog'); ok('a card tells what it asks', /^Make this edit to OrderTotal\.cs/.test(card?.name) && card.about.includes('src'), JSON.stringify(card)); await named('edit card');
+ok('the focus is on the card, so it is not said twice', (await js(`document.activeElement.classList.contains('card')`)) && !/asks/.test(await said()), await said());
+await p.key('Tab', 'Tab', 9); ok('Tab goes into the card', await js(`document.activeElement.closest('.card')!==null&&document.activeElement.matches('button')`)); await quiet();
+await js(`document.querySelector('.card .choice').click()`); await until(`document.getElementById('send').ariaLabel!=='Stop'`); await until(`__said.length`); await sleep(200);
+const end = await said(); ok('the reply is said once, at the end', (end.match(/Claude is done\./g) ?? []).length === 1 && end.split('|').length === 1, end); ok('code is a number of lines', /Code, \d+ lines?\./.test(end) && !end.includes('var total ='), end); await named('reply');
+const heads = (await tree()).filter(({ role, name }) => role === 'heading' && name.startsWith('You:')); ok('a heading before the message', heads.length === 1 && heads[0].name === 'You: fix', JSON.stringify(heads)); ok('the heading is not seen', await js(`document.querySelector('.turn h2').getBoundingClientRect().width<=1`));
+ok('steps tell if they are open', await js(`[...document.querySelectorAll('.step.tool > .step-head[aria-expanded]')].every(head=>head.ariaExpanded===String(head.parentElement.classList.contains('open')))&&!!document.querySelector('.step.tool > .step-head[aria-expanded]')`));
+await quiet(); await p.click('#input'); await p.type('ask me'); await js(`(()=>{const input=document.getElementById('input');document.getElementById('send').click();input.value='and then';input.dispatchEvent(new Event('input',{bubbles:true}))})()`); await until(`!!document.querySelector('.question-card')`); await sleep(300); ok('a question is said while you type', /Claude asks: Question: \w/.test(await said()), await said()); await named('question card');
+await js(`document.querySelector('.question-card .cancel').click()`); await sleep(200); await quiet(); await until(`document.getElementById('send').ariaLabel!=='Stop'`, 6000);
+await js(`demoHost.emit({kind:'exit',run:demoHost.log.filter(x=>x.kind==='start').length,code:3,error:'It broke.'})`); await sleep(300); ok('an error is said', /It broke\./.test(await said()), await said());
+await p.finish();

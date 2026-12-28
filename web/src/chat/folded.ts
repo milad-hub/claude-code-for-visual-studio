@@ -17,6 +17,12 @@ export function folded(label: string, draw: () => Node[], opened: () => void = (
   return [more, rest];
 }
 
+export function setOpen(step: Element, open = !step.classList.contains('open')): boolean {
+  step.classList.toggle('open', open);
+  step.querySelector(':scope > .step-head')?.setAttribute('aria-expanded', String(open));
+  return open;
+}
+
 export function peek(el: Element): void {
   for (const more of el.querySelectorAll('.fold-lines')) more.dispatchEvent(new Event('peek'));
 }

@@ -5,6 +5,7 @@ import { type CliEvent, post, type Session } from '../host.ts';
 import { clearTasks } from '../panels/tasks.ts';
 import { byId, h } from '../ui/dom.ts';
 import { type Item } from '../ui/menu.ts';
+import { say } from '../ui/say.ts';
 import { takeAsked } from './asked.ts';
 import { drawChanges } from './changes.ts';
 import { runQueue } from './deliver.ts';
@@ -194,10 +195,13 @@ function drawContinue(): void {
 
 export function drawAway(): void {
   const bar = byId('away');
+  const was = bar.hidden;
   bar.hidden = !state.away;
   if (!state.away) return;
+  const text = 'This session is open in a terminal with Remote Control. Close it there, then continue here.';
+  if (was) say(text);
   bar.replaceChildren(
-    h('span', { class: 'update-text' }, 'This session is open in a terminal with Remote Control. Close it there, then continue here.'),
+    h('span', { class: 'update-text' }, text),
     h('button', { class: 'secondary', click: () => openSession({ id: state.sessionId, title: state.title }) }, 'Continue here'),
   );
 }

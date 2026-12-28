@@ -2,6 +2,7 @@ import { h, type Child } from '../ui/dom.ts';
 import { post, type CliEvent } from '../host.ts';
 import { icon } from '../ui/icons.ts';
 import { renderMarkdown } from '../ui/markdown.ts';
+import { say } from '../ui/say.ts';
 import { changeCount, diff, hunksOf, type Hunk } from './diff.ts';
 import { build, isPart, split } from './parts.ts';
 import { block, summarize } from './tools.ts';
@@ -70,6 +71,7 @@ const editedText = {
 export function drawEdited(card: Element, state: keyof typeof editedText): void {
   const note = card.querySelector('.card-edited');
   if (note) note.textContent = editedText[state];
+  say(editedText[state]);
   for (const box of card.querySelectorAll<HTMLInputElement>('.part input')) box.disabled = state === 'changed';
   const parts = card.querySelector('.card-parts');
   parts?.classList.toggle('off', state === 'changed');
@@ -181,7 +183,7 @@ function toolCard(request: CliEvent, input: CliEvent, own: boolean, answer: Answ
   );
 }
 
-const editedNote = (): HTMLElement => h('div', { class: 'card-edited', role: 'status' });
+const editedNote = (): HTMLElement => h('div', { class: 'card-edited' });
 
 function editCard(id: string, request: CliEvent, input: CliEvent, hunks: Hunk[], answer: Answer): HTMLElement {
   const summary = summarize(request.tool_name, input);
@@ -399,7 +401,7 @@ function questionCard(questions: CliEvent[], answer: Answer): HTMLElement {
   refresh();
   const card = h(
     'div',
-    { class: 'card question-card', role: 'alertdialog', label: 'Question' },
+    { class: 'card question-card', role: 'alertdialog', label: `Question: ${questions[0]!.question}` },
     questions.length > 1 && h('div', { class: 'tabs', role: 'tablist' }, ...tabs),
     foldButton('Collapse'),
     h('button', { class: 'ghost fold cancel', label: 'Cancel', title: 'Cancel', click: skip }, icon('close', 14)),

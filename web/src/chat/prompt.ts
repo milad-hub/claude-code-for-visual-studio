@@ -9,7 +9,9 @@ export interface Turn { prompt: string; next?: string; others: boolean }
 export function userBubble(text: string, files: Attachment[]): HTMLElement {
   const content = h('div', { class: 'bubble-text' }, ...pieces(text, files).map((part) => (typeof part === 'string' ? part : fileLink(part))));
   const pictures = files.filter(isPicture);
-  const toggle = h('button', { class: 'ghost bubble-toggle', label: 'Show the whole message', click: () => bubble.classList.toggle('open') }, icon('down'));
+  const open = (): void => void (toggle.ariaExpanded = String(bubble.classList.toggle('open')));
+  const toggle = h('button', { class: 'ghost bubble-toggle', label: 'Show the whole message', click: open }, icon('down'));
+  toggle.ariaExpanded = 'false';
   const bubble = h(
     'div',
     { class: /^\/[\w:-]+(?:\s|$)/.test(text) ? 'bubble command' : 'bubble' },
@@ -18,6 +20,13 @@ export function userBubble(text: string, files: Attachment[]): HTMLElement {
     toggle,
   );
   return bubble;
+}
+
+const shownInHeading = 80;
+
+export function promptHeading(text: string): HTMLElement {
+  const [line = ''] = text.trim().split('\n');
+  return h('h2', { class: 'unseen' }, `You: ${line.length > shownInHeading ? `${line.slice(0, shownInHeading)}…` : line || 'files'}`);
 }
 
 export function rewindButton(id: string, rewind: () => void): HTMLElement {

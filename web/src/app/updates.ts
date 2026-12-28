@@ -1,6 +1,7 @@
 import { post } from '../host.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
+import { say } from '../ui/say.ts';
 import { leave, newSession } from './session.ts';
 import { prefer, preferences, state } from './state.ts';
 
@@ -39,6 +40,7 @@ function drawUpdate(text: string, action: string, run: () => void, skip = ''): v
     h('button', { class: 'ghost', label: 'Dismiss', click: dismiss }, icon('close', 14)),
   );
   updateBar.hidden = false;
+  say(text);
 }
 
 export function startUpdates(): void {

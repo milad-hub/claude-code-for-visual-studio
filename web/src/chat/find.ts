@@ -1,5 +1,7 @@
 import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
+import { say } from '../ui/say.ts';
+import { setOpen } from './folded.ts';
 import { matches, most, wall } from './matches.ts';
 
 interface Searched {
@@ -10,7 +12,7 @@ interface Searched {
 }
 
 const folds = '.folded[hidden], .step:not(.open) > .detail';
-const skipped = 'button.older, .fold-lines, .footer, .undo-change, svg';
+const skipped = 'button.older, .unseen, .fold-lines, .footer, .undo-change, svg';
 
 const watched = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] };
 
@@ -26,7 +28,7 @@ function isReachable(el: Element): boolean {
 export class FindBar {
   readonly el: HTMLElement;
   private readonly input = h('input', { label: 'Find in chat' });
-  private readonly count = h('span', { class: 'find-count', role: 'status' });
+  private readonly count = h('span', { class: 'find-count' });
   private readonly hint = h('div', { class: 'find-hint' });
   private readonly observer = new MutationObserver(() => {
     this.timer ??= window.setTimeout(() => {
@@ -137,7 +139,9 @@ export class FindBar {
     const older = this.input.value.trim() ? this.chat.olderMatches(this.input.value) : 0;
     const none = older ? 'None here' : 'No results';
     const place = now ? `${this.at + 1} of ${this.found.length}${this.found.length === most ? '+' : ''}` : none;
-    this.count.textContent = this.input.value.trim() ? place : '';
+    const counted = this.input.value.trim() ? place : '';
+    if (counted !== this.count.textContent) say(counted);
+    this.count.textContent = counted;
     const showMore = (): void => {
       this.showOlder();
       this.input.focus();
@@ -150,7 +154,7 @@ export class FindBar {
   private unfold(range: Range): void {
     for (let closed = closedAround(range); closed; closed = closedAround(this.found[this.at] ?? range)) {
       if (closed.matches('.folded')) (closed.previousElementSibling as HTMLElement).click();
-      else closed.parentElement!.classList.add('open');
+      else setOpen(closed.parentElement!, true);
       this.found = this.ranges(this.input.value);
     }
   }

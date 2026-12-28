@@ -2,12 +2,13 @@ import type { CliEvent } from '../host.ts';
 import { type Task } from '../panels/tasks.ts';
 import { calm, h, momentText, spanText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
+import { say } from '../ui/say.ts';
 import { type Attachment, type Embedded, fromCli, pastedTexts, typedText } from './attachments.ts';
 import { toggleBookmark } from './bookmarks.ts';
 import { dayText, divider, draw, drawGrowing, failureLine, footer, summaryToggle, taskNotice, type TextRow, thinkingStep, thoughtNote } from './lines.ts';
 import { matches, most } from './matches.ts';
 import { findPaths } from './paths.ts';
-import { markLong, noRewind, type Prompt, rewindButton, type Turn, userBubble } from './prompt.ts';
+import { markLong, noRewind, type Prompt, promptHeading, rewindButton, type Turn, userBubble } from './prompt.ts';
 import { cleanPrompt, compactLabel, isBoundary, isInterruption, isSummary, olderEnd, recordWords, shownFrom, taskNote } from './records.ts';
 import { Step, type StepPlace } from './step.ts';
 import { activity, resultText } from './tools.ts';
@@ -81,6 +82,10 @@ export class Transcript {
     return this.prompts.toReversed();
   }
 
+  get lastReply(): HTMLElement | undefined {
+    return [...(this.turn?.querySelectorAll<HTMLElement>('.answer') ?? [])].at(-1);
+  }
+
   get edited(): boolean {
     return [...this.steps.values()].some((step) => step.changedFile);
   }
@@ -132,7 +137,8 @@ export class Transcript {
     const bubble = userBubble(text, files);
     if (time) bubble.dataset.tip = momentText(time);
     this.body = h('div', { class: 'turn-body' });
-    this.turn = h('section', { class: 'turn' }, h('div', { class: 'bubble-row' }, rewindButton(id, () => this.rewind(prompt)), bubble), this.body);
+    const row = h('div', { class: 'bubble-row' }, rewindButton(id, () => this.rewind(prompt)), bubble);
+    this.turn = h('section', { class: 'turn' }, promptHeading(text), row, this.body);
     if (id) this.turn.dataset.prompt = id;
     if (!this.loading) this.turn.classList.add('enter');
     const prompt: Prompt = { id, text, files, el: this.turn, first: !this.prompts.length && !this.older.length, line, dayBefore };
@@ -296,6 +302,7 @@ export class Transcript {
   }
 
   note(text: string, error = false): void {
+    say(text);
     this.put(h('div', { class: error ? 'note error' : 'note' }, text));
   }
 
@@ -305,6 +312,7 @@ export class Transcript {
   }
 
   aside(text: string): void {
+    say(text);
     this.put(h('div', { class: 'note aside' }, text));
   }
 
