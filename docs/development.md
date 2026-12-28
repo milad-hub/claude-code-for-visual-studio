@@ -110,6 +110,7 @@ node tools/vs/live/start.mjs
 | `code.ps1` | Opens a file, selects lines, types text without saving, replaces text in a proposed edit with `-Find` and `-Replace`, lists the open documents, lists the Claude Code menu of the editor, or closes the chat |
 | `explorer.ps1` | Selects items in Solution Explorer with `-Select`, or says with `-Menu` which right-click menus have the command |
 | `error-list.ps1` | Hides or shows the rows of the Error List, with `-Rows hide` or `-Rows show` |
+| `output.ps1` | Writes rows into a pane of the Output window, selects lines, or lists its right-click menu with `-Menu` |
 | `rows.ps1` | Lists the rows of the Error List, or selects the ones that match `-Match` |
 | `close.ps1` | Closes the test Visual Studio without saving, and removes the window layout of `live-check.slnx` |
 | `seen.ps1` | Says how much of the test Visual Studio's window has the colour given with `-Color` |
@@ -143,6 +144,7 @@ node tools/vs/e2e/run.mjs --real
 | `change-the-proposal.mjs` | Types in the diff, then Yes. Nothing is overwritten when the file changed on disk or has unsaved text |
 | `undo.mjs` | Takes two of three parts, undoes one of two files, goes back to before an earlier message |
 | `code.mjs` | Sends selected code that was not saved yet, clicks the links in the message and in the answer |
+| `output-window.mjs` | Adds selected output, opens the real right-click menu, explains the last 200 lines and a failed build |
 | `pasted-text.mjs` | Pastes a long text, restarts, sends it, and opens it from the saved session |
 | `solution-explorer.mjs` | Adds files, a linked file, a folder, a project and a solution folder from Solution Explorer and sends them. The same in Folder View |
 | `broken-build.mjs` | Refuses a build, allows it, fixes the error from the Error List, builds again, stops a long build |

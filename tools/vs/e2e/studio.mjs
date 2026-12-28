@@ -16,6 +16,7 @@ export async function until(look, what, seconds = 30) {
 const code = (...args) => script('code', ...args.map(String));
 
 export const studio = {
+  addsOutput: (pane, rows) => script('output', '-Pane', pane, '-Rows', String(rows)),
   building: () => script('command', '-Building') === 'True',
   askAboutException: () => until(() => ((found) => found.shown && found)(JSON.parse(script('exception', '-Click'))), 'The exception window has no Ask Claude Code.'),
   command: (name) => script('command', '-Command', name),
@@ -35,6 +36,9 @@ export const studio = {
   proposes: (text) => until(() => code('-Find', text), `The diff does not show ${text}.`),
   retry: () => script('problem', '-Retry'),
   rows: () => script('rows'),
+  outputMenu: () => script('output', '-Menu').split(/\r?\n/),
+  output: (pane) => script('output', '-Pane', pane),
+  selectOutput: (pane, from, to) => script('output', '-Pane', pane, '-From', String(from), '-To', String(to)),
   pickItems: (...names) => script('explorer', '-Select', names.join('|')),
   select: (file, from, to) => code('-File', file, '-From', from, '-To', to),
   selectRow: (match) => script('rows', '-Match', match),

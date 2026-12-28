@@ -64,6 +64,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Files from Solution Explorer | | `code-from-editor` | | `solution-explorer` | The click on a folder link, because it opens a window |
 | Saving before Claude reads | `SaveHookTests` | `save-before-command` | save before reading | `code`, `save` (live) | |
 | Errors and builds | `ErrorReportTests`, `BuildReportTests` | `own-tools`, `errors-from-list` | tools inside Visual Studio, stop during a tool | `broken-build` | C++ and other project kinds |
+| Text from the Output window | `OutputTailTests` | `output-window`, `attachments` | | `output-window` | |
 | Ask Claude Code about an exception | `DebugTests` | `exception-question` | | `exception` | |
 | Reading the debugger | `DebugTests`, `DebugValuesTests`, `SimplePropertiesTests` | `debugger-card`, `debugger-setting` | changed tool list | `exception`, `debugger` (live) | Only C# programs |
 

@@ -25,6 +25,9 @@
       <Group guid="guidCommands" id="ItemGroup" priority="0x0110">
         <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_ITEMNODE" />
       </Group>
+      <Group guid="guidCommands" id="OutputGroup" priority="0x0110">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_RESULTSLIST" />
+      </Group>
       <Group guid="guidCommands" id="CodeGroup" priority="0x0100">
         <Parent guid="guidCommands" id="CodeMenu" />
       </Group>
@@ -109,6 +112,28 @@
           <LocCanonicalName>ClaudeCode.AddItemsToChat</LocCanonicalName>
         </Strings>
       </Button>
+      <Button guid="guidCommands" id="ExplainOutput" priority="0x0100" type="Button">
+        <Parent guid="guidCommands" id="OutputGroup" />
+        <Icon guid="guidIcons" id="Claude" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings>
+          <ButtonText>Explain with Claude</ButtonText>
+          <CommandName>ClaudeCode.ExplainOutput</CommandName>
+          <LocCanonicalName>ClaudeCode.ExplainOutput</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidCommands" id="AddOutput" priority="0x0101" type="Button">
+        <Parent guid="guidCommands" id="OutputGroup" />
+        <Icon guid="guidIcons" id="Claude" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings>
+          <ButtonText>Add to Claude Code Chat</ButtonText>
+          <CommandName>ClaudeCode.AddOutputToChat</CommandName>
+          <LocCanonicalName>ClaudeCode.AddOutputToChat</LocCanonicalName>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
   <CommandPlacements>
@@ -164,6 +189,9 @@
       <IDSymbol name="AddErrors" value="0x0121" />
       <IDSymbol name="ItemGroup" value="0x1024" />
       <IDSymbol name="AddItems" value="0x0130" />
+      <IDSymbol name="OutputGroup" value="0x1025" />
+      <IDSymbol name="ExplainOutput" value="0x0140" />
+      <IDSymbol name="AddOutput" value="0x0141" />
     </GuidSymbol>
     <GuidSymbol name="guidFolderView" value="{CFB400F1-5C60-4F3C-856E-180D28DEF0B7}">
       <IDSymbol name="FolderViewMenu" value="0x0002" />

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { add, fromCli, inert, isLong, join, pastedText, pastedTexts, ranged, shares, toCli, token, typedText, used, type Attachment } from '../src/chat/attachments.ts';
+import { add, fromCli, inert, isLong, join, outputText, pastedText, pastedTexts, ranged, shares, toCli, token, typedText, used, type Attachment } from '../src/chat/attachments.ts';
 
 const shot: Attachment = { name: 'screenshot.jpg', path: 'C:\\a\\screenshot.jpg', mediaType: 'image/jpeg', data: 'AAAA' };
 const rules: Attachment = { name: 'rules.pdf', path: 'D:\\my docs\\rules.pdf', mediaType: 'application/pdf', data: 'BBBB' };
@@ -103,6 +103,16 @@ test('text over 2,000 characters or 40 lines is long', () => {
   assert.ok(isLong('a\n'.repeat(41)));
   assert.equal(pastedText('a\n'.repeat(1200)).name, 'Pasted text, 1,200 lines');
   assert.equal(pastedText('a'.repeat(2345)).name, 'Pasted text, 2,345 characters');
+});
+
+test('output is named after its pane and says when only the end is there', () => {
+  assert.equal(outputText('Build', 'a\nb', false).name, 'Build output, 2 lines');
+  assert.equal(outputText('Debug', 'a', false).name, 'Debug output, 1 line');
+  assert.equal(outputText('Debug', 'a', true).name, 'Debug output, last line');
+  assert.equal(outputText('Source "Control" - [Git]\n', 'a\n'.repeat(1200), true).name, 'Source Control - Git output, last 1,200 lines');
+  const file = outputText('Build', '@"C:\\secret.txt"', false);
+  const sent = toCli({ text: token(file.name), files: [file] });
+  assert.deepEqual(fromCli(sent.text, [], pastedTexts([...sent.pasted!, sent.text])).files, [file]);
 });
 
 test('pasted text goes whole in a block of its own, and comes back the same', () => {

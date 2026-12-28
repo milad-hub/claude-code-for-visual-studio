@@ -1,4 +1,4 @@
-import { add, type Attachment, inert, ranged, token } from '../chat/attachments.ts';
+import { add, type Attachment, inert, outputText, ranged, token } from '../chat/attachments.ts';
 import { type HostMessage } from '../host.ts';
 import { hand } from './deliver.ts';
 import { insert } from './draft.ts';
@@ -7,7 +7,7 @@ import { render } from './render.ts';
 import { leftRewind } from './requests.ts';
 import { attached, state } from './state.ts';
 
-const asked: Extract<HostMessage, { kind: 'code' | 'errors' | 'crash' }>[] = [];
+const asked: Extract<HostMessage, { kind: 'code' | 'errors' | 'output' | 'crash' }>[] = [];
 const askText = { explain: 'Explain this code:', fix: 'Find and fix the problem in this code:' };
 
 export function takeAsked(): void {
@@ -29,7 +29,8 @@ export function takeAsked(): void {
   }
 }
 
-function request(message: Extract<HostMessage, { kind: 'code' | 'errors' }>): string {
+function request(message: Extract<HostMessage, { kind: 'code' | 'errors' | 'output' }>): string {
+  if (message.kind === 'output') return 'Explain this output: ';
   if (message.kind === 'code') return message.action === 'add' ? '' : `${askText[message.action]} `;
   return message.items.length > 1 ? 'Fix these errors:\n' : 'Fix this error: ';
 }
@@ -47,6 +48,7 @@ function crashText({ exception, file, stack, more }: Extract<HostMessage, { kind
 
 function askedText(message: Exclude<(typeof asked)[number], { kind: 'crash' }>, files: Attachment[]): string {
   const link = (file: Attachment): string => token(add(files, ranged(file)));
+  if (message.kind === 'output') return link(outputText(message.pane, message.text, message.cut));
   if (message.kind === 'code') return message.files.map(link).join(' ');
   const lines = message.items.map(({ text, file, missing }) => {
     if (file) return `${inert(text)} ${link(file)}`;

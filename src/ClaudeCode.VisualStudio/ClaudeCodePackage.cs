@@ -29,12 +29,14 @@ public sealed class ClaudeCodePackage : AsyncPackage
         if (!(await GetServiceAsync(typeof(IMenuCommandService)) is OleMenuCommandService menu)) return;
         menu.AddCommand(new MenuCommand((_, _) => Show(() => 0), new CommandID(Commands, 0x0100)));
         menu.AddCommand(new MenuCommand((_, _) => Show(ChatWindows.FreeNumber), new CommandID(Commands, 0x0101)));
-        AddCodeCommand(menu, 0x0110, "add");
-        AddCodeCommand(menu, 0x0111, "explain");
-        AddCodeCommand(menu, 0x0112, "fix");
-        AddErrorCommand(menu, 0x0120, "fix");
-        AddErrorCommand(menu, 0x0121, "add");
+        AddCommand(menu, 0x0110, () => SendCode("add"), () => Selection.Available);
+        AddCommand(menu, 0x0111, () => SendCode("explain"), () => Selection.Available);
+        AddCommand(menu, 0x0112, () => SendCode("fix"), () => Selection.Available);
+        AddCommand(menu, 0x0120, () => SendErrors("fix"), () => ErrorList.HasSelection);
+        AddCommand(menu, 0x0121, () => SendErrors("add"), () => ErrorList.HasSelection);
         menu.AddCommand(new MenuCommand((_, _) => SendItems(), new CommandID(Commands, 0x0130)));
+        AddCommand(menu, 0x0140, () => SendOutput("explain"), () => OutputText.Available);
+        AddCommand(menu, 0x0141, () => SendOutput("add"), () => OutputText.Available);
     }
 
     protected override int QueryClose(out bool canClose)
@@ -50,22 +52,31 @@ public sealed class ClaudeCodePackage : AsyncPackage
         var paths = SolutionItems.Selected();
         var problem = "Claude Code: nothing on disk is selected.";
         var files = Attachments.Read(paths.Take(MostItems), text => problem = $"Claude Code: {text}");
-        if (files.Count == 0) (GetService(typeof(SVsStatusbar)) as IVsStatusbar)?.SetText(problem);
+        if (files.Count == 0) Say(problem);
         else Ask(new JsonObject { ["kind"] = "code", ["action"] = "add", ["files"] = files, ["more"] = Math.Max(0, paths.Count - MostItems) });
     }
 
-    private void AddErrorCommand(OleMenuCommandService menu, int id, string action)
+    private void SendOutput(string action)
     {
-        var command = new OleMenuCommand((_, _) =>
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (OutputText.Take() is { } output)
         {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            SendErrors(action);
-        }, new CommandID(Commands, id));
-        command.BeforeQueryStatus += (_, _) =>
-        {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            command.Visible = command.Enabled = ErrorList.HasSelection;
-        };
+            output["action"] = action;
+            Ask(output);
+        }
+        else Say("Claude Code: the Output window shows no text.");
+    }
+
+    private void Say(string? problem)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        (GetService(typeof(SVsStatusbar)) as IVsStatusbar)?.SetText(problem);
+    }
+
+    private static void AddCommand(OleMenuCommandService menu, int id, Action run, Func<bool> available)
+    {
+        var command = new OleMenuCommand((_, _) => run(), new CommandID(Commands, id));
+        command.BeforeQueryStatus += (_, _) => command.Visible = command.Enabled = available();
         menu.AddCommand(command);
     }
 
@@ -79,26 +90,11 @@ public sealed class ClaudeCodePackage : AsyncPackage
         Ask(picked);
     }
 
-    private void AddCodeCommand(OleMenuCommandService menu, int id, string action)
-    {
-        var command = new OleMenuCommand((_, _) =>
-        {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            SendCode(action);
-        }, new CommandID(Commands, id));
-        command.BeforeQueryStatus += (_, _) =>
-        {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            command.Visible = command.Enabled = Selection.Available;
-        };
-        menu.AddCommand(command);
-    }
-
     private void SendCode(string action)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         var file = Selection.Take(action == "add", out var problem);
-        if (file == null) (GetService(typeof(SVsStatusbar)) as IVsStatusbar)?.SetText(problem);
+        if (file == null) Say(problem);
         else Ask(new JsonObject { ["kind"] = "code", ["action"] = action, ["files"] = new JsonArray(file) });
     }
 
