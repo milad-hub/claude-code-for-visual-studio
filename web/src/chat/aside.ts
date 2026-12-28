@@ -1,6 +1,7 @@
 import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { renderMarkdown } from '../ui/markdown.ts';
+import { withQuote } from './quote-text.ts';
 import { type Exchange, sideQuestion, withEarlier } from './side-question.ts';
 
 interface Waiting {
@@ -52,6 +53,13 @@ export class AsidePanel {
     if (this.el.hidden) this.reset();
     this.el.hidden = false;
     this.minimize(false);
+  }
+
+  quote(text: string): void {
+    this.open();
+    this.input.value = withQuote(text, this.input.value);
+    this.input.scrollTop = this.input.scrollHeight;
+    this.drawSubmit();
   }
 
   ask(question: string): void {
