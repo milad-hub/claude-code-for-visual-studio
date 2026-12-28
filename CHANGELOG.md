@@ -26,6 +26,7 @@ Added:
 - Select text in a reply to quote it in your message or to ask a side question about it.
 - Insert a code block of a reply at the cursor, and click file names in a reply to open them at their line.
 - The Up arrow in the message box brings back earlier prompts.
+- Ctrl+Alt+Up and Ctrl+Alt+Down go to the previous and next message, and a click on the message at the top goes to its place. A setting turns that message off.
 - Ctrl+F finds text in the chat.
 - `/btw` asks a quick side question, also while Claude works. It opens a panel with its own text box that you can minimize. Questions and answers stay out of the session.
 - A button opens the chat in the editor area, as a wide tab, and moves it back.

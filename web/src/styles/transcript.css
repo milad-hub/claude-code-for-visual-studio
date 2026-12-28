@@ -1,6 +1,7 @@
 main { flex: 1; min-height: 0; overflow-y: auto; scrollbar-color: var(--thumb) transparent; scrollbar-width: thin; scrollbar-gutter: stable both-edges; }
 #content { padding: 0 calc(16px - var(--gutter, 0px)) 46px; max-width: calc(1312px - 2 * var(--gutter, 0px)); }
 .bubble-row { position: sticky; top: 0; z-index: 2; display: flex; justify-content: flex-end; padding-top: 10px; background: var(--background); }
+.loose-prompts .bubble-row { position: relative; }
 .bubble-row::after { content: ''; position: absolute; inset: 100% 0 auto; height: 16px; background: linear-gradient(var(--background), transparent); pointer-events: none; }
 .bubble { position: relative; max-width: 85%; padding: 8px 12px; border-radius: 12px; background: var(--bubble); }
 .bubble-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }

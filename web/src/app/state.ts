@@ -25,6 +25,7 @@ interface Preferences {
   flash?: boolean;
   share?: boolean;
   focusView?: boolean;
+  pinPrompt?: boolean;
   updateCheck?: boolean;
   browserDefault?: boolean;
   skippedUpdate?: string;

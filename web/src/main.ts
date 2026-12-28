@@ -7,8 +7,8 @@ import { startIdle } from './app/idle.ts';
 import { onHost } from './app/messages.ts';
 import { startUsage } from './app/meters.ts';
 import { drawTime, render } from './app/render.ts';
-import { startScroll } from './app/scroll.ts';
-import { applyFocusView } from './app/settings.ts';
+import { nextPrompt, startScroll } from './app/scroll.ts';
+import { applyView } from './app/settings.ts';
 import { startUpdates } from './app/updates.ts';
 import { find, menu, panel } from './app/view.ts';
 import { connectPanels, connectView, startButtons, startQuotes } from './app/wiring.ts';
@@ -20,7 +20,12 @@ startButtons();
 startQuotes();
 startComposer();
 document.addEventListener('keydown', (event) => {
-  if (!event.ctrlKey || event.altKey || !byId('dialog-place').hidden) return;
+  if (!event.ctrlKey || !byId('dialog-place').hidden) return;
+  if (event.altKey) {
+    if (event.shiftKey || !/^Arrow(?:Up|Down)$/.test(event.key)) return;
+    event.preventDefault();
+    return nextPrompt(event.key === 'ArrowUp');
+  }
   if (event.shiftKey && event.code === 'KeyT' && !event.repeat) return post({ kind: 'reopenChat' });
   if (event.shiftKey || event.code !== 'KeyF') return;
   event.preventDefault();
@@ -39,7 +44,7 @@ startScroll();
 setInterval(drawTime, 1000);
 startUpdates();
 startTips();
-applyFocusView();
+applyView();
 connectPanels();
 listen(onHost);
 render();

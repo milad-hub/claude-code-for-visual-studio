@@ -35,7 +35,7 @@ function check(file, port) {
   });
 }
 
-const queue = files.map((file, index) => [file, 9421 + index]);
+const queue = files.map((file, index) => [file, Number(process.env.PORT ?? 9421) + index]);
 const failed = [];
 const work = async () => {
   for (let next = queue.shift(); next; next = queue.shift()) {
