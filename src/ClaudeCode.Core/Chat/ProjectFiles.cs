@@ -54,13 +54,14 @@ public sealed class ProjectFiles
     private static bool HasDrive(string path) =>
         path.Length > 2 && ((path[0] | 32) >= 'a' && (path[0] | 32) <= 'z') && path[1] == ':' && path[2] == '\\';
 
-    public static string? Resolve(string? root, string path)
+    public static string? Resolve(string? root, string path) => Full(root, path) is { } full && File.Exists(full) ? full : null;
+
+    public static string? Full(string? root, string path)
     {
         try
         {
             var local = path.Replace('/', '\\');
-            var full = Path.IsPathRooted(local) ? OnDrive(local) : root == null ? null : Path.GetFullPath(Path.Combine(root, local));
-            return full != null && File.Exists(full) ? full : null;
+            return Path.IsPathRooted(local) ? OnDrive(local) : root == null ? null : Path.GetFullPath(Path.Combine(root, local));
         }
         catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
         {

@@ -24,6 +24,7 @@ public sealed class ChatController : IDisposable
     private readonly SettingsCommands settings;
     private readonly BackgroundWork background;
     private readonly PermissionRequests requests = new PermissionRequests();
+    private readonly EditedFiles edited = new EditedFiles();
     private readonly UpdateCheck updates;
     private readonly ProjectFiles files = new ProjectFiles();
     private readonly object gate = new object();
@@ -47,6 +48,12 @@ public sealed class ChatController : IDisposable
     }
 
     public string? Folder { get; set; }
+
+    public string Name
+    {
+        get => edited.Chat;
+        set => edited.Chat = value;
+    }
 
     public bool ReadsDebugger => readsDebugger;
 
@@ -79,6 +86,7 @@ public sealed class ChatController : IDisposable
             early = null;
             sessions.Free();
             requests.Clear();
+            edited.Clear();
         }
         server?.Dispose();
         server = null;
@@ -404,6 +412,7 @@ public sealed class ChatController : IDisposable
             && Text(init, "session_id") is { } session
         )
             sessions.Claim(session, () => from == Volatile.Read(ref run));
+        if (line.Contains("\"type\":\"result\"") && SessionStore.TryParse(line, out var end) && Text(end, "type") == "result") edited.Clear();
         var shown = line.Contains("\"control_") ? Control(from, tools, line) : line;
         if (shown != null) post($"{{\"kind\":\"cli\",\"run\":{from},\"event\":{shown}}}");
     }
@@ -423,6 +432,7 @@ public sealed class ChatController : IDisposable
         switch (message?["type"]?.ToString())
         {
             case "control_request":
+                if (message["request"]?["input"] is JsonObject about && message["request"]!["subtype"]?.ToString() == "hook_callback") Compare(from, about);
                 if (message["request"] is JsonObject asked && tools.Handle(id, asked)) return null;
                 if (message["request"] is JsonObject body && PermissionRequests.Supports(body)) return Added(from, id, body) ? line : null;
                 process?.Send(ClaudeProtocol.Refuse(id, "Not supported by this client."));
@@ -437,6 +447,20 @@ public sealed class ChatController : IDisposable
             default:
                 return line;
         }
+    }
+
+    private void Compare(int from, JsonObject about)
+    {
+        if (SaveHook.Changes(about) is not { } path) return;
+        string? other;
+        lock (gate)
+        {
+            if (from != run) return;
+            other = edited.Add(path);
+        }
+        if (other == null) return;
+        var tool = about["tool_use_id"]?.ToString();
+        post(new JsonObject { ["kind"] = "sameFile", ["run"] = from, ["tool"] = tool, ["path"] = path, ["chat"] = other }.ToJsonString());
     }
 
     private static void KeepPrivate(JsonObject response)
@@ -472,6 +496,7 @@ public sealed class ChatController : IDisposable
             if (from != run) return;
             sessions.Free();
             requests.Clear();
+            edited.Clear();
         }
         post(new JsonObject { ["kind"] = "exit", ["run"] = from, ["code"] = code, ["error"] = error }.ToJsonString());
     }

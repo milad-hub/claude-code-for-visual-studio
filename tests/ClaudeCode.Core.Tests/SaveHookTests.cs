@@ -40,6 +40,17 @@ public sealed class SaveHookTests : IDisposable
     public void SavesOnlyWhatIsNamed(string tool, string field, string value, string saved) => Assert.Equal(saved, Saved(tool, field, value));
 
     [Theory]
+    [InlineData("Edit", "file_path", "new/../Order.cs", "Order.cs")]
+    [InlineData("MultiEdit", "file_path", "Order.cs", "Order.cs")]
+    [InlineData("Write", "file_path", "New.cs", "New.cs")]
+    [InlineData("NotebookEdit", "notebook_path", "Note.ipynb", "Note.ipynb")]
+    [InlineData("Read", "file_path", "Order.cs", null)]
+    [InlineData("Bash", "command", "del Order.cs", null)]
+    [InlineData("Edit", "file_path", "", null)]
+    public void KnowsWhichFileAnEditChanges(string tool, string field, string value, string? changed) =>
+        Assert.Equal(changed == null ? null : Path.Combine(root, changed), SaveHook.Changes(new JsonObject { ["cwd"] = root, ["tool_name"] = tool, ["tool_input"] = new JsonObject { [field] = value } }));
+
+    [Theory]
     [InlineData("Bash", "command", "npm test", "Order.cs Tax.cs")]
     [InlineData("Read", "file_path", "Order.cs", "Order.cs")]
     public void TheSettingSavesAllFilesBeforeCommandsOnly(string tool, string field, string value, string saved) => Assert.Equal(saved, Saved(tool, field, value, true));

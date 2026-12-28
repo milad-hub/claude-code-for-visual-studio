@@ -358,6 +358,49 @@ public sealed class ControllerTests : IDisposable
     }
 
     [Fact]
+    public void AChatHearsThatAnotherOneChangesTheFile()
+    {
+        BlockingCollection<JsonNode> heard = [];
+        using var other = new ChatController(m => heard.Add(JsonNode.Parse(m)!), () => Path.Combine(root, "claude.cmd"), new SessionStore(root)) { Folder = root, Name = "Fix the total" };
+        Do("{\"kind\":\"start\"}");
+        other.Handle(JsonElement.Parse("{\"kind\":\"start\"}"));
+        void Raw(ChatController to, string line) => to.Handle(JsonElement.Parse(new JsonObject { ["kind"] = "send", ["text"] = "raw " + line }.ToJsonString()));
+        void Edits(ChatController by, string tool, string path) => Raw(by, $$$"""{"type":"control_request","request_id":"h","request":{"subtype":"hook_callback","callback_id":"save","input":{"cwd":{{{JsonSerializer.Serialize(root)}}},"tool_name":"Write","tool_use_id":"{{{tool}}}","tool_input":{"file_path":"{{{path}}}"} } } }""");
+        string? Warned(string tool)
+        {
+            Edits(chat, tool, "NEW.cs");
+            Raw(chat, $$"""{"type":"end-{{tool}}"}""");
+            JsonNode? warning = null;
+            Next(m =>
+            {
+                if ((string?)m["kind"] == "sameFile") warning = m;
+                return (string?)m["event"]?["type"] == "end-" + tool;
+            });
+            if (warning != null) Assert.Equal((tool, "NEW.cs"), ((string?)warning["tool"], Path.GetFileName((string?)warning["path"])));
+            return (string?)warning?["chat"];
+        }
+        void OtherIs(string type)
+        {
+            Raw(other, $$"""{"type":"{{type}}"}""");
+            JsonNode? next;
+            do Assert.True(heard.TryTake(out next, TimeSpan.FromSeconds(15)));
+            while ((string?)next!["event"]?["type"] != type);
+        }
+
+        Assert.Null(Warned("t1"));
+        Edits(other, "o1", "sub/../new.cs");
+        OtherIs("status");
+        Assert.Equal("Fix the total", Warned("t2"));
+        OtherIs("result");
+        Assert.Null(Warned("t3"));
+        Edits(other, "o2", "new.cs");
+        OtherIs("status");
+        Assert.Equal("Fix the total", Warned("t4"));
+        other.Stop();
+        Assert.Null(Warned("t5"));
+    }
+
+    [Fact]
     public void AWaitingToolDoesNotHoldUpTheReplyAndEndsWithTheRun()
     {
         var begun = new BlockingCollection<bool>();

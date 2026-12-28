@@ -9,6 +9,7 @@ import { render } from './render.ts';
 import { onReply } from './replies.ts';
 import { drawCards } from './requests.ts';
 import { previewRewind } from './rewind.ts';
+import { noteSameFile } from './same-file.ts';
 import { drawJump, nearBottom, scrollDown } from './scroll.ts';
 import { queue, requests, state } from './state.ts';
 import { askTitle, callUser, settle, tellEnd, trackCache } from './turn.ts';
@@ -30,6 +31,7 @@ export function onCli(event: CliEvent): void {
   const follow = nearBottom();
   before[event.type]?.(event);
   transcript.handle(event);
+  noteSameFile(event);
   if (/^model_refusal_(?:no_)?fallback$/.test(event.subtype)) onFlagged(event);
   if (event.type === 'result') onResult(event);
   render();

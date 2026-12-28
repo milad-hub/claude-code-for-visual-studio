@@ -39,16 +39,30 @@ public static class SaveHook
         }
     }
 
+    public static string? Changes(JsonObject input)
+    {
+        var asked = input["tool_input"] as JsonObject;
+        var path = input["tool_name"]?.ToString() switch
+        {
+            "Edit" or "MultiEdit" or "Write" => asked?["file_path"]?.ToString(),
+            "NotebookEdit" => asked?["notebook_path"]?.ToString(),
+            _ => null,
+        };
+        return string.IsNullOrEmpty(path) ? null : ProjectFiles.Full(input["cwd"]?.ToString(), OnWindows(path!));
+    }
+
     public static Func<string, bool>? These(string? folder, params string?[] paths)
     {
         var files = new HashSet<string>(
-            paths.Where(p => !string.IsNullOrEmpty(p)).Select(p => ProjectFiles.Resolve(folder, UnixDrive.Replace(p, "$1:/"))).OfType<string>(),
+            paths.Where(p => !string.IsNullOrEmpty(p)).Select(p => ProjectFiles.Resolve(folder, OnWindows(p!))).OfType<string>(),
             StringComparer.OrdinalIgnoreCase
         );
         return files.Count == 0 ? (Func<string, bool>?)null : files.Contains;
     }
 
     public static bool IsUntitled(string path) => Path.GetFileName(path).StartsWith(Untitled, StringComparison.OrdinalIgnoreCase);
+
+    private static string OnWindows(string path) => UnixDrive.Replace(path, "$1:/");
 
     private static string Word(Match match) => match.Groups.Cast<Group>().Skip(1).First(g => g.Success).Value;
 }
