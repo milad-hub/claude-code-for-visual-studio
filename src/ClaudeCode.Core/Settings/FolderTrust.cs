@@ -11,7 +11,7 @@ public sealed class FolderTrust
     private static readonly HashSet<string> AlwaysAllowed = new HashSet<string>
     {
         "ready", "trust", "chooseFolder", "moveChat", "attention", "dictate", "interrupt",
-        "openLink", "openFolder", "openClaudeFile", "attach", "closePreview", "checkUpdate", "chatState", "textSize",
+        "openLink", "openFolder", "openClaudeFile", "attach", "closePreview", "checkUpdate", "checkSetup", "chatState", "textSize",
     };
     private readonly string accountFile;
     private readonly string ownFile;

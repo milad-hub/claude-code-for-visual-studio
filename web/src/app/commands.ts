@@ -1,5 +1,6 @@
 import { post } from '../host.ts';
 import { openPanel } from '../panels/panels.ts';
+import { openSetup } from '../panels/setup.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { type Group, type Item } from '../ui/menu.ts';
@@ -186,6 +187,7 @@ export function commandGroups(): Group[] {
       hint: () => h('span', { class: 'menu-version' }, state.version ? `v${state.version}` : ''),
       items: [
         { label: 'Status', detail: 'Version, model, servers', run: () => openPanel('status') },
+        { label: 'Check the setup', detail: 'Claude, sign-in, Git', run: openSetup },
         { label: 'View help docs', run: () => post({ kind: 'openLink', url: 'https://code.claude.com/docs' }) },
       ],
     },

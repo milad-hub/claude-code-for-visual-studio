@@ -250,6 +250,9 @@ public sealed class ChatController : IDisposable
                 var style = Text(command, "value") ?? "";
                 Ask("setOutputStyle", id => ClaudeProtocol.SetOutputStyle(id, style));
                 return true;
+            case "checkSetup":
+                background.RunAnywhere(() => new SetupCheck().Look().ToJsonString());
+                return true;
             case "checkUpdate":
                 if (locate() is { } claude)
                     background.Run(_ => Update(claude));

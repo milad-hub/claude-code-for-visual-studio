@@ -1,0 +1,18 @@
+import { ok, sleep, start } from '../check.mjs';
+const p = await start(620, 700, false, '#setup'); const { js, log, until } = p; await until(`!document.getElementById('input').disabled`);
+const text = () => js(`document.querySelector('.dialog')?.innerText.replace(/\\s+/g,' ')??''`), notice = () => js(`document.getElementById('notice').hidden?'':document.getElementById('notice').innerText.trim()`);
+const open = async () => { await p.click('#commands'); await sleep(200); await js(`[...document.querySelectorAll('.menu-row')].find(row=>row.textContent.startsWith('Check the setup')).click()`); await until(`!!document.querySelector('.dialog-facts')`); };
+ok('a sign-in that ends soon is said at the start', await until(`/ends in 1 day/.test(document.getElementById('notice').innerText)`), await notice());
+await p.reload(); await until(`!document.getElementById('input').disabled`); await sleep(400); ok('but once a day', (await notice()) === '' && !(await log('checkSetup')).length, await notice());
+await open(); const bad = await text(); await p.shot('problems');
+ok('version and place', /2\.1\.358, C:\\Users\\you/.test(bad), bad); ok('other copies', /Another copy is installed and not used: .*claude\.cmd/.test(bad)); ok('a key that is used instead of the plan', /ANTHROPIC_API_KEY is set/.test(bad)); ok('Git is missing', /git was not found/.test(bad)); ok('no email', !/@/.test(bad), bad);
+ok('five findings, four with a mark', await js(`document.querySelectorAll('.dialog-facts dd').length===5&&document.querySelectorAll('.dialog-facts dd.warn').length===4`));
+await js(`[...document.querySelectorAll('.dialog button')].find(button=>button.textContent==='Sign in').click()`); ok('Sign in opens a terminal', (await log('openTerminal')).at(-1)?.account === 'login');
+await js(`[...document.querySelectorAll('.dialog button')].find(button=>button.textContent==='Get Git').click()`); ok('Get Git opens its page', /^https:\/\/git-scm\.com/.test((await log('openLink')).at(-1)?.url));
+const before = (await log('checkSetup')).length; await js(`[...document.querySelectorAll('.dialog button')].find(button=>button.textContent==='Check again').click()`); await sleep(300); ok('Check again looks again', (await log('checkSetup')).length === before + 1 && /2\.1\.358/.test(await text()));
+await p.key('Escape', 'Escape', 27); await sleep(200);
+await js(`(()=>{const input=document.getElementById('input');input.value='go';input.dispatchEvent(new Event('input'));document.getElementById('send').click()})()`); await sleep(300); await js(`demoHost.emit({kind:'exit',run:demoHost.log.filter(x=>x.kind==='start').length,code:1,error:'Invalid API key'})`); await sleep(200);
+await js(`document.querySelector('.note-action').click()`); ok('an error offers the check', await until(`!!document.querySelector('.dialog-facts')`)); await p.key('Escape', 'Escape', 27);
+await p.send('Page.navigate', { url: (await js('location.origin')) + '/index.html?missing#missing' }); await sleep(700); await until(`!!document.querySelector('.setup')`); await js(`document.querySelector('.setup .secondary').click()`); await until(`!!document.querySelector('.dialog-facts')`); const missing = await text(); await p.shot('missing');
+ok('without Claude it says how to install it', /claude command was not found/.test(missing) && /How to install/.test(missing) && !/Sign-in/.test(missing), missing);
+await p.finish();

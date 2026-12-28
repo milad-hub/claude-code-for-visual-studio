@@ -2,6 +2,7 @@ import { join } from '../chat/attachments.ts';
 import { bookmarks } from '../chat/bookmarks.ts';
 import { drawTip } from '../chat/welcome.ts';
 import { type CliEvent, post, type Session } from '../host.ts';
+import { openSetup } from '../panels/setup.ts';
 import { clearTasks } from '../panels/tasks.ts';
 import { byId, h } from '../ui/dom.ts';
 import { type Item } from '../ui/menu.ts';
@@ -112,7 +113,8 @@ export function onExit(code: number, error: string): void {
   giveBack(() => true);
   settle();
   if (wasBusy) tellEnd(true);
-  if (wasBusy || error) transcript.note(error || `The claude process ended (code ${code}). Your next message continues this session.`, true);
+  const ended = `The claude process ended (code ${code}). Your next message continues this session.`;
+  if (wasBusy || error) transcript.note(error || ended, true, ['Check the setup', openSetup]);
   render();
 }
 

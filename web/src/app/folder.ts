@@ -1,6 +1,7 @@
 import { lastSession, onlyChat } from '../chat/kept.ts';
 import { drawTip } from '../chat/welcome.ts';
-import { type HostMessage, post } from '../host.ts';
+import { type HostMessage, post, type Setup } from '../host.ts';
+import { onSetup, openSetup } from '../panels/setup.ts';
 import { closeDialog } from '../ui/dialog.ts';
 import { h } from '../ui/dom.ts';
 import { notice, showNotice } from './notice.ts';
@@ -34,7 +35,21 @@ export function onState(message: Extract<HostMessage, { kind: 'state' }>): void 
     else newSession();
     void welcomeBack(message.folder!);
     checkUpdate();
+    checkSignIn();
   }
+}
+
+const checkedDay = 'setup-checked';
+function checkSignIn(): void {
+  const today = new Date().toDateString();
+  if (localStorage.getItem(checkedDay) === today) return;
+  localStorage.setItem(checkedDay, today);
+  post({ kind: 'checkSetup' });
+}
+
+export function onSetupFound(setup: Setup): void {
+  const warning = onSetup(setup);
+  if (warning) showNotice(`${warning} Type /login to sign in again.`);
 }
 
 let welcomed = '';
@@ -69,7 +84,10 @@ function setup(message: Extract<HostMessage, { kind: 'state' }>): void {
         { class: 'setup' },
         h('h2', {}, 'Claude CLI not found'),
         h('p', {}, 'Install the claude command line tool, sign in once in a terminal, then try again.'),
-        h('button', { class: 'primary', click: () => post({ kind: 'ready' }) }, 'Try again'),
+        h('div', { class: 'card-buttons' },
+          h('button', { class: 'secondary', click: openSetup }, 'Check the setup'),
+          h('button', { class: 'primary', click: () => post({ kind: 'ready' }) }, 'Try again'),
+        ),
       ),
     );
   else if (!message.folder)

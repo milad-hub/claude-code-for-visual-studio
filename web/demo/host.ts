@@ -459,6 +459,13 @@ function handle(command: Command): void {
       initialize.output_style = command.name;
       emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'output_style', name: command.name });
       break;
+    case 'checkSetup': {
+      const bad = location.hash.includes('setup');
+      const claude = { claude: 'C:\\Users\\you\\.local\\bin\\claude.exe', version: '2.1.358', signedIn: true, days: bad ? 1 : 24, ...(bad && { key: 'ANTHROPIC_API_KEY' }) };
+      const missing = location.hash.includes('missing');
+      later(120, () => emit({ kind: 'setup', others: bad ? ['C:\\Users\\you\\AppData\\Roaming\\npm\\claude.cmd'] : [], git: !bad, ...(missing ? { claude: null } : claude) }));
+      break;
+    }
     case 'checkUpdate':
       if (location.hash.includes('update')) emit({ kind: 'update', current: updated ? '2.1.354' : '2.1.348', newer: updated ? null : '2.1.354' });
       break;
