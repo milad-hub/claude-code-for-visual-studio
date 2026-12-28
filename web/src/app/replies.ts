@@ -68,6 +68,7 @@ function onInitialized(data: CliEvent): void {
   state.version = data.claude_code_version ?? '';
   state.styles = data.available_output_styles ?? [];
   state.style = data.output_style ?? 'default';
+  state.remoteAllowed = data.remote_control_available !== false;
   state.stylesDir = data.user_output_styles_dir ?? '';
   state.model = preferences.model ?? 'default';
   post({ kind: 'usage' });

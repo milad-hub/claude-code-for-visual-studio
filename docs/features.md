@@ -70,7 +70,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - After a restart, the chats that were open come back in their places with their sessions, each solution with its own. When you open another solution, its chats come back beside the ones that are still open. A chat behind another tab starts `claude` only when you look at it, and nothing is sent by itself. A second Visual Studio with the same solution starts with an empty chat
 - **Ctrl+Shift+T** in a chat, or **Reopen closed chat** in the command menu, brings back the chat you closed last
 - In a new chat, **Continue** opens the session that was open last and says when unsent text waits there
-- Remote Control (`/remote-control` or `/rc`): `claude` can start it only from a terminal, so after a confirmation the chat stops here and the same session opens in a terminal with `--remote-control`. Close it there, then press Continue here
+- Remote Control (`/remote-control` or `/rc`): `claude` can start it only from a terminal, so after a confirmation the chat stops here and the same session opens in a terminal with `--remote-control`. Close it there, then press Continue here. When `claude` reports that Remote Control is not available for the account, the entry has a lock and says so, and no terminal opens
 
 ## Models and usage
 

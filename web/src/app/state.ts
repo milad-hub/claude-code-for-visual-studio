@@ -78,6 +78,7 @@ export const state = {
   styles: [] as string[],
   style: 'default',
   stylesDir: '',
+  remoteAllowed: true,
   planModel: '',
   stopping: false,
   askedStop: false,
