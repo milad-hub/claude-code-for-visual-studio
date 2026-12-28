@@ -16,6 +16,7 @@ import {
   toggleFast,
   toggleFlash,
   toggleFocusView,
+  togglePinPrompt,
   toggleReadDebugger,
   toggleSaveAll,
   toggleSuggestions,
@@ -115,6 +116,13 @@ export function commandGroups(): Group[] {
           right: knob(!!preferences.focusView),
           keepOpen: true,
           run: toggleFocusView,
+        },
+        {
+          label: 'Keep your message at the top',
+          tip: 'While you scroll through a long reply. Ctrl+Alt+Up and Ctrl+Alt+Down go to the message before and after',
+          right: knob(preferences.pinPrompt !== false),
+          keepOpen: true,
+          run: togglePinPrompt,
         },
         {
           label: 'Suggest the next message',

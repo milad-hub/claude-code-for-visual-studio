@@ -62,12 +62,22 @@ export function toggleUpdateCheck(): void {
   });
 }
 
-export const applyFocusView = (): boolean => document.body.classList.toggle('focus-view', !!preferences.focusView);
+export function applyView(): void {
+  document.body.classList.toggle('focus-view', !!preferences.focusView);
+  document.body.classList.toggle('loose-prompts', preferences.pinPrompt === false);
+}
 
 export function toggleFocusView(): void {
   flip(() => {
     prefer({ focusView: !preferences.focusView });
-    applyFocusView();
+    applyView();
+  });
+}
+
+export function togglePinPrompt(): void {
+  flip(() => {
+    prefer({ pinPrompt: preferences.pinPrompt === false });
+    applyView();
   });
 }
 
