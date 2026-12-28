@@ -23,6 +23,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | A request that is tried again | | `retry-and-server-errors`, `retry` | | | A real outage cannot be ordered |
 | No to a subagent | `ControllerTests` | | a refused subagent | `plan-and-questions` | |
 | Code and paths in a reply | `ControllerTests` | `code-and-paths` | | `code-from-reply` | |
+| Diagrams, pictures of tools | | `diagrams` | | | Pictures from a real server |
 | Earlier prompts with the Up arrow | | `earlier-prompts` | | `restart` | |
 | Message at the top, Ctrl+Alt+Up and Down | | `pinned-prompt` | | | The keys through Visual Studio |
 | Times, length and tokens of a reply | | `times` | | | |

@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
 import { marked } from './blocks.ts';
+import { drawDiagram } from './diagram.ts';
 import { h } from './dom.ts';
 import { languageName, paint, whenSeen } from './highlight.ts';
 import { icon } from './icons.ts';
@@ -21,29 +22,28 @@ export function renderMarkdown(text: string, later = false): DocumentFragment {
   const languages = new Map([...fragment.querySelectorAll('pre > code')].map((code) => [code, /\blanguage-(\S+)/.exec(code.className)?.[1] ?? '']));
   for (const el of fragment.querySelectorAll('[class]')) el.removeAttribute('class');
   for (const link of fragment.querySelectorAll('a')) if (isWebLink(link.getAttribute('href') ?? '')) link.append(icon('external', 12));
-  for (const pre of fragment.querySelectorAll('pre')) {
-    const code = pre.querySelector('code');
-    const language = (code && languages.get(code)) ?? '';
-    if (code && language) {
-      const colour = (): void => paint(code, code.textContent, language);
-      if (later) whenSeen(code, colour);
-      else colour();
-    }
-    const copy = h(
-      'button',
-      { class: 'ghost copy-code', label: 'Copy code', title: 'Copy code', click: () => copyText(code?.textContent ?? '', copy) },
-      icon('copy'),
-    );
-    const frame = h('div', { class: 'code-frame' }, language && h('div', { class: 'code-language' }, languageName(language)));
-    pre.replaceWith(frame);
-    frame.append(pre, insertButton(() => code?.textContent ?? ''), copy);
-  }
+  for (const pre of fragment.querySelectorAll('pre')) frameCode(pre, languages.get(pre.querySelector('code')!) ?? '', later);
   for (const table of fragment.querySelectorAll('table')) {
     const frame = h('div', { class: 'table-frame' });
     table.replaceWith(frame);
     frame.append(table);
   }
   return fragment;
+}
+
+function frameCode(pre: HTMLElement, language: string, later: boolean): void {
+  const code = pre.querySelector('code');
+  if (code && language) {
+    const colour = (): void => paint(code, code.textContent, language);
+    if (later) whenSeen(code, colour);
+    else colour();
+  }
+  const text = code?.textContent ?? '';
+  const copy = h('button', { class: 'ghost copy-code', label: 'Copy code', title: 'Copy code', click: () => copyText(text, copy) }, icon('copy'));
+  const frame = h('div', { class: 'code-frame' }, language && h('div', { class: 'code-language' }, languageName(language)));
+  pre.replaceWith(frame);
+  frame.append(pre, insertButton(() => text), copy);
+  if (language.toLowerCase() === 'mermaid') drawDiagram(frame, text);
 }
 
 export function copyText(text: string, button: HTMLElement): void {

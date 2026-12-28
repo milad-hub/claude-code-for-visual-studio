@@ -25,6 +25,7 @@ Added:
 - The `/` menu can review your uncommitted changes and write a commit message. `@` offers uncommitted changes, the changes of the branch and the last commits.
 - Select text in a reply to quote it in your message or to ask a side question about it.
 - Insert a code block of a reply at the cursor, and click file names in a reply to open them at their line.
+- Mermaid diagrams in replies are drawn, and pictures that a tool returns are shown.
 - The Up arrow in the message box brings back earlier prompts.
 - Ctrl+Alt+Up and Ctrl+Alt+Down go to the previous and next message, and a click on the message at the top goes to its place. A setting turns that message off.
 - A finished reply shows how long Claude worked and how many tokens it wrote. Messages show their date and time when you point at them.

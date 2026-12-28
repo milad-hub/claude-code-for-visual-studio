@@ -1,3 +1,6 @@
+.dialog:has(.big-picture) { max-width: 1400px; }
+.big-picture { padding: 0 8px; }
+.big-picture img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 #dialog-place { position: fixed; inset: 0; z-index: 20; }
 .dialog-shade { position: absolute; inset: 0; background: color-mix(in srgb, var(--background) 55%, transparent); animation: fade .15s var(--ease); }
 .dialog { position: absolute; top: 42px; left: 16px; right: 16px; max-width: 640px; max-height: calc(100% - 58px); margin: 0 auto; display: flex; flex-direction: column; border: 1px solid color-mix(in srgb, var(--text) 16%, var(--background)); border-radius: 8px; background: var(--raised); box-shadow: 0 0 0 1px #00000047, 0 2px 6px #0000003d, 0 8px 24px #00000052; animation: drop .15s var(--ease); }
