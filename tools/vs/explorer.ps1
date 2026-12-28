@@ -8,9 +8,10 @@ if ($Menu) {
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $studio.ExecuteCommand('View.SolutionExplorer')
 $window = [Windows.Automation.AutomationElement]::FromHandle((Get-Process -Id $id).MainWindowHandle)
-$isExplorer = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, 'SolutionExplorer')
+$isTree = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Tree)
 $isItem = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::TreeItem)
-$tree = $window.FindFirst('Descendants', $isExplorer)
+$tree = $window.FindAll('Descendants', $isTree) | Where-Object { $_.Current.AutomationId -eq 'SolutionExplorer' -or $_.Current.Name -like 'Solution Explorer - Folder View*' } | Select-Object -First 1
+if (-not $tree) { throw 'Solution Explorer shows nothing.' }
 $picked = @()
 foreach ($name in $Select -split '\|') {
     $item = $tree.FindFirst('Descendants', $isItem)
