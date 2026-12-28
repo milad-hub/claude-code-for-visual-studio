@@ -1,4 +1,4 @@
-import { add, type Attachment, maxEmbedded, token } from '../chat/attachments.ts';
+import { add, type Attachment, isLong, maxEmbedded, pastedText, token } from '../chat/attachments.ts';
 import { post } from '../host.ts';
 import { type Item } from '../ui/menu.ts';
 import { commandGroups, updateCommands } from './commands.ts';
@@ -112,9 +112,15 @@ function onKey(event: KeyboardEvent): void {
 
 function onPaste(event: ClipboardEvent): void {
   const files = [...(event.clipboardData?.files ?? [])].filter((f) => imageTypes.has(f.type));
-  if (!files.length) return;
+  if (files.length) {
+    event.preventDefault();
+    void addImages(files);
+    return;
+  }
+  const text = event.clipboardData?.getData('text/plain').replace(/\r\n?/g, '\n') ?? '';
+  if (input.value.startsWith('/') || !isLong(text)) return;
   event.preventDefault();
-  void addImages(files);
+  attach([pastedText(text)]);
 }
 
 export function startComposer(): void {

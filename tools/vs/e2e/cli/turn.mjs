@@ -175,6 +175,7 @@ export async function runTurn({ changeMode, host, message, options, send, server
   emit({ type: 'system', subtype: 'init', cwd: session.cwd, tools: names, mcp_servers: server ? [{ name: server.name, status: 'connected' }] : [], model, permissionMode: options.mode, slash_commands: ['compact', 'usage'], apiKeySource: 'none', claude_code_version: version, output_style: 'default' });
   const { text } = message.message.content.findLast((part) => part.type === 'text');
   const texts = session.texts();
+  const before = message.message.content.filter((part) => part.type === 'text' && part.text !== text).map((part) => part.text);
   heard(message.message.content, { uuid: message.uuid, isReplay: true });
   session.copies.begin(message.uuid);
   const result = (more) => {
@@ -183,7 +184,7 @@ export async function runTurn({ changeMode, host, message, options, send, server
     emit({ type: 'result', duration_ms: Date.now() - began, duration_api_ms: 0, num_turns: steps, total_cost_usd: 0, usage, modelUsage: { [model]: cost }, permission_denials: [], fast_mode_state: 'off', ...more });
   };
   try {
-    await play(text, { path: (name) => (isAbsolute(name) ? name : join(session.cwd, name)), say, texts, use });
+    await play(text, { path: (name) => (isAbsolute(name) ? name : join(session.cwd, name)), before, say, texts, use });
     result({ subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', result: last });
   } catch (error) {
     if (!signal.aborted) throw error;

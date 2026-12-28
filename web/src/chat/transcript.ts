@@ -2,7 +2,7 @@ import type { CliEvent } from '../host.ts';
 import { type Task } from '../panels/tasks.ts';
 import { calm, h, spanText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
-import { type Attachment, type Embedded, fromCli, typedText } from './attachments.ts';
+import { type Attachment, type Embedded, fromCli, pastedTexts, typedText } from './attachments.ts';
 import { toggleBookmark } from './bookmarks.ts';
 import { dayText, divider, draw, drawGrowing, failureLine, footer, summaryToggle, taskNotice, type TextRow, thinkingStep, thoughtNote } from './lines.ts';
 import { markLong, noRewind, type Prompt, rewindButton, type Turn, userBubble } from './prompt.ts';
@@ -23,11 +23,13 @@ function isUpdate(thought: string, display?: string): boolean {
 
 const hasResult = (content: unknown): boolean => Array.isArray(content) && content.some((part) => part.type === 'tool_result');
 
-function promptOf(content: unknown): { raw: string; embedded: Embedded[] } {
+function promptOf(content: unknown): { raw: string; embedded: Embedded[]; pasted: string[] } {
   const parts: CliEvent[] = typeof content === 'string' ? [{ type: 'text', text: content }] : ((content as CliEvent[]) ?? []);
   const files = parts.filter((part) => (part.type === 'image' || part.type === 'document') && part.source?.type === 'base64');
+  const blocks = parts.filter((part) => part.type === 'text').map((part) => part.text as string);
   return {
-    raw: typedText(parts.filter((part) => part.type === 'text').map((part) => part.text as string)),
+    raw: typedText(blocks),
+    pasted: pastedTexts(blocks),
     embedded: files.map(({ source }) => ({ mediaType: source.media_type, data: source.data })),
   };
 }
@@ -336,13 +338,13 @@ export class Transcript {
     const content = record.message?.content ?? record.attachment?.prompt;
     if (record.isCompactSummary) return this.compactSummary(resultText(content));
     if (hasResult(content)) return this.results(record);
-    const { raw, embedded } = promptOf(content);
+    const { raw, embedded, pasted } = promptOf(content);
     if (isInterruption(raw)) {
       this.interrupted();
       return;
     }
     if (this.historyTask(raw)) return;
-    const { text, files } = fromCli(cleanPrompt(raw), embedded);
+    const { text, files } = fromCli(cleanPrompt(raw), embedded, pasted);
     if (!text && !files.length) return;
     this.addUser(text, files, record.uuid ?? '', false, Date.parse(record.timestamp) || 0);
     if (this.compact?.manual && /^\/compact\b/.test(text)) this.putBeforeLine(this.compact.line);

@@ -5,19 +5,21 @@ interface Reduced extends Message { reread: string[]; lost: boolean }
 interface Kept extends Reduced { owner: string; time: number; cursor: number }
 
 const delay = 300;
+const roomForTexts = 1_000_000;
 const longest = 30 * 86_400_000;
 const draftKey = (folder: string, session: string): string => `draft:${folder.toLowerCase()}|${session}`;
 const lastKey = (folder: string): string => `last:${folder.toLowerCase()}`;
 
-export function reduce(message: Message): Reduced {
+export function reduce(message: Message, room = roomForTexts): Reduced {
   const files = used(message.text, message.files);
-  const gone = files.filter((file) => !file.path);
-  const left = files.filter((file) => file.path);
+  const fits = files.reduce((all, { text = '' }) => all + text.length, 0) <= room;
+  const gone = files.filter((file) => !file.path && !(fits && file.text));
+  const left = files.filter((file) => !gone.includes(file));
   const said = (part: Attachment): string => (gone.includes(part) ? '' : token(part.name));
   const text = pieces(message.text, message.files).map((part) => (typeof part === 'string' ? part : said(part))).join('');
   return {
     text: gone.length ? text.trim() : text,
-    files: left.map(({ name, path, from, to }) => ({ name, path, ...(from ? { from, to } : {}) })),
+    files: left.map(({ name, path, from, to, text: pasted }) => (pasted ? { name, text: pasted } : { name, path, ...(from ? { from, to } : {}) })),
     reread: left.filter((file) => file.data).map((file) => file.path!),
     lost: gone.length > 0,
   };
@@ -105,10 +107,16 @@ export class DraftKeeper {
   }
 
   private write(draft: Draft, owner: string): void {
-    const kept = reduce(draft);
+    let kept = reduce(draft);
     if (!kept.text.trim() && !kept.lost) return this.drop();
     const time = Date.now();
-    localStorage.setItem(this.key, JSON.stringify({ ...kept, owner, time, cursor: draft.cursor }));
+    const store = (): void => localStorage.setItem(this.key, JSON.stringify({ ...kept, owner, time, cursor: draft.cursor }));
+    try {
+      store();
+    } catch {
+      kept = reduce(draft, 0);
+      store();
+    }
     if (!owner && kept.lost) this.pictures.set(this.key, { time, draft });
   }
 }

@@ -62,7 +62,7 @@ public sealed class SharedContextTests
     [Fact]
     public void TheSharedPartIsABlockOfItsOwnBeforeTheMessage()
     {
-        var content = JsonNode.Parse(ClaudeProtocol.User("Fix it", new[] { new ImageAttachment("image/png", "AAAA") }, context: SharedContext.Opened(Order)))!["message"]!["content"]!.AsArray();
+        var content = JsonNode.Parse(ClaudeProtocol.User("Fix it", new[] { new ImageAttachment("image/png", "AAAA") }, before: new[] { SharedContext.Opened(Order) }))!["message"]!["content"]!.AsArray();
         Assert.Equal(3, content.Count);
         Assert.StartsWith("<ide_opened_file>", (string?)content[1]!["text"]);
         Assert.Equal("Fix it", (string?)content[2]!["text"]);

@@ -1,3 +1,4 @@
+import { showDialog } from '../ui/dialog.ts';
 import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { type Attachment, type Embedded, isPicture, pieces, token } from './attachments.ts';
@@ -42,8 +43,13 @@ export function markLong(bubbles: HTMLElement[]): void {
   long.forEach((bubble) => bubble.classList.add('long'));
 }
 
+export function showPasted({ name, text = '' }: Attachment): void {
+  showDialog({ name: 'pasted', title: name, draw: () => [h('pre', { class: 'pasted-text' }, text)] });
+}
+
 function fileLink(file: Attachment): HTMLElement {
   const label = token(file.name);
+  if (file.text !== undefined) return h('button', { class: 'file-link', click: () => showPasted(file) }, label);
   if (!file.path) return h('span', { class: 'file-link' }, label);
   const link = h('a', { class: 'file-link' }, label);
   link.href = `${encodeURIComponent(file.path)}${file.from ? `#L${file.from}-${file.to}` : ''}`;

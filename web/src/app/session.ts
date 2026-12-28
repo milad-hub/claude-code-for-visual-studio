@@ -34,7 +34,7 @@ async function bringTextBack(): Promise<void> {
   const cursor = input.value.length - kept.text.length + kept.cursor;
   input.setSelectionRange(cursor, cursor);
   if (kept.reread.length) post({ kind: 'readFiles', paths: kept.reread });
-  if (kept.lost) showNotice('Your unsent text is back. Pasted pictures were not kept.');
+  if (kept.lost) showNotice('Your unsent text is back. Pasted pictures and very long pasted texts were not kept.');
 }
 
 export function newSession(): void {

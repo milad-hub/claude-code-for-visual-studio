@@ -129,6 +129,13 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void PastedTextGoesBeforeTheMessage()
+    {
+        var content = JsonNode.Parse(ClaudeProtocol.User("Explain it", before: new[] { "pasted", null, "open file" }))!["message"]!["content"]!.AsArray();
+        Assert.Equal(new[] { "pasted", "open file", "Explain it" }, content.Select(part => (string?)part!["text"]));
+    }
+
+    [Fact]
     public void AnswersCarryTheRequestId()
     {
         var input = JsonNode.Parse("{\"file_path\":\"a.cs\"}")!;

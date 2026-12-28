@@ -1,18 +1,33 @@
 export interface Embedded { mediaType: string; data: string }
-export interface Attachment extends Partial<Embedded> { name: string; path?: string; from?: number; to?: number }
+export interface Attachment extends Partial<Embedded> { name: string; path?: string; from?: number; to?: number; text?: string }
 export interface Message { text: string; files: Attachment[] }
 
 export const maxEmbedded = 20;
+const longText = 2000;
+const manyLines = 40;
 const list = /\s*<attached_files>\n(.*?)\n<\/attached_files>\s*$/s;
-const entry = /^\[@(.+)\]: (?:(image|document) (\d+)(?: \("(.+)"\))?|@"(.+)")$/;
+const entry = /^\[@(.+)\]: (?:(image|document) (\d+)(?: \("(.+)"\))?|@"(.+)"|pasted text (\d+))$/;
+const pastedBlock = /^<pasted_text name="[^"]*">\n(.*)\n<\/pasted_text>$/s;
 
 export const token = (name: string): string => `[@${name}]`;
 export const inert = (text: string): string => text.replace(/(^|[^\x21-\x7e])(@+)(?=[^\s@])/g, '$1$2 ');
 export const isPicture = <T extends Partial<Embedded>>(file: T): file is T & Embedded => !!file.data && !!file.mediaType?.startsWith('image/');
 const isDocument = <T extends Partial<Embedded>>(file: T): file is T & Embedded => !!file.data && !isPicture(file);
 const samePlace = (a: Attachment, b: Attachment): boolean => a.path === b.path && a.from === b.from && a.to === b.to;
-const same = (a: Attachment, b: Attachment): boolean => (a.path || b.path ? samePlace(a, b) : a.data === b.data);
+const same = (a: Attachment, b: Attachment): boolean => (a.path || b.path ? samePlace(a, b) : a.data === b.data && a.text === b.text);
 const lines = ({ from, to }: Attachment): string => (from ? `${from}${to === from ? '' : `-${to}`}` : '');
+
+const lineCount = (text: string): number => text.replace(/\n$/, '').split('\n').length;
+
+export const isLong = (text: string): boolean => text.length > longText || lineCount(text) > manyLines;
+
+export function pastedText(text: string): Attachment {
+  const count = lineCount(text);
+  const size = count > 1 ? `${count.toLocaleString('en')} lines` : `${text.length.toLocaleString('en')} characters`;
+  return { name: `Pasted text, ${size}`, text };
+}
+
+export const pastedTexts = (blocks: string[]): string[] => blocks.slice(0, -1).flatMap((block) => pastedBlock.exec(block)?.[1] ?? []);
 
 export const ranged = (file: Attachment): Attachment => (file.from ? { ...file, name: `${file.name}:${lines(file)}` } : file);
 
@@ -60,7 +75,7 @@ export function join(...messages: Message[]): Message {
 }
 
 export const typedText = (blocks: string[]): string =>
-  blocks.filter((text, i) => i === blocks.length - 1 || !/^<ide_(?:opened_file|selection)>/.test(text)).join('\n');
+  blocks.filter((text, i) => i === blocks.length - 1 || !/^<(?:ide_(?:opened_file|selection)>|pasted_text )/.test(text)).join('\n');
 
 export function shares(active: Attachment | null, { text, files }: Message): boolean {
   return !!active && !text.startsWith('/') && !files.some((file) => file.path === active.path && (!active.from || same(file, active)));
@@ -69,14 +84,16 @@ export function shares(active: Attachment | null, { text, files }: Message): boo
 const mentions = (text: string): string[] =>
   [...text.matchAll(/(?:^|\s)@(?:"([^"]+)"|([^\s"]+))/g)].map(([, quoted, plain]) => (quoted ?? plain)!.replace(/#L\d+(?:-\d+)?$/, ''));
 
-export function toCli({ text, files }: Message, folder = ''): { text: string; images: Embedded[]; paths?: string[] } {
+export function toCli({ text, files }: Message, folder = ''): { text: string; images: Embedded[]; paths?: string[]; pasted?: string[] } {
   const named = [...files.flatMap((file) => (file.path && !file.data ? [file.path] : [])), ...mentions(text)];
   const paths = named.length ? { paths: named } : {};
   if (!files.length) return { text, images: [], ...paths };
   const embedded = files.filter((file) => file.data).slice(0, maxEmbedded);
   const pictures = embedded.filter(isPicture);
   const documents = embedded.filter(isDocument);
+  const texts = files.filter((file) => file.text !== undefined);
   const listed = files.flatMap((file) => {
+    if (file.text !== undefined) return [`${token(file.name)}: pasted text ${texts.indexOf(file) + 1}`];
     const group = isPicture(file) ? pictures : documents;
     const at = (group as Attachment[]).indexOf(file) + 1;
     if (at) return [`${token(file.name)}: ${isPicture(file) ? 'image' : 'document'} ${at}${file.path ? ` ("${file.path}")` : ''}`];
@@ -86,6 +103,7 @@ export function toCli({ text, files }: Message, folder = ''): { text: string; im
     text: `${text}\n\n<attached_files>\n${listed.join('\n')}\n</attached_files>`,
     images: [...pictures, ...documents].map(({ mediaType, data }) => ({ mediaType, data })),
     ...paths,
+    ...(texts.length ? { pasted: texts.map((file) => `<pasted_text name="${file.name}">\n${file.text}\n</pasted_text>`) } : {}),
   };
 }
 
@@ -94,9 +112,10 @@ function rangeOf(name: string): { from?: number; to?: number } {
   return from ? { from: Number(from), to: Number(to) } : {};
 }
 
-function readEntry(line: string, embedded: Embedded[]): { file: Attachment; part?: Embedded } | null {
-  const [, name, kind, at, near, path] = entry.exec(line) ?? [];
+function readEntry(line: string, embedded: Embedded[], pasted: string[]): { file: Attachment; part?: Embedded } | null {
+  const [, name, kind, at, near, path, number] = entry.exec(line) ?? [];
   if (!name) return null;
+  if (number) return { file: { name, text: pasted[Number(number) - 1] } };
   const part = kind ? embedded.filter(kind === 'image' ? isPicture : isDocument)[Number(at) - 1] : undefined;
   const range = rangeOf(name);
   const end = `#L${lines({ name, ...range })}`;
@@ -104,9 +123,9 @@ function readEntry(line: string, embedded: Embedded[]): { file: Attachment; part
   return { file: { ...part, name, path: near ?? path }, part };
 }
 
-export function fromCli(raw: string, embedded: Embedded[]): Message {
+export function fromCli(raw: string, embedded: Embedded[], pasted: string[] = []): Message {
   const listed = list.exec(raw)?.[1]?.split('\n') ?? [];
-  const read = listed.map((line) => readEntry(line, embedded)).filter((found) => found !== null);
+  const read = listed.map((line) => readEntry(line, embedded, pasted)).filter((found) => found !== null);
   const files = read.map(({ file }) => file);
   const taken = new Set(read.map(({ part }) => part));
   const left = embedded.filter((part) => !taken.has(part));

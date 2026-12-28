@@ -91,6 +91,7 @@ const answers = [
   [/^Raise the prices in (\S+)\.$/, raise],
   [/ Read these lines again\.$/, again],
   [/ How many paths are these\?$/, ({ files, say }) => say(`${files.length} paths.`)],
+  [/^What is the last word of /, ({ before, say }) => say(/(\w+)\W*<\/pasted_text>$/.exec(before[0])?.[1] ?? 'There is no text.')],
   [/^Build the solution\.$/, async ({ say, use }) => say((await use('mcp__visual-studio__build', {})).text.split('\n')[0])],
   [/^Stop in the middle of this reply\.$/, ({ say }) => say('This reply does not', { crashes: true })],
   [/^Plan a file with the word (\w+)\.$/, plan],

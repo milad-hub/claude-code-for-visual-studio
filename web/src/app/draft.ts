@@ -1,6 +1,6 @@
 import { type Attachment, isPicture, type Message, token, used } from '../chat/attachments.ts';
 import { DraftKeeper } from '../chat/kept.ts';
-import { picture } from '../chat/prompt.ts';
+import { picture, showPasted } from '../chat/prompt.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { attached, preferences, state } from './state.ts';
@@ -30,6 +30,24 @@ export function drawChips(change: (message: Message) => void): void {
     change({ text: input.value.replaceAll(`${token(file.name)} `, '').replaceAll(token(file.name), ''), files: attached.filter((other) => other !== file) });
     input.focus();
   };
+  const unfold = (file: Attachment): void => {
+    const link = token(file.name);
+    const end = input.value.indexOf(link) + file.text!.length;
+    change({ text: input.value.replaceAll(link, () => file.text!), files: attached.filter((other) => other !== file) });
+    input.focus();
+    input.setSelectionRange(end, end);
+  };
+  const about = (file: Attachment): HTMLElement[] => {
+    if (file.text === undefined) return [h('span', { class: 'chip-name' }, file.name)];
+    return [
+      h('button', { class: 'chip-name', title: 'Show the text', click: () => showPasted(file) }, file.name),
+      h(
+        'button',
+        { class: 'ghost', label: `Turn ${file.name} into normal text`, title: 'Turn into normal text', click: () => unfold(file) },
+        icon('expand', 12),
+      ),
+    ];
+  };
   chips.hidden = !files.length;
   chips.replaceChildren(
     ...files.map((file) =>
@@ -37,7 +55,7 @@ export function drawChips(change: (message: Message) => void): void {
         'span',
         { class: shownChips.includes(file) ? 'chip' : 'chip added-now' },
         isPicture(file) ? picture(file) : icon('file', 14),
-        h('span', { class: 'chip-name' }, file.name),
+        ...about(file),
         h('button', { class: 'ghost', label: `Remove ${file.name}`, click: () => remove(file) }, icon('close', 12)),
       ),
     ),

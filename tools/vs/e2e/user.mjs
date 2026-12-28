@@ -53,6 +53,8 @@ export function createUser(chat, real) {
     await presses('End');
     await input.type(text);
   }
+  const pastes = (text) =>
+    chat.run(`(()=>{const clipboardData=new DataTransfer();clipboardData.setData('text/plain',${JSON.stringify(text)});document.getElementById('input').dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}))})()`);
   const opens = (name) => click(name, '', { button: 'right' });
   const writes = (text) => input.type(text);
   async function commands(name) {
@@ -79,5 +81,5 @@ export function createUser(chat, real) {
     const said = real ? `document.getElementById('send').ariaLabel!=='Stop'&&/\\b${word}\\b/i.test(${last})` : `${last}===${JSON.stringify(answer)}`;
     if (!(await chat.until(said, seconds))) throw new Error(`The answer is not "${answer}" but "${await chat.run(`${last}??''`)}".`);
   }
-  return { adds, asks, clears, click, commands, finds, has, hears, opens, presses, sees, types, waits, writes };
+  return { adds, asks, clears, click, commands, finds, has, hears, opens, pastes, presses, sees, types, waits, writes };
 }
