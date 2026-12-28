@@ -116,7 +116,7 @@ export type HostMessage =
   | { kind: 'answered'; id: string; problem?: string | null }
   | { kind: 'notSent'; id: string; text: string }
   | { kind: 'errors'; action: 'add' | 'fix'; items: PickedError[]; more: number }
-  | { kind: 'code'; action: 'add' | 'explain' | 'fix'; files: Attachment[] }
+  | { kind: 'code'; action: 'add' | 'explain' | 'fix'; files: Attachment[]; more?: number }
   | { kind: 'crash'; exception: string; file: Attachment | null; stack: string[]; more: boolean }
   | { kind: 'theme'; background: string; text: string; link: string; highlight: string; button: string; dark: boolean }
   | { kind: 'update'; current: string; newer: string | null }

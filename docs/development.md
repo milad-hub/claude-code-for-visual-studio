@@ -108,6 +108,7 @@ node tools/vs/live/start.mjs
 | `problem.ps1` | Reads the message shown when the chat cannot start, and presses its **Retry** button with `-Retry` |
 | `exception.ps1` | Says whether the exception window has **Ask Claude Code** and whether it is the first button, lists the buttons with `-List`, or presses it with `-Click` |
 | `code.ps1` | Opens a file, selects lines, types text without saving, replaces text in a proposed edit with `-Find` and `-Replace`, lists the open documents, lists the Claude Code menu of the editor, or closes the chat |
+| `explorer.ps1` | Selects items in Solution Explorer with `-Select`, or says with `-Menu` which right-click menus have the command |
 | `error-list.ps1` | Hides or shows the rows of the Error List, with `-Rows hide` or `-Rows show` |
 | `rows.ps1` | Lists the rows of the Error List, or selects the ones that match `-Match` |
 | `close.ps1` | Closes the test Visual Studio without saving, and removes the window layout of `live-check.slnx` |
@@ -142,6 +143,7 @@ node tools/vs/e2e/run.mjs --real
 | `change-the-proposal.mjs` | Types in the diff, then Yes. Nothing is overwritten when the file changed on disk or has unsaved text |
 | `undo.mjs` | Takes two of three parts, undoes one of two files, goes back to before an earlier message |
 | `code.mjs` | Sends selected code that was not saved yet, clicks the links in the message and in the answer |
+| `solution-explorer.mjs` | Adds files, a linked file, a folder, a project and a solution folder from Solution Explorer and sends them |
 | `broken-build.mjs` | Refuses a build, allows it, fixes the error from the Error List, builds again, stops a long build |
 | `busy-chat.mjs` | Queues messages during a reply, edits one, asks on the side with `/btw`, stops, sends again. No message is sent twice |
 | `restart.mjs` | Restarts Visual Studio with a message that was not sent, continues the session and sends it |

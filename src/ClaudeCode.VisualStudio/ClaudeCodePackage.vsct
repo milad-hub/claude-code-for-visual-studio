@@ -22,6 +22,9 @@
       <Group guid="guidCommands" id="ErrorGroup" priority="0x0110">
         <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_ERRORLIST" />
       </Group>
+      <Group guid="guidCommands" id="ItemGroup" priority="0x0110">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_ITEMNODE" />
+      </Group>
       <Group guid="guidCommands" id="CodeGroup" priority="0x0100">
         <Parent guid="guidCommands" id="CodeMenu" />
       </Group>
@@ -96,8 +99,44 @@
           <LocCanonicalName>ClaudeCode.AddErrorsToChat</LocCanonicalName>
         </Strings>
       </Button>
+      <Button guid="guidCommands" id="AddItems" priority="0x0100" type="Button">
+        <Parent guid="guidCommands" id="ItemGroup" />
+        <Icon guid="guidIcons" id="Claude" />
+        <CommandFlag>IconIsMoniker</CommandFlag>
+        <Strings>
+          <ButtonText>Add to Claude Code Chat</ButtonText>
+          <CommandName>ClaudeCode.AddItemsToChat</CommandName>
+          <LocCanonicalName>ClaudeCode.AddItemsToChat</LocCanonicalName>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
+  <CommandPlacements>
+    <CommandPlacement guid="guidCommands" id="ItemGroup" priority="0x0110">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_FOLDERNODE" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidCommands" id="ItemGroup" priority="0x0110">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_PROJNODE" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidCommands" id="ItemGroup" priority="0x0110">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_SOLNFOLDER" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidCommands" id="ItemGroup" priority="0x0110">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_XPROJ_PROJITEM" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidCommands" id="ItemGroup" priority="0x0110">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_XPROJ_MULTIPROJ" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidCommands" id="ItemGroup" priority="0x0110">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_XPROJ_MULTIITEM" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidCommands" id="ItemGroup" priority="0x0110">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_XPROJ_MULTIFOLDER" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidCommands" id="ItemGroup" priority="0x0110">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_XPROJ_MULTIPROJFLDR" />
+    </CommandPlacement>
+  </CommandPlacements>
   <KeyBindings>
     <KeyBinding guid="guidCommands" id="OpenChat" editor="guidVSStd97" key1="K" mod1="Control Alt" key2="P" mod2="Control Alt" />
     <KeyBinding guid="guidCommands" id="AddCode" editor="guidTextEditor" key1="K" mod1="Alt" />
@@ -120,6 +159,8 @@
       <IDSymbol name="ErrorGroup" value="0x1023" />
       <IDSymbol name="FixErrors" value="0x0120" />
       <IDSymbol name="AddErrors" value="0x0121" />
+      <IDSymbol name="ItemGroup" value="0x1024" />
+      <IDSymbol name="AddItems" value="0x0130" />
     </GuidSymbol>
     <GuidSymbol name="guidTextEditor" value="{8B382828-6202-11D1-8870-0000F87579D2}" />
   </Symbols>

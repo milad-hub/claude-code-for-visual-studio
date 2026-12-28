@@ -20,7 +20,7 @@ internal static class Attachments
             foreach (var file in names)
             {
                 var attached = new JsonObject { ["name"] = Path.GetFileName(file), ["path"] = file };
-                if (EmbeddedType(file) is { } type && new FileInfo(file).Length <= MaxEmbedded)
+                if (EmbeddedType(file) is { } type && File.Exists(file) && new FileInfo(file).Length <= MaxEmbedded)
                 {
                     attached["mediaType"] = type;
                     attached["data"] = Convert.ToBase64String(File.ReadAllBytes(file));
