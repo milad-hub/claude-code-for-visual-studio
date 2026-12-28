@@ -92,6 +92,8 @@ const answers = [
   [/ Read these lines again\.$/, again],
   [/ How many paths are these\?$/, ({ files, say }) => say(`${files.length} paths.`)],
   [/^What is the last word of /, ({ before, say }) => say(/(\w+)\W*<\/pasted_text>$/.exec(before[0])?.[1] ?? 'There is no text.')],
+  [/^(Review|Write (?:tests|documentation comments)) .*(\[@.+?\])$/, ({ say }, what, link) => say(`${what}: ${link}`)],
+  [/^Count the letters in (\[@.+?\])$/, ({ files, say }) => say(`Lines ${files[0].from} to ${files[0].to} have letters.`)],
   [/^Explain this output: \[@(.+?), .+\]$/, ({ before, say }, name) => say(/error CS0103/.test(before[0]) ? `${name}: a name is missing.` : `${name}: ${before[0].split('\n').length - 2} rows.`)],
   [/^Build the solution\.$/, async ({ say, use }) => say((await use('mcp__visual-studio__build', {})).text.split('\n')[0])],
   [/^Stop in the middle of this reply\.$/, ({ say }) => say('This reply does not', { crashes: true })],

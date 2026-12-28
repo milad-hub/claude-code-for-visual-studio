@@ -29,6 +29,7 @@ export const studio = {
     const ended = execFileSync('powershell.exe', ['-NoProfile', '-Command', `${find} | ForEach-Object { Stop-Process $_ -Force; $_.Id }`], { encoding: 'utf8' }).trim();
     if (!/^\d+$/.test(ended)) throw new Error(`Not one browser was ended: ${ended}`);
   },
+  codeMenu: () => script('code', '-Menu').split(/\r?\n/).join(),
   menusWithAdd: (menus) => script('explorer', '-Menu', menus.join('|')).split(/\r?\n/),
   openFolder: (folder) => script('command', '-Command', 'File.OpenFolder', '-Arguments', folder),
   open: (solution) => until(() => script('command', '-Solution', solution), 'The solution did not open.'),

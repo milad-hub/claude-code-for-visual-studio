@@ -36,14 +36,22 @@ public sealed class ChatController : IDisposable
     private volatile bool saveAll;
     private volatile bool readsDebugger;
 
-    public ChatController(Action<string> post, Func<string?> locate, SessionStore store, ClaudeSettings? settings = null, UpdateCheck? updates = null)
+    public ChatController(
+        Action<string> post,
+        Func<string?> locate,
+        SessionStore store,
+        ClaudeSettings? settings = null,
+        UpdateCheck? updates = null,
+        OwnActions? actions = null
+    )
     {
         this.post = post;
         this.locate = locate;
         this.store = store;
         background = new BackgroundWork(() => Folder, post);
         sessions = new SessionActions(store, background, title => Ask("renameSession", id => ClaudeProtocol.RenameSession(id, title)));
-        this.settings = new SettingsCommands(() => Folder, post, settings ?? new ClaudeSettings(), background, Executable, AskLater);
+        settings ??= new ClaudeSettings();
+        this.settings = new SettingsCommands(() => Folder, post, settings, background, Executable, AskLater, actions ?? new OwnActions());
         this.updates = updates ?? new UpdateCheck();
     }
 

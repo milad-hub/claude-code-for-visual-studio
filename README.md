@@ -18,7 +18,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 - **Chat like in VS Code:** streaming replies, plans, questions, queued messages, `@` files, `/` commands, pictures and several chats side by side
 - **You decide about every edit:** see it as a Visual Studio diff, change it before you approve it, accept only some parts, or undo one file afterwards
 - **Knows your Visual Studio:** Claude sees the open file and your selection, reads the Error List, builds the solution and works with text you have not saved yet
-- **Right-click code or errors:** add them to the chat, or let Claude explain or fix them
+- **Right-click code or errors:** add them to the chat, let Claude explain, fix, review or test them, or add actions of your own
 - **Helps while debugging:** **Ask Claude Code** in the exception window sends the exception and the call stack. When you allow it, Claude reads the debugger itself and asks before it reads variables
 - **Your sessions:** the same history as the `claude` command line, with search, pins, archive, export, fork and rewind
 - **Your setup:** models, effort, permission modes, MCP servers, plugins, hooks and memory, all from the command menu

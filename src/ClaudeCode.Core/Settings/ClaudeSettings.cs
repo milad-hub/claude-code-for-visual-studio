@@ -217,7 +217,7 @@ public sealed class ClaudeSettings
         }
     }
 
-    private static void Write(string file, string? before, string after)
+    internal static void Write(string file, string? before, string after)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         if (before != null && (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)

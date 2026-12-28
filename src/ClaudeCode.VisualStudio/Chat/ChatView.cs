@@ -54,7 +54,11 @@ internal sealed class ChatView : Grid, IDisposable
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         this.window = window;
-        chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore()) { SaveFiles = OpenDocuments.SaveAsync, Context = Context };
+        chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore(), actions: CodeActions.Own)
+        {
+            SaveFiles = OpenDocuments.SaveAsync,
+            Context = Context,
+        };
         launcher = new Launcher(() => chat.Folder, Fail);
         files = new FileOpener(() => chat.Folder, Fail);
         review = new EditReview(chat, Send, Fail);

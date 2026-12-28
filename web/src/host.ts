@@ -22,7 +22,8 @@ export type ChatState = '' | 'working' | 'needs' | 'done' | 'error';
 
 export type Command =
   | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'importSessions' | 'context' | 'settings' }
-  | { kind: 'attach' | 'dictate' | 'plugins' | 'checkUpdate' | 'reopenChat' }
+  | { kind: 'attach' | 'dictate' | 'plugins' | 'checkUpdate' | 'reopenChat' | 'ownActions' }
+  | { kind: 'saveOwnActions'; request: number; items: OwnAction[] }
   | { kind: 'listSessions'; archived?: boolean }
   | {
       kind: 'sessionAction';
@@ -84,6 +85,8 @@ export interface TurnChange { path: string; added: number; removed: number; crea
 export interface McpProblem { name: string | null; scope: string; text: string }
 export interface Saved { request: number; change: string; panel: string; name: string | null; error?: string }
 
+export interface OwnAction { name: string; prompt: string }
+
 interface PickedError { text: string; file?: Attachment; missing?: string }
 
 export type HostMessage =
@@ -109,6 +112,7 @@ export type HostMessage =
   | { kind: 'plugins'; items: CliEvent[]; markets: CliEvent[] }
   | { kind: 'pluginResults'; query: string; total: number; items: CliEvent[] }
   | { kind: 'pluginOptions'; name: string; options: CliEvent }
+  | { kind: 'ownActions'; items: OwnAction[] }
   | ({ kind: 'saved' } & Saved)
   | { kind: 'attached'; files: Attachment[] }
   | { kind: 'active'; file: Attachment | null }
@@ -116,7 +120,7 @@ export type HostMessage =
   | { kind: 'answered'; id: string; problem?: string | null }
   | { kind: 'notSent'; id: string; text: string }
   | { kind: 'errors'; action: 'add' | 'fix'; items: PickedError[]; more: number }
-  | { kind: 'code'; action: 'add' | 'explain' | 'fix'; files: Attachment[]; more?: number }
+  | { kind: 'code'; action: 'add' | 'explain' | 'fix' | 'review' | 'test' | 'document' | 'own'; prompt?: string | null; files: Attachment[]; more?: number }
   | { kind: 'output'; action: 'add' | 'explain'; pane: string; text: string; cut: boolean }
   | { kind: 'crash'; exception: string; file: Attachment | null; stack: string[]; more: boolean }
   | { kind: 'theme'; background: string; text: string; link: string; highlight: string; button: string; dark: boolean }

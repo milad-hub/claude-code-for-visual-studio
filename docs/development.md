@@ -84,6 +84,7 @@ node tools/vs/live/start.mjs
 | `start.mjs` | Opens the chat and prints whether it is ready |
 | `problem.mjs` | Starts the test Visual Studio itself, makes the chat fail in several ways and checks the message and **Retry**. It sends one short message with the haiku model and deletes that session |
 | `errors.mjs` | Opens a small solution with a mistake in it and checks that Claude reads the Error List |
+| `own-actions.mjs` | Checks that an own action is in the right-click menu before a chat was opened |
 | `error-menu.mjs` | Selects rows in the Error List and checks both commands there |
 | `build.mjs` | Opens a small solution with three projects and checks building, stopping and refusing |
 | `code.mjs` | Checks the right-click commands on code with two chats |
@@ -144,6 +145,7 @@ node tools/vs/e2e/run.mjs --real
 | `change-the-proposal.mjs` | Types in the diff, then Yes. Nothing is overwritten when the file changed on disk or has unsaved text |
 | `undo.mjs` | Takes two of three parts, undoes one of two files, goes back to before an earlier message |
 | `code.mjs` | Sends selected code that was not saved yet, clicks the links in the message and in the answer |
+| `code-actions.mjs` | Sends code with Review and Write Tests, makes an own action, uses it, finds it after a restart and removes it |
 | `output-window.mjs` | Adds selected output, opens the real right-click menu, explains the last 200 lines and a failed build |
 | `pasted-text.mjs` | Pastes a long text, restarts, sends it, and opens it from the saved session |
 | `solution-explorer.mjs` | Adds files, a linked file, a folder, a project and a solution folder from Solution Explorer and sends them. The same in Folder View |
