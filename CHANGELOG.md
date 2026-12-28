@@ -21,6 +21,7 @@ Added:
 - Accept only some parts of an edit, with tick boxes in the approval card. An open diff window follows them.
 - “3 files changed” after a reply lists its files, and each one can be compared or undone alone.
 - Long pasted text becomes a small attachment that you can open, or turn back into normal text.
+- The `/` menu can review your uncommitted changes and write a commit message. `@` offers uncommitted changes, the changes of the branch and the last commits.
 - Ctrl+F finds text in the chat.
 - `/btw` asks a quick side question, also while Claude works. It opens a panel with its own text box that you can minimize. Questions and answers stay out of the session.
 - A button opens the chat in the editor area, as a wide tab, and moves it back.

@@ -48,6 +48,13 @@ export function commandGroups(): Group[] {
       })),
     },
     {
+      title: 'Git',
+      items: [
+        { label: 'Review my changes', detail: 'Uncommitted changes', run: () => post({ kind: 'gitAsk', action: 'review' }) },
+        { label: 'Write a commit message', detail: 'Nothing is committed', run: () => post({ kind: 'gitAsk', action: 'commit' }) },
+      ],
+    },
+    {
       title: 'Session',
       items: [
         { label: 'Rewind', detail: 'Code and conversation', off: rewindBlock(), run: openRewind },

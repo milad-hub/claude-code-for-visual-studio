@@ -75,6 +75,8 @@ export type Command =
   | { kind: 'readFiles'; paths: string[] }
   | { kind: 'setFastMode' | 'setSwitchOnFlag' | 'setSaveAll' | 'setReadDebugger' | 'setUltracode'; on: boolean }
   | { kind: 'files'; query: string }
+  | { kind: 'gitItems' }
+  | { kind: 'gitAsk'; action: GitAction }
   | { kind: 'openFile'; path: string; line?: number; to?: number }
   | { kind: 'openLink'; url: string }
   | { kind: 'rewindPreview' | 'rewindFiles'; id: string };
@@ -86,6 +88,9 @@ export interface McpProblem { name: string | null; scope: string; text: string }
 export interface Saved { request: number; change: string; panel: string; name: string | null; error?: string }
 
 export interface OwnAction { name: string; prompt: string }
+
+export type GitAction = 'review' | 'commit';
+export interface GitItem { type: 'staged' | 'uncommitted' | 'branch' | 'commit'; name: string; detail: string; text: string }
 
 interface PickedError { text: string; file?: Attachment; missing?: string }
 
@@ -108,6 +113,8 @@ export type HostMessage =
   | { kind: 'turnChanges'; id: string; prompt: string; items: TurnChange[] }
   | { kind: 'undone'; id: string; prompt: string; problem?: string | null }
   | { kind: 'files'; query: string; items: string[] }
+  | { kind: 'gitItems'; items: GitItem[] }
+  | { kind: 'gitAsked'; action: GitAction; item: GitItem }
   | { kind: 'mcpProblems'; items: McpProblem[] }
   | { kind: 'plugins'; items: CliEvent[]; markets: CliEvent[] }
   | { kind: 'pluginResults'; query: string; total: number; items: CliEvent[] }

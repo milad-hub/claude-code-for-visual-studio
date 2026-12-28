@@ -10,7 +10,7 @@
 | `…Core/Chat` | One chat. `ChatController` runs the session and passes commands on; permission requests, background work and project files have their own classes |
 | `…Core/Cli` | Finding, starting and talking to the `claude` command, and the check for a new version |
 | `…Core/Sessions` | Saved sessions: list, history, rename, archive, delete, export and import |
-| `…Core/Changes` | What Claude changed in files, and undoing it |
+| `…Core/Changes` | What Claude changed in files, undoing it, and reading Git |
 | `…Core/Settings` | Claude's settings files, plugins, MCP servers, output styles and trusted folders |
 | `…Core/Tools` | The server for tools that run inside Visual Studio, and their reports |
 | `src/ClaudeCode.VisualStudio` | Everything that needs Visual Studio. `ClaudeCodePackage.cs` has the menu commands |
@@ -157,6 +157,7 @@ node tools/vs/e2e/run.mjs --real
 | `tab-state.mjs` | Reads the names of the tabs while Claude works, needs an answer, is done or ends behind another window, with one and two chats and after a restart |
 | `two-chats.mjs` | One chat in the editor area, one at the side. One answers while the other is busy, another solution is opened during the reply, and selected code goes to the chat that is still open |
 | `crash.mjs` | `claude` ends in the middle of a reply, then the browser part of the chat. **Retry** brings the conversation back |
+| `git-changes.mjs` | Reviews staged, unsaved and new files, asks for a commit message, mentions a commit with `@` |
 | `plan-and-questions.mjs` | Changes a plan, accepts it, answers two questions, says No to a subagent |
 | `sessions.mjs` | Goes on in a copy, renames, pins, archives, brings back, opens and deletes a session |
 | `exception.mjs` | Asks about an exception, switches on the debugger, says No and then Yes to reading the variables. A secret stays hidden |
