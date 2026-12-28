@@ -27,6 +27,11 @@ if (list.length === 1 && list[0] === '--version') {
   process.exit(0);
 }
 
+if (list.join(' ') === 'auth status --json') {
+  console.log(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai' }));
+  process.exit(0);
+}
+
 if (list[0] === 'mcp') {
   await changeServers(list);
   process.exit(0);

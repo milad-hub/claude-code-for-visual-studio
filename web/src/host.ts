@@ -16,13 +16,23 @@ interface StartOptions {
   reopened?: boolean;
 }
 
+export interface Setup {
+  claude: string | null;
+  others: string[];
+  git: boolean;
+  version?: string;
+  problem?: string;
+  signedIn?: boolean;
+  key?: string;
+  days?: number;
+}
 export type PluginAction = 'enable' | 'disable' | 'install' | 'uninstall' | 'update' | 'addMarket' | 'removeMarket' | 'refreshMarket';
 
 export type ChatState = '' | 'working' | 'needs' | 'done' | 'error';
 
 export type Command =
   | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'importSessions' | 'context' | 'settings' }
-  | { kind: 'attach' | 'dictate' | 'plugins' | 'checkUpdate' | 'reopenChat' | 'ownActions' }
+  | { kind: 'attach' | 'dictate' | 'plugins' | 'checkUpdate' | 'checkSetup' | 'reopenChat' | 'ownActions' }
   | { kind: 'saveOwnActions'; request: number; items: OwnAction[] }
   | { kind: 'listSessions'; archived?: boolean }
   | {
@@ -136,6 +146,7 @@ export type HostMessage =
   | { kind: 'crash'; exception: string; file: Attachment | null; stack: string[]; more: boolean }
   | { kind: 'theme'; background: string; text: string; link: string; highlight: string; button: string; dark: boolean }
   | { kind: 'update'; current: string; newer: string | null }
+  | ({ kind: 'setup' } & Setup)
   | { kind: 'error'; text: string };
 
 export interface Bridge {

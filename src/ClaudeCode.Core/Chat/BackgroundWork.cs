@@ -21,19 +21,26 @@ internal sealed class BackgroundWork
     public Task Run(Func<string, string?> work)
     {
         var current = folder();
-        if (current == null) return Task.CompletedTask;
-        return Task.Run(() =>
+        return current == null ? Task.CompletedTask : Try(() =>
+        {
+            if (work(current) is { } message) Post(current, message);
+        });
+    }
+
+    public Task RunAnywhere(Func<string> work) => Try(() => post(work()));
+
+    private Task Try(Action work) =>
+        Task.Run(() =>
         {
             try
             {
-                if (work(current) is { } message) Post(current, message);
+                work();
             }
             catch (Exception error) when (IsExpected(error))
             {
                 Fail(error.Message);
             }
         });
-    }
 
     public void Post(string from, string message)
     {

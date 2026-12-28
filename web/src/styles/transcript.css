@@ -154,6 +154,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; scrollbar-color: var(--thumb) t
 .answer-line .option-label { font-weight: 500; }
 .more-options { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; font-size: 12px; }
 .more-options:hover { text-decoration: underline; }
+.note-action { display: block; margin-top: 4px; color: var(--link); text-decoration: underline; }
 .note.error { padding: 8px 12px; border: 1px solid var(--red); border-radius: 8px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .turn-changes { display: flex; align-items: center; gap: 6px; width: fit-content; margin: 8px 0 4px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--soft); font-size: 12px; }
 .turn-changes:hover, .turn-changes.active { background: var(--selected); color: var(--text); }

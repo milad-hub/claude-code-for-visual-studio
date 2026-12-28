@@ -13,7 +13,7 @@ import { attach, onFiles, onGitItems } from './composer.ts';
 import { onNotSent } from './deliver.ts';
 import { drafts } from './draft.ts';
 import { onCli } from './events.ts';
-import { onFolderChanged, onState } from './folder.ts';
+import { onFolderChanged, onSetupFound, onState } from './folder.ts';
 import { onHandedOff } from './handover.ts';
 import { showNotice } from './notice.ts';
 import { drawActive, drawPlace, render } from './render.ts';
@@ -112,6 +112,7 @@ const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
     dataset.theme = message.dark ? 'dark' : 'light';
   },
   update: ({ current, newer }) => onUpdate(current, newer),
+  setup: onSetupFound,
   error: ({ text }) => {
     if (!onHostError(text)) showNotice(text);
   },

@@ -301,9 +301,9 @@ export class Transcript {
     this.closeTurn(Date.now(), result);
   }
 
-  note(text: string, error = false): void {
+  note(text: string, error = false, action?: [string, () => void]): void {
     say(text);
-    this.put(h('div', { class: error ? 'note error' : 'note' }, text));
+    this.put(h('div', { class: error ? 'note error' : 'note' }, text, action && h('button', { class: 'note-action', click: action[1] }, action[0])));
   }
 
   failure(text: string): void {

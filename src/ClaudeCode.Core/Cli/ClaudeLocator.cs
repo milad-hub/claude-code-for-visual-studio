@@ -7,18 +7,29 @@ namespace ClaudeCode.Core;
 
 public static class ClaudeLocator
 {
-    public static string? Find() =>
-        Find(
+    public static string? Find() => Installed().FirstOrDefault();
+
+    public static IReadOnlyList<string> All() => Installed().ToArray();
+
+    public static string? Find(string path, string home, string appData, Func<string, bool> exists) =>
+        Installed(path, home, appData, exists).FirstOrDefault();
+
+    public static IReadOnlyList<string> All(string path, string home, string appData, Func<string, bool> exists) =>
+        Installed(path, home, appData, exists).ToArray();
+
+    private static IEnumerable<string> Installed() =>
+        Installed(
             Environment.GetEnvironmentVariable("PATH") ?? "",
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             File.Exists);
 
-    public static string? Find(string path, string home, string appData, Func<string, bool> exists)
-    {
-        var folders = Folders(path).Concat(new[] { Path.Combine(home, ".local", "bin"), Path.Combine(appData, "npm") });
-        return folders.SelectMany(f => new[] { Path.Combine(f, "claude.exe"), Path.Combine(f, "claude.cmd") }).FirstOrDefault(exists);
-    }
+    private static IEnumerable<string> Installed(string path, string home, string appData, Func<string, bool> exists) =>
+        Folders(path)
+            .Concat(new[] { Path.Combine(home, ".local", "bin"), Path.Combine(appData, "npm") })
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(folder => new[] { Path.Combine(folder, "claude.exe"), Path.Combine(folder, "claude.cmd") }.FirstOrDefault(exists))
+            .OfType<string>();
 
     public static string? FindGit() =>
         Folders(Environment.GetEnvironmentVariable("PATH") ?? "").Select(folder => Path.Combine(folder, "git.exe")).FirstOrDefault(File.Exists);

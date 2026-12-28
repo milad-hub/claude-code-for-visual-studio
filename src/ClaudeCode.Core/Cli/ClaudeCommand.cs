@@ -111,7 +111,7 @@ public static class ClaudeCommand
         return start;
     }
 
-    public static string Run(string executable, string arguments, string folder, int timeout = 30000, string? input = null)
+    public static string Run(string executable, string arguments, string folder, int timeout = 30000, string? input = null, bool anyExit = false)
     {
         var name = Path.GetFileNameWithoutExtension(executable);
         using (var process = Process.Start(Start(executable, arguments, folder)) ?? throw new IOException($"The {name} command did not start."))
@@ -129,7 +129,7 @@ public static class ClaudeCommand
             process.WaitForExit();
             if (!output.Wait(5000) || !errors.Wait(1000))
                 throw new IOException($"The {name} command did not finish its output.");
-            if (process.ExitCode != 0)
+            if (process.ExitCode != 0 && !(anyExit && output.Result.Trim().Length > 0))
                 throw new IOException(errors.Result.Trim().Length > 0 ? errors.Result.Trim() : $"The {name} command failed with exit code {process.ExitCode}.");
             return output.Result;
         }
