@@ -1,5 +1,6 @@
 import { sideQuestion } from '../chat/side-question.ts';
 import { used } from '../chat/attachments.ts';
+import { keepPast } from '../chat/past.ts';
 import { hand } from './deliver.ts';
 import { showNotice } from './notice.ts';
 import { setDraft } from './render.ts';
@@ -35,5 +36,6 @@ export function submit(): void {
   if (!leftRewind()) return;
   const message = { text, files: used(text, attached) };
   setDraft({ text: '', files: [] });
+  if (state.folder) keepPast(state.folder, message);
   hand(message);
 }

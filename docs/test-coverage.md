@@ -23,6 +23,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | A request that is tried again | | `retry-and-server-errors`, `retry` | | | A real outage cannot be ordered |
 | No to a subagent | `ControllerTests` | | a refused subagent | `plan-and-questions` | |
 | Code and paths in a reply | `ControllerTests` | `code-and-paths` | | `code-from-reply` | |
+| Earlier prompts with the Up arrow | | `earlier-prompts` | | `restart` | |
 | Quote or ask about selected text | | `quote` | | `busy-chat` | |
 | Side question `/btw` | `ControllerTests` | `side-question` | side question | `busy-chat` | |
 | Find, jump to the end, long sessions | `StoreTests` | `find`, `jump-to-latest`, `long-history` | | | |

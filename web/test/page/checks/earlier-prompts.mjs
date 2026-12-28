@@ -1,0 +1,18 @@
+import { ok, sleep, start } from '../check.mjs';
+const p = await start(620, 700, false); const { js, say, until, last } = p; const ready = () => until(`!document.getElementById('input').disabled&&!!window.demoHost`);
+const text = () => js(`document.getElementById('input').value`); const cursor = () => js(`document.getElementById('input').selectionStart`);
+const press = async (key, vk) => { for (const type of ['rawKeyDown', 'keyUp']) await p.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: vk }); await sleep(60); };
+const up = () => press('ArrowUp', 38); const down = () => press('ArrowDown', 40); const idle = () => until(`document.getElementById('send').ariaLabel!=='Stop'&&!document.querySelector('.card')`);
+await ready(); await up(); ok('nothing to bring back at first', (await text()) === '', await text());
+await say('fix'); await until(`!!document.querySelector('.card .choice')`); await p.click('#input'); await up(); ok('an open card keeps the Up arrow', (await text()) === '' && await js(`!!document.activeElement.closest('.card')`));
+await sleep(500); await js(`document.querySelector('.card .choice').click()`); await idle();
+await js(`demoHost.emit({kind:'attached',files:[{name:'Tax.cs',path:'C:\\\\Work\\\\Shop\\\\Tax.cs'}]})`); await sleep(80); await say('hold'); await until(`!!document.querySelector('.card .choice')`); await sleep(500); await js(`document.querySelector('.card .choice').click()`); await idle();
+await p.click('#input'); await p.type('mine'); await up(); ok('Up inside the text only moves the cursor', (await text()) === 'mine' && (await cursor()) === 0, `${await text()} ${await cursor()}`);
+await up(); ok('Up at the start brings the last prompt', (await text()) === '[@Tax.cs] hold', await text()); ok('with its file', await js(`document.getElementById('chips').innerText.trim()==='Tax.cs'`)); await p.shot('last');
+await up(); ok('and then the one before', (await text()) === 'fix', await text()); await up(); ok('it stops at the first one', (await text()) === 'fix', await text());
+await down(); await down(); ok('Down goes back to what was typed', (await text()) === 'mine' && (await cursor()) === 4, `${await text()} ${await cursor()}`); ok('without the file', await js(`document.getElementById('chips').hidden`));
+await down(); ok('and no further', (await text()) === 'mine', await text());
+await js(`document.getElementById('input').value='';location.href='/index.html?'+Math.random()`); await sleep(700); await ready(); await sleep(300);
+await p.click('#input'); await up(); ok('a new chat in this folder has them too', (await text()) === '[@Tax.cs] hold', await text());
+await js(`document.getElementById('send').click()`); await sleep(150); ok('and sends the file along', (await last('send')).text.includes('C:\\Work\\Shop\\Tax.cs'), JSON.stringify(await last('send')));
+await p.finish();

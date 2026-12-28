@@ -58,4 +58,15 @@ export async function run({ place, restart, sessions: saved, step, studio, user 
     await again.click('#new');
     await again.has(note);
   });
+  await step('Up brings back the last question there, Down the message', async () => {
+    await again.click('#input');
+    await again.presses('Home');
+    await again.presses('ArrowUp');
+    await again.has('Which word should you remember? Answer with that word only.');
+    await again.presses('ArrowUp');
+    await again.has(draft);
+    await again.presses('ArrowDown');
+    await again.presses('ArrowDown');
+    await again.has(note);
+  });
 }
