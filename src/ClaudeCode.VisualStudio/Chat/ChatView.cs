@@ -69,6 +69,7 @@ internal sealed class ChatView : Grid, IDisposable
         SolutionEvents.OnAfterOpenFolder += SolutionChanged;
         SolutionEvents.OnAfterCloseFolder += SolutionChanged;
         VSColorTheme.ThemeChanged += ThemeChanged;
+        TextSize.Changed += TextSizeChanged;
         active = new ActiveFile(ActiveChanged);
         IsKeyboardFocusWithinChanged += (_, e) =>
         {
@@ -123,6 +124,7 @@ internal sealed class ChatView : Grid, IDisposable
         SolutionEvents.OnAfterOpenFolder -= SolutionChanged;
         SolutionEvents.OnAfterCloseFolder -= SolutionChanged;
         VSColorTheme.ThemeChanged -= ThemeChanged;
+        TextSize.Changed -= TextSizeChanged;
         active.Dispose();
         chat.Dispose();
         web.Dispose();
@@ -208,6 +210,7 @@ internal sealed class ChatView : Grid, IDisposable
         core.Settings.AreBrowserAcceleratorKeysEnabled = false;
         core.Settings.AreHostObjectsAllowed = false;
         core.Settings.IsStatusBarEnabled = false;
+        core.Settings.IsZoomControlEnabled = false;
         core.Settings.IsGeneralAutofillEnabled = false;
         core.Settings.IsPasswordAutosaveEnabled = false;
         core.NavigationStarting += (_, e) => e.Cancel = !e.Uri.StartsWith(Origin, StringComparison.Ordinal);
@@ -221,6 +224,7 @@ internal sealed class ChatView : Grid, IDisposable
             Path.Combine(Path.GetDirectoryName(typeof(ChatView).Assembly.Location)!, "web"),
             CoreWebView2HostResourceAccessKind.Deny
         );
+        web.ZoomFactor = TextSize.Factor;
         page = core;
         core.Navigate(Origin + "index.html");
     }
@@ -355,6 +359,9 @@ internal sealed class ChatView : Grid, IDisposable
                 var opened = Text(command, "path") ?? "";
                 if (ProjectFiles.Full(chat.Folder, opened) is { } folder && Directory.Exists(folder)) launcher.Reveal(folder);
                 else files.Open(opened, Number(command, "line"), Number(command, "to"));
+                break;
+            case "textSize":
+                TextSize.Step(Number(command, "step"));
                 break;
             case "insertCode":
                 if (active.Insert(Text(command, "text") ?? "") is { } refused) Fail(refused);
@@ -538,6 +545,8 @@ internal sealed class ChatView : Grid, IDisposable
     }
 
     private void ThemeChanged(ThemeChangedEventArgs e) => SendTheme();
+
+    private void TextSizeChanged(object sender, EventArgs e) => web.ZoomFactor = TextSize.Factor;
 
     private void SolutionChanged(object sender, EventArgs e)
     {

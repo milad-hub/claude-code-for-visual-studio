@@ -20,6 +20,14 @@ export async function run({ another, place, step, studio, user }) {
     await moves(second, 'Open in the editor area');
     await user.finds(`document.visibilityState==='visible'`, 'The first chat is hidden.');
   });
+  await step('larger text is for both chats', async () => {
+    const width = async (chat) => chat.finds(`(window.wideBefore??=innerWidth)>0`, 'There is no width.');
+    await Promise.all([width(user), width(second)]);
+    await user.presses('Ctrl+=');
+    for (const chat of [user, second]) await chat.finds(`innerWidth<window.wideBefore`, 'The text did not grow.');
+    await second.presses('Ctrl+0');
+    for (const chat of [user, second]) await chat.finds(`innerWidth===window.wideBefore`, 'The text is not back to normal.');
+  });
   await step('it answers while the first one is busy', async () => {
     place.hold();
     await user.asks('Count until I stop you.');

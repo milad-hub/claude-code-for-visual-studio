@@ -1,0 +1,14 @@
+import { ok, sleep, start } from '../check.mjs';
+const p = await start(210, 400, false); const { js, log, say, until } = p; await until(`!document.getElementById('input').disabled`); await sleep(200);
+const steps = async () => (await log('textSize')).map(({ step }) => step).join();
+const key = (name, code, vk, modifiers = 2) => p.key(name, code, vk, modifiers);
+await key('=', 'Equal', 187); await key('+', 'Equal', 187, 10); await key('-', 'Minus', 189); await key('0', 'Digit0', 48); await key('+', 'NumpadAdd', 107); await sleep(60);
+ok('Ctrl with plus, minus and zero', (await steps()) === '1,1,-1,0,1', await steps());
+await key('-', 'Minus', 189, 0); await key('-', 'Minus', 189, 3); await sleep(60); ok('not without Ctrl, and not with Alt', (await steps()) === '1,1,-1,0,1', await steps());
+const wheel = async (deltaY, modifiers = 2) => { await p.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 100, y: 150, deltaX: 0, deltaY, modifiers }); await sleep(60); };
+await wheel(-100); await wheel(100); ok('Ctrl and the wheel', (await steps()) === '1,1,-1,0,1,1,-1', await steps());
+for (let i = 0; i < 4; i++) await wheel(-15); ok('small moves of a touchpad add up to one step', (await steps()) === '1,1,-1,0,1,1,-1,1', await steps()); await wheel(100, 0); ok('the wheel alone only scrolls', (await steps()) === '1,1,-1,0,1,1,-1,1', await steps());
+const fits = (selector) => js(`(()=>{const b=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return b.left>=0&&b.top>=0&&b.right<=innerWidth&&b.bottom<=innerHeight})()`);
+await say('fix'); await until(`!!document.querySelector('.card .choice')`); await sleep(500); await js(`document.querySelector('.card .choice').click()`); await until(`document.getElementById('send').ariaLabel!=='Stop'&&!!document.querySelector('.footer')`); await sleep(300);
+for (const selector of ['#new', '#history', '#composer', '#send', '.footer .time', '#mode']) ok(`${selector} fits a narrow panel at 200 percent`, await fits(selector)); ok('nothing is wider than the panel', await js(`document.documentElement.scrollWidth<=innerWidth`)); await p.shot('narrow');
+await p.finish();

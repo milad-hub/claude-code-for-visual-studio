@@ -17,6 +17,7 @@ internal static class ShortcutRouter
         Key.A, Key.C, Key.V, Key.X, Key.Y, Key.Z, Key.Back, Key.Delete, Key.Enter,
         Key.Left, Key.Right, Key.Up, Key.Down, Key.Home, Key.End, Key.PageUp, Key.PageDown,
     };
+    private static readonly HashSet<Key> TextSizeKeys = new HashSet<Key> { Key.OemPlus, Key.OemMinus, Key.Add, Key.Subtract, Key.D0, Key.NumPad0 };
     private static bool inChord;
 
     public static void Offer(object sender, KeyEventArgs e)
@@ -44,6 +45,7 @@ internal static class ShortcutRouter
     {
         if (key >= Key.LeftShift && key <= Key.RightAlt) return false;
         if (inChord || (key >= Key.F1 && key <= Key.F24)) return true;
+        if (TextSizeKeys.Contains(key) && (modifiers & ~ModifierKeys.Shift) == ModifierKeys.Control) return false;
         if (key == Key.F && modifiers == ModifierKeys.Control || key == Key.T && modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) return false;
         return (modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) != 0 && !EditingKeys.Contains(key);
     }

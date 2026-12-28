@@ -19,6 +19,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - Jump to bottom button when the chat is scrolled up, with a dot when new messages arrived
 - Your message stays at the top while you scroll through its reply, in at most two lines. A click on it goes to where it was sent. Ctrl+Alt+Up and Ctrl+Alt+Down go to the message before and after. **Keep your message at the top** in the settings of the `/` menu turns the first part off
 - A finished reply shows how long Claude worked and how many tokens it wrote. Point at them to see how many it read. Point at a message or at the time below a reply to see the date. A session opened again only has the times, because `claude` does not save the rest
+- Ctrl with the mouse wheel, Ctrl+Plus and Ctrl+Minus change the text size of all chats, from 80 to 200 percent. Ctrl+0 sets it back. While the cursor is in the chat, these keys do not reach Visual Studio
 - Date lines, a “Compacted” line that opens the summary, and **Show older messages** in long sessions
 - Several chats side by side, in the Visual Studio theme colours
 - Open the chat in the editor area as a wide tab, or move it back to the side, with the arrows button in the header. A new chat opens where the last used one is. As a tab, the chat keeps sharing the file you had open last, and a proposed edit is shown in its card; click the change in the card for the diff window

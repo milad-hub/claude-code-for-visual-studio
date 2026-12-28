@@ -9,6 +9,7 @@ import { startUsage } from './app/meters.ts';
 import { drawTime, render } from './app/render.ts';
 import { nextPrompt, startScroll } from './app/scroll.ts';
 import { applyView } from './app/settings.ts';
+import { startTextSize } from './app/text-size.ts';
 import { startUpdates } from './app/updates.ts';
 import { find, menu, panel } from './app/view.ts';
 import { connectPanels, connectView, startButtons, startQuotes } from './app/wiring.ts';
@@ -18,6 +19,7 @@ startUsage();
 startIdle();
 startButtons();
 startQuotes();
+startTextSize();
 startComposer();
 document.addEventListener('keydown', (event) => {
   if (!event.ctrlKey || !byId('dialog-place').hidden) return;

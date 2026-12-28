@@ -27,7 +27,17 @@ export async function run({ place, restart, sessions: saved, step, studio, user 
     await user.types(note);
     await kept(note);
   });
+  await step('make the text larger', async () => {
+    await user.finds(`(localStorage.ratio=devicePixelRatio)>0`, 'There is no text size.');
+    await user.presses('Ctrl+=');
+    await user.finds(`devicePixelRatio>localStorage.ratio`, 'The text did not grow.');
+  });
   const again = await restart();
+  await step('the larger text is kept', async () => {
+    await again.finds(`devicePixelRatio>localStorage.ratio`, 'The text is small again.');
+    await again.presses('Ctrl+0');
+    await again.finds(`devicePixelRatio===Number(localStorage.ratio)`, 'The text is not back to normal.');
+  });
   await step('the new session still has its message', async () => {
     await again.has(note);
     await again.sees('with unsent text');

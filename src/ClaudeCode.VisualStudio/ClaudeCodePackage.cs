@@ -38,6 +38,7 @@ public sealed class ClaudeCodePackage : AsyncPackage
     {
         await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
         CodeActions.Start(this);
+        TextSize.Start(this);
         ChatWindows.Start(this);
         if (!(await GetServiceAsync(typeof(IMenuCommandService)) is OleMenuCommandService menu)) return;
         menu.AddCommand(new MenuCommand((_, _) => Show(() => 0), new CommandID(Commands, 0x0100)));
