@@ -21,7 +21,7 @@ await enter(8); ok('going back from the first match loads them', few.endsWith('o
 await type('nothing like this'); ok('says when there is nothing', (await count()) === 'No results' && (await now()) === '');
 await type('('); ok('signs are text', !(await js('__errors.length')));
 await p.key('Escape', 'Escape', 27); ok('Esc closes, cleans up and goes back to the message box', await js(`document.getElementById('find').hidden&&!CSS.highlights.has('found')&&document.activeElement.id==='input'`));
-await p.send('Page.navigate', { url: (await js('location.origin')) + '/index.html?again' }); await sleep(800); await until(`!document.getElementById('input').disabled`);
+await p.visit('?again');
 await js(`(()=>{const i=document.getElementById('input');i.value='fix';i.dispatchEvent(new Event('input'));document.getElementById('send').click()})()`); await until(`!!document.querySelector('.card .choice')`); await sleep(500);
 await p.key('f', 'KeyF', 70, 2); await type('No discount 120.00'); ok('nothing across table cells', (await count()) === 'No results', await count()); await type('tax was added twice'); ok('nothing there yet', (await count()) === 'No results', await count());
 await js(`document.querySelector('.card .choice').click()`); ok('text that arrives later is found, across bold text', await until(`document.querySelector('.find-count').textContent==='1 of 1'`), await count()); ok('and no focus is taken', await js(`document.activeElement.id==='input'`)); await p.shot('live');

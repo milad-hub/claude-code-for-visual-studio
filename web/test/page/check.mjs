@@ -38,6 +38,11 @@ export async function start(...options) {
       await sleep(200);
       await until(`document.readyState==='complete'&&window.demoHost`);
     },
+    visit: async (address) => {
+      await page.send('Page.navigate', { url: `${await js('location.origin')}/index.html${address}` });
+      await until(`location.href.endsWith(${JSON.stringify(address)})&&demoHost.log.some((entry)=>entry.kind==='ready')&&!document.getElementById('input').disabled`);
+      await sleep(300);
+    },
     finish: async () => {
       const errors = await js('__errors.join()');
       ok('no page errors', !errors, errors);

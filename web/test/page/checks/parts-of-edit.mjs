@@ -24,7 +24,7 @@ await edited('closed');
 ok('without it the boxes count again', (await js(`[...document.querySelectorAll('.part input')].every(b=>!b.disabled)`)) && /^Yes, 0 of 3 parts off/.test(await choices()), await choices());
 await tick(2); await js(`document.querySelectorAll('.part input')[2].focus()`); await p.key('1', 'Digit1', 49);
 ok('a number key answers from a box', (await answers()) === 1 && (await picked()).endsWith('var total = 4;\nLog(total);\nreturn total;') && (await picked()).startsWith('var price = 1;'), await picked());
-await p.send('Page.navigate', { url: (await js('location.origin')) + '/index.html?again#parts-all' }); await sleep(800); await until(`!document.getElementById('input').disabled`);
+await p.visit('?again#parts-all');
 await js(`(()=>{const i=document.getElementById('input');i.value='fix';i.dispatchEvent(new Event('input'));document.getElementById('send').click()})()`);
 ok('"replace all" stays all or nothing', (await until(`!!document.querySelector('.card .diff')`)) && (await js(`!document.querySelector('.part')`)));
 await p.finish();
