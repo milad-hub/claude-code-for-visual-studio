@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, isAbsolute, join } from 'node:path';
+import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const standIn = fileURLToPath(new URL('./cli/', import.meta.url));
@@ -29,7 +29,10 @@ export function makePlace({ files = {}, trusted = true } = {}) {
   mkdirSync(shop);
   mkdirSync(config, { recursive: true });
   const path = (name) => join(shop, name);
-  const write = (name, text) => writeFileSync(path(name), text);
+  const write = (name, text) => {
+    mkdirSync(dirname(path(name)), { recursive: true });
+    writeFileSync(path(name), text);
+  };
   const fill = (folder, name) => {
     writeFileSync(join(folder, `${name}.csproj`), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n');
     writeFileSync(join(folder, `${name}.slnx`), `<Solution><Project Path="${name}.csproj" /></Solution>\n`);

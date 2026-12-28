@@ -60,6 +60,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 |---|---|---|---|---|---|
 | Open file and selection | `SharedContextTests` | `open-file-label` | shared selection | `active` (live) | |
 | Code from the editor | `ControllerTests` | `code-from-editor` | | `code`, `two-chats` | |
+| Files from Solution Explorer | | `code-from-editor` | | `solution-explorer` | The click on a folder link, because it opens a window |
 | Saving before Claude reads | `SaveHookTests` | `save-before-command` | save before reading | `code`, `save` (live) | |
 | Errors and builds | `ErrorReportTests`, `BuildReportTests` | `own-tools`, `errors-from-list` | tools inside Visual Studio, stop during a tool | `broken-build` | C++ and other project kinds |
 | Ask Claude Code about an exception | `DebugTests` | `exception-question` | | `exception` | |

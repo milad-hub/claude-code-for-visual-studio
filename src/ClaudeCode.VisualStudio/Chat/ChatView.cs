@@ -348,7 +348,9 @@ internal sealed class ChatView : Grid, IDisposable
                 Dictation.Start();
                 break;
             case "openFile":
-                files.Open(Text(command, "path") ?? "", Number(command, "line"), Number(command, "to"));
+                var opened = Text(command, "path") ?? "";
+                if (ProjectFiles.Full(chat.Folder, opened) is { } folder && Directory.Exists(folder)) launcher.Reveal(folder);
+                else files.Open(opened, Number(command, "line"), Number(command, "to"));
                 break;
             case "previewEdit":
                 review.Preview(Text(command, "id") ?? "");

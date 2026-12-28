@@ -21,6 +21,7 @@ export function takeAsked(): void {
     } else if (message.action === 'add') {
       insert(`${askedText(message, attached)}${message.kind === 'errors' && message.items.length > 1 ? '\n' : ' '}`);
       render();
+      if (message.kind === 'code' && message.more) showNotice(`${message.more} more selected ${message.more === 1 ? 'item was' : 'items were'} left out.`);
     } else if (leftRewind()) {
       const own: Attachment[] = [];
       hand({ text: `${request(message)}${askedText(message, own)}`, files: own });

@@ -28,11 +28,13 @@ export const studio = {
     const ended = execFileSync('powershell.exe', ['-NoProfile', '-Command', `${find} | ForEach-Object { Stop-Process $_ -Force; $_.Id }`], { encoding: 'utf8' }).trim();
     if (!/^\d+$/.test(ended)) throw new Error(`Not one browser was ended: ${ended}`);
   },
+  menusWithAdd: (menus) => script('explorer', '-Menu', menus.join('|')).split(/\r?\n/),
   open: (solution) => until(() => script('command', '-Solution', solution), 'The solution did not open.'),
   problem: () => until(() => JSON.parse(script('problem')).text, 'No message with Retry is shown.'),
   proposes: (text) => until(() => code('-Find', text), `The diff does not show ${text}.`),
   retry: () => script('problem', '-Retry'),
   rows: () => script('rows'),
+  pickItems: (...names) => script('explorer', '-Select', names.join('|')),
   select: (file, from, to) => code('-File', file, '-From', from, '-To', to),
   selectRow: (match) => script('rows', '-Match', match),
   selection: () => code(),

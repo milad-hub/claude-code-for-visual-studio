@@ -10,6 +10,11 @@ ok('selected lines become a link', (await value()) === 'Look at [@Order.cs:12-18
 await code('add', file(40, 40)); await code('add', file()); await code('add', file(12, 18, 'C:\\Work\\Old\\Order.cs')); await code('add', file(12, 18)); await sleep(150);
 ok('one line, a whole file and the same name elsewhere', (await value()) === 'Look at [@Order.cs:12-18] [@Order.cs:40] [@Order.cs] [@Order (2).cs:12-18] [@Order.cs:12-18] ', await value());
 await p.shot('links');
+const seen = () => js(`document.body.innerText`);
+await js(`demoHost.emit(${JSON.stringify({ kind: 'code', action: 'add', files: [file()], more: 2 })})`); await sleep(150);
+ok('items over the limit are named', (await seen()).includes('2 more selected items were left out.'));
+await js(`demoHost.emit(${JSON.stringify({ kind: 'code', action: 'add', files: [file()], more: 1 })})`); await sleep(150);
+ok('also a single one', (await seen()).includes('1 more selected item was left out.'));
 const draft = await value(); await code('explain', file(3, 5)); await until(`demoHost.log.some(x=>x.kind==='send')`);
 const sent = await last('send'); ok('Explain sends at once', sent.text === 'Explain this code: [@Order.cs:3-5]\n\n<attached_files>\n[@Order.cs:3-5]: @"C:\\Work\\Shop\\src\\Order.cs#L3-5"\n</attached_files>', sent.text); ok('the text in the box stays', (await value()) === draft, await value());
 await code('fix', file(7, 7)); await sleep(200);
