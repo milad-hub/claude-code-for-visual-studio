@@ -12,8 +12,12 @@ ok('counts matches in any case', all > 1, `${word} ${await count()}`); ok('and s
 const at = Number((await count()).split(' ')[0]);
 await p.key('Enter', 'Enter', 13, 0, '\r'); ok('Enter goes on', Number((await count()).split(' ')[0]) === (at % all) + 1 && (await seen()), await count());
 await p.key('Enter', 'Enter', 13, 8, '\r'); await p.key('Enter', 'Enter', 13, 8, '\r'); ok('Shift+Enter goes back, around the end too', Number((await count()).split(' ')[0]) === ((at + all - 2) % all) + 1 && (await seen()), await count());
-await type('answer'); const few = await count(); ok('older messages are offered', await js(`/Show older messages/.test(document.querySelector('.find-hint').innerText)`));
-await js(`document.querySelector('.find-hint button').click()`); await sleep(300); ok('and then searched', few === '1 of 2' && /of 4$/.test(await count()), `${few} ${await count()}`);
+const enter = async (modifiers = 0) => { await p.key('Enter', 'Enter', 13, modifiers, '\r'); await sleep(300); }; const hint = () => js(`document.querySelector('.find-hint').innerText`); const open = () => js(`document.querySelectorAll('.step.open').length`);
+const before = await open(); await type('Quote <b>exact</b> text'); ok('text in a folded step is found, and the step opens', (await count()) === '1 of 1' && (await open()) === before + 1 && (await seen()) && (await now()) === 'Quote <b>exact</b> text', `${await count()} ${await now()}`); await p.shot('folded');
+await type('"rev": 3'); ok('lines behind "more lines" too', (await count()) === '1 of 1' && (await seen()) && (await now()) === '"rev": 3', `${await count()} ${await now()}`);
+await type('fetch'); const kept = await open(); await sleep(500); ok('looking alone opens only the match shown', (await open()) <= kept, `${kept} ${await open()}`);
+await type('answer'); const few = await count(); ok('older messages are counted', /^About 2 more in older messages$/.test(await hint()), await hint()); while (!/^1 of/.test(await count())) await enter(8);
+await enter(8); ok('going back from the first match loads them', few.endsWith('of 2') && (await count()) === '2 of 4' && (await now()) === 'answer' && (await seen()) && (await hint()) === '', `${few} ${await count()} ${await hint()}`);
 await type('nothing like this'); ok('says when there is nothing', (await count()) === 'No results' && (await now()) === '');
 await type('('); ok('signs are text', !(await js('__errors.length')));
 await p.key('Escape', 'Escape', 27); ok('Esc closes, cleans up and goes back to the message box', await js(`document.getElementById('find').hidden&&!CSS.highlights.has('found')&&document.activeElement.id==='input'`));
@@ -21,6 +25,5 @@ await p.send('Page.navigate', { url: (await js('location.origin')) + '/index.htm
 await js(`(()=>{const i=document.getElementById('input');i.value='fix';i.dispatchEvent(new Event('input'));document.getElementById('send').click()})()`); await until(`!!document.querySelector('.card .choice')`); await sleep(500);
 await p.key('f', 'KeyF', 70, 2); await type('No discount 120.00'); ok('nothing across table cells', (await count()) === 'No results', await count()); await type('tax was added twice'); ok('nothing there yet', (await count()) === 'No results', await count());
 await js(`document.querySelector('.card .choice').click()`); ok('text that arrives later is found, across bold text', await until(`document.querySelector('.find-count').textContent==='1 of 1'`), await count()); ok('and no focus is taken', await js(`document.activeElement.id==='input'`)); await p.shot('live');
-ok('folded steps are named', await js(`/Folded steps are not searched/.test(document.querySelector('.find-hint').innerText)`));
 await p.key('F', 'KeyF', 70, 10); ok('Ctrl+Shift+F is left alone', (await count()) === '1 of 1');
 await p.finish();

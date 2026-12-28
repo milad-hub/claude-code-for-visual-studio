@@ -2,6 +2,7 @@ import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { renderMarkdown } from '../ui/markdown.ts';
 import type { CliEvent } from '../host.ts';
+import { folded } from './folded.ts';
 import { problemParts, type ProblemPart } from './problems.ts';
 
 const maxLines = 400;
@@ -182,14 +183,11 @@ export function resultView(text: string, problems = false): HTMLElement {
   const hidden = lines.length > shownLines + 1 ? lines.length - shownLines : 0;
   const box = h('div', { class: 'result-lines' }, ...lines.slice(0, hidden ? shownLines : lines.length).map(draw));
   if (!hidden && !lines.some((line) => line.length > longLine)) return box;
-  const more = h('button', { class: 'fold-lines', click: () => {
-    box.classList.add('all');
-    more.replaceWith(
-      ...(hidden ? lines.slice(shownLines, maxResult).map(draw) : []),
-      ...(lines.length > maxResult ? [h('div', { class: 'fold-rest' }, `${lines.length - maxResult} more lines are not shown`)] : []),
-    );
-  } }, h('span', {}, hidden ? `${hidden} more lines` : 'Show all'), icon('down', 11));
-  box.append(more);
+  const rest = (): HTMLElement[] => [
+    ...(hidden ? lines.slice(shownLines, maxResult).map(draw) : []),
+    ...(lines.length > maxResult ? [h('div', { class: 'fold-rest' }, `${lines.length - maxResult} more lines are not shown`)] : []),
+  ];
+  box.append(...folded(hidden ? `${hidden} more lines` : 'Show all', rest, () => box.classList.add('all')));
   return box;
 }
 
