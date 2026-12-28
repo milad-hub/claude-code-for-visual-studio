@@ -22,6 +22,9 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - `/` commands, `@` file mentions, bookmarks
 - Every attached file, of any type and from any folder, is a link with its name in your message, such as `Look [@screenshot.jpg], it should match [@rules.pdf]`. Claude gets the files in that order. Pasted and dropped pictures work the same way. Backspace removes a whole link
 - Pasted text over 2,000 characters or 40 lines becomes a small attachment, such as `[@Pasted text, 120 lines]`. Click it above the message box to read it, or turn it back into normal text with the button beside it. Claude gets the whole text. Commands and `@` files inside it are not run. In a message that starts with `/`, text stays as you pasted it
+- `@` also offers your uncommitted changes, the changes of this branch and the last commits. A pick becomes a small attachment, such as `[@Commit 1a2b3c4]`, with the file names. Claude reads the changes itself with `git`
+- **Review my changes** in the `/` menu lets Claude review what is not committed yet. Staged, unstaged and new files are named separately, and unsaved files are saved first
+- **Write a commit message** in the `/` menu uses the staged changes, or all changes when nothing is staged, in the style of the last 10 commits. Claude is told not to commit, and the message has a copy button. The repository is the one of the chat's folder. Needs Git in the PATH
 - Browse the web: the first message with `@browser` restarts the CLI with `--chrome` and resumes the session. Needs the Claude in Chrome extension
 
 ## Approve and review

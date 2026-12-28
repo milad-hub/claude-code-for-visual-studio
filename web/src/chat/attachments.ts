@@ -27,11 +27,15 @@ export function pastedText(text: string): Attachment {
   return { name: `Pasted text, ${size}`, text };
 }
 
+const plainName = (name: string): string => name.replace(/["[\]\s]+/g, ' ').trim();
+
+export const gitText = ({ name, text }: { name: string; text: string }): Attachment => ({ name: plainName(name), text });
+
 export function outputText(pane: string, text: string, cut: boolean): Attachment {
   const count = lineCount(text);
   const size = count === 1 ? 'line' : `${count.toLocaleString('en')} lines`;
   const amount = cut ? `last ${size}` : size.replace(/^line$/, '1 line');
-  return { name: `${pane.replace(/["[\]\s]+/g, ' ').trim()} output, ${amount}`, text };
+  return { name: `${plainName(pane)} output, ${amount}`, text };
 }
 
 export const pastedTexts = (blocks: string[]): string[] => blocks.slice(0, -1).flatMap((block) => pastedBlock.exec(block)?.[1] ?? []);

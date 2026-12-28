@@ -291,6 +291,13 @@ public sealed class ChatController : IDisposable
                 var query = Text(command, "query") ?? "";
                 background.Run(folder => FileList(folder, query));
                 return true;
+            case "gitItems":
+                background.Run(GitItems);
+                return true;
+            case "gitAsk":
+                var wish = Text(command, "action") ?? "";
+                background.Run(folder => GitAsked(folder, wish));
+                return true;
             default:
                 return false;
         }
@@ -608,4 +615,28 @@ public sealed class ChatController : IDisposable
         var items = files.Find(folder, query).Select(file => JsonValue.Create(file));
         return new JsonObject { ["kind"] = "files", ["query"] = query, ["items"] = ListOf(items) }.ToJsonString();
     }
+
+    private static string? GitItems(string folder)
+    {
+        try
+        {
+            var items = GitChanges.Open(folder, ClaudeLocator.FindGit()).Items().Select(Node);
+            return new JsonObject { ["kind"] = "gitItems", ["items"] = ListOf(items) }.ToJsonString();
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    private string GitAsked(string folder, string action)
+    {
+        var git = GitChanges.Open(folder, ClaudeLocator.FindGit());
+        if (SaveFiles?.Invoke(git.Contains, CancellationToken.None).GetAwaiter().GetResult() is { } problem) throw new IOException(problem);
+        var item = git.Uncommitted() ?? throw new IOException($"{git.Root} has no uncommitted changes.");
+        return new JsonObject { ["kind"] = "gitAsked", ["action"] = action, ["item"] = Node(item) }.ToJsonString();
+    }
+
+    private static JsonObject Node(GitItem item) =>
+        new JsonObject { ["type"] = item.Kind, ["name"] = item.Name, ["detail"] = item.Detail, ["text"] = item.Text };
 }

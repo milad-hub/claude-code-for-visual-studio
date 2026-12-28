@@ -1,6 +1,6 @@
-import { add, type Attachment, isLong, maxEmbedded, pastedText, token } from '../chat/attachments.ts';
-import { post } from '../host.ts';
-import { type Item } from '../ui/menu.ts';
+import { add, type Attachment, gitText, isLong, maxEmbedded, pastedText, token } from '../chat/attachments.ts';
+import { type GitItem, post } from '../host.ts';
+import { type Group, type Item } from '../ui/menu.ts';
 import { commandGroups, updateCommands } from './commands.ts';
 import { interrupt } from './deliver.ts';
 import { draft, drawTint, insert, suggestion } from './draft.ts';
@@ -14,12 +14,20 @@ import { cards, input, menu, send } from './view.ts';
 
 const imageTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 const maxImage = 5 * 1024 * 1024;
+const firstGitItems = 5;
+let found: { query: string; files: string[] } = { query: '', files: [] };
+let gitItems: GitItem[] = [];
+
 export function typed(): void {
   const before = input.value.slice(0, input.selectionStart);
   const mention = /(?:^|\s)@([^\s]*)$/.exec(before);
   const command = /^\/(\S*)$/.exec(input.value);
   if (mention) {
-    if (menu.kind !== 'files') menu.open({ kind: 'files', label: 'Files', groups: [], typed: true, empty: 'Searching…' });
+    if (menu.kind !== 'files') {
+      menu.open({ kind: 'files', label: 'Files', groups: [], typed: true, empty: 'Searching…' });
+      gitItems = [];
+      post({ kind: 'gitItems' });
+    }
     post({ kind: 'files', query: mention[1]! });
   } else if (command) {
     if (menu.kind !== 'commands') menu.open({ kind: 'commands', label: 'Commands', groups: commandGroups(), refresh: updateCommands, typed: true });
@@ -27,15 +35,33 @@ export function typed(): void {
   } else if (menu.kind === 'files' || menu.kind === 'commands') menu.close();
 }
 
-export function onFiles(query: string, items: string[]): void {
-  const before = input.value.slice(0, input.selectionStart);
-  if (menu.kind !== 'files' || !before.endsWith(`@${query}`)) return;
-  const pick = (path: string): void => {
-    const start = input.selectionStart - query.length;
-    input.setRangeText(/\s/.test(path) ? `"${path}" ` : `${path} `, start, input.selectionStart, 'end');
+export function onFiles(query: string, files: string[]): void {
+  if (menu.kind !== 'files' || !isMentioned(query)) return;
+  found = { query, files };
+  drawMentions();
+}
+
+export function onGitItems(items: GitItem[]): void {
+  gitItems = items;
+  if (menu.kind === 'files' && isMentioned(found.query)) drawMentions();
+}
+
+const isMentioned = (query: string): boolean => input.value.slice(0, input.selectionStart).endsWith(`@${query}`);
+
+function drawMentions(): void {
+  const { query, files } = found;
+  const pick = (text: string): void => {
+    input.setRangeText(`${text} `, input.selectionStart - query.length - 1, input.selectionStart, 'end');
     input.focus();
+    render();
   };
-  menu.update([{ items: items.map((path): Item => ({ label: path.split('/').pop()!, detail: path, run: () => pick(path) })) }], ' ');
+  const paths = files.map((path): Item => ({ label: path.split('/').pop()!, detail: path, run: () => pick(/\s/.test(path) ? `@"${path}"` : `@${path}`) }));
+  const matching = gitItems.filter(({ name, detail }) => `${name} ${detail}`.toLowerCase().includes(query.toLowerCase()));
+  const git = matching.map((item): Item => ({ label: item.name, detail: item.detail, run: () => pick(token(add(attached, gitText(item)))) }));
+  const groups: Group[] = [{ title: 'Files', items: paths }];
+  if (query) groups.push({ title: 'Git', items: git });
+  else groups.unshift({ title: 'Git', items: git.slice(0, firstGitItems) });
+  menu.update(groups, ' ');
 }
 
 export function attach(files: Attachment[]): void {

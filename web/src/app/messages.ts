@@ -7,7 +7,7 @@ import { onMcpProblems, onStarted } from '../panels/servers.ts';
 import { dialogName } from '../ui/dialog.ts';
 import { onAsked } from './asked.ts';
 import { onChanges, onTurnChanges, onUndone } from './changes.ts';
-import { attach, onFiles } from './composer.ts';
+import { attach, onFiles, onGitItems } from './composer.ts';
 import { onNotSent } from './deliver.ts';
 import { drafts } from './draft.ts';
 import { onCli } from './events.ts';
@@ -81,6 +81,8 @@ const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
     if (here(id)) onHandedOff();
   },
   files: ({ query, items }) => onFiles(query, items),
+  gitItems: ({ items }) => onGitItems(items),
+  gitAsked: onAsked,
   mcpProblems: ({ items }) => onMcpProblems(items),
   plugins: ({ items, markets }) => onPlugins(items, markets),
   pluginResults: ({ query, total, items }) => onPluginResults(query, total, items),

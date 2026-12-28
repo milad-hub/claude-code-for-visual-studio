@@ -113,7 +113,8 @@ public static class ClaudeCommand
 
     public static string Run(string executable, string arguments, string folder, int timeout = 30000, string? input = null)
     {
-        using (var process = Process.Start(Start(executable, arguments, folder)) ?? throw new IOException("The claude command did not start."))
+        var name = Path.GetFileNameWithoutExtension(executable);
+        using (var process = Process.Start(Start(executable, arguments, folder)) ?? throw new IOException($"The {name} command did not start."))
         {
             ChildProcessJob.Add(process);
             var output = process.StandardOutput.ReadToEndAsync();
@@ -123,13 +124,13 @@ public static class ClaudeCommand
             if (!process.WaitForExit(timeout))
             {
                 KillTree(process.Id);
-                throw new IOException("The claude command took too long.");
+                throw new IOException($"The {name} command took too long.");
             }
             process.WaitForExit();
             if (!output.Wait(5000) || !errors.Wait(1000))
-                throw new IOException("The claude command did not finish its output.");
+                throw new IOException($"The {name} command did not finish its output.");
             if (process.ExitCode != 0)
-                throw new IOException(errors.Result.Trim().Length > 0 ? errors.Result.Trim() : $"The claude command failed with exit code {process.ExitCode}.");
+                throw new IOException(errors.Result.Trim().Length > 0 ? errors.Result.Trim() : $"The {name} command failed with exit code {process.ExitCode}.");
             return output.Result;
         }
     }

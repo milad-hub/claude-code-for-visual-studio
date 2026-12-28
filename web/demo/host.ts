@@ -1,4 +1,4 @@
-import type { Bridge, CliEvent, Command, HostMessage, OwnAction } from '../src/host.ts';
+import type { Bridge, CliEvent, Command, GitItem, HostMessage, OwnAction } from '../src/host.ts';
 import { at, hour, initialize, panels, server } from './replies.ts';
 
 type Listener = (event: { data: HostMessage }) => void;
@@ -8,6 +8,11 @@ const later = (ms: number, work: () => void): number => window.setTimeout(work, 
 let markets = [{ name: 'claude-plugins-official', source: 'github', repo: 'anthropics/claude-plugins-official' }, { name: 'team-tools', source: 'git', url: 'https://example.com/team/tools.git' }] as { name: string; source: string; repo?: string; url?: string }[];
 const store = [{ pluginId: 'code-review@claude-plugins-official', name: 'code-review', description: 'Reviews a pull request with several checks and leaves comments on the lines that matter', marketplaceName: 'claude-plugins-official', installCount: 91234 }, { pluginId: 'feature-dev@claude-plugins-official', name: 'feature-dev', description: 'Plans, builds and reviews a feature', marketplaceName: 'claude-plugins-official', installCount: 45012 }];
 let ownActions: OwnAction[] = [];
+const gitItems: GitItem[] = [
+  { type: 'staged', name: 'Uncommitted changes, 3 files', detail: 'Shop', text: 'Git repository: C:\\Work\\Shop\nBranch: feat/tax\n\nStaged:\nM src/OrderTotal.cs\n\nNew, not in Git yet:\nsrc/@Tax.cs\n' },
+  { type: 'branch', name: 'Changes of feat/tax["1"], 2 files', detail: 'Since main', text: 'Committed since main, 1 commit:\nM src/OrderTotal.cs\n' },
+  ...['Add tax once', 'Add a checkout page', 'Faster product search', 'Upgrade the build', 'Remove old styles'].map((detail, i): GitItem => ({ type: 'commit', name: `Commit ${i}a2b3c4`, detail, text: `Commit: ${i}a2b3c4\n` })),
+];
 let plugins = [
   { id: 'review-kit@official', version: '1.4.0', scope: 'user', enabled: true },
   { id: 'browser-tools@official', version: '0.9.2', scope: 'user', enabled: true, notes: ['Some packages it lists could not be installed.'] },
@@ -542,6 +547,13 @@ function handle(command: Command): void {
       later(location.hash.includes('slow') ? 2500 : 0, () => emit({ kind: 'history', id: command.id, records: [{ type: 'user', message: { content: 'Fix the order total' } }, ...wrote, { type: 'assistant', uuid: 'h1', timestamp: new Date().toISOString(), message: { content: [{ type: 'text', text: answer }] } }] }));
       break;
     }
+    case 'gitItems':
+      if (!location.hash.includes('nogit')) later(30, () => emit({ kind: 'gitItems', items: gitItems }));
+      break;
+    case 'gitAsk':
+      if (location.hash.includes('nogit')) emit({ kind: 'error', text: 'C:\\Work\\Shop is not in a Git repository.' });
+      else emit({ kind: 'gitAsked', action: command.action, item: gitItems[0]! });
+      break;
     case 'files':
       emit({ kind: 'files', query: command.query, items: ['src/OrderTotal.cs', 'src/Checkout.cs', 'tests/OrderTotalTests.cs'].filter((f) => f.toLowerCase().includes(command.query.toLowerCase())) });
   }
