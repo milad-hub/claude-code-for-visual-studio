@@ -107,6 +107,7 @@ const answers = [
   [/^Why did my program stop with (\S+) at \[@([^:\]]+):(\d+)\]\?/, ({ say }, type, name, line) => say(`Line ${line} of ${name} throws a ${type}.`)],
   [/^Read the variables\.$/, readVariables],
   [/^Fill in the form of ([\w-]+)\.$/, async ({ say, use }, name) => say((await use(`mcp__${name}__form`, {})).text)],
+  [/^Fix this error: \w+: .*colon.* \[@prices\.json:(\d+)\]$/, ({ say }, line) => say(`Line ${line} of prices.json needs a colon.`)],
   [/^Fix this error: error CS0103: The name '(\w+)'/, fix],
 ];
 

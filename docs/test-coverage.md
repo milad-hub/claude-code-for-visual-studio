@@ -65,6 +65,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Files from Solution Explorer | | `code-from-editor` | | `solution-explorer` | The click on a folder link, because it opens a window |
 | Saving before Claude reads | `SaveHookTests` | `save-before-command` | save before reading | `code`, `save` (live) | |
 | Errors and builds | `ErrorReportTests`, `BuildReportTests` | `own-tools`, `errors-from-list` | tools inside Visual Studio, stop during a tool | `broken-build` | C++ and other project kinds |
+| Fix in the light bulb | `ErrorReportTests` | `errors-from-list` | | `light-bulb` | The bulb in the margin, other languages than C# and JSON |
 | Git: review, commit message and `@` | `GitChangesTests` | `git-changes` | | `git-changes` | Only the commit message was tried with a real answer |
 | Text from the Output window | `OutputTailTests` | `output-window`, `attachments` | | `output-window` | |
 | Ask Claude Code about an exception | `DebugTests` | `exception-question` | | `exception` | |
