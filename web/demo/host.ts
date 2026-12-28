@@ -1,4 +1,4 @@
-import type { Bridge, CliEvent, Command, HostMessage } from '../src/host.ts';
+import type { Bridge, CliEvent, Command, HostMessage, OwnAction } from '../src/host.ts';
 import { at, hour, initialize, panels, server } from './replies.ts';
 
 type Listener = (event: { data: HostMessage }) => void;
@@ -7,6 +7,7 @@ const emit = (message: HostMessage): void => listeners.forEach((listener) => lis
 const later = (ms: number, work: () => void): number => window.setTimeout(work, ms);
 let markets = [{ name: 'claude-plugins-official', source: 'github', repo: 'anthropics/claude-plugins-official' }, { name: 'team-tools', source: 'git', url: 'https://example.com/team/tools.git' }] as { name: string; source: string; repo?: string; url?: string }[];
 const store = [{ pluginId: 'code-review@claude-plugins-official', name: 'code-review', description: 'Reviews a pull request with several checks and leaves comments on the lines that matter', marketplaceName: 'claude-plugins-official', installCount: 91234 }, { pluginId: 'feature-dev@claude-plugins-official', name: 'feature-dev', description: 'Plans, builds and reviews a feature', marketplaceName: 'claude-plugins-official', installCount: 45012 }];
+let ownActions: OwnAction[] = [];
 let plugins = [
   { id: 'review-kit@official', version: '1.4.0', scope: 'user', enabled: true },
   { id: 'browser-tools@official', version: '0.9.2', scope: 'user', enabled: true, notes: ['Some packages it lists could not be installed.'] },
@@ -437,6 +438,15 @@ function handle(command: Command): void {
       const next = command.kind === 'saveHook' ? { event: command.event, matcher: command.matcher, source: command.source, sourceLabel: 'Local settings', type: command.hook.type, displayText: command.hook.command ?? command.hook.url ?? command.hook.prompt, editable: { matcher: command.matcher, config: command.hook } } : null;
       listing.hooks = [...listing.hooks.filter((x) => !old || JSON.stringify(x.editable?.config) !== JSON.stringify(old)), ...(next ? [next] : [])];
       emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'get_hooks_listing', name: null });
+      break;
+    }
+    case 'ownActions':
+      emit({ kind: 'ownActions', items: ownActions });
+      break;
+    case 'saveOwnActions': {
+      const error = command.items.some((item) => !item.name) ? 'Give the action a name of up to 40 characters.' : undefined;
+      if (!error) ownActions = command.items;
+      emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'own_actions', name: null, ...(error ? { error } : {}) });
       break;
     }
     case 'addStyle':

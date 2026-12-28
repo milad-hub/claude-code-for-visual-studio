@@ -4,8 +4,10 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using System.Threading;
+using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
+using ClaudeCode.Core;
 using Task = System.Threading.Tasks.Task;
 
 namespace ClaudeCode.VisualStudio;
@@ -14,6 +16,14 @@ namespace ClaudeCode.VisualStudio;
 [InstalledProductRegistration("#110", "#112", "0.2.0")]
 [ProvideBindingPath]
 [ProvideMenuResource("Menus.ctmenu", 1)]
+[ProvideUIContextRule(
+    CodeActions.Context,
+    "Own actions for code",
+    "started & own",
+    new[] { "started", "own" },
+    new[] { VSConstants.UICONTEXT.ShellInitialized_string, CodeActions.Setting }
+)]
+[ProvideAutoLoad(CodeActions.Context, PackageAutoLoadFlags.BackgroundLoad)]
 [ProvideToolWindow(typeof(ChatWindow), Style = VsDockStyle.Tabbed, Window = "3ae79031-e1bc-11d0-8f78-00a0c9110057", MultiInstances = true)]
 [Guid(PackageGuid)]
 public sealed class ClaudeCodePackage : AsyncPackage
@@ -25,6 +35,7 @@ public sealed class ClaudeCodePackage : AsyncPackage
     protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
     {
         await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        CodeActions.Start(this);
         ChatWindows.Start(this);
         if (!(await GetServiceAsync(typeof(IMenuCommandService)) is OleMenuCommandService menu)) return;
         menu.AddCommand(new MenuCommand((_, _) => Show(() => 0), new CommandID(Commands, 0x0100)));
@@ -32,11 +43,15 @@ public sealed class ClaudeCodePackage : AsyncPackage
         AddCommand(menu, 0x0110, () => SendCode("add"), () => Selection.Available);
         AddCommand(menu, 0x0111, () => SendCode("explain"), () => Selection.Available);
         AddCommand(menu, 0x0112, () => SendCode("fix"), () => Selection.Available);
+        AddCommand(menu, 0x0113, () => SendCode("review"), () => Selection.Available);
+        AddCommand(menu, 0x0114, () => SendCode("test"), () => Selection.Available);
+        AddCommand(menu, 0x0115, () => SendCode("document"), () => Selection.Available);
+        for (var i = 0; i < OwnActions.Most; i++) AddOwnCommand(menu, i);
         AddCommand(menu, 0x0120, () => SendErrors("fix"), () => ErrorList.HasSelection);
         AddCommand(menu, 0x0121, () => SendErrors("add"), () => ErrorList.HasSelection);
         menu.AddCommand(new MenuCommand((_, _) => SendItems(), new CommandID(Commands, 0x0130)));
-        AddCommand(menu, 0x0140, () => SendOutput("explain"), () => OutputText.Available);
-        AddCommand(menu, 0x0141, () => SendOutput("add"), () => OutputText.Available);
+        AddCommand(menu, 0x0150, () => SendOutput("explain"), () => OutputText.Available);
+        AddCommand(menu, 0x0151, () => SendOutput("add"), () => OutputText.Available);
     }
 
     protected override int QueryClose(out bool canClose)
@@ -73,11 +88,22 @@ public sealed class ClaudeCodePackage : AsyncPackage
         (GetService(typeof(SVsStatusbar)) as IVsStatusbar)?.SetText(problem);
     }
 
-    private static void AddCommand(OleMenuCommandService menu, int id, Action run, Func<bool> available)
+    private static void AddCommand(OleMenuCommandService menu, int id, Action run, Func<bool> available, Func<string?>? name = null)
     {
         var command = new OleMenuCommand((_, _) => run(), new CommandID(Commands, id));
-        command.BeforeQueryStatus += (_, _) => command.Visible = command.Enabled = available();
+        command.BeforeQueryStatus += (_, _) =>
+        {
+            command.Visible = command.Enabled = available();
+            if (name?.Invoke() is { } text) command.Text = text.Replace("&", "&&");
+        };
         menu.AddCommand(command);
+    }
+
+    private void AddOwnCommand(OleMenuCommandService menu, int index)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        OwnAction? Action() => CodeActions.Own.ForMenu().ElementAtOrDefault(index);
+        AddCommand(menu, 0x0140 + index, () => SendCode("own", Action()?.Prompt), () => Action() != null && Selection.Available, () => Action()?.Name);
     }
 
     private void SendErrors(string action)
@@ -90,12 +116,12 @@ public sealed class ClaudeCodePackage : AsyncPackage
         Ask(picked);
     }
 
-    private void SendCode(string action)
+    private void SendCode(string action, string? prompt = null)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        var file = Selection.Take(action == "add", out var problem);
+        var file = Selection.Take(!(action is "explain" or "fix"), out var problem);
         if (file == null) Say(problem);
-        else Ask(new JsonObject { ["kind"] = "code", ["action"] = action, ["files"] = new JsonArray(file) });
+        else Ask(new JsonObject { ["kind"] = "code", ["action"] = action, ["prompt"] = prompt, ["files"] = new JsonArray(file) });
     }
 
     public void Ask(JsonObject question)

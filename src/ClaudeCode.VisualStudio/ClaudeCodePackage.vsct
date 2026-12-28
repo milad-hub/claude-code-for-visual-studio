@@ -31,6 +31,9 @@
       <Group guid="guidCommands" id="CodeGroup" priority="0x0100">
         <Parent guid="guidCommands" id="CodeMenu" />
       </Group>
+      <Group guid="guidCommands" id="OwnGroup" priority="0x0110">
+        <Parent guid="guidCommands" id="CodeMenu" />
+      </Group>
     </Groups>
     <Buttons>
       <Button guid="guidCommands" id="OpenChat" priority="0x0100" type="Button">
@@ -78,6 +81,88 @@
           <ButtonText>Fix</ButtonText>
           <CommandName>ClaudeCode.Fix</CommandName>
           <LocCanonicalName>ClaudeCode.Fix</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidCommands" id="ReviewCode" priority="0x0113" type="Button">
+        <Parent guid="guidCommands" id="CodeGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings>
+          <ButtonText>Review</ButtonText>
+          <CommandName>ClaudeCode.Review</CommandName>
+          <LocCanonicalName>ClaudeCode.Review</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidCommands" id="TestCode" priority="0x0114" type="Button">
+        <Parent guid="guidCommands" id="CodeGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings>
+          <ButtonText>Write Tests</ButtonText>
+          <CommandName>ClaudeCode.WriteTests</CommandName>
+          <LocCanonicalName>ClaudeCode.WriteTests</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidCommands" id="DocumentCode" priority="0x0115" type="Button">
+        <Parent guid="guidCommands" id="CodeGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <Strings>
+          <ButtonText>Document</ButtonText>
+          <CommandName>ClaudeCode.Document</CommandName>
+          <LocCanonicalName>ClaudeCode.Document</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidCommands" id="OwnAction1" priority="0x0101" type="Button">
+        <Parent guid="guidCommands" id="OwnGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings>
+          <ButtonText>Own Action 1</ButtonText>
+          <CommandName>ClaudeCode.OwnAction1</CommandName>
+          <LocCanonicalName>ClaudeCode.OwnAction1</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidCommands" id="OwnAction2" priority="0x0102" type="Button">
+        <Parent guid="guidCommands" id="OwnGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings>
+          <ButtonText>Own Action 2</ButtonText>
+          <CommandName>ClaudeCode.OwnAction2</CommandName>
+          <LocCanonicalName>ClaudeCode.OwnAction2</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidCommands" id="OwnAction3" priority="0x0103" type="Button">
+        <Parent guid="guidCommands" id="OwnGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings>
+          <ButtonText>Own Action 3</ButtonText>
+          <CommandName>ClaudeCode.OwnAction3</CommandName>
+          <LocCanonicalName>ClaudeCode.OwnAction3</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidCommands" id="OwnAction4" priority="0x0104" type="Button">
+        <Parent guid="guidCommands" id="OwnGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings>
+          <ButtonText>Own Action 4</ButtonText>
+          <CommandName>ClaudeCode.OwnAction4</CommandName>
+          <LocCanonicalName>ClaudeCode.OwnAction4</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidCommands" id="OwnAction5" priority="0x0105" type="Button">
+        <Parent guid="guidCommands" id="OwnGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <CommandFlag>DefaultInvisible</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings>
+          <ButtonText>Own Action 5</ButtonText>
+          <CommandName>ClaudeCode.OwnAction5</CommandName>
+          <LocCanonicalName>ClaudeCode.OwnAction5</LocCanonicalName>
         </Strings>
       </Button>
       <Button guid="guidCommands" id="FixErrors" priority="0x0100" type="Button">
@@ -184,14 +269,23 @@
       <IDSymbol name="AddCode" value="0x0110" />
       <IDSymbol name="ExplainCode" value="0x0111" />
       <IDSymbol name="FixCode" value="0x0112" />
+      <IDSymbol name="ReviewCode" value="0x0113" />
+      <IDSymbol name="TestCode" value="0x0114" />
+      <IDSymbol name="DocumentCode" value="0x0115" />
+      <IDSymbol name="OwnGroup" value="0x1026" />
+      <IDSymbol name="OwnAction1" value="0x0140" />
+      <IDSymbol name="OwnAction2" value="0x0141" />
+      <IDSymbol name="OwnAction3" value="0x0142" />
+      <IDSymbol name="OwnAction4" value="0x0143" />
+      <IDSymbol name="OwnAction5" value="0x0144" />
       <IDSymbol name="ErrorGroup" value="0x1023" />
       <IDSymbol name="FixErrors" value="0x0120" />
       <IDSymbol name="AddErrors" value="0x0121" />
       <IDSymbol name="ItemGroup" value="0x1024" />
       <IDSymbol name="AddItems" value="0x0130" />
       <IDSymbol name="OutputGroup" value="0x1025" />
-      <IDSymbol name="ExplainOutput" value="0x0140" />
-      <IDSymbol name="AddOutput" value="0x0141" />
+      <IDSymbol name="ExplainOutput" value="0x0150" />
+      <IDSymbol name="AddOutput" value="0x0151" />
     </GuidSymbol>
     <GuidSymbol name="guidFolderView" value="{CFB400F1-5C60-4F3C-856E-180D28DEF0B7}">
       <IDSymbol name="FolderViewMenu" value="0x0002" />

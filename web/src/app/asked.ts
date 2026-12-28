@@ -8,7 +8,13 @@ import { leftRewind } from './requests.ts';
 import { attached, state } from './state.ts';
 
 const asked: Extract<HostMessage, { kind: 'code' | 'errors' | 'output' | 'crash' }>[] = [];
-const askText = { explain: 'Explain this code:', fix: 'Find and fix the problem in this code:' };
+const askText = {
+  explain: 'Explain this code:',
+  fix: 'Find and fix the problem in this code:',
+  review: 'Review this code for bugs, risks and parts that are hard to read. Change nothing yet:',
+  test: 'Write tests for this code, in the style of the tests this project already has:',
+  document: 'Write documentation comments for this code, in the style of this project:',
+};
 
 export function takeAsked(): void {
   if (!state.ready || state.restoring) return;
@@ -31,7 +37,11 @@ export function takeAsked(): void {
 
 function request(message: Extract<HostMessage, { kind: 'code' | 'errors' | 'output' }>): string {
   if (message.kind === 'output') return 'Explain this output: ';
-  if (message.kind === 'code') return message.action === 'add' ? '' : `${askText[message.action]} `;
+  if (message.kind === 'code') {
+    const { action, prompt } = message;
+    if (action === 'add') return '';
+    return `${action === 'own' ? prompt : askText[action]} `;
+  }
   return message.items.length > 1 ? 'Fix these errors:\n' : 'Fix this error: ';
 }
 

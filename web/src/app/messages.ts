@@ -1,5 +1,6 @@
 import { drawEdited } from '../chat/cards.ts';
 import { type HostMessage } from '../host.ts';
+import { onOwnActions } from '../panels/actions.ts';
 import { onHostError, onSaved } from '../panels/panels.ts';
 import { onPluginResults, onPlugins, openOptionsForm } from '../panels/plugins.ts';
 import { onMcpProblems, onStarted } from '../panels/servers.ts';
@@ -84,6 +85,7 @@ const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
   plugins: ({ items, markets }) => onPlugins(items, markets),
   pluginResults: ({ query, total, items }) => onPluginResults(query, total, items),
   pluginOptions: ({ name, options }) => openOptionsForm(name, options),
+  ownActions: ({ items }) => onOwnActions(items),
   saved: (message) => {
     if (!onSaved(message) && message.error) showNotice(message.error);
   },

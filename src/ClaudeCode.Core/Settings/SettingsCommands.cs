@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
@@ -17,6 +18,7 @@ internal sealed class SettingsCommands
     private readonly Func<string> executable;
     private readonly Func<Action<string, Func<string, string>>> askLater;
     private readonly PluginCatalog catalog;
+    private readonly OwnActions actions;
     private Task saves = Task.CompletedTask;
 
     public SettingsCommands(
@@ -25,7 +27,8 @@ internal sealed class SettingsCommands
         ClaudeSettings settings,
         BackgroundWork background,
         Func<string> executable,
-        Func<Action<string, Func<string, string>>> askLater
+        Func<Action<string, Func<string, string>>> askLater,
+        OwnActions actions
     )
     {
         this.folder = folder;
@@ -34,10 +37,11 @@ internal sealed class SettingsCommands
         this.background = background;
         this.executable = executable;
         this.askLater = askLater;
+        this.actions = actions;
         catalog = new PluginCatalog(executable);
     }
 
-    public bool Handle(JsonElement command) => HandlePlugins(command) || HandleServers(command) || HandleFiles(command);
+    public bool Handle(JsonElement command) => HandlePlugins(command) || HandleServers(command) || HandleActions(command) || HandleFiles(command);
 
     private bool HandlePlugins(JsonElement command)
     {
@@ -85,6 +89,28 @@ internal sealed class SettingsCommands
             case "removeMcp":
                 string removed = Text(command, "name") ?? "", from = Text(command, "scope") ?? "";
                 Task.Run(Change(command, "mcp_status", open => Mcp(open, McpServers.RemoveArguments(removed, from), null)));
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private bool HandleActions(JsonElement command)
+    {
+        switch (Text(command, "kind"))
+        {
+            case "ownActions":
+                background.Run(_ => new JsonObject
+                {
+                    ["kind"] = "ownActions",
+                    ["items"] = ListOf(actions.Read().Select(action => new JsonObject { ["name"] = action.Name, ["prompt"] = action.Prompt })),
+                }.ToJsonString());
+                return true;
+            case "saveOwnActions":
+                var wanted = command.GetProperty("items").EnumerateArray()
+                    .Select(item => new OwnAction { Name = Text(item, "name") ?? "", Prompt = Text(item, "prompt") ?? "" })
+                    .ToArray();
+                Save(command, "own_actions", _ => actions.Save(wanted));
                 return true;
             default:
                 return false;

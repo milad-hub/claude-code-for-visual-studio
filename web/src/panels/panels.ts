@@ -1,5 +1,6 @@
 import { type CliEvent, post, type Saved } from '../host.ts';
 import { closeDialog, dialogName } from '../ui/dialog.ts';
+import { showActions } from './actions.ts';
 import { drawAccount, drawSignOut } from './account.ts';
 import { drawChrome } from './chrome.ts';
 import { showHooks } from './hooks.ts';
@@ -76,6 +77,7 @@ const forms: Record<string, Panel | null> = {
   'rule-add': 'permissions',
   'hook-add': 'hooks',
   'style-add': null,
+  'action-add': 'actions',
   'plugin-options': 'plugins',
 };
 
@@ -134,7 +136,20 @@ function showResult(panel: string, error: string | undefined, done: string, serv
   redrawPanels();
 }
 
-type Panel = 'mcp' | 'plugins' | 'skills' | 'hooks' | 'instructions' | 'memory' | 'permissions' | 'sandbox' | 'chrome' | 'account' | 'status' | 'signout';
+type Panel =
+  | 'mcp'
+  | 'actions'
+  | 'plugins'
+  | 'skills'
+  | 'hooks'
+  | 'instructions'
+  | 'memory'
+  | 'permissions'
+  | 'sandbox'
+  | 'chrome'
+  | 'account'
+  | 'status'
+  | 'signout';
 
 export function openPanel(panel: Panel): void {
   switch (panel) {
@@ -142,6 +157,8 @@ export function openPanel(panel: Panel): void {
       return showServers();
     case 'plugins':
       return showPlugins();
+    case 'actions':
+      return showActions();
     case 'skills':
       ask('get_skills_dialog');
       return show({ name: panel, title: 'Slash commands', filter: 'Filter commands…', draw: drawSkills });

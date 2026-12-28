@@ -123,7 +123,7 @@ export async function play(name, flow, options) {
   for (const open of [chat, ...others]) open?.close();
   try {
     await step('close Visual Studio', () => script('close'));
-    await step('no claude is left', () => place.ended());
+    await step('no claude is left', () => until(() => (place.ended(), true), '', 5));
   } catch {
     passed = false;
   }

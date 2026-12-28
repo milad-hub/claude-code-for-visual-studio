@@ -88,6 +88,7 @@ export function commandGroups(): Group[] {
         { label: 'Plugins', run: () => openPanel('plugins') },
         { label: 'Slash commands', run: () => openPanel('skills') },
         { label: 'Hooks', run: () => openPanel('hooks') },
+        { label: 'Right-click actions', detail: 'Your own, for selected code', run: () => openPanel('actions') },
         { label: 'Instructions', detail: 'CLAUDE.md files', run: () => openPanel('instructions') },
         { label: 'Memory', detail: 'What Claude remembers', run: () => openPanel('memory') },
         { label: 'Output styles', detail: 'Response format', run: openStyles },

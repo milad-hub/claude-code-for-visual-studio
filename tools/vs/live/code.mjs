@@ -44,7 +44,7 @@ try {
   }
   ok('no chat is open', !open && !(await connect().catch(() => null)));
   code('-File', file, '-Insert', '// VAT is 9 percent\n', '-From', 4, '-To', 8);
-  ok('the menu has the three commands', code('-Menu').split(/\r?\n/).join() === 'Add to Chat,Explain,Fix', code('-Menu'));
+  ok('the menu has the six commands', code('-Menu').split(/\r?\n/).join() === 'Add to Chat,Explain,Fix,Review,Write Tests,Document', code('-Menu'));
   command(`${menu}Explain`);
   for (let i = 0; i < 40 && !chats.length; i++) {
     await sleep(500);
