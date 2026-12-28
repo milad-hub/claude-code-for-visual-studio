@@ -136,6 +136,9 @@
     <CommandPlacement guid="guidCommands" id="ItemGroup" priority="0x0110">
       <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_XPROJ_MULTIPROJFLDR" />
     </CommandPlacement>
+    <CommandPlacement guid="guidCommands" id="ItemGroup" priority="0x0110">
+      <Parent guid="guidFolderView" id="FolderViewMenu" />
+    </CommandPlacement>
   </CommandPlacements>
   <KeyBindings>
     <KeyBinding guid="guidCommands" id="OpenChat" editor="guidVSStd97" key1="K" mod1="Control Alt" key2="P" mod2="Control Alt" />
@@ -161,6 +164,9 @@
       <IDSymbol name="AddErrors" value="0x0121" />
       <IDSymbol name="ItemGroup" value="0x1024" />
       <IDSymbol name="AddItems" value="0x0130" />
+    </GuidSymbol>
+    <GuidSymbol name="guidFolderView" value="{CFB400F1-5C60-4F3C-856E-180D28DEF0B7}">
+      <IDSymbol name="FolderViewMenu" value="0x0002" />
     </GuidSymbol>
     <GuidSymbol name="guidTextEditor" value="{8B382828-6202-11D1-8870-0000F87579D2}" />
   </Symbols>

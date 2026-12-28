@@ -29,6 +29,7 @@ export const studio = {
     if (!/^\d+$/.test(ended)) throw new Error(`Not one browser was ended: ${ended}`);
   },
   menusWithAdd: (menus) => script('explorer', '-Menu', menus.join('|')).split(/\r?\n/),
+  openFolder: (folder) => script('command', '-Command', 'File.OpenFolder', '-Arguments', folder),
   open: (solution) => until(() => script('command', '-Solution', solution), 'The solution did not open.'),
   problem: () => until(() => JSON.parse(script('problem')).text, 'No message with Retry is shown.'),
   proposes: (text) => until(() => code('-Find', text), `The diff does not show ${text}.`),

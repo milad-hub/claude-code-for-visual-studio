@@ -143,7 +143,7 @@ node tools/vs/e2e/run.mjs --real
 | `change-the-proposal.mjs` | Types in the diff, then Yes. Nothing is overwritten when the file changed on disk or has unsaved text |
 | `undo.mjs` | Takes two of three parts, undoes one of two files, goes back to before an earlier message |
 | `code.mjs` | Sends selected code that was not saved yet, clicks the links in the message and in the answer |
-| `solution-explorer.mjs` | Adds files, a linked file, a folder, a project and a solution folder from Solution Explorer and sends them |
+| `solution-explorer.mjs` | Adds files, a linked file, a folder, a project and a solution folder from Solution Explorer and sends them. The same in Folder View |
 | `broken-build.mjs` | Refuses a build, allows it, fixes the error from the Error List, builds again, stops a long build |
 | `busy-chat.mjs` | Queues messages during a reply, edits one, asks on the side with `/btw`, stops, sends again. No message is sent twice |
 | `restart.mjs` | Restarts Visual Studio with a message that was not sent, continues the session and sends it |

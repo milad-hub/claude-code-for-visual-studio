@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using EnvDTE;
+using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
 
 namespace ClaudeCode.VisualStudio;
 
@@ -20,7 +22,40 @@ internal static class SolutionItems
         foreach (SelectedItem item in studio.SelectedItems)
             if (item.ProjectItem != null) Add(item.ProjectItem, paths);
             else if (item.Project != null) Add(item.Project, paths);
+        if (paths.Count == 0) AddFromFolderView(paths);
         return paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static void AddFromFolderView(List<string> paths)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (!(Package.GetGlobalService(typeof(SVsShellMonitorSelection)) is IVsMonitorSelection monitor)) return;
+        if (ErrorHandler.Failed(monitor.GetCurrentSelection(out var owner, out var id, out var several, out var container))) return;
+        try
+        {
+            if (several != null) Add(several, paths);
+            else if (owner != IntPtr.Zero) Add(Marshal.GetObjectForIUnknown(owner) as IVsHierarchy, id, paths);
+        }
+        finally
+        {
+            if (owner != IntPtr.Zero) Marshal.Release(owner);
+            if (container != IntPtr.Zero) Marshal.Release(container);
+        }
+    }
+
+    private static void Add(IVsMultiItemSelect several, List<string> paths)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (ErrorHandler.Failed(several.GetSelectionInfo(out var count, out _))) return;
+        var items = new VSITEMSELECTION[count];
+        if (ErrorHandler.Failed(several.GetSelectedItems(0, count, items))) return;
+        foreach (var item in items) Add(item.pHier, item.itemid, paths);
+    }
+
+    private static void Add(IVsHierarchy? hierarchy, uint id, List<string> paths)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (hierarchy != null && ErrorHandler.Succeeded(hierarchy.GetCanonicalName(id, out var name)) && OnDisk(() => name) is { } path) paths.Add(path);
     }
 
     private static void Add(Project project, List<string> paths)

@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { expect } from '../flow.mjs';
+import { until } from '../studio.mjs';
 
 const notes = Array.from({ length: 22 }, (_, i) => `note${String(i + 1).padStart(2, '0')}.txt`);
 const menus = ['Item', 'Folder', 'Project', 'Solution Folder', ...['Item', 'Project', 'Solution Folder', 'Project/Folder'].map((kind) => `Cross Project Multi ${kind}`)];
@@ -52,5 +53,11 @@ export async function run({ place, sessions, step, studio, user }) {
     const [{ message }] = (await sessions())[0].filter((line) => line.type === 'user');
     const text = message.content.at(-1).text;
     for (const path of [place.path('Order.cs'), join(place.shop, '..', 'Shared', 'Outside.cs'), place.path('Parts')]) expect(text.includes(`@"${path}"`), `${path} is not in ${text}`);
+  });
+  await step('the same with a folder instead of a solution', async () => {
+    studio.openFolder(place.shop);
+    await until(() => studio.pickItems('Parts', 'Order.cs'), 'The folder does not show its files.');
+    expect(`${studio.menusWithAdd(['Workspace Context Menu'])}`, 'The menu does not have the command.');
+    await adds(['Parts', 'Order.cs'], 'Parts', 'Order.cs');
   });
 }
