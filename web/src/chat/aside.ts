@@ -1,6 +1,7 @@
 import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { renderMarkdown } from '../ui/markdown.ts';
+import { sends } from '../ui/send-key.ts';
 import { withQuote } from './quote-text.ts';
 import { type Exchange, sideQuestion, withEarlier } from './side-question.ts';
 
@@ -35,7 +36,7 @@ export class AsidePanel {
     this.input.rows = 1;
     this.input.addEventListener('input', () => this.drawSubmit());
     this.input.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+      if (!sends(event)) return;
       event.preventDefault();
       this.fromInput();
     });

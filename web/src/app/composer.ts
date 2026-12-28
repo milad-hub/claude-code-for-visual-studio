@@ -2,6 +2,7 @@ import { add, type Attachment, gitText, isLong, maxEmbedded, pastedText, token }
 import { pastOf, PastPrompts } from '../chat/past.ts';
 import { type GitItem, post } from '../host.ts';
 import { type Group, type Item } from '../ui/menu.ts';
+import { sends } from '../ui/send-key.ts';
 import { commandGroups, updateCommands } from './commands.ts';
 import { interrupt } from './deliver.ts';
 import { draft, drawTint, insert, suggestion } from './draft.ts';
@@ -10,7 +11,7 @@ import { showNotice } from './notice.ts';
 import { render, setDraft } from './render.ts';
 import { submit } from './send.ts';
 import { commandPanels } from './slash.ts';
-import { attached, modes, state } from './state.ts';
+import { attached, modes, preferences, state } from './state.ts';
 import { cards, input, menu, send, transcript } from './view.ts';
 
 const imageTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
@@ -115,9 +116,10 @@ function nextMode(): void {
   setMode(modes[(at + 1) % modes.length]!.value);
 }
 
-function actionOf({ key, shiftKey, ctrlKey, altKey, repeat }: KeyboardEvent): (() => void) | undefined {
+function actionOf(event: KeyboardEvent): (() => void) | undefined {
+  if (sends(event)) return event.repeat ? () => {} : submit;
+  const { key, shiftKey, ctrlKey, altKey } = event;
   const plain = !shiftKey && !ctrlKey && !altKey;
-  if (key === 'Enter' && plain) return repeat ? () => {} : submit;
   if (key === 'Tab' && plain && suggestion()) return useSuggestion;
   if (key === 'Tab' && shiftKey && !cards.firstChild) return nextMode;
   return plain && /^Arrow(?:Up|Down)$/.test(key) ? arrow(key === 'ArrowUp') : undefined;
@@ -146,13 +148,13 @@ const isPanelCommand = (): boolean => !!commandPanels[/^\/([\w-]+)$/.exec(input.
 function onKey(event: KeyboardEvent): void {
   if (event.isComposing) return;
   if (event.key === 'Backspace' || event.key === 'Delete') selectLink(event.key === 'Backspace');
-  if (event.key === 'Enter' && menu.untouched && isPanelCommand()) menu.close();
+  if (sends(event) && menu.untouched && isPanelCommand()) menu.close();
   else if (menu.typed && menu.key(event)) return;
   const act = actionOf(event);
   if (act) {
     event.preventDefault();
     act();
-  } else if (event.key === 'Escape' && state.busy) interrupt();
+  } else if (event.key === 'Escape' && state.busy && preferences.escStops !== false) interrupt();
 }
 
 function onPaste(event: ClipboardEvent): void {
