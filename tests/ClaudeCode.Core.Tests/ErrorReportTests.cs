@@ -34,6 +34,16 @@ public sealed class ErrorReportTests
     }
 
     [Fact]
+    public void WhatIsUnderlinedIsTakenFromTheErrorList()
+    {
+        ErrorRow At(int line, string text = "seen") => new() { File = @"c:\work\shop\SRC\order.cs", Line = line, Text = text };
+        Assert.Equal(["CS0103", "CS0103"], ErrorReport.Listed(Rows, [At(20)]).Select(r => r.Code));
+        Assert.Equal(["CS0168", "CS0103", "CS0103"], ErrorReport.Listed(Rows, [At(3), At(20)]).Select(r => r.Code));
+        Assert.Equal(["seen"], ErrorReport.Listed(Rows, [At(1)]).Select(r => r.Text));
+        Assert.Equal(["seen"], ErrorReport.Listed([], [At(20)]).Select(r => r.Text));
+    }
+
+    [Fact]
     public void AtMostFiftyRowsArePicked()
     {
         var picked = ErrorReport.Picked(Enumerable.Range(1, 70).Select(i => new ErrorRow { Text = new string('x', 3000), File = @"C:\Work\a.cs", Line = i }), _ => true);

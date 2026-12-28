@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.Design;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
@@ -110,7 +112,12 @@ public sealed class ClaudeCodePackage : AsyncPackage
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         if (!ErrorList.HasSelection) return;
-        var picked = ErrorList.Picked();
+        AskErrors(action, ErrorList.Picked());
+    }
+
+    private void AskErrors(string action, JsonObject picked)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
         picked["kind"] = "errors";
         picked["action"] = action;
         Ask(picked);
@@ -123,6 +130,23 @@ public sealed class ClaudeCodePackage : AsyncPackage
         if (file == null) Say(problem);
         else Ask(new JsonObject { ["kind"] = "code", ["action"] = action, ["prompt"] = prompt, ["files"] = new JsonArray(file) });
     }
+
+    public static ClaudeCodePackage? Loaded()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var id = new Guid(PackageGuid);
+        return GetGlobalService(typeof(SVsShell)) is IVsShell shell && ErrorHandler.Succeeded(shell.LoadPackage(ref id, out var package))
+            ? package as ClaudeCodePackage
+            : null;
+    }
+
+    public void FixErrors(IReadOnlyCollection<ErrorRow> seen) =>
+        JoinableTaskFactory.RunAsync(async () =>
+        {
+            var rows = await ErrorList.ReadAsync(() => { }, DisposalToken);
+            await JoinableTaskFactory.SwitchToMainThreadAsync(DisposalToken);
+            AskErrors("fix", ErrorReport.Picked(ErrorReport.Listed(rows, seen), File.Exists));
+        }).FileAndForget("claudeCode/fix");
 
     public void Ask(JsonObject question)
     {

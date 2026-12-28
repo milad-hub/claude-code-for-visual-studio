@@ -67,6 +67,13 @@ public static class ErrorReport
         );
     }
 
+    public static IReadOnlyCollection<ErrorRow> Listed(IEnumerable<ErrorRow> rows, IReadOnlyCollection<ErrorRow> seen)
+    {
+        bool IsSeen(ErrorRow row) => seen.Any(s => s.Line == row.Line && s.File.Equals(row.File, StringComparison.OrdinalIgnoreCase));
+        var listed = rows.Where(row => row.Severity != ErrorSeverity.Message && IsSeen(row)).ToList();
+        return listed.Count > 0 ? listed : seen;
+    }
+
     public static JsonObject Picked(IEnumerable<ErrorRow> rows, Func<string, bool> exists)
     {
         var found = Merged(rows);

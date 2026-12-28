@@ -15,7 +15,7 @@
 | `…Core/Tools` | The server for tools that run inside Visual Studio, and their reports |
 | `src/ClaudeCode.VisualStudio` | Everything that needs Visual Studio. `ClaudeCodePackage.cs` has the menu commands |
 | `…VisualStudio/Chat` | The tool window. `ChatView` hosts the page and answers its messages; `ChatWindows` brings chats back after a restart and shows their state on the tabs; `EditReview` shows and undoes edits |
-| `…VisualStudio/Editor` | Open documents, the selection, opening files and diff windows |
+| `…VisualStudio/Editor` | Open documents, the selection, opening files, diff windows and the light bulb |
 | `…VisualStudio/Tools` | Build, Error List and debugger for Claude |
 | `…VisualStudio/Shell` | Solution, theme colours, shortcuts, taskbar, dictation, and starting terminals and links |
 | `web/src` | Chat page in TypeScript. `main.ts` starts it, `host.ts` lists every message between page and extension |
@@ -112,6 +112,7 @@ node tools/vs/live/start.mjs
 | `explorer.ps1` | Selects items in Solution Explorer with `-Select`, or says with `-Menu` which right-click menus have the command |
 | `error-list.ps1` | Hides or shows the rows of the Error List, with `-Rows hide` or `-Rows show` |
 | `output.ps1` | Writes rows into a pane of the Output window, selects lines, or lists its right-click menu with `-Menu` |
+| `bulb.ps1` | Opens the light bulb where the cursor is and lists its entries, or runs one with `-Pick` |
 | `rows.ps1` | Lists the rows of the Error List, or selects the ones that match `-Match` |
 | `close.ps1` | Closes the test Visual Studio without saving, and removes the window layout of `live-check.slnx` |
 | `seen.ps1` | Says how much of the test Visual Studio's window has the colour given with `-Color` |
@@ -157,6 +158,7 @@ node tools/vs/e2e/run.mjs --real
 | `tab-state.mjs` | Reads the names of the tabs while Claude works, needs an answer, is done or ends behind another window, with one and two chats and after a restart |
 | `two-chats.mjs` | One chat in the editor area, one at the side. One answers while the other is busy, another solution is opened during the reply, and selected code goes to the chat that is still open |
 | `crash.mjs` | `claude` ends in the middle of a reply, then the browser part of the chat. **Retry** brings the conversation back |
+| `light-bulb.mjs` | Finds the entry on an error in C# and JSON, after the usual fixes and not on other lines, and lets Claude fix the error |
 | `git-changes.mjs` | Reviews staged, unsaved and new files, asks for a commit message, mentions a commit with `@` |
 | `plan-and-questions.mjs` | Changes a plan, accepts it, answers two questions, says No to a subagent |
 | `sessions.mjs` | Goes on in a copy, renames, pins, archives, brings back, opens and deletes a session |

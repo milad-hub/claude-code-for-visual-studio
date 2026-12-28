@@ -65,10 +65,7 @@ namespace ClaudeCode.VisualStudio
             ThreadHelper.ThrowIfNotOnUIThread();
             try
             {
-                var question = DebuggerWatch.Crash(info.ExceptionEvent, info.StackFrame);
-                var id = new Guid(ClaudeCodePackage.PackageGuid);
-                if (Package.GetGlobalService(typeof(SVsShell)) is IVsShell shell && ErrorHandler.Succeeded(shell.LoadPackage(ref id, out var package)))
-                    ((ClaudeCodePackage)package).Ask(question);
+                ClaudeCodePackage.Loaded()?.Ask(DebuggerWatch.Crash(info.ExceptionEvent, info.StackFrame));
             }
             catch (COMException error)
             {
