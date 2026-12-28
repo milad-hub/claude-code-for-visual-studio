@@ -38,10 +38,7 @@ internal static class Attachments
     public static IEnumerable<string> Again(JsonElement command) =>
         Paths(command).Select(ProjectFiles.OnDrive).OfType<string>().Where(p => EmbeddedType(p) != null && File.Exists(p)).Take(20);
 
-    public static IEnumerable<string?> Paths(JsonElement command) =>
-        command.TryGetProperty("paths", out var paths) && paths.ValueKind == JsonValueKind.Array
-            ? paths.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.String).Select(p => p.GetString())
-            : Enumerable.Empty<string?>();
+    public static IEnumerable<string> Paths(JsonElement command) => JsonFields.Texts(command, "paths");
 
     private static string? EmbeddedType(string file)
     {

@@ -79,6 +79,8 @@ export type Command =
   | { kind: 'gitAsk'; action: GitAction }
   | { kind: 'openFile'; path: string; line?: number; to?: number }
   | { kind: 'openLink'; url: string }
+  | { kind: 'findPaths'; request: number; paths: string[] }
+  | { kind: 'insertCode'; text: string }
   | { kind: 'rewindPreview' | 'rewindFiles'; id: string };
 
 export type CliEvent = Record<string, any>;
@@ -113,6 +115,7 @@ export type HostMessage =
   | { kind: 'turnChanges'; id: string; prompt: string; items: TurnChange[] }
   | { kind: 'undone'; id: string; prompt: string; problem?: string | null }
   | { kind: 'files'; query: string; items: string[] }
+  | { kind: 'paths'; request: number; files: Record<string, string> }
   | { kind: 'gitItems'; items: GitItem[] }
   | { kind: 'gitAsked'; action: GitAction; item: GitItem }
   | { kind: 'mcpProblems'; items: McpProblem[] }
@@ -122,7 +125,7 @@ export type HostMessage =
   | { kind: 'ownActions'; items: OwnAction[] }
   | ({ kind: 'saved' } & Saved)
   | { kind: 'attached'; files: Attachment[] }
-  | { kind: 'active'; file: Attachment | null }
+  | { kind: 'active'; file: Attachment | null; editor?: string | null }
   | { kind: 'edited'; id: string; state: 'changed' | 'same' | 'closed' }
   | { kind: 'answered'; id: string; problem?: string | null }
   | { kind: 'notSent'; id: string; text: string }

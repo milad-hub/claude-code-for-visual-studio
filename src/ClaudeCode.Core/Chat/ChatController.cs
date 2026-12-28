@@ -291,6 +291,11 @@ public sealed class ChatController : IDisposable
                 var query = Text(command, "query") ?? "";
                 background.Run(folder => FileList(folder, query));
                 return true;
+            case "findPaths":
+                var request = Number(command, "request");
+                var written = Texts(command, "paths").ToList();
+                background.Run(folder => FilesAt(folder, request, written));
+                return true;
             case "gitItems":
                 background.Run(GitItems);
                 return true;
@@ -614,6 +619,13 @@ public sealed class ChatController : IDisposable
     {
         var items = files.Find(folder, query).Select(file => JsonValue.Create(file));
         return new JsonObject { ["kind"] = "files", ["query"] = query, ["items"] = ListOf(items) }.ToJsonString();
+    }
+
+    private string FilesAt(string folder, int request, List<string> paths)
+    {
+        var found = new JsonObject();
+        foreach (var file in files.Locate(folder, paths)) found[file.Key] = file.Value;
+        return new JsonObject { ["kind"] = "paths", ["request"] = request, ["files"] = found }.ToJsonString();
     }
 
     private static string? GitItems(string folder)

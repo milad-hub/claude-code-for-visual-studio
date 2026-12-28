@@ -22,6 +22,11 @@ public static class JsonFields
             ? value.GetString()
             : null;
 
+    public static IEnumerable<string> Texts(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()!).ToList()
+            : new List<string>();
+
     public static JsonArray ListOf(IEnumerable<JsonNode?> items) => new JsonArray(items.ToArray());
 
     public static int Number(JsonElement element, string name) => element.TryGetProperty(name, out var value) && value.TryGetInt32(out var number) ? number : 0;

@@ -6,7 +6,9 @@ using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.Editor;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
+using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Editor;
+using Microsoft.VisualStudio.Text.Operations;
 using ClaudeCode.Core;
 
 namespace ClaudeCode.VisualStudio;
@@ -19,6 +21,7 @@ internal sealed class ActiveFile : IVsSelectionEvents, IDisposable
     private readonly uint cookie;
     private ITextView? view;
     private IVsWindowFrame? document;
+    private (IVsWindowFrame Frame, IWpfTextView View)? editor;
 
     public ActiveFile(Action changed)
     {
@@ -52,6 +55,23 @@ internal sealed class ActiveFile : IVsSelectionEvents, IDisposable
             : ((string, int, int)?)null;
     }
 
+    public string? Editor => editor is { } last && !last.View.IsClosed ? NameOf(last.View) : null;
+
+    public string? Insert(string text)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (!(Editor is { } name) || !(editor is { } last)) return "Open a file in the editor first, then insert the code.";
+        ErrorHandler.ThrowOnFailure(last.Frame.Show());
+        var before = last.View.TextSnapshot;
+        var ending = before.GetLineFromLineNumber(0).GetLineBreakText();
+        if (ending.Length == 0) ending = last.View.Options.GetOptionValue(DefaultOptions.NewLineCharacterOptionId);
+        var lines = text.Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
+        var components = (IComponentModel)Package.GetGlobalService(typeof(SComponentModel));
+        components.GetService<IEditorOperationsFactoryService>().GetEditorOperations(last.View).ReplaceSelection(string.Join(ending, lines));
+        last.View.Caret.EnsureVisible();
+        return last.View.TextSnapshot == before ? $"{name} cannot be changed, so nothing was inserted." : null;
+    }
+
     public void Dispose()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
@@ -80,6 +100,12 @@ internal sealed class ActiveFile : IVsSelectionEvents, IDisposable
 
     public int OnCmdUIContextChanged(uint context, int active) => VSConstants.S_OK;
 
+    private static string? NameOf(ITextView view) =>
+        view.Roles.Contains(PredefinedTextViewRoles.Editable)
+        && view.TextDataModel.DocumentBuffer.Properties.TryGetProperty(typeof(ITextDocument), out ITextDocument file)
+            ? Path.GetFileName(file.FilePath)
+            : null;
+
     private void Later()
     {
         if (!timer.IsEnabled) timer.Start();
@@ -89,7 +115,9 @@ internal sealed class ActiveFile : IVsSelectionEvents, IDisposable
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         timer.Stop();
-        Watch(View(Frame()));
+        var shown = View(Frame());
+        Watch(shown);
+        if (shown != null && document != null && NameOf(shown) != null) editor = (document, shown);
         changed();
     }
 
@@ -121,7 +149,7 @@ internal sealed class ActiveFile : IVsSelectionEvents, IDisposable
         return ErrorHandler.Succeeded(frame.GetGuidProperty((int)__VSFPROPID.VSFPROPID_GuidPersistenceSlot, out var slot)) && slot == typeof(ChatWindow).GUID;
     }
 
-    private static ITextView? View(IVsWindowFrame? frame)
+    private static IWpfTextView? View(IVsWindowFrame? frame)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         return frame != null && VsShellUtilities.GetTextView(frame) is { } shown

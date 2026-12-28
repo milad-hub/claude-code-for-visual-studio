@@ -26,7 +26,7 @@ public sealed class ProjectFiles
 
     public IReadOnlyList<string> Find(string root, string query)
     {
-        var all = All(root);
+        var all = All(root, 30);
         var wanted = query.Replace('\\', '/').Trim('"');
         return all
             .Where(f => f.IndexOf(wanted, StringComparison.OrdinalIgnoreCase) >= 0)
@@ -35,6 +35,30 @@ public sealed class ProjectFiles
             .Take(MaxResults)
             .ToList();
     }
+
+    public IReadOnlyDictionary<string, string> Locate(string root, IEnumerable<string> paths)
+    {
+        var found = new Dictionary<string, string>();
+        var unknown = new List<(string Asked, string End)>();
+        foreach (var path in paths.Distinct())
+        {
+            var end = "/" + path.Replace('\\', '/');
+            if (end.LastIndexOf('/') > 0 && Resolve(root, path) is { } file && SharedContext.Inside(root, file)) found[path] = path;
+            else if (Full(root, path) != null) unknown.Add((path, end));
+        }
+        if (unknown.Count == 0) return found;
+        var byName = unknown.ToLookup(p => Name(p.End), StringComparer.OrdinalIgnoreCase);
+        var matches =
+            from file in All(root, 2)
+            from path in byName[Name(file)]
+            where ("/" + file).EndsWith(path.End, StringComparison.OrdinalIgnoreCase)
+            group file by path.Asked;
+        foreach (var match in matches)
+            if (match.Count() == 1) found[match.Key] = match.First();
+        return found;
+    }
+
+    private static string Name(string path) => path.Substring(path.LastIndexOf('/') + 1);
 
     public static string? OnDrive(string? path)
     {
@@ -69,11 +93,11 @@ public sealed class ProjectFiles
         }
     }
 
-    private List<string> All(string root)
+    private List<string> All(string root, int seconds)
     {
         lock (gate)
         {
-            if (folder == root && DateTime.UtcNow - read < TimeSpan.FromSeconds(30)) return files;
+            if (folder == root && DateTime.UtcNow - read < TimeSpan.FromSeconds(seconds)) return files;
             files = Walk(root).Take(MaxFiles).ToList();
             folder = root;
             read = DateTime.UtcNow;

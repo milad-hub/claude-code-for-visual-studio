@@ -1,4 +1,4 @@
-param([string]$File, [int]$From, [int]$To, [string]$Insert, [switch]$Menu, [switch]$CloseChats, [switch]$Documents, [string]$Find, [string]$Replace)
+param([string]$File, [int]$From, [int]$To, [string]$Insert, [switch]$Menu, [switch]$CloseChats, [switch]$Documents, [string]$Find, [string]$Replace, [switch]$Whole)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'studio.ps1')
 if ($CloseChats) {
@@ -29,6 +29,11 @@ if ($Find) {
         $point.ReplaceText($Find.Length, $Replace, 0)
     }
     $text.StartPoint.CreateEditPoint().GetText($text.EndPoint)
+    return
+}
+if ($Whole) {
+    $all = $studio.ActiveDocument.Object('TextDocument')
+    ConvertTo-Json $all.StartPoint.CreateEditPoint().GetText($all.EndPoint)
     return
 }
 if ($File) { [void]$studio.ItemOperations.OpenFile($File) }

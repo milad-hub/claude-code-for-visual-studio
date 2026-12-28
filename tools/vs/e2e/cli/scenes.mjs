@@ -90,6 +90,7 @@ const answers = [
   [/^Change (\w+) from (\d+) to (\d+) in (.+)\.$/, change],
   [/^Raise the prices in (\S+)\.$/, raise],
   [/ Read these lines again\.$/, again],
+  [/^Where is the total\?$/, ({ say }) => say('It is in src/Order.cs:3 and `Other.cs`, not in Same.cs or src/Missing.cs:\n\n```csharp\n// one\n// two\n```')],
   [/ How many paths are these\?$/, ({ files, say }) => say(`${files.length} paths.`)],
   [/^What is the last word of /, ({ before, say }) => say(/(\w+)\W*<\/pasted_text>$/.exec(before[0])?.[1] ?? 'There is no text.')],
   [/^Write a commit message for my staged changes in Shop, .*\]$/, ({ before, say }) => say(`\`\`\`\nfeat: change ${/\nStaged:\n(?:\w (\S+)\n)\n/.exec(before[0])?.[1]}\n\`\`\``)],

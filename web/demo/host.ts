@@ -554,6 +554,11 @@ function handle(command: Command): void {
       if (location.hash.includes('nogit')) emit({ kind: 'error', text: 'C:\\Work\\Shop is not in a Git repository.' });
       else emit({ kind: 'gitAsked', action: command.action, item: gitItems[0]! });
       break;
+    case 'findPaths': {
+      const known: Record<string, string> = { 'src/OrderTotal.cs': 'src/OrderTotal.cs', 'OrderTotal.cs': 'src/OrderTotal.cs', 'src\\Checkout.cs': 'src\\Checkout.cs' };
+      later(20, () => emit({ kind: 'paths', request: command.request, files: Object.fromEntries(command.paths.filter((path) => path in known).map((path) => [path, known[path]!])) }));
+      break;
+    }
     case 'files':
       emit({ kind: 'files', query: command.query, items: ['src/OrderTotal.cs', 'src/Checkout.cs', 'tests/OrderTotalTests.cs'].filter((f) => f.toLowerCase().includes(command.query.toLowerCase())) });
   }
