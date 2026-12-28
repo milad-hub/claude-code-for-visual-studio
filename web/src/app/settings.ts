@@ -3,6 +3,7 @@ import { openStyleForm } from '../panels/styles.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { type Item } from '../ui/menu.ts';
+import { sendWithCtrl } from '../ui/send-key.ts';
 import { showNotice } from './notice.ts';
 import { render } from './render.ts';
 import { prefer, preferences, state } from './state.ts';
@@ -65,6 +66,7 @@ export function toggleUpdateCheck(): void {
 export function applyView(): void {
   document.body.classList.toggle('focus-view', !!preferences.focusView);
   document.body.classList.toggle('loose-prompts', preferences.pinPrompt === false);
+  sendWithCtrl(!!preferences.ctrlEnter);
 }
 
 export function toggleFocusView(): void {
@@ -79,6 +81,17 @@ export function togglePinPrompt(): void {
     prefer({ pinPrompt: preferences.pinPrompt === false });
     applyView();
   });
+}
+
+export function toggleCtrlEnter(): void {
+  flip(() => {
+    prefer({ ctrlEnter: !preferences.ctrlEnter });
+    applyView();
+  });
+}
+
+export function toggleEscStops(): void {
+  flip(() => prefer({ escStops: preferences.escStops === false }));
 }
 
 export function openStyles(): void {

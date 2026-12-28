@@ -13,6 +13,8 @@ import { exportSession, leave, newSession, openBookmarks } from './session.ts';
 import {
   knob,
   openStyles,
+  toggleCtrlEnter,
+  toggleEscStops,
   toggleFast,
   toggleFlash,
   toggleFocusView,
@@ -131,6 +133,20 @@ export function commandGroups(): Group[] {
           right: knob(preferences.suggestions !== false),
           keepOpen: true,
           run: toggleSuggestions,
+        },
+        {
+          label: 'Send with Ctrl+Enter',
+          detail: 'Enter makes a new line',
+          right: knob(!!preferences.ctrlEnter),
+          keepOpen: true,
+          run: toggleCtrlEnter,
+        },
+        {
+          label: 'Esc stops Claude',
+          tip: 'Esc still closes menus, questions and panels when this is off',
+          right: knob(preferences.escStops !== false),
+          keepOpen: true,
+          run: toggleEscStops,
         },
         {
           label: 'Save all files before commands',

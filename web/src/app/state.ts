@@ -26,6 +26,8 @@ interface Preferences {
   share?: boolean;
   focusView?: boolean;
   pinPrompt?: boolean;
+  ctrlEnter?: boolean;
+  escStops?: boolean;
   updateCheck?: boolean;
   browserDefault?: boolean;
   skippedUpdate?: string;
