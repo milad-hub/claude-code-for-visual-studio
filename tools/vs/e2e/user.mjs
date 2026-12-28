@@ -56,6 +56,12 @@ export function createUser(chat, real) {
   const pastes = (text) =>
     chat.run(`(()=>{const clipboardData=new DataTransfer();clipboardData.setData('text/plain',${JSON.stringify(text)});document.getElementById('input').dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}))})()`);
   const opens = (name) => click(name, '', { button: 'right' });
+  const opensAt = (place) => input.press(...place, 'right');
+  async function selects() {
+    const [left, right, y] = await chat.run(`(()=>{const r=new Range();r.selectNodeContents([...document.querySelectorAll('.answer')].at(-1));const b=r.getClientRects()[0];return [b.left+1,b.right-1,b.y+b.height/2]})()`);
+    await input.drag([left, y], [right, y]);
+    return [left + 5, y];
+  }
   const writes = (text) => input.type(text);
   async function commands(name) {
     await click('#commands');
@@ -81,5 +87,5 @@ export function createUser(chat, real) {
     const said = real ? `document.getElementById('send').ariaLabel!=='Stop'&&/\\b${word}\\b/i.test(${last})` : `${last}===${JSON.stringify(answer)}`;
     if (!(await chat.until(said, seconds))) throw new Error(`The answer is not "${answer}" but "${await chat.run(`${last}??''`)}".`);
   }
-  return { adds, asks, clears, click, commands, finds, has, hears, opens, pastes, presses, sees, types, waits, writes };
+  return { adds, asks, clears, click, commands, finds, has, hears, opens, opensAt, pastes, presses, sees, selects, types, waits, writes };
 }

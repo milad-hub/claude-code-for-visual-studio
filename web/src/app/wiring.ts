@@ -3,6 +3,8 @@ import { openUsage, tokensText, usage } from '../panels/context.ts';
 import { openPanel } from '../panels/panels.ts';
 import { info } from '../panels/shared.ts';
 import { backgroundTasks, map, openMap } from '../panels/tasks.ts';
+import { withQuote } from '../chat/quote-text.ts';
+import { QuoteBar } from '../chat/quote.ts';
 import { byId } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { reviewTurn } from './changes.ts';
@@ -10,13 +12,13 @@ import { contextItems, openCommands } from './commands.ts';
 import { openModels, openModes } from './models.ts';
 import { hand } from './deliver.ts';
 import { showNotice } from './notice.ts';
-import { drawActive } from './render.ts';
+import { drawActive, render } from './render.ts';
 import { leftRewind } from './requests.ts';
 import { previewRewind } from './rewind.ts';
 import { drawRecent, leave, newSession, openBookmarks, openSession } from './session.ts';
 import { modelName, prefer, preferences, state } from './state.ts';
 import { start } from './turn.ts';
-import { changes, input, links, menu, modeButton, panel, pill, sessions, transcript } from './view.ts';
+import { aside, changes, input, links, menu, modeButton, panel, pill, scroller, sessions, transcript } from './view.ts';
 
 export function startButtons(): void {
   byId('new').append(icon('plus'));
@@ -55,6 +57,18 @@ export function connectView(): void {
   links.start = start;
   links.open = (session) => leave(() => openSession(session));
   links.drawRecent = drawRecent;
+}
+
+function quote(text: string): void {
+  input.value = withQuote(text, input.value);
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+  input.scrollTop = input.scrollHeight;
+  render();
+}
+
+export function startQuotes(): void {
+  document.body.append(new QuoteBar(transcript.el, scroller, () => !input.disabled, quote, (text) => aside.quote(text)).el);
 }
 
 export function connectPanels(): void {

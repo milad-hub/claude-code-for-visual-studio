@@ -11,12 +11,13 @@ import { startScroll } from './app/scroll.ts';
 import { applyFocusView } from './app/settings.ts';
 import { startUpdates } from './app/updates.ts';
 import { find, menu, panel } from './app/view.ts';
-import { connectPanels, connectView, startButtons } from './app/wiring.ts';
+import { connectPanels, connectView, startButtons, startQuotes } from './app/wiring.ts';
 
 connectView();
 startUsage();
 startIdle();
 startButtons();
+startQuotes();
 startComposer();
 document.addEventListener('keydown', (event) => {
   if (!event.ctrlKey || event.altKey || !byId('dialog-place').hidden) return;

@@ -151,7 +151,7 @@ node tools/vs/e2e/run.mjs --real
 | `pasted-text.mjs` | Pastes a long text, restarts, sends it, and opens it from the saved session |
 | `solution-explorer.mjs` | Adds files, a linked file, a folder, a project and a solution folder from Solution Explorer and sends them. The same in Folder View |
 | `broken-build.mjs` | Refuses a build, allows it, fixes the error from the Error List, builds again, stops a long build |
-| `busy-chat.mjs` | Queues messages during a reply, edits one, asks on the side with `/btw`, stops, sends again. No message is sent twice |
+| `busy-chat.mjs` | Queues messages during a reply, edits one, asks on the side with `/btw`, stops, sends again, quotes a reply. No message is sent twice |
 | `restart.mjs` | Restarts Visual Studio with a message that was not sent, continues the session and sends it |
 | `chats-reopen.mjs` | Three chats, one in the editor area, are back after a restart, also with another solution in between. Reopens a closed chat |
 | `same-file.mjs` | Two chats change the same file. The card of the second one names the first, an edit without a question leaves a note, and nothing is said when the first chat is done |

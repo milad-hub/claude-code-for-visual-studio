@@ -61,6 +61,17 @@ export async function run({ place, step, user }) {
     await user.hears('pear kiwi');
     await user.waits();
   });
+  await step('quote a reply, and ask about it on the side', async () => {
+    const place = await user.selects();
+    await user.click('Quote');
+    await user.has('> pear kiwi\n\n');
+    await user.clears();
+    await user.selects();
+    await user.opensAt(place);
+    await user.click('Ask a side question');
+    await user.finds(`document.querySelector('.aside-form textarea').value==='> pear kiwi\\n\\n'`, 'The side panel does not have the quote.');
+    await user.click('Close');
+  });
   await step('every message is saved once, the side questions are not', () => {
     const sessions = place.sessions();
     expect(sessions.length === 1, `${sessions.length} sessions were saved.`);

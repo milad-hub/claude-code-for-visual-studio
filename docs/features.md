@@ -11,6 +11,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - Stop a reply, resume after a crash. When a request fails and waits for another try, the chat says why, when and which attempt
 - “No” to a subagent stops only that step, so its other work is kept
 - Ask a side question with `/btw`, also while Claude works. Claude answers from the conversation so far, without tools, in a panel that slides up above the message box. The panel has its own text box for more questions, and Claude knows the earlier ones in it. Esc or the arrow minimizes it to a bar, which says when an answer is there. Neither questions nor answers become part of the session
+- Select text in a reply: **Quote** puts it in the message box as a quote, before what you have typed. **Ask** opens the side question panel with it. Tab goes to the two buttons, Esc hides them, and the right-click menu has both too
 - Find text in the chat with **Ctrl+F**, or **Find in chat** in the command menu. Enter and Shift+Enter move between matches. Folded steps are not searched, and older messages after **Show older messages**. Everywhere else in Visual Studio, Ctrl+F stays as it is
 - Jump to bottom button when the chat is scrolled up, with a dot when new messages arrived
 - Date lines, a “Compacted” line that opens the summary, and **Show older messages** in long sessions
