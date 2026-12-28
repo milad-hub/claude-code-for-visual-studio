@@ -27,6 +27,13 @@ export function pastedText(text: string): Attachment {
   return { name: `Pasted text, ${size}`, text };
 }
 
+export function outputText(pane: string, text: string, cut: boolean): Attachment {
+  const count = lineCount(text);
+  const size = count === 1 ? 'line' : `${count.toLocaleString('en')} lines`;
+  const amount = cut ? `last ${size}` : size.replace(/^line$/, '1 line');
+  return { name: `${pane.replace(/["[\]\s]+/g, ' ').trim()} output, ${amount}`, text };
+}
+
 export const pastedTexts = (blocks: string[]): string[] => blocks.slice(0, -1).flatMap((block) => pastedBlock.exec(block)?.[1] ?? []);
 
 export const ranged = (file: Attachment): Attachment => (file.from ? { ...file, name: `${file.name}:${lines(file)}` } : file);

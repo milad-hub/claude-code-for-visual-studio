@@ -15,6 +15,7 @@ Added:
 - Right-click files, folders and projects in Solution Explorer to add them to the chat.
 - Open files are saved right before Claude reads or edits them, with a setting to save all files before commands.
 - Right-click rows in the Error List to let Claude fix them or to add them to the chat.
+- Right-click in the Output window to let Claude explain the output or to add it to the chat.
 - Claude knows the open file and the selected lines. A label under the message box shows them, and a click stops sharing.
 - Type in the diff window to change Claude's edit before you approve it.
 - Accept only some parts of an edit, with tick boxes in the approval card. An open diff window follows them.

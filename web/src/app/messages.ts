@@ -95,6 +95,7 @@ const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
   notSent: ({ id, text }) => onNotSent(id, text),
   code: onAsked,
   errors: onAsked,
+  output: onAsked,
   crash: onAsked,
   place: ({ editor }) => drawPlace(editor),
   theme: (message) => {
