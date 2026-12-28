@@ -113,7 +113,7 @@ function onResult(event: CliEvent): void {
   const ended = state.flaggedEnd;
   const flagged = ended === 'edit' ? transcript.rewindable.at(-1) : undefined;
   state.flaggedEnd = '';
-  settle();
+  settle(event);
   if (event.fast_mode_state) state.fast = event.fast_mode_state === 'on';
   const stopped = state.stopping || String(event.terminal_reason ?? '').startsWith('aborted');
   if (event.is_error && !stopped) onFailure(event);

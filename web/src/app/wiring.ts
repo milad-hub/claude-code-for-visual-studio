@@ -1,11 +1,11 @@
 import { post } from '../host.ts';
-import { openUsage, tokensText, usage } from '../panels/context.ts';
+import { openUsage, usage } from '../panels/context.ts';
 import { openPanel } from '../panels/panels.ts';
 import { info } from '../panels/shared.ts';
 import { backgroundTasks, map, openMap } from '../panels/tasks.ts';
 import { withQuote } from '../chat/quote-text.ts';
 import { QuoteBar } from '../chat/quote.ts';
-import { byId } from '../ui/dom.ts';
+import { byId, tokensText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { reviewTurn } from './changes.ts';
 import { contextItems, openCommands } from './commands.ts';

@@ -92,7 +92,7 @@ function finish(): void {
   timers.push(
     later(words.length * 12 + 50, () => {
       cli({ type: 'assistant', uuid: `a${started}`, message: { content: [{ type: 'text', text: answer }], usage: { cache_creation: { ephemeral_1h_input_tokens: 10 } } } });
-      cli({ type: 'result', subtype: 'success', terminal_reason: 'completed' });
+      cli({ type: 'result', subtype: 'success', terminal_reason: 'completed', duration_ms: 64_200, usage: { input_tokens: 6, cache_creation_input_tokens: 8198, cache_read_input_tokens: 61_458, output_tokens: 1234 } });
       busy = 0;
       if (waiting.length) runWaiting();
       else later(400, () => busy || cli({ type: 'prompt_suggestion', suggestion: 'run the tests again' }));

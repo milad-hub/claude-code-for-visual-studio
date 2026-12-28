@@ -1,5 +1,6 @@
 import { finishedLength } from '../ui/blocks.ts';
-import { type Child, h, timeText } from '../ui/dom.ts';
+import { type CliEvent } from '../host.ts';
+import { type Child, h, momentText, spanText, timeText, tokensText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { copyText, renderMarkdown } from '../ui/markdown.ts';
 import { isBookmarked } from './bookmarks.ts';
@@ -79,7 +80,18 @@ export function thoughtNote(text: string): HTMLElement {
   return note;
 }
 
-export function footer(row: TextRow, time: number | undefined, bookmark: () => boolean): HTMLElement {
+export function workLine({ duration_ms: ms, usage }: CliEvent): { text: string; about: string } | null {
+  const written = Number(usage?.output_tokens) || 0;
+  if (!ms || !written) return null;
+  const cached = Number(usage.cache_read_input_tokens) || 0;
+  const read = (Number(usage.input_tokens) || 0) + (Number(usage.cache_creation_input_tokens) || 0) + cached;
+  const [wrote, had, from] = [written, read, cached].map((count) => count.toLocaleString('en'));
+  const about = `Worked for ${spanText(ms)}. Wrote ${wrote} tokens and read ${had}, ${from} of them from the cache`;
+  return { text: `${spanText(Math.max(1000, ms))} · ${tokensText(written)} tokens`, about };
+}
+
+export function footer(row: TextRow, time: number | undefined, bookmark: () => boolean, result: CliEvent = {}): HTMLElement {
+  const work = workLine(result);
   const at = Number(row.el.dataset.time) || time;
   const copy = h('button', { class: 'ghost', label: 'Copy response', title: 'Copy response', click: () => copyText(row.text, copy) }, icon('copy'));
   const save = h(
@@ -89,5 +101,13 @@ export function footer(row: TextRow, time: number | undefined, bookmark: () => b
   );
   const mark = (on: boolean): void => void save.classList.toggle('on', on);
   mark(isBookmarked(row.id));
-  return h('div', { class: 'footer' }, copy, save, h('span', { class: 'time' }, at ? timeText(at) : ''));
+  return h(
+    'div',
+    { class: 'footer' },
+    copy,
+    save,
+    h('span', { class: 'space' }),
+    work && h('span', { class: 'work', title: work.about }, work.text),
+    at ? h('span', { class: 'time', title: momentText(at) }, timeText(at)) : null,
+  );
 }

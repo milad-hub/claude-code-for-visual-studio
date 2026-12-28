@@ -47,4 +47,11 @@ export function spanText(ms: number): string {
   return minutes < 60 ? `${minutes}m ${seconds % 60}s` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
+export function tokensText(count: number): string {
+  if (count < 1000) return String(count);
+  return count < 999_950 ? `${(count / 1000).toFixed(1).replace(/\.0$/, '')}k` : `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+}
+
 export const timeText = (time: number): string => new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+export const momentText = (time: number): string =>
+  new Date(time).toLocaleString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
