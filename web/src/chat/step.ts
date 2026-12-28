@@ -5,7 +5,10 @@ import { icon } from '../ui/icons.ts';
 import { openTarget } from '../ui/markdown.ts';
 import { backgroundId, commandBox, exitCode } from './command.ts';
 import { changeCount, diff, folderOf, hunksOf, relativePath } from './diff.ts';
+import { peek } from './folded.ts';
+import { matches } from './matches.ts';
 import { type Problems, problemsOf } from './problems.ts';
+import { wordsIn } from './records.ts';
 import { agentView, answersView, block, isMcp, isPlanFile, resultText, resultView, summarize, type Summary } from './tools.ts';
 
 const longestOpenDiff = 60;
@@ -39,6 +42,7 @@ export class Step {
   private doing = '';
   private writing?: number;
   private task?: Task;
+  private drawn = false;
 
   constructor(id: string, name: string, at: StepPlace) {
     this.name = name;
@@ -202,6 +206,7 @@ export class Step {
     const plain = this.isAgent || opens || (this.is('done') && this.name === 'Read');
     this.count.classList.toggle('opens', opens);
     this.count.replaceChildren(...this.outcome(summary), ...(plain ? [] : [icon('right', 12)]));
+    this.drawn = false;
     if (this.is('open')) this.fill();
   }
 
@@ -269,6 +274,17 @@ export class Step {
 
   private fill(): void {
     this.detail.replaceChildren(...this.content());
+    this.drawn = true;
+  }
+
+  drawFor(query: string): number {
+    if (this.is('done') && this.name === 'Read') return 0;
+    const lines = this.hunks.flatMap((hunk) => hunk.lines);
+    const count = matches([JSON.stringify(this.input), wordsIn(this.input), ...lines, this.output].join('\n'), query).length;
+    if (!count) return 0;
+    if (!this.drawn) this.fill();
+    peek(this.el);
+    return count;
   }
 
   private content(): Node[] {

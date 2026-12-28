@@ -1,10 +1,27 @@
 import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
-import { matches, wall } from './matches.ts';
+import { matches, most, wall } from './matches.ts';
 
-const skipped = 'button.older, .footer, .undo-change, svg';
+interface Searched {
+  readonly el: HTMLElement;
+  drawFolded(query: string): void;
+  olderMatches(query: string): number;
+  showOlderMatch(query: string): void;
+}
+
+const folds = '.folded[hidden], .step:not(.open) > .detail';
+const skipped = 'button.older, .fold-lines, .footer, .undo-change, svg';
 
 const watched = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] };
+
+const closedAround = ({ startContainer }: Range): Element | null => startContainer.parentElement!.closest(folds);
+
+function isReachable(el: Element): boolean {
+  if (el.checkVisibility()) return true;
+  if (!el.closest(folds)) return false;
+  for (let at: Element | null = el; at; at = at.parentElement) if (getComputedStyle(at).display === 'none' && !at.matches(folds)) return false;
+  return true;
+}
 
 export class FindBar {
   readonly el: HTMLElement;
@@ -22,9 +39,8 @@ export class FindBar {
   private at = -1;
 
   constructor(
-    private readonly place: HTMLElement,
+    private readonly chat: Searched,
     private readonly scroller: HTMLElement,
-    private readonly older: () => (() => void) | undefined,
     private readonly closed: () => void,
   ) {
     this.input.placeholder = 'Find in chat';
@@ -52,8 +68,8 @@ export class FindBar {
   open(): void {
     const selected = String(getSelection()).trim();
     const usable = selected && !selected.includes('\n') && selected.length < 100;
-    if (usable && this.place.contains(getSelection()!.anchorNode)) this.input.value = selected;
-    if (this.el.hidden) this.observer.observe(this.place, watched);
+    if (usable && this.chat.el.contains(getSelection()!.anchorNode)) this.input.value = selected;
+    if (this.el.hidden) this.observer.observe(this.chat.el, watched);
     this.el.hidden = false;
     this.input.focus();
     this.input.select();
@@ -74,10 +90,10 @@ export class FindBar {
 
   private search(fresh: boolean): void {
     if (this.el.hidden) return;
-    this.found = this.ranges(this.input.value);
+    this.collect();
     if (fresh) {
       const top = this.scroller.getBoundingClientRect().top;
-      const seen = this.found.findIndex((range) => range.getBoundingClientRect().bottom > top);
+      const seen = this.found.findIndex((range) => (closedAround(range)?.parentElement ?? range).getBoundingClientRect().bottom > top);
       this.at = seen < 0 ? 0 : seen;
     }
     this.at = Math.min(this.at, this.found.length - 1);
@@ -85,32 +101,58 @@ export class FindBar {
     this.draw(fresh);
   }
 
+  private collect(): void {
+    const query = this.input.value;
+    if (query.trim()) this.chat.drawFolded(query);
+    this.found = this.ranges(query);
+  }
+
+  private showOlder(): void {
+    const query = this.input.value;
+    const first = this.chat.el.querySelector('.turn');
+    let at = -1;
+    while (at < 0 && this.chat.olderMatches(query)) {
+      this.chat.showOlderMatch(query);
+      this.collect();
+      at = this.found.findLastIndex(({ startContainer }) => !first || first.compareDocumentPosition(startContainer) & Node.DOCUMENT_POSITION_PRECEDING);
+    }
+    this.at = at < 0 ? Math.min(0, this.found.length - 1) : at;
+    this.draw(true);
+  }
+
   private step(by: number): void {
+    if ((!this.found.length || (by < 0 && !this.at)) && this.chat.olderMatches(this.input.value)) return this.showOlder();
     if (!this.found.length) return;
     this.at = (this.at + by + this.found.length) % this.found.length;
     this.draw(true);
   }
 
   private draw(scroll: boolean): void {
+    if (scroll && this.found[this.at]) this.unfold(this.found[this.at]!);
     CSS.highlights.set('found', new Highlight(...this.found));
     const now = this.found[this.at];
     const current = new Highlight(...(now ? [now] : []));
     current.priority = 1;
     CSS.highlights.set('found-now', current);
-    const place = now ? `${this.at + 1} of ${this.found.length}${this.found.length === 1000 ? '+' : ''}` : 'No results';
+    const older = this.input.value.trim() ? this.chat.olderMatches(this.input.value) : 0;
+    const none = older ? 'None here' : 'No results';
+    const place = now ? `${this.at + 1} of ${this.found.length}${this.found.length === most ? '+' : ''}` : none;
     this.count.textContent = this.input.value.trim() ? place : '';
-    const more = this.older();
-    const folded = !!this.place.querySelector('.step:not(.open) > button');
     const showMore = (): void => {
-      more!();
-      this.search(true);
+      this.showOlder();
       this.input.focus();
     };
-    this.hint.replaceChildren();
-    if (folded) this.hint.append(h('span', {}, 'Folded steps are not searched.'));
-    if (more) this.hint.append(h('button', { click: showMore }, 'Show older messages'));
-    this.hint.hidden = !this.hint.firstChild;
+    this.hint.replaceChildren(...(older ? [h('button', { click: showMore }, `About ${older.toLocaleString('en')} more in older messages`)] : []));
+    this.hint.hidden = !older;
     if (scroll && now) this.show(now);
+  }
+
+  private unfold(range: Range): void {
+    for (let closed = closedAround(range); closed; closed = closedAround(this.found[this.at] ?? range)) {
+      if (closed.matches('.folded')) (closed.previousElementSibling as HTMLElement).click();
+      else closed.parentElement!.classList.add('open');
+      this.found = this.ranges(this.input.value);
+    }
   }
 
   private show(range: Range): void {
@@ -124,7 +166,7 @@ export class FindBar {
     const nodes: { node: Text; from: number }[] = [];
     const blocks = new Map<Element, Element | null>();
     const find = (el: Element): Element | null => {
-      if (!el.checkVisibility() || el.closest(skipped)) return null;
+      if (el.closest(skipped) || !isReachable(el)) return null;
       const inline = getComputedStyle(el).display.startsWith('inline');
       return inline && el.parentElement ? blockOf(el.parentElement) : el;
     };
@@ -132,7 +174,7 @@ export class FindBar {
       if (!blocks.has(el)) blocks.set(el, find(el));
       return blocks.get(el)!;
     };
-    const walker = document.createTreeWalker(this.place, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(this.chat.el, NodeFilter.SHOW_TEXT);
     let text = '';
     let last: Element | null = null;
     while (walker.nextNode()) {

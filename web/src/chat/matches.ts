@@ -1,4 +1,4 @@
-const most = 1000;
+export const most = 1000;
 export const wall = '\u0000';
 
 export function matches(text: string, query: string): [number, number][] {

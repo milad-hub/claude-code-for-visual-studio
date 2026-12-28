@@ -1,4 +1,5 @@
 import type { CliEvent } from '../host.ts';
+import { wall } from './matches.ts';
 
 const recordsShown = 400;
 const fewestShown = 20;
@@ -29,6 +30,30 @@ export function cleanPrompt(raw: string): string {
   return raw
     .replace(/<(system-reminder|task-notification|ide_(?:selection|opened_file|diagnostics)|local-command-(?:stdout|stderr|caveat))>.*?<\/\1>/gs, '')
     .trim();
+}
+
+export function wordsIn(value: unknown): string {
+  if (typeof value === 'string') return value;
+  return value && typeof value === 'object' ? Object.values(value).map(wordsIn).filter(Boolean).join(wall) : '';
+}
+
+const plain = (markdown: string): string => markdown.replace(/\*\*|`/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+
+function partWords(part: CliEvent, result?: CliEvent): string {
+  if (part.type === 'text') return plain(part.text ?? '');
+  if (part.type === 'thinking') return plain(part.thinking ?? '');
+  if (part.type === 'tool_use') return part.name === 'ToolSearch' ? '' : wordsIn(part.input);
+  if (part.type !== 'tool_result' || result?.file || result?.structuredPatch) return '';
+  return Array.isArray(part.content) ? part.content.map((inner: CliEvent) => partWords(inner)).join(wall) : wordsIn(part.content);
+}
+
+export function recordWords(record: CliEvent): string {
+  if (record.type === 'system' || record.isCompactSummary) return '';
+  const content = record.message?.content ?? record.attachment?.prompt;
+  if (typeof content === 'string') return cleanPrompt(content);
+  if (!Array.isArray(content)) return '';
+  if (record.type === 'user' && isPromptRecord(record)) return content.map((part: CliEvent) => cleanPrompt(part.text ?? '')).join(wall);
+  return content.map((part: CliEvent) => partWords(part, record.toolUseResult)).join(wall);
 }
 
 export function taskNote(raw: string): { tool: string; summary: string; status: string } | null {

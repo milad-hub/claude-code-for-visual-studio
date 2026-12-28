@@ -36,7 +36,7 @@ export const transcript = new Transcript(
   (tool) => post({ kind: 'moveToBackground', id: tool }),
   (turn, line) => links.review(turn, line),
 );
-export const find = new FindBar(transcript.el, byId('scroller'), () => (transcript.hasOlder ? () => transcript.showOlder() : undefined), () => input.focus());
+export const find = new FindBar(transcript, byId('scroller'), () => input.focus());
 
 export const aside = new AsidePanel((number, question) => {
   if (state.away) {

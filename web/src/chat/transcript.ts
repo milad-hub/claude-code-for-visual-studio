@@ -5,9 +5,10 @@ import { icon } from '../ui/icons.ts';
 import { type Attachment, type Embedded, fromCli, pastedTexts, typedText } from './attachments.ts';
 import { toggleBookmark } from './bookmarks.ts';
 import { dayText, divider, draw, drawGrowing, failureLine, footer, summaryToggle, taskNotice, type TextRow, thinkingStep, thoughtNote } from './lines.ts';
+import { matches, most } from './matches.ts';
 import { findPaths } from './paths.ts';
 import { markLong, noRewind, type Prompt, rewindButton, type Turn, userBubble } from './prompt.ts';
-import { cleanPrompt, compactLabel, isBoundary, isInterruption, isSummary, olderEnd, shownFrom, taskNote } from './records.ts';
+import { cleanPrompt, compactLabel, isBoundary, isInterruption, isSummary, olderEnd, recordWords, shownFrom, taskNote } from './records.ts';
 import { Step, type StepPlace } from './step.ts';
 import { activity, resultText } from './tools.ts';
 
@@ -50,6 +51,7 @@ export class Transcript {
   private loading = false;
   private wide = false;
   private older: CliEvent[] = [];
+  private counted: { query: string; records: CliEvent[]; counts: number[] } = { query: '', records: [], counts: [] };
   private day = 0;
   private top: { day: number; line?: HTMLElement } = { day: 0 };
   private compact: { line: HTMLElement; manual: boolean } | null = null;
@@ -224,6 +226,26 @@ export class Transcript {
     Object.assign(this, { turn, body, lastText, streams, compact, day });
     this.offerOlder();
     this.el.dispatchEvent(new CustomEvent('older', { bubbles: true, detail: this.el.offsetHeight - height }));
+  }
+
+  drawFolded(query: string): void {
+    let count = 0;
+    for (const step of this.steps.values()) if (count < most) count += step.drawFor(query);
+  }
+
+  private olderCounts(query: string): number[] {
+    if (this.counted.query !== query || this.counted.records !== this.older)
+      this.counted = { query, records: this.older, counts: this.older.map((record) => matches(recordWords(record), query).length) };
+    return this.counted.counts;
+  }
+
+  olderMatches(query: string): number {
+    return this.olderCounts(query).reduce((sum, count) => sum + count, 0);
+  }
+
+  showOlderMatch(query: string): void {
+    const at = this.olderCounts(query).findLastIndex(Boolean);
+    while (at >= 0 && this.older.length > at) this.showOlder();
   }
 
   private read(records: CliEvent[]): void {
