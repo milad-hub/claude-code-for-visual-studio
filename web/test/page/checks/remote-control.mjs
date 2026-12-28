@@ -19,4 +19,8 @@ const back = await log('start', 'history'); ok('continue here resumes the same s
 ok('bar gone, input back', await js(`document.getElementById('away').hidden && !document.getElementById('input').disabled`));
 await p.click('#input'); await p.type('fix'); await enter(); await sleep(300); await js(`document.getElementById('commands').click()`); await sleep(150); ok('off while busy', /off.*\|Stop the reply first/.test(await row()), await row());
 await p.click('#new'); await sleep(200);
+await p.send('Page.navigate', { url: (await js('location.origin')) + '/index.html?no-remote#no-remote' }); await sleep(700); await p.until(`!document.getElementById('input').disabled`); await sleep(300);
+await p.click('.recent'); await sleep(600); await p.say('hello'); await sleep(300); await js(`document.getElementById('commands').click()`); await sleep(200); const locked = await row();
+ok('not allowed: a reason', /off.*\|Remote Control is not available for this account/.test(locked), locked); ok('and a lock', await js(`!![...document.querySelectorAll('.menu-row')].find(e=>e.innerText.startsWith('Remote Control')).querySelector('.icon')`)); await p.shot('locked'); await press('Escape', 'Escape', 27); await sleep(150);
+await js(`(()=>{const i=document.getElementById('input');i.value='/rc';i.dispatchEvent(new Event('input'))})()`); await sleep(100); await p.click('#input'); await enter(); await sleep(250); ok('/rc says it too, and nothing opens', /not available for this account/.test(await js(`document.getElementById('notice').innerText`)) && !(await log('remoteControl')).length, await js(`document.getElementById('notice').innerText`));
 await p.finish();

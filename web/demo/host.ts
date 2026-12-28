@@ -243,7 +243,7 @@ function handle(command: Command): void {
       waiting = [];
       busy = 0;
       emit({ kind: 'started', run });
-      reply('initialize-1', initialize);
+      reply('initialize-1', { ...initialize, remote_control_available: !location.hash.includes('no-remote') });
       reply('settings-1', { applied: { model: 'claude-opus-5-5', effort: command.effort ?? 'high', ultracode, ultracodeAvailable: true }, switchOnFlag: command.switchOnFlag ?? switchOnFlag });
       break;
     case 'setUltracode':

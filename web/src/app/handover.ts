@@ -20,7 +20,9 @@ function blocked(away: string, changed: boolean): string | undefined {
 
 const rewinds = (): boolean => !!state.rewindTo || !!state.rewinding;
 export const forkBlock = (): string | undefined => blocked('Continue the session here first', rewinds() || state.fork);
-export const remoteBlock = (): string | undefined => blocked('This session is already open in a terminal', rewinds());
+const notAllowed = 'Remote Control is not available for this account. Your organization may have turned it off';
+export const remoteBlock = (): string | undefined =>
+  state.remoteAllowed ? blocked('This session is already open in a terminal', rewinds()) : notAllowed;
 
 export function forkSession(): void {
   const block = forkBlock();

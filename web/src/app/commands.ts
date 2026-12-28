@@ -63,7 +63,13 @@ export function commandGroups(): Group[] {
       items: [
         { label: 'Rewind', detail: 'Code and conversation', off: rewindBlock(), run: openRewind },
         { label: 'Fork session', detail: '/fork', off: forkBlock(), run: forkSession },
-        { label: 'Remote Control', detail: '/remote-control, /rc', off: remoteBlock(), run: startRemote },
+        {
+          label: 'Remote Control',
+          detail: '/remote-control, /rc',
+          right: state.remoteAllowed ? undefined : icon('lock', 13),
+          off: remoteBlock(),
+          run: startRemote,
+        },
         { label: 'Bookmarks', detail: 'Saved responses', run: openBookmarks },
         { label: 'Find in chat', detail: 'Ctrl+F', run: () => find.open() },
         { label: 'Export session', detail: 'Copy as text', run: exportSession },
