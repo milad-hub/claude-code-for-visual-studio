@@ -19,6 +19,7 @@ manifest.json
 runtimes/win-arm64/native/WebView2Loader.dll
 runtimes/win-x64/native/WebView2Loader.dll
 runtimes/win-x86/native/WebView2Loader.dll
+web/diagrams.js
 web/index.html
 web/licenses.txt
 web/main.js

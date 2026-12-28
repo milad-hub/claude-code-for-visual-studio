@@ -1,3 +1,4 @@
+import type { Picture } from '../ui/picture.ts';
 import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { renderMarkdown } from '../ui/markdown.ts';
@@ -150,11 +151,21 @@ export function answersView(input: CliEvent, answers: Record<string, string>): H
   return view;
 }
 
+const pictureTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+
+function pictureOf({ type, source }: CliEvent): Picture | undefined {
+  if (type !== 'image' || source?.type !== 'base64' || !pictureTypes.has(source.media_type)) return;
+  return { source: `data:${source.media_type};base64,${source.data}`, title: 'Picture' };
+}
+
+export const picturesIn = (content: unknown): Picture[] =>
+  Array.isArray(content) ? content.map((part: CliEvent) => pictureOf(part ?? {})).filter((picture) => picture !== undefined) : [];
+
 export function resultText(content: unknown): string {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
   const said = (part: CliEvent): string => {
-    if (part?.type === 'image') return '[image]';
+    if (part?.type === 'image') return pictureOf(part) ? '' : '[image]';
     return part?.type === 'text' ? part.text : '';
   };
   return content.map(said).filter(Boolean).join('\n');

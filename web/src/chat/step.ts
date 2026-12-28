@@ -3,13 +3,14 @@ import { openTask, type Task } from '../panels/tasks.ts';
 import { type Child, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { openTarget } from '../ui/markdown.ts';
+import { thumbnail } from '../ui/picture.ts';
 import { backgroundId, commandBox, exitCode } from './command.ts';
 import { changeCount, diff, folderOf, hunksOf, relativePath } from './diff.ts';
 import { peek, setOpen } from './folded.ts';
 import { matches } from './matches.ts';
 import { type Problems, problemsOf } from './problems.ts';
 import { wordsIn } from './records.ts';
-import { agentView, answersView, block, isMcp, isPlanFile, resultText, resultView, summarize, type Summary } from './tools.ts';
+import { agentView, answersView, block, isMcp, isPlanFile, picturesIn, resultText, resultView, summarize, type Summary } from './tools.ts';
 
 const longestOpenDiff = 60;
 const written: Record<string, string> = {
@@ -39,6 +40,7 @@ export class Step {
   private readonly at: StepPlace;
   private output?: string;
   private result?: CliEvent;
+  private pictures = 0;
   private doing = '';
   private writing?: number;
   private task?: Task;
@@ -158,7 +160,10 @@ export class Step {
     this.writing = undefined;
     this.live.replaceChildren();
     this.result = result;
-    if (isMcp(this.name)) this.live.replaceChildren(resultView(output, !!problemsOf(this.name, output)));
+    const pictures = picturesIn(part.content);
+    this.pictures = pictures.length;
+    if (isMcp(this.name) && (output || !pictures.length)) this.live.append(resultView(output, !!problemsOf(this.name, output)));
+    if (pictures.length) this.live.append(h('div', { class: 'pictures' }, ...pictures.map(thumbnail)));
     this.doing = '';
     this.el.classList.remove('running');
     this.el.classList.add(part.is_error ? this.failedLook : 'done');
@@ -267,7 +272,7 @@ export class Step {
       const plus = added ? [h('span', { class: 'added' }, `+${added}`)] : [];
       return removed ? [...plus, h('span', { class: 'removed' }, `−${removed}`)] : plus;
     }
-    if (output === undefined) return [];
+    if (output === undefined || (this.pictures && !output)) return [];
     if (summary.done !== undefined) return [summary.done];
     if (this.isAgent || isMcp(this.name)) return [];
     const lines = output ? output.replace(/\n$/, '').split('\n').length : 0;
