@@ -1,7 +1,7 @@
 import { realInput } from '../../../web/test/page/input.mjs';
 import { sleep } from '../chat.mjs';
 
-const keys = { C: ['C', 67, 'C'], Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], End: ['End', 35], Home: ['Home', 36], ArrowUp: ['ArrowUp', 38], ArrowDown: ['ArrowDown', 40], Backspace: ['Backspace', 8], Tab: ['Tab', 9], 'Ctrl+Shift+T': ['KeyT', 84, undefined, 10] };
+const keys = { C: ['C', 67, 'C'], Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], End: ['End', 35], Home: ['Home', 36], ArrowUp: ['ArrowUp', 38], ArrowDown: ['ArrowDown', 40], Backspace: ['Backspace', 8], Tab: ['Tab', 9], 'Ctrl+=': ['Equal', 187, undefined, 2], 'Ctrl+0': ['Digit0', 48, undefined, 2], 'Ctrl+Shift+T': ['KeyT', 84, undefined, 10] };
 
 function lookFor(name, beside) {
   const box = (el) => el.getBoundingClientRect();

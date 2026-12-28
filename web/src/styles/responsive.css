@@ -10,3 +10,4 @@
   #dictate, .bar:has(#tasks:not([hidden])) #clock { display: none; }
 }
 @media (max-width: 350px) { #clock { display: none; } }
+@media (max-width: 290px) { #usage, #changes, .work, #context { display: none; } }

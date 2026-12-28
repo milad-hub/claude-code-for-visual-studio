@@ -81,6 +81,7 @@ export type Command =
   | { kind: 'openLink'; url: string }
   | { kind: 'findPaths'; request: number; paths: string[] }
   | { kind: 'insertCode'; text: string }
+  | { kind: 'textSize'; step: 1 | 0 | -1 }
   | { kind: 'rewindPreview' | 'rewindFiles'; id: string };
 
 export type CliEvent = Record<string, any>;

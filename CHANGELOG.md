@@ -28,6 +28,7 @@ Added:
 - The Up arrow in the message box brings back earlier prompts.
 - Ctrl+Alt+Up and Ctrl+Alt+Down go to the previous and next message, and a click on the message at the top goes to its place. A setting turns that message off.
 - A finished reply shows how long Claude worked and how many tokens it wrote. Messages show their date and time when you point at them.
+- Ctrl with the mouse wheel, Ctrl+Plus, Ctrl+Minus and Ctrl+0 change the text size of the chat.
 - Ctrl+F finds text in the chat.
 - `/btw` asks a quick side question, also while Claude works. It opens a panel with its own text box that you can minimize. Questions and answers stay out of the session.
 - A button opens the chat in the editor area, as a wide tab, and moves it back.
