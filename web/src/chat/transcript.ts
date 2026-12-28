@@ -5,6 +5,7 @@ import { icon } from '../ui/icons.ts';
 import { type Attachment, type Embedded, fromCli, pastedTexts, typedText } from './attachments.ts';
 import { toggleBookmark } from './bookmarks.ts';
 import { dayText, divider, draw, drawGrowing, failureLine, footer, summaryToggle, taskNotice, type TextRow, thinkingStep, thoughtNote } from './lines.ts';
+import { findPaths } from './paths.ts';
 import { markLong, noRewind, type Prompt, rewindButton, type Turn, userBubble } from './prompt.ts';
 import { cleanPrompt, compactLabel, isBoundary, isInterruption, isSummary, olderEnd, shownFrom, taskNote } from './records.ts';
 import { Step, type StepPlace } from './step.ts';
@@ -408,6 +409,7 @@ export class Transcript {
     row.el.dataset.id = id;
     if (time) row.el.dataset.time = String(time);
     draw(row, this.loading);
+    findPaths(row.el, this.loading);
   }
 
   private completeThinking(text: string, ms?: number, display?: string): HTMLElement[] {

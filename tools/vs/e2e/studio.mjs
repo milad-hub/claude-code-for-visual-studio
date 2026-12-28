@@ -46,6 +46,7 @@ export const studio = {
   select: (file, from, to) => code('-File', file, '-From', from, '-To', to),
   selectRow: (match) => script('rows', '-Match', match),
   selection: () => code(),
+  text: () => JSON.parse(code('-Whole')),
   showTabBehind: () => until(() => script('tabs', '-Behind') === '', 'No tab is behind another.'),
   showTab: (number) => script('tabs', '-Select', String(number)),
   stopDebugging: () => script('debug', '-Stop'),

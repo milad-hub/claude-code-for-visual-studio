@@ -146,6 +146,7 @@ node tools/vs/e2e/run.mjs --real
 | `change-the-proposal.mjs` | Types in the diff, then Yes. Nothing is overwritten when the file changed on disk or has unsaved text |
 | `undo.mjs` | Takes two of three parts, undoes one of two files, goes back to before an earlier message |
 | `code.mjs` | Sends selected code that was not saved yet, clicks the links in the message and in the answer |
+| `code-from-reply.mjs` | Clicks a path in a reply, inserts a code block at the cursor, also while the chat covers the file, and takes it back with one Undo |
 | `code-actions.mjs` | Sends code with Review and Write Tests, makes an own action, uses it, finds it after a restart and removes it |
 | `output-window.mjs` | Adds selected output, opens the real right-click menu, explains the last 200 lines and a failed build |
 | `pasted-text.mjs` | Pastes a long text, restarts, sends it, and opens it from the saved session |

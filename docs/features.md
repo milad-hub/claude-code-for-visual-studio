@@ -12,6 +12,8 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - “No” to a subagent stops only that step, so its other work is kept
 - Ask a side question with `/btw`, also while Claude works. Claude answers from the conversation so far, without tools, in a panel that slides up above the message box. The panel has its own text box for more questions, and Claude knows the earlier ones in it. Esc or the arrow minimizes it to a bar, which says when an answer is there. Neither questions nor answers become part of the session
 - Select text in a reply: **Quote** puts it in the message box as a quote, before what you have typed. **Ask** opens the side question panel with it. Tab goes to the two buttons, Esc hides them, and the right-click menu has both too
+- Code blocks have **Insert at cursor** beside Copy. The code goes into the file you used last in the editor, or replaces the selected text there. One Undo takes it back, and nothing is saved. The code keeps its own indentation. Without an open file the button is off and says so
+- A file that a finished reply names, such as `src/Order.cs:12` or `Order.cs`, is a link that opens it at that line. This works for files in the folder of the chat. A name that fits several files stays plain text, and so does a path with spaces
 - Find text in the chat with **Ctrl+F**, or **Find in chat** in the command menu. Enter and Shift+Enter move between matches. Folded steps are not searched, and older messages after **Show older messages**. Everywhere else in Visual Studio, Ctrl+F stays as it is
 - Jump to bottom button when the chat is scrolled up, with a dot when new messages arrived
 - Date lines, a “Compacted” line that opens the summary, and **Show older messages** in long sessions

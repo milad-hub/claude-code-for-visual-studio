@@ -13,6 +13,7 @@ await edit('s1', 'Fix <b>the</b> total'); await ask('e1', 's1'); await until(`!!
 ok('the card names the other chat', (await warning()) === '“Fix <b>the</b> total” is changing this file too.', await warning());
 await sleep(450); await js(`document.querySelector('.card .choice').click()`); await until(`!document.querySelector('.card')`); await done('s1'); await sleep(150);
 ok('no note after a card', (await notes()) === '', await notes());
+ok('the turn ends', await until(`document.getElementById('send').ariaLabel!=='Stop'`));
 await edit('s2', ''); await sleep(100); ok('nothing before the edit is made', (await notes()) === '', await notes());
 await done('s2'); await sleep(150); ok('an edit without a question leaves a note', (await notes()) === 'Another chat is changing OrderTotal.cs too.', await notes());
 await edit('s3', ''); await done('s3'); await sleep(150); ok('only once in a turn', (await notes()).split('|').length === 1, await notes());

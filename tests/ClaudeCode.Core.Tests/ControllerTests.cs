@@ -614,6 +614,21 @@ public sealed class ControllerTests : IDisposable
     }
 
     [Fact]
+    public void FindsTheFilesOfAReplyInsideTheFolderOnly()
+    {
+        foreach (var file in new[] { "Shop/src/Order.cs", "Shop/src/Tax.cs", "Shop/lib/Tax.cs", "Shop/bin/Shop.dll", "Secret.cs" })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, file))!);
+            File.WriteAllText(Path.Combine(root, file), "");
+        }
+        var shop = Path.Combine(root, "Shop");
+        var full = Path.Combine(shop, "src", "Order.cs");
+        var secret = Path.Combine(root, "Secret.cs");
+        var found = new ProjectFiles().Locate(shop, [@"src\Tax.cs", "order.cs", "Tax.cs", "Shop.dll", "bin/Shop.dll", full, secret, "../Secret.cs", "Secret.cs", "rder.cs", "src", "//server/share/Order.cs"]);
+        Assert.Equal(new Dictionary<string, string> { [@"src\Tax.cs"] = @"src\Tax.cs", ["order.cs"] = "src/Order.cs", ["bin/Shop.dll"] = "bin/Shop.dll", [full] = full }, found);
+    }
+
+    [Fact]
     public void FindsFilesAndResolvesOnlyLocalOnes()
     {
         Directory.CreateDirectory(Path.Combine(root, "src"));

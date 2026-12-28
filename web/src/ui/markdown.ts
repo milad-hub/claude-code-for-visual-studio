@@ -3,6 +3,7 @@ import { marked } from './blocks.ts';
 import { h } from './dom.ts';
 import { languageName, paint, whenSeen } from './highlight.ts';
 import { icon } from './icons.ts';
+import { insertButton } from './insert-code.ts';
 import { post } from '../host.ts';
 
 const allowedLinks = /^(?:https?:|mailto:|file:|[a-z]:[\\/]|[^a-z]|[a-z+.-]+(?:[^a-z+.:-]|$))/i;
@@ -35,7 +36,7 @@ export function renderMarkdown(text: string, later = false): DocumentFragment {
     );
     const frame = h('div', { class: 'code-frame' }, language && h('div', { class: 'code-language' }, languageName(language)));
     pre.replaceWith(frame);
-    frame.append(pre, copy);
+    frame.append(pre, insertButton(() => code?.textContent ?? ''), copy);
   }
   for (const table of fragment.querySelectorAll('table')) {
     const frame = h('div', { class: 'table-frame' });

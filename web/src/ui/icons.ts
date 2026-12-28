@@ -14,6 +14,7 @@ const paths = {
   bookmark: '<path d="M5 1.9h6a1.3 1.3 0 0 1 1.3 1.3v10.7L8 11.1l-4.3 2.8V3.2A1.3 1.3 0 0 1 5 1.9Z"/>',
   history: '<path d="M2.8 5.5A5.8 5.8 0 1 1 2.2 8M2.5 2.5v3.2h3.2M8 5v3.2l2.2 1.3"/>',
   copy: '<rect x="2.5" y="2.5" width="8" height="8" rx="1.5"/><path d="M13.5 6v6a1.5 1.5 0 0 1-1.5 1.5H6"/>',
+  insert: '<path d="M2 8h6.5M6 5.2 8.8 8 6 10.8M10.5 2.5h3M12 2.5v11M10.5 13.5h3"/>',
   check: '<path d="m2.5 8.8 3.5 3.5 7.6-8.2"/>',
   bottom: '<path d="M8 3v9.5M4 8.7l4 4 4-4"/>',
   up: '<path d="m4 10 4-4 4 4"/>',

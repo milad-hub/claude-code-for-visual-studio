@@ -1,10 +1,12 @@
 import { drawEdited } from '../chat/cards.ts';
+import { onPaths } from '../chat/paths.ts';
 import { type HostMessage } from '../host.ts';
 import { onOwnActions } from '../panels/actions.ts';
 import { onHostError, onSaved } from '../panels/panels.ts';
 import { onPluginResults, onPlugins, openOptionsForm } from '../panels/plugins.ts';
 import { onMcpProblems, onStarted } from '../panels/servers.ts';
 import { dialogName } from '../ui/dialog.ts';
+import { aimAt } from '../ui/insert-code.ts';
 import { onAsked } from './asked.ts';
 import { onChanges, onTurnChanges, onUndone } from './changes.ts';
 import { attach, onFiles, onGitItems } from './composer.ts';
@@ -35,7 +37,8 @@ const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
     if (cards.dataset.id === id) drawEdited(cards, edited);
   },
   answered: ({ id, problem }) => onAnswered(id, problem),
-  active: ({ file }) => {
+  active: ({ file, editor }) => {
+    aimAt(editor ?? null);
     state.active = file;
     drawActive();
   },
@@ -81,6 +84,7 @@ const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
     if (here(id)) onHandedOff();
   },
   files: ({ query, items }) => onFiles(query, items),
+  paths: ({ request, files }) => onPaths(request, files),
   gitItems: ({ items }) => onGitItems(items),
   gitAsked: onAsked,
   mcpProblems: ({ items }) => onMcpProblems(items),

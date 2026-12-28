@@ -356,6 +356,9 @@ internal sealed class ChatView : Grid, IDisposable
                 if (ProjectFiles.Full(chat.Folder, opened) is { } folder && Directory.Exists(folder)) launcher.Reveal(folder);
                 else files.Open(opened, Number(command, "line"), Number(command, "to"));
                 break;
+            case "insertCode":
+                if (active.Insert(Text(command, "text") ?? "") is { } refused) Fail(refused);
+                break;
             case "previewEdit":
                 review.Preview(Text(command, "id") ?? "");
                 break;
@@ -515,7 +518,7 @@ internal sealed class ChatView : Grid, IDisposable
             shown["from"] = file.Value.From;
             shown["to"] = file.Value.To;
         }
-        Send(new JsonObject { ["kind"] = "active", ["file"] = shown });
+        Send(new JsonObject { ["kind"] = "active", ["file"] = shown, ["editor"] = active.Editor });
     }
 
     private (string Path, int From, int To)? Shared(out string? text)
