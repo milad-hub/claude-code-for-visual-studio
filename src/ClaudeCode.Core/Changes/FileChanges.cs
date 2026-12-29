@@ -133,18 +133,33 @@ public static class FileChanges
         var now = current == null ? null : Decode(current);
         var known = replay.Created ? saved != null && saved.File == null : original != null && Clean(Decode(original)) == replay.Before;
         var before = original == null || !known ? Like(now, replay.Before ?? "") : Decode(original);
-        var after = replay.Left == null || now != null && Clean(now) == replay.Left ? null : Like(now, replay.Left);
-        var note = Note(folder, path, replay, now, known);
-        return new TurnChange(new FileChange(path, before, after, replay.Added, replay.Removed), replay.Created, note, original, current);
+        var parts = Parts(replay, now);
+        var after = replay.Left == null || parts != null ? null : Like(now, replay.Left);
+        var note = Note(folder, path, replay, now, known, parts != null);
+        var change = new FileChange(path, before, after, replay.Added, replay.Removed);
+        return new TurnChange(change, replay.Created, note, original, current, parts ?? Shown(replay, now));
     }
 
-    private static string Note(string folder, string path, Replay replay, string? now, bool known)
+    private static IReadOnlyList<ChangePart>? Parts(Replay replay, string? now)
+    {
+        if (now == null || replay.Before == null || replay.Left == null || replay.Mixed) return null;
+        if (replay.Created) return Clean(now) == replay.Left ? ChangeParts.Created(replay.Left) : null;
+        return ChangeParts.Find(replay.Before, replay.Left, Clean(now));
+    }
+
+    private static IReadOnlyList<ChangePart> Shown(Replay replay, string? now)
+    {
+        if (now == null || replay.Before == null || replay.Left == null || replay.Mixed) return Array.Empty<ChangePart>();
+        return replay.Created ? ChangeParts.Created(replay.Left) : ChangeParts.List(replay.Before, replay.Left);
+    }
+
+    private static string Note(string folder, string path, Replay replay, string? now, bool known, bool asLeft)
     {
         if (replay.Before == null || now == null && File.Exists(path)) return "too large";
         if (now == null) return replay.Created ? "undone" : "deleted since";
         if (Clean(now) == replay.Before && !replay.Created) return "undone";
         if (replay.Mixed || replay.Left == null) return "also changed by something else";
-        if (Clean(now) != replay.Left) return "changed since";
+        if (!asLeft) return "changed since";
         if (!known) return "no backup";
         return SharedContext.Inside(folder, path) ? "" : "outside this folder";
     }

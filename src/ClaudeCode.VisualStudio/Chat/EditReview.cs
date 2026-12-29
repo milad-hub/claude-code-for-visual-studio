@@ -103,6 +103,7 @@ internal sealed class EditReview : IDisposable
     {
         string id = Text(command, "id") ?? "", prompt = Text(command, "prompt") ?? "", path = Text(command, "path") ?? "", key = "turn:" + prompt + path;
         var next = Text(command, "next");
+        int? part = command.TryGetProperty("part", out _) ? Number(command, "part") : null;
         ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
         {
             TurnChange? found = null;
@@ -119,7 +120,8 @@ internal sealed class EditReview : IDisposable
                 else
                 {
                     diffs.Close(key);
-                    found.Undo(file => FileSystem.DeleteFile(file, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin));
+                    if (part is { } one) found.Undo(one, Recycle);
+                    else found.Undo(Recycle);
                 }
                 if (undo && problem != null && found != null) diffs.Show(key, found.Change, false, true);
             }
@@ -133,6 +135,8 @@ internal sealed class EditReview : IDisposable
             else if (problem != null) fail($"Could not show the changes. {problem}");
         }).FileAndForget("claudeCode/turn");
     }
+
+    private static void Recycle(string file) => FileSystem.DeleteFile(file, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
 
     private static bool IsExpected(Exception error) =>
         error is IOException or UnauthorizedAccessException or COMException or JsonException or ArgumentException;

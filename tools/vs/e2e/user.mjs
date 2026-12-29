@@ -8,9 +8,17 @@ function lookFor(name, beside) {
   const shown = (el) => box(el).width > 0 && box(el).height > 0 && getComputedStyle(el).visibility !== 'hidden';
   const names = (el) => [el.querySelector('.menu-label, .option-label, .dialog-label, .popup-row > span, kbd + span')?.textContent, el.textContent, el.getAttribute('aria-label'), el.title];
   const usable = 'button, a, input, label, textarea, [role=option], [role=tab]';
-  const near = (el) => !beside || el.closest('.menu-row, .queued, .bubble-row, .dialog-group')?.textContent.includes(beside);
+  const rows = '.menu-row, .queued, .bubble-row, .dialog-group, .review-part, .review-file';
+  const steps = (el) => {
+    let count = 0;
+    let row = beside ? el.closest(rows) : null;
+    for (; row && !row.textContent.includes(beside); count++) row = row.parentElement.closest(rows);
+    return !beside || row ? count : Infinity;
+  };
   const named = (el) => /^[#.]/.test(name) || names(el).some((text) => text?.trim() === name);
-  const found = [...document.querySelectorAll(/^[#.]/.test(name) ? name : usable)].filter((el) => shown(el) && near(el) && named(el));
+  const all = [...document.querySelectorAll(/^[#.]/.test(name) ? name : usable)].filter((el) => shown(el) && named(el));
+  const nearest = Math.min(...all.map(steps));
+  const found = all.filter((el) => nearest < Infinity && steps(el) === nearest);
   if (found.length !== 1) return { problem: `${found.length} of them are visible` };
   const [el] = found;
   if (document.getAnimations().some((animation) => animation instanceof CSSTransition && animation.playState === 'running')) return { problem: 'the page keeps moving' };

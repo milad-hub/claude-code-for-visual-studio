@@ -7,7 +7,7 @@ import { withQuote } from '../chat/quote-text.ts';
 import { QuoteBar } from '../chat/quote.ts';
 import { byId, tokensText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
-import { reviewTurn } from './changes.ts';
+import { reviewTurn } from './review.ts';
 import { contextItems, openCommands } from './commands.ts';
 import { openModels, openModes } from './models.ts';
 import { hand } from './deliver.ts';

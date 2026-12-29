@@ -70,7 +70,7 @@ export type Command =
     }
   | { kind: 'openChange'; id: string; path: string }
   | { kind: 'turnChanges'; id: string; prompt: string; next?: string }
-  | { kind: 'openTurnChange' | 'undoChange'; id: string; prompt: string; next?: string; path: string }
+  | { kind: 'openTurnChange' | 'undoChange'; id: string; prompt: string; next?: string; path: string; part?: number }
   | { kind: 'send'; id: string; text: string; images: Embedded[]; paths?: string[]; pasted?: string[]; share?: boolean; now?: boolean }
   | { kind: 'answer'; id: string; allow: boolean; choice?: string; always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
   | { kind: 'answerForm'; id: string; action: 'accept' | 'decline' | 'cancel'; content?: Record<string, unknown> }
@@ -96,7 +96,8 @@ export type Command =
 
 export type CliEvent = Record<string, any>;
 
-export interface TurnChange { path: string; added: number; removed: number; created: boolean; note: string }
+export interface ChangePart { oldStart: number; newStart: number; lines: string[]; more: number; undone: boolean }
+export interface TurnChange { path: string; added: number; removed: number; created: boolean; note: string; parts: ChangePart[] }
 export interface McpProblem { name: string | null; scope: string; text: string }
 export interface Saved { request: number; change: string; panel: string; name: string | null; error?: string }
 

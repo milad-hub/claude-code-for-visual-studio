@@ -46,7 +46,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Yes and No to an edit, the diff | `ChangesTests` | `edit-diff`, `diff-view`, `card-keys` | permission allowed, permission refused | `edit` | |
 | Change an edit before Yes | `ChangesTests`, `ControllerTests` | `edited-proposal` | permission changed | `change-the-proposal` | |
 | Some parts of an edit | `ChangesTests` | `parts-of-edit` | | `undo` | |
-| Undo one file | `TurnTests` | `undo-turn` | | `undo` | A created file and the Recycle Bin only in Core |
+| Review a reply, undo a change or a file, comments | `TurnTests` | `undo-turn` | | `undo` | A created file and the Recycle Bin only in Core; the comments with a real Claude |
 | Rewind | `ControllerTests` | `command-card` | back to an earlier message | `undo` | “Code only” and “conversation only” |
 | Plans | `ControllerTests` | `question-card` | a plan and a question | `plan-and-questions` | Accepting with auto mode |
 | Questions | `ControllerTests` | `question-card` | a plan and a question | `plan-and-questions` | |

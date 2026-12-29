@@ -1,6 +1,7 @@
 import { expect } from '../flow.mjs';
 
 const prices = '\uFEFFpublic static class Prices\r\n{\r\n    public const int Tea = 1;\r\n    public const int Bag = 2;\r\n    public const int Cup = 3;\r\n    public const int Pot = 4;\r\n    public const int Jar = 5;\r\n}\r\n';
+const left = prices.replace('Tea = 1;', 'Tea = 10;');
 const rate = 'public static class Sample\n{\n    public const int Rate = 2;\n}\n';
 const question = 'Change Rate from 2 to 5 in Order.cs and Tax.cs.';
 
@@ -14,6 +15,14 @@ export async function run({ place, step, user }) {
     await user.click('Yes, 2 of 3 parts');
     await user.hears('done');
     expect(place.read('Prices.cs') === taken, JSON.stringify(place.read('Prices.cs')));
+  });
+  await step('review the reply and undo one of the two changes', async () => {
+    await user.click('1 file changed');
+    await user.sees('0 of 2 changes kept');
+    await user.click('Undo', 'Line 7');
+    await user.sees('0 of 1 changes kept');
+    expect(place.read('Prices.cs') === left, JSON.stringify(place.read('Prices.cs')));
+    await user.presses('Escape');
   });
   await step('give Claude something to remember', async () => {
     await user.asks('Remember the word walrus. Answer with the two letters ok only.');
@@ -49,7 +58,7 @@ export async function run({ place, step, user }) {
     await user.has(question);
     await user.sees('Files restored.');
     expect(place.read('Tax.cs') === rate, 'Tax.cs is not as it was.');
-    expect(place.read('Prices.cs') === taken, 'Prices.cs was changed by a later message.');
+    expect(place.read('Prices.cs') === left, 'Prices.cs was changed by a later message.');
   });
   await step('Claude has forgotten what came after', async () => {
     await user.clears();
