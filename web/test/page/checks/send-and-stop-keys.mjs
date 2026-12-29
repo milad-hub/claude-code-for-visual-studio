@@ -9,7 +9,7 @@ await p.click('#input'); await p.type('one'); await enter(); await p.type('two')
 await enter(2); await sleep(150); ok('Ctrl+Enter sends', (await sent()) === before + 1 && (await value()) === '', JSON.stringify(await value()));
 await until(`document.getElementById('send').ariaLabel==='Stop'`); await p.click('#input'); await esc(); await sleep(150); ok('Esc does not stop Claude', (await log('interrupt')).length === 1 && (await busy()));
 await p.click('#mode'); await sleep(150); await esc(); await sleep(250); ok('Esc still closes a menu', !(await js(`!!document.querySelector('.menu:not(.leaving) .menu-list')`)));
-await p.click('#input'); await p.type('/btw'); await sleep(120); await enter(); await sleep(120); ok('Enter still picks in the menu', (await value()).startsWith('/btw ') && !(await value()).includes('\n'), JSON.stringify(await value()));
+await p.click('#input'); await p.type('/btw'); await until(`!!document.querySelector('.menu:not(.leaving) .menu-row.selected')`); await enter(); await sleep(120); ok('Enter still picks in the menu', (await value()).startsWith('/btw ') && !(await value()).includes('\n'), JSON.stringify(await value()));
 await p.type('why'); await enter(2); await sleep(200); await p.click('.aside-form textarea'); await p.type('a'); await enter(); await p.type('b'); const box = await js(`document.querySelector('.aside-form textarea').value`); ok('the side question follows the setting', box === 'a\nb', JSON.stringify(box));
 const asked = await js(`document.querySelectorAll('.aside-exchange').length`); await enter(2); await sleep(150); ok('Ctrl+Enter asks', (await js(`document.querySelectorAll('.aside-exchange').length`)) === asked + 1);
 await p.finish();
