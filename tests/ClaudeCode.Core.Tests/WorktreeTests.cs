@@ -25,7 +25,7 @@ public sealed class WorktreeTests : IDisposable
     }
 
     private string Do(string arguments, string? folder = null) =>
-        ClaudeCommand.Run(Git, $"-c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false -c core.autocrlf=false {arguments}", folder ?? shop);
+        ClaudeCommand.Run(Git, $"-c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false -c maintenance.auto=false -c core.autocrlf=false {arguments}", folder ?? shop);
 
     private string Add(string name)
     {
