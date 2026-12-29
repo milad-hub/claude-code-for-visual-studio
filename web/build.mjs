@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 
-const sheets = ['base', 'header', 'transcript', 'motion', 'markdown', 'welcome', 'composer', 'tasks', 'queue', 'menu', 'cards', 'character', 'questions', 'responsive', 'dialog', 'review', 'context'];
+const sheets = ['base', 'header', 'transcript', 'motion', 'markdown', 'welcome', 'composer', 'tasks', 'queue', 'menu', 'cards', 'character', 'questions', 'responsive', 'dialog', 'review', 'worktree', 'context'];
 const demo = process.argv.includes('--demo');
 const out = demo ? 'tmp/demo' : '../src/ClaudeCode.VisualStudio/web';
 if (!demo) await rm(out, { recursive: true, force: true });

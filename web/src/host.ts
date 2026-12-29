@@ -1,6 +1,6 @@
 import type { Attachment, Embedded } from './chat/attachments.ts';
 
-export interface Session { id: string; title: string; modified: number; version: string }
+export interface Session { id: string; title: string; modified: number; version: string; tree?: string; gone?: boolean }
 interface StartOptions {
   resume?: string;
   model?: string;
@@ -43,7 +43,10 @@ export type Command =
       items: { id: string; version: string }[];
     }
   | { kind: 'revealSession' | 'exportSession'; id: string; archived: boolean }
-  | { kind: 'resumeTerminal'; id: string }
+  | { kind: 'resumeTerminal' | 'openElsewhere'; id: string }
+  | { kind: 'newWorktree'; name: string }
+  | { kind: 'leaveWorktree' | 'worktreeWork' | 'openWorktreeSolution' }
+  | { kind: 'removeWorktree'; files: number }
   | { kind: 'panel' | 'mcpReconnect'; name: string }
   | { kind: 'mcpToggle'; name: string; on: boolean }
   | { kind: 'setOutputStyle'; value: string }
@@ -113,7 +116,18 @@ export interface GitItem { type: 'staged' | 'uncommitted' | 'branch' | 'commit';
 interface PickedError { text: string; file?: Attachment; missing?: string }
 
 export type HostMessage =
-  | { kind: 'state'; folder: string | null; trusted: boolean; installed: boolean; resume?: string | null; solution?: string | null }
+  | {
+      kind: 'state';
+      folder: string | null;
+      trusted: boolean;
+      installed: boolean;
+      resume?: string | null;
+      solution?: string | null;
+      tree?: string | null;
+      treeShown?: boolean;
+    }
+  | { kind: 'worktreeWork'; files: number; commits: number; branch: string }
+  | { kind: 'worktreeFailed'; text: string }
   | { kind: 'focus' }
   | { kind: 'place'; editor: boolean }
   | { kind: 'folderChanged'; folder: string | null; solution?: string | null }

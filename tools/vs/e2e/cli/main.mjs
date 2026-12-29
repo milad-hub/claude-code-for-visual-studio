@@ -1,3 +1,4 @@
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -37,7 +38,13 @@ if (list[0] === 'mcp') {
   process.exit(0);
 }
 
-const options = readOptions(list);
+const making = list.includes('--worktree');
+const options = readOptions(making ? [...list, '--include-partial-messages', '--replay-user-messages', '--permission-prompt-tool', 'stdio'] : list);
+if (making) {
+  const { worktree } = options;
+  if (spawnSync('git', ['worktree', 'add', '-q', '-b', `worktree-${worktree}`, `.claude/worktrees/${worktree}`], { stdio: ['ignore', 'ignore', 'inherit'] }).status) process.exit(1);
+  execFileSync('git', ['worktree', 'lock', '--reason', `claude session ${worktree} (pid ${process.pid})`, `.claude/worktrees/${worktree}`]);
+}
 const session = openSession(options);
 const settings = { allowed: new Set(), hooks: [] };
 const queue = [];

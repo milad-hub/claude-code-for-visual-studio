@@ -35,6 +35,7 @@ internal sealed class ChatView : Grid, IDisposable
     private readonly Launcher launcher;
     private readonly FileOpener files;
     private readonly EditReview review;
+    private readonly WorktreeActions worktrees;
     private readonly ActiveFile active;
     private readonly ChatWindow window;
     private readonly List<JsonObject> asked = new List<JsonObject>();
@@ -45,6 +46,7 @@ internal sealed class ChatView : Grid, IDisposable
     private CoreWebView2? page;
     private StartProblem? problem;
     private string? chosen;
+    private string? elsewhere;
     private string? interrupted;
     private bool reloaded;
     private int sending;
@@ -62,6 +64,7 @@ internal sealed class ChatView : Grid, IDisposable
         launcher = new Launcher(() => chat.Folder, Fail);
         files = new FileOpener(() => chat.Folder, Fail);
         review = new EditReview(chat, Send, Fail);
+        worktrees = new WorktreeActions(chat, launcher, trust.IsTrusted, Send, Fail, Move);
         chat.Tools = VisualStudioTools.For(() => chat.Folder, Solution.Folder, trust.IsTrusted, () => chat.ReadsDebugger, chat.ConfirmAsync);
         DebuggerWatch.Start();
         SolutionEvents.OnAfterOpenSolution += SolutionChanged;
@@ -82,6 +85,7 @@ internal sealed class ChatView : Grid, IDisposable
     public int LastUse { get; private set; }
     public bool Started { get; private set; }
     public string Session { get; private set; } = "";
+    public string? Home => chat.Home;
     public string? Folder => chat.Folder;
     public string State { get; private set; } = "";
     public string Title { get; private set; } = "";
@@ -389,8 +393,9 @@ internal sealed class ChatView : Grid, IDisposable
                 HandOff(command);
                 break;
             case "resumeTerminal":
-                if (chat.SessionFile(Text(command, "id") ?? "", false) != null && launcher.Terminal(" --resume " + Text(command, "id"), true) is { } resume)
-                    launcher.Start(resume);
+                var place = chat.PlaceOf(Text(command, "id") ?? "") ?? chat.Home;
+                if (chat.SessionFile(Text(command, "id") ?? "", false) == null) break;
+                if (launcher.Terminal(" --resume " + Text(command, "id"), true, place) is { } resume) launcher.Start(resume);
                 break;
             case "revealSession":
                 if (chat.SessionFile(Text(command, "id") ?? "", Flag(command, "archived") == true) is { } shown) launcher.Reveal(shown);
@@ -413,6 +418,9 @@ internal sealed class ChatView : Grid, IDisposable
                 break;
             case "openFolder":
                 launcher.OpenFolder(Text(command, "path") ?? "");
+                break;
+            default:
+                worktrees.Handle(command);
                 break;
         }
     }
@@ -460,14 +468,29 @@ internal sealed class ChatView : Grid, IDisposable
     private void Send(JsonObject message) => Post(message.ToJsonString());
     private void Fail(string text) => Send(new JsonObject { ["kind"] = "error", ["text"] = text });
 
-    private void SendState()
+    private void Move(string? tree, string session)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        var before = chat.Folder;
-        chat.Folder = chosen ?? Solution.Folder();
-        if (before != null && chat.Folder != null && before != chat.Folder) ChatWindows.Keep(before, window.Number, "", false);
-        var resume = chat.Folder == before && interrupted != null ? interrupted : Remembered();
+        if (disposed) return;
+        elsewhere = tree;
+        SendState(session);
+    }
+
+    private void SendState(string? session = null)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var before = chat.Home;
+        chat.Home = chosen ?? Solution.Folder();
+        if (before != null && chat.Home != null && before != chat.Home)
+        {
+            ChatWindows.Keep(before, window.Number, "", false);
+            elsewhere = null;
+        }
+        var resume = session ?? (chat.Home == before && interrupted != null ? interrupted : Remembered());
         interrupted = null;
+        if (!string.IsNullOrEmpty(resume) && chat.PlaceOf(resume!) is { } place) elsewhere = place;
+        if (elsewhere == chat.Home || !Directory.Exists(elsewhere)) elsewhere = null;
+        chat.Folder = elsewhere ?? chat.Home;
         Session = resume ?? "";
         Send(new JsonObject
         {
@@ -476,6 +499,8 @@ internal sealed class ChatView : Grid, IDisposable
             ["trusted"] = chat.Folder != null && trust.IsTrusted(chat.Folder),
             ["installed"] = ClaudeLocator.Find() != null,
             ["resume"] = resume,
+            ["tree"] = Worktrees.NameOf(chat.Folder),
+            ["treeShown"] = Worktrees.NameOf(chat.Folder) == Worktrees.NameOf(Solution.Folder()),
             ["solution"] = Solution.Name(),
         });
         SendActive();
@@ -484,13 +509,13 @@ internal sealed class ChatView : Grid, IDisposable
     private string? Remembered()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        return chosen == null && chat.Folder != null ? ChatWindows.Session(chat.Folder, window.Number) : null;
+        return chosen == null && chat.Home != null ? ChatWindows.Session(chat.Home, window.Number) : null;
     }
 
     private void Remember()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (listening && chosen == null && chat.Folder != null) ChatWindows.Keep(chat.Folder, window.Number, Session, inEditorArea);
+        if (listening && chosen == null && chat.Home != null) ChatWindows.Keep(chat.Home, window.Number, Session, inEditorArea);
     }
 
     private void ShowState(string state, string title)

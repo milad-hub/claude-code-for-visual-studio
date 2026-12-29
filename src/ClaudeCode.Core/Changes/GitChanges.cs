@@ -51,17 +51,21 @@ public sealed class GitChanges
 
     public static GitChanges Open(string folder, string? git)
     {
-        if (git == null) throw new IOException("git was not found. Install Git and make sure it is in the PATH.");
         try
         {
-            var root = ClaudeCommand.Run(git, Safe + "rev-parse --show-toplevel", folder, Limit).TrimEnd('\r', '\n');
-            return new GitChanges(git, Path.GetFullPath(root));
+            var root = Read(git, "rev-parse --show-toplevel", folder).TrimEnd('\r', '\n');
+            return new GitChanges(git!, Path.GetFullPath(root));
         }
         catch (IOException error) when (error.Message.IndexOf("not a git repository", StringComparison.OrdinalIgnoreCase) >= 0)
         {
             throw new IOException($"{folder} is not in a Git repository.", error);
         }
     }
+
+    internal static string Read(string? git, string arguments, string folder) =>
+        git == null
+            ? throw new IOException("git was not found. Install Git and make sure it is in the PATH.")
+            : ClaudeCommand.Run(git, Safe + arguments, folder, Limit);
 
     public bool Contains(string path) => path.StartsWith(Root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
 
@@ -143,7 +147,7 @@ public sealed class GitChanges
 
     private static string Counted(string count, string what) => $"{count} {what}{(count == "1" ? "" : "s")}";
 
-    private string Run(string arguments) => ClaudeCommand.Run(git, Safe + arguments, Root, Limit);
+    private string Run(string arguments) => Read(git, arguments, Root);
 
     private string? Try(string arguments)
     {

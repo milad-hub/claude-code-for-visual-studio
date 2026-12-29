@@ -21,14 +21,14 @@ import { attached, preferences, queue, state } from './state.ts';
 import { settle, start, tellEnd, trackCache } from './turn.ts';
 import { aside, changes, find, input, panel, sessions, transcript } from './view.ts';
 
-function putTextAway(next: string): void {
+export function putTextAway(next: string): void {
   giveBack(() => true);
   if (openSessionId() === next || !drafts.leave({ ...draft(), cursor: input.selectionStart })) return;
   input.value = '';
   attached.length = 0;
 }
 
-async function bringTextBack(): Promise<void> {
+export async function bringTextBack(): Promise<void> {
   if (!state.folder || drafts.holds(state.folder, openSessionId())) return;
   const kept = await drafts.take(state.folder, openSessionId());
   if (!kept) return;
@@ -83,6 +83,16 @@ export function resetConversation(): void {
 }
 
 export function openSession(session: Pick<Session, 'id' | 'title'>, reveal = '', words = ''): void {
+  const known = sessions.find(session.id);
+  if (known?.gone) return showNotice('Its worktree was removed. To go on in the main folder, right-click the session and choose Resume in Terminal.');
+  if (!known || (known.tree ?? '') === state.tree) return show(session, reveal, words);
+  putTextAway(session.id);
+  state.reveal = reveal;
+  state.words = words;
+  post({ kind: 'openElsewhere', id: session.id });
+}
+
+function show(session: Pick<Session, 'id' | 'title'>, reveal: string, words: string): void {
   putTextAway(session.id);
   resetConversation();
   state.title = session.title;
@@ -96,7 +106,7 @@ export function openSession(session: Pick<Session, 'id' | 'title'>, reveal = '',
 }
 
 export function restore(id: string): void {
-  openSession({ id, title: '' });
+  show({ id, title: '' }, state.reveal, state.words);
   post({ kind: 'title', id });
   post({ kind: 'listSessions' });
 }

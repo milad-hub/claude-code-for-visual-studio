@@ -1,0 +1,13 @@
+#tree { display: inline-flex; align-items: center; flex: none; gap: 5px; max-width: 45%; height: 24px; margin-right: 4px; padding: 0 7px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; white-space: nowrap; }
+#tree[hidden], #tree-bar[hidden] { display: none; }
+#tree:hover { background: var(--pressed); }
+#tree span { overflow: hidden; text-overflow: ellipsis; }
+#tree .icon, .session-tree .icon { flex: none; color: var(--accent); }
+.session-tree { display: inline-flex; align-items: center; gap: 4px; max-width: 130px; color: var(--muted); font-size: 12px; }
+.session-tree span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-tree.gone { text-decoration: line-through; }
+.session-tree.gone .icon { color: var(--muted); }
+#tree-bar { display: flex; align-items: center; flex: none; gap: 8px; padding: 3px 9px 3px 16px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 17px; }
+#tree-bar span { flex: 1; }
+#tree-bar .dialog-link { flex: none; margin: 0; }
+@media (max-width: 420px) { #tree span { display: none; } }

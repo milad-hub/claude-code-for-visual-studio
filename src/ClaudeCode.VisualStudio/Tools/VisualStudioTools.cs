@@ -26,6 +26,11 @@ internal static class VisualStudioTools
                     "Visual Studio now has a solution open in a folder the user has not trusted, so nothing was read or built. "
                         + "The user can start a new chat there and trust the folder."
                 );
+            if (folder() is { } chat && Worktrees.NameOf(chat) != Worktrees.NameOf(open))
+                throw new InvalidOperationException(
+                    "This chat works in its own git worktree, but Visual Studio shows another copy of the code, so its errors, builds and debugger "
+                        + "say nothing about this chat's files. Use commands here instead, such as dotnet build."
+                );
             return open;
         }
 

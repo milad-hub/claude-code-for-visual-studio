@@ -1,5 +1,8 @@
 const paths = {
   plus: '<path d="M8 2.5v11M2.5 8h11"/>',
+  branch:
+    '<circle cx="4.5" cy="3.5" r="1.7"/><circle cx="4.5" cy="12.5" r="1.7"/><circle cx="11.5" cy="5.5" r="1.7"/>' +
+    '<path d="M4.5 5.2v5.6M11.5 7.2c0 2.6-4.5 1.6-6.6 3.9"/>',
   slash: '<rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.6"/><path d="m9.8 5.5-3.6 5"/>',
   clock: '<circle cx="8" cy="8" r="6.3"/><path d="M8 4.5V8l2.3 1.5"/>',
   mic: '<rect x="6" y="1.8" width="4" height="7.7" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.2"/>',

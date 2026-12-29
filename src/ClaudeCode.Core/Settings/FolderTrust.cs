@@ -10,7 +10,7 @@ public sealed class FolderTrust
 {
     private static readonly HashSet<string> AlwaysAllowed = new HashSet<string>
     {
-        "ready", "trust", "chooseFolder", "moveChat", "attention", "dictate", "interrupt",
+        "ready", "trust", "chooseFolder", "leaveWorktree", "moveChat", "attention", "dictate", "interrupt",
         "openLink", "openFolder", "openClaudeFile", "attach", "closePreview", "checkUpdate", "checkSetup", "chatState", "textSize",
     };
     private readonly string accountFile;
@@ -26,7 +26,9 @@ public sealed class FolderTrust
 
     public static bool IsNeededFor(string? command) => command == null || !AlwaysAllowed.Contains(command);
 
-    public bool IsTrusted(string folder) => TrustedByClaude(folder) || TrustedHere(folder);
+    public bool IsTrusted(string folder) => Accepts(folder) || Worktrees.NameOf(folder) != null && Accepts(Worktrees.Repository(folder));
+
+    private bool Accepts(string folder) => TrustedByClaude(folder) || TrustedHere(folder);
 
     public void Trust(string folder)
     {

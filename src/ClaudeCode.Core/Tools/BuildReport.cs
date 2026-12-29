@@ -54,7 +54,8 @@ public static class BuildReport
         throw new ArgumentException($"{problem} called {wanted}. Projects: {string.Join(", ", projects.Take(50))}{more}");
     }
 
-    public static bool Belongs(string solution, string chat) => Inside(solution, chat) || Inside(chat, solution);
+    public static bool Belongs(string solution, string chat) =>
+        Worktrees.NameOf(solution) == Worktrees.NameOf(chat) && (Inside(solution, chat) || Inside(chat, solution));
 
     private static IEnumerable<string> Names(string project) => new[] { project, Path.GetFileName(project), Path.GetFileNameWithoutExtension(project) };
 

@@ -76,6 +76,7 @@ export const state = {
   context: null as CliEvent | null,
   version: '',
   solution: '',
+  tree: '',
   styles: [] as string[],
   style: 'default',
   stylesDir: '',

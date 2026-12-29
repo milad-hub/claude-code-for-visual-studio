@@ -25,6 +25,7 @@ Added:
 - The review page also lists files that commands and subagents changed in the reply.
 - Long pasted text becomes a small attachment that you can open, or turn back into normal text.
 - The `/` menu can review your uncommitted changes and write a commit message. `@` offers uncommitted changes, the changes of the branch and the last commits.
+- **New chat in a worktree** in the `/` menu: Claude works in its own copy of the repository on its own branch, while your files stay as they are.
 - Select text in a reply to quote it in your message or to ask a side question about it.
 - Insert a code block of a reply at the cursor, and click file names in a reply to open them at their line.
 - Mermaid diagrams in replies are drawn, and pictures that a tool returns are shown.

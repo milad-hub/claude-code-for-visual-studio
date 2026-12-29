@@ -27,6 +27,7 @@ public sealed class ChatWindow : ToolWindowPane
     public int LastUse => view.LastUse;
     public bool Started => view.Started;
     public string Session => view.Session;
+    public string? Home => view.Home;
     public string? Folder => view.Folder;
     public string State => view.State;
 

@@ -56,7 +56,12 @@ const said: SessionMatch[] = [
   { id: chats[3]!.id, message: 'u1', text: '…and after the upgrade the build adds the tax rate from the settings file. Check that the tax is added only once, also for an order with a discount and for one that…', count: 1 },
 ];
 let searching = 0;
-const listed = (archived: boolean): void => emit({ kind: 'sessions', archived, items: (location.hash.includes('fresh') ? [] : chats).filter((s) => s.archived === archived).map(({ id, title, modified, version }) => ({ id, title, modified, version })) });
+const trees: Record<string, { tree: string; gone?: boolean }> = { [chats[2]!.id]: { tree: 'new-search' }, [chats[4]!.id]: { tree: 'old-styles', gone: true } };
+const inTree = (tree: string, resume = ''): void => {
+  timers.forEach(clearTimeout);
+  emit({ kind: 'state', folder: `C:\\Work\\Shop${tree && `\\.claude\\worktrees\\${tree}`}`, trusted: true, installed: true, solution: 'Shop', resume, tree, treeShown: !tree });
+};
+const listed = (archived: boolean): void => emit({ kind: 'sessions', archived, items: (location.hash.includes('fresh') ? [] : chats).filter((s) => s.archived === archived).map(({ id, title, modified, version }) => ({ id, title, modified, version, ...(location.hash.includes('trees') ? trees[id] : {}) })) });
 const cli = (event: CliEvent): void => emit({ kind: 'cli', run, event });
 const unnoticed = new Map<string, { server: CliEvent; asked: number }>();
 const reply = (id: string, response: unknown): void => cli({ type: 'control_response', response: { subtype: 'success', request_id: id, response } });
@@ -269,6 +274,20 @@ function handle(command: Command): void {
     case 'ready':
       emit({ kind: 'place', editor: false });
       emit({ kind: 'state', folder: 'C:\\Work\\Shop', trusted: !location.hash.includes('trust'), installed: !location.hash.includes('missing'), ...(location.hash.includes('restore') ? { resume: chats[1]?.id } : {}), solution: 'Shop' });
+      break;
+    case 'newWorktree':
+      if (command.name === 'taken') setTimeout(() => emit({ kind: 'worktreeFailed', text: 'Error creating worktree: the branch is in use' }), 100);
+      else setTimeout(() => inTree(command.name), 400);
+      break;
+    case 'openElsewhere':
+      inTree(trees[command.id]?.tree ?? '', command.id);
+      break;
+    case 'leaveWorktree':
+    case 'removeWorktree':
+      inTree('');
+      break;
+    case 'worktreeWork':
+      emit({ kind: 'worktreeWork', files: location.hash.includes('clean') ? 0 : 3, commits: 2, branch: 'worktree-tax-fix' });
       break;
     case 'trust':
       emit({ kind: 'state', folder: 'C:\\Work\\Shop', trusted: true, installed: true });

@@ -10,11 +10,14 @@ import { drawRecent, newSession, resetConversation, restore } from './session.ts
 import { state } from './state.ts';
 import { checkUpdate } from './updates.ts';
 import { sessions, transcript } from './view.ts';
+import { drawWorktree } from './worktree.ts';
 
 export function onState(message: Extract<HostMessage, { kind: 'state' }>): void {
   const moved = state.folder !== null && state.folder !== message.folder;
   state.folder = message.folder;
   state.solution = message.solution ?? '';
+  state.tree = message.tree ?? '';
+  drawWorktree(!!message.treeShown);
   const ready = message.installed && message.trusted && !!message.folder;
   if (moved || !ready) {
     closeDialog(false);

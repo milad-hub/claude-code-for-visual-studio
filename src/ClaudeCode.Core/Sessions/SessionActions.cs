@@ -48,12 +48,18 @@ internal sealed class SessionActions
         background.Run(folder => Act(folder, action));
     }
 
-    public string Listed(string folder, bool archived) =>
+    public void List(bool archived) => background.Run(folder => Listed(folder, archived));
+
+    private string Listed(string folder, bool archived) =>
         new JsonObject
         {
             ["kind"] = "sessions",
             ["archived"] = archived,
-            ["items"] = new JsonArray(store.List(folder, archived).Select(Item).ToArray<JsonNode?>()),
+            ["items"] = new JsonArray((
+                from place in store.Places(folder, archived)
+                from session in store.List(place, archived)
+                orderby session.Modified descending
+                select Item(session, place)).ToArray<JsonNode?>()),
         }.ToJsonString();
 
     public void Search(string query, bool archived)
@@ -94,7 +100,7 @@ internal sealed class SessionActions
     {
         try
         {
-            return folder != null ? sessions.PathOf(folder, id, archived) : null;
+            return folder != null ? sessions.PathOf(PlaceOf(folder, id, archived), id, archived) : null;
         }
         catch (InvalidOperationException error)
         {
@@ -103,10 +109,12 @@ internal sealed class SessionActions
         }
     }
 
+    private string PlaceOf(string folder, string id, bool archived) => store.Place(folder, id, archived) ?? folder;
+
     public void Export(string id, bool archived, string target) =>
         background.Run(folder =>
         {
-            sessions.Export(folder, id, archived, target);
+            sessions.Export(PlaceOf(folder, id, archived), id, archived, target);
             return new JsonObject
             {
                 ["kind"] = "sessionDone",
@@ -164,6 +172,7 @@ internal sealed class SessionActions
             rename(action.Title);
             return;
         }
+        folder = PlaceOf(folder, id, action.Archived);
         lock (Gate)
         {
             if (Open.Values.Contains(id)) throw new InvalidOperationException("This session is open in a chat. Close it there first.");
@@ -174,14 +183,20 @@ internal sealed class SessionActions
         }
     }
 
-    private static JsonNode Item(SessionInfo session) =>
-        new JsonObject
+    private static JsonNode Item(SessionInfo session, string place)
+    {
+        var item = new JsonObject
         {
             ["id"] = session.Id,
             ["title"] = session.Title,
             ["modified"] = new DateTimeOffset(session.Modified).ToUnixTimeMilliseconds(),
             ["version"] = session.Version,
         };
+        if (Worktrees.NameOf(place) is not { } tree) return item;
+        item["tree"] = tree;
+        if (!Directory.Exists(place)) item["gone"] = true;
+        return item;
+    }
 
     private sealed class SessionAction
     {

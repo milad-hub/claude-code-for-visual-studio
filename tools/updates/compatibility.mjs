@@ -27,10 +27,11 @@ const expect = (value, what) => {
   return value;
 };
 
-function open(folder, { at, fork = false, keep = false, resume, ask = () => ({ behavior: 'deny', message: 'Not in this check.' }), tool, hook } = {}) {
+function open(folder, { at, fork = false, keep = false, resume, tree, ask = () => ({ behavior: 'deny', message: 'Not in this check.' }), tool, hook } = {}) {
   const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages', '--permission-prompt-tool', 'stdio', '--model', 'haiku', '--permission-mode', 'default', '--strict-mcp-config', '--setting-sources', 'project'];
   if (!keep) args.push('--no-session-persistence');
   if (resume) args.push('--resume', resume);
+  if (tree) args.push('--worktree', tree);
   if (fork) args.push('--fork-session');
   if (at) args.push('--resume-session-at', at);
   const child = spawn(claude, standIn ? [standIn, ...args] : args, { cwd: folder, env, windowsHide: true });
@@ -368,6 +369,18 @@ const cases = {
     const { turn } = await chat.say('Answer with ok.');
     await chat.close();
     expect(turn.find((event) => event.subtype === 'init')?.tools.includes('mcp__visual-studio__get_debug_state'), 'the new tool is not there');
+  },
+  'chat in a worktree': async (folder) => {
+    const git = (...args) => spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd: folder, encoding: 'utf8' }).stdout;
+    git('init', '-q', '-b', 'main');
+    git('commit', '-q', '--no-verify', '--allow-empty', '-m', 'first');
+    const chat = open(folder, { tree: 'tax-fix' });
+    await chat.start();
+    await chat.close();
+    expect(existsSync(join(folder, '.claude', 'worktrees', 'tax-fix', '.git')), 'the copy is not in .claude/worktrees');
+    expect(git('branch').includes('worktree-tax-fix'), 'the branch has another name');
+    const lock = join(folder, '.git', 'worktrees', 'tax-fix', 'locked');
+    expect(!existsSync(lock) || /^claude session .*\(pid \d+\)/.test(readFileSync(lock, 'utf8')), 'the lock has another text');
   },
   'side question': async (folder) => {
     const chat = open(folder);

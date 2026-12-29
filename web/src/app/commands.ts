@@ -11,6 +11,7 @@ import { render } from './render.ts';
 import { openRewind } from './rewind.ts';
 import { submit } from './send.ts';
 import { exportSession, leave, newSession, openBookmarks } from './session.ts';
+import { newWorktree } from './worktree.ts';
 import {
   knob,
   openStyles,
@@ -56,6 +57,7 @@ export function commandGroups(): Group[] {
       items: [
         { label: 'Review my changes', detail: 'Uncommitted changes', run: () => post({ kind: 'gitAsk', action: 'review' }) },
         { label: 'Write a commit message', detail: 'Nothing is committed', run: () => post({ kind: 'gitAsk', action: 'commit' }) },
+        { label: 'New chat in a worktree…', detail: 'Its own copy and branch', run: newWorktree },
       ],
     },
     {
