@@ -1,4 +1,4 @@
-import type { Bridge, ChangePart, CliEvent, Command, GitItem, HostMessage, OtherChange, OwnAction, TurnChange } from '../src/host.ts';
+import type { Bridge, ChangePart, CliEvent, Command, GitItem, HostMessage, OtherChange, OwnAction, SessionMatch, TurnChange } from '../src/host.ts';
 import { at, hour, initialize, panels, server } from './replies.ts';
 
 type Listener = (event: { data: HostMessage }) => void;
@@ -51,6 +51,11 @@ const chats = [
   { id: session, title: 'Fix the order total', modified: Date.now() - 120_000, version: '1:1', archived: false },
   ...['Add a checkout page', 'Faster product search', 'Upgrade the build', 'Remove old styles'].map((title, i) => ({ id: `${i + 4}f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f`, title, modified: Date.now() - 90_000_000 * (i * i * 3 + 1), version: `${i + 2}:1`, archived: false })),
 ];
+const said: SessionMatch[] = [
+  { id: chats[1]!.id, message: 'h1', text: 'The total was off because tax was added twice. I fixed it and the tests pass.', count: 3 },
+  { id: chats[3]!.id, message: 'u1', text: '…and after the upgrade the build adds the tax rate from the settings file. Check that the tax is added only once, also for an order with a discount and for one that…', count: 1 },
+];
+let searching = 0;
 const listed = (archived: boolean): void => emit({ kind: 'sessions', archived, items: (location.hash.includes('fresh') ? [] : chats).filter((s) => s.archived === archived).map(({ id, title, modified, version }) => ({ id, title, modified, version })) });
 const cli = (event: CliEvent): void => emit({ kind: 'cli', run, event });
 const unnoticed = new Map<string, { server: CliEvent; asked: number }>();
@@ -529,6 +534,18 @@ function handle(command: Command): void {
     case 'listSessions':
       listed(!!command.archived);
       break;
+    case 'searchSessions': {
+      clearTimeout(searching);
+      const { archived, query } = command;
+      const texts = said.filter(({ text }) => query && text.toLowerCase().includes(query.toLowerCase()));
+      const step = (left: number): void => {
+        const item = texts[4 - left] ?? null;
+        emit({ kind: 'sessionMatch', query, archived, left, item });
+        if (left) searching = later(location.hash.includes('slow') ? 1500 : 60, () => step(left - 1));
+      };
+      if (query) searching = later(60, () => step(4));
+      break;
+    }
     case 'attach':
       emit({ kind: 'attached', files: [{ name: 'screenshot.jpg', path: 'C:\\Users\\you\\Pictures\\screenshot.jpg', mediaType: 'image/png', data: 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAKCAIAAAAy3EnLAAAAHUlEQVR4nGPQsMkjCTHQV8O9qgCsaFhr0KBFsAIAaYiksTFdeAIAAAAASUVORK5CYII=' }, { name: 'rules.pdf', path: 'D:\\Company docs\\rules.pdf', mediaType: 'application/pdf', data: 'JVBERi0=' }, { name: 'orders.xlsx', path: 'E:\\100% done\\orders.xlsx' }] });
       break;

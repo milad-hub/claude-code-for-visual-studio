@@ -270,6 +270,9 @@ public sealed class ChatController : IDisposable
                 var archived = Flag(command, "archived") == true;
                 background.Run(folder => sessions.Listed(folder, archived));
                 return true;
+            case "searchSessions":
+                sessions.Search(Text(command, "query") ?? "", Flag(command, "archived") == true);
+                return true;
             case "sessionAction":
                 sessions.Run(command);
                 return true;

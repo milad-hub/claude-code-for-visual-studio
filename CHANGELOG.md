@@ -34,6 +34,7 @@ Added:
 - Ctrl with the mouse wheel, Ctrl+Plus, Ctrl+Minus and Ctrl+0 change the text size of the chat.
 - Two new settings: **Send with Ctrl+Enter** and **Esc stops Claude**.
 - **Ctrl+F** also finds text in folded steps and in older messages.
+- The search in the session list also looks into the messages of all sessions of the folder, and opens a session at the sentence it found.
 - Screen readers read out finished replies, questions, errors, and when Claude works. Every message has a heading.
 - **Check the setup** says why Claude does not start or sign in, and warns before your sign-in ends.
 - **Remote Control** has a lock and a reason when it is not available for your account.

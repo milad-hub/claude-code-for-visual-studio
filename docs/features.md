@@ -66,6 +66,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - Open a recent session from the empty screen, or right-click it for the same menu as in the session list. A folder without sessions shows a tip there, and a card names models that are new in your `claude`
 - Manage sessions in the session list:
   - Right-click a session (or select it and press Shift+F10; F2 renames) to open, resume in a terminal, pin, lock, hide, rename, copy its ID or resume command, show its file, export, archive or delete it
+  - The search looks at titles and, from three letters on, at the messages of all sessions of this folder: what you typed and what Claude answered, not the output of tools. Results come in while it searches, with **Stop**. A click opens the session at the last such sentence, with **Ctrl+F** ready for the others
   - Icons beside the search: archived sessions, hidden sessions, import, refresh, delete unlocked sessions older than a chosen age, delete all unlocked sessions
   - The bulk deletes keep locked, pinned and hidden sessions, the open one and those used in the last 10 minutes. A session that is open in any chat of this extension, or changed since the list was loaded, is never deleted
   - The archive is `~/.claude/agent-session-archive`, the same folder the Agent Session extension for VS Code uses. Import and export never replace a file. Pins, locks and hidden sessions are kept by this extension only

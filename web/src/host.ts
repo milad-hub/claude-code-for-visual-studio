@@ -68,6 +68,7 @@ export type Command =
       kind: 'history' | 'title' | 'changes' | 'previewEdit' | 'closePreview' | 'cancelQueued' | 'taskOutput' | 'liveOutput' | 'stopTask' | 'moveToBackground';
       id: string;
     }
+  | { kind: 'searchSessions'; query: string; archived: boolean }
   | { kind: 'openChange'; id: string; path: string }
   | { kind: 'turnChanges'; id: string; prompt: string; next?: string }
   | { kind: 'openTurnChange' | 'undoChange'; id: string; prompt: string; next?: string; path: string; part?: number }
@@ -99,6 +100,8 @@ export type CliEvent = Record<string, any>;
 export interface ChangePart { oldStart: number; newStart: number; lines: string[]; more: number; undone: boolean }
 export interface TurnChange { path: string; added: number; removed: number; created: boolean; note: string; parts: ChangePart[] }
 export interface OtherChange { path: string; subagent: boolean; created: boolean; deleted: boolean; added: number; removed: number; parts: ChangePart[] }
+export interface SessionMatch { id: string; message: string; text: string; count: number }
+export interface SearchStep { query: string; archived: boolean; left: number; item: SessionMatch | null }
 export interface McpProblem { name: string | null; scope: string; text: string }
 export interface Saved { request: number; change: string; panel: string; name: string | null; error?: string }
 
@@ -120,6 +123,7 @@ export type HostMessage =
   | { kind: 'sameFile'; run: number; tool: string; path: string; chat: string }
   | { kind: 'history'; id: string; records: CliEvent[]; partial?: boolean }
   | { kind: 'sessions'; items: Session[]; archived?: boolean }
+  | ({ kind: 'sessionMatch' } & SearchStep)
   | { kind: 'sessionDone'; action: string; done: string[]; failed: { id: string; text: string }[] }
   | { kind: 'title'; id: string; title: string }
   | { kind: 'handedOff'; id: string }

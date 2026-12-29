@@ -3,7 +3,7 @@ import { icon, type IconName } from './icons.ts';
 
 export interface Item {
   label: string;
-  detail?: string;
+  detail?: string | Node;
   icon?: IconName;
   right?: Node | string;
   checked?: boolean;
@@ -30,8 +30,11 @@ interface Options {
   tab?: string | Node;
   tools?: Node;
   top?: Node;
+  typing?: (query: string) => void;
   closed?: () => void;
 }
+
+const textOf = (text: string | Node = ''): string => (typeof text === 'string' ? text : text.textContent ?? '');
 
 const moves: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 let keyboard = false;
@@ -91,7 +94,10 @@ export class Menu {
   private filterBox(options: Options, text: string): HTMLElement {
     const input = h('input', { class: 'menu-filter', label: text });
     input.placeholder = text;
-    input.addEventListener('input', () => this.search(input.value));
+    input.addEventListener('input', () => {
+      this.search(input.value);
+      options.typing?.(input.value);
+    });
     if (!options.tab) return input;
     return h(
       'div',
@@ -175,7 +181,7 @@ export class Menu {
     this.rows = [];
     this.list.replaceChildren();
     for (const group of this.options?.groups ?? []) {
-      const items = group.items.filter((item) => words.every((word) => `${item.label} ${item.detail ?? ''}`.toLowerCase().includes(word)));
+      const items = group.items.filter((item) => words.every((word) => `${item.label} ${textOf(item.detail)}`.toLowerCase().includes(word)));
       if (!items.length) continue;
       const box = h('div', { class: 'menu-group', role: 'group' });
       if (group.title) box.append(h('div', { class: 'menu-title' }, h('span', {}, group.title), group.hint?.()));
@@ -212,7 +218,8 @@ export class Menu {
     return el;
   }
 
-  private detail(text: string): (Node | string)[] {
+  private detail(text: string | Node): (Node | string)[] {
+    if (typeof text !== 'string') return [text];
     const at = this.options?.kind === 'model' ? text.indexOf(' · ') : -1;
     return at < 0 ? [text] : [h('span', { class: 'lead' }, text.slice(0, at)), text.slice(at)];
   }

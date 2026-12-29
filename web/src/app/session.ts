@@ -19,7 +19,7 @@ import { clearRequests, drawCards } from './requests.ts';
 import { scrollDown } from './scroll.ts';
 import { attached, preferences, queue, state } from './state.ts';
 import { settle, start, tellEnd, trackCache } from './turn.ts';
-import { aside, changes, input, panel, sessions, transcript } from './view.ts';
+import { aside, changes, find, input, panel, sessions, transcript } from './view.ts';
 
 function putTextAway(next: string): void {
   giveBack(() => true);
@@ -82,13 +82,14 @@ export function resetConversation(): void {
   drawQueue();
 }
 
-export function openSession(session: Pick<Session, 'id' | 'title'>, reveal = ''): void {
+export function openSession(session: Pick<Session, 'id' | 'title'>, reveal = '', words = ''): void {
   putTextAway(session.id);
   resetConversation();
   state.title = session.title;
   state.sessionId = state.restoring = session.id;
   void bringTextBack();
   state.reveal = reveal;
+  state.words = words;
   post({ kind: 'history', id: session.id });
   start(session.id, true);
   render();
@@ -128,7 +129,8 @@ export function onHistory(records: CliEvent[], partial: boolean): void {
   if (last?.timestamp) trackCache(last.message?.usage, Date.parse(last.timestamp));
   render();
   if (!state.reveal || !transcript.reveal(state.reveal)) scrollDown();
-  state.reveal = '';
+  if (state.words) find.look(state.words);
+  state.reveal = state.words = '';
   takeAsked();
   if (!state.busy && queue.length) runQueue();
 }
