@@ -38,6 +38,11 @@ const plan = async ({ path, say, use }, word) => {
   return say(`Drink.txt says ${now}.`);
 };
 
+const replace = async ({ path, say, use }, from, to, file) => {
+  const { refused } = await use('Bash', { command: `sed -i 's/${from}/${to}/' "${path(file)}"`, description: `Replace ${from}` });
+  return say(refused ?? 'done');
+};
+
 const options = (...labels) => labels.map((label) => ({ label, description: `A little ${label.toLowerCase()}` }));
 const askBack = async ({ say, use }) => {
   const questions = [
@@ -88,6 +93,7 @@ const answers = [
     async ({ say, use }) => say(/\b[A-Z]{2,}\d+/.exec((await use('mcp__visual-studio__get_errors', {})).text)?.[0] ?? 'There is no error code.'),
   ],
   [/^Change (\w+) from (\d+) to (\d+) in (.+)\.$/, change],
+  [/^Use sed to replace (\w+) with (\w+) in (\S+)\.$/, replace],
   [/^Raise the prices in (\S+)\.$/, raise],
   [/ Read these lines again\.$/, again],
   [/^Where is the total\?$/, ({ say }) => say('It is in src/Order.cs:3 and `Other.cs`, not in Same.cs or src/Missing.cs:\n\n```csharp\n// one\n// two\n```')],

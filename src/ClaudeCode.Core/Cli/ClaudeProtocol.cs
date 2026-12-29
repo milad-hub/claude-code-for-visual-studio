@@ -239,6 +239,9 @@ public static class ClaudeProtocol
     public static string SetSwitchOnFlag(string id, bool on) =>
         Control(id, "apply_flag_settings", "settings", new JsonObject { ["switchModelsOnFlag"] = on });
 
+    public static string ReportCommandChanges(string id) =>
+        Control(id, "apply_flag_settings", "settings", new JsonObject { ["bashEditDiffEnabled"] = true });
+
     public static string RewindFiles(string id, string prompt, bool preview)
     {
         var request = new JsonObject { ["subtype"] = "rewind_files", ["user_message_id"] = Checked(prompt, SessionStore.IsSessionId), ["dry_run"] = preview };

@@ -54,6 +54,9 @@ internal static class ChangeParts
         return LineDiff.Between(old, fresh).Select(span => Part(span, span.NewStart, false, old, fresh, Around)).ToList();
     }
 
+    public static ChangePart Read(int oldStart, int newStart, List<string> lines) =>
+        new ChangePart(default, 0, false, oldStart, newStart, lines.Take(MostLines).Select(Short).ToList(), Math.Max(0, lines.Count - MostLines));
+
     public static string Without(ChangePart part, string original, string current)
     {
         List<Line> old = Raw(original), now = Raw(current);
@@ -80,7 +83,9 @@ internal static class ChangeParts
     }
 
     private static IEnumerable<string> Signed(char sign, string[] lines, int from, int to) =>
-        lines.Skip(from).Take(to - from).Select(line => sign + (line.Length > LongestLine ? line.Substring(0, LongestLine) + "…" : line));
+        lines.Skip(from).Take(to - from).Select(line => sign + Short(line));
+
+    private static string Short(string line) => line.Length > LongestLine ? line.Substring(0, LongestLine) + "…" : line;
 
     private static List<Line> Raw(string text)
     {

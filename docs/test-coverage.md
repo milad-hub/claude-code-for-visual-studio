@@ -47,6 +47,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Change an edit before Yes | `ChangesTests`, `ControllerTests` | `edited-proposal` | permission changed | `change-the-proposal` | |
 | Some parts of an edit | `ChangesTests` | `parts-of-edit` | | `undo` | |
 | Review a reply, undo a change or a file, comments | `TurnTests` | `undo-turn` | | `undo` | A created file and the Recycle Bin only in Core; the comments with a real Claude |
+| What commands and subagents changed | `TurnTests`, `ControllerTests` | `undo-turn` | | `undo` | Files of a subagent only in Core |
 | Rewind | `ControllerTests` | `command-card` | back to an earlier message | `undo` | “Code only” and “conversation only” |
 | Plans | `ControllerTests` | `question-card` | a plan and a question | `plan-and-questions` | Accepting with auto mode |
 | Questions | `ControllerTests` | `question-card` | a plan and a question | `plan-and-questions` | |

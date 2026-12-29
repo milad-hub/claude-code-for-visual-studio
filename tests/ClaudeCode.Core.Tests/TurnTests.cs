@@ -309,4 +309,79 @@ public sealed class TurnTests : IDisposable
         Read();
         Assert.Equal((At("b.cs"), Path.Combine(root, "config", "file-history", Session, "0a@v3")), Assert.Single(store.Backups(folder, Session).Select(b => (b.Path, b.File))));
     }
+
+    private IReadOnlyList<OtherChange> Others(string prompt = One, string? next = null)
+    {
+        Read(prompt, next);
+        var turn = store.Turn(folder, Session, prompt, next);
+        return OtherChanges.InTurn(turn, store.Subagents(folder, Session, turn));
+    }
+
+    private void Command(string[] changed, string[]? created = null, string[]? deleted = null, params object[] files) => Result(new
+    {
+        stdout = "",
+        bashEditDiff = new { files, moreFiles = 0, changedFiles = changed.Select(At), createdFiles = created?.Select(At), deletedFiles = deleted?.Select(At) },
+    });
+
+    private object Hunk(string name, params string[] shown) => new { filePath = At(name), hunks = new[] { new { oldStart = 3, newStart = 4, lines = shown } } };
+
+    private void Agent(string agent, string call, params object[] content)
+    {
+        var place = Directory.CreateDirectory(Path.Combine(root, "config", "projects", SessionStore.EncodeFolder(folder), Session, "subagents")).FullName;
+        File.WriteAllText(Path.Combine(place, $"agent-{agent}.meta.json"), JsonSerializer.Serialize(new { toolUseId = call }));
+        File.WriteAllLines(Path.Combine(place, $"agent-{agent}.jsonl"), content.Select(part => JsonSerializer.Serialize(new { message = new { content = new[] { part } } })));
+    }
+
+    private void Says(params object[] content)
+    {
+        var uuid = Guid.NewGuid().ToString();
+        lines.Add(JsonSerializer.Serialize(new { type = "assistant", uuid, parentUuid = last, timestamp = Time(), message = new { content } }));
+        last = uuid;
+    }
+
+    private object Uses(string id, string name, string file) => new { type = "tool_use", id, name, input = new { file_path = At(file) } };
+
+    private static object Answers(string id, bool failed = false) => new { type = "tool_result", tool_use_id = id, is_error = failed, content = "" };
+
+    [Fact]
+    public void FilesChangedByCommandsAreListed()
+    {
+        Prompt(One);
+        Command(["a.cs", "new.cs", "temp.py"], ["new.cs", "temp.py"], null, Hunk("a.cs", " one", "-two", "+2", "+3"), Hunk("new.cs", "+x"));
+        Command(["a.cs", "temp.py", "old.cs"], null, ["temp.py", "old.cs"], Hunk("a.cs", "-four"));
+        Prompt(Two);
+        Command(["later.cs"]);
+        var others = Others(next: Two);
+        Assert.Equal(
+            [(At("a.cs"), false, false, 2, 2, 2), (At("new.cs"), true, false, 1, 0, 1), (At("old.cs"), false, true, 0, 0, 0)],
+            others.Select(c => (c.Path, c.Created, c.Deleted, c.Added, c.Removed, c.Parts.Count)));
+        Assert.Equal((3, 4), (others[0].Parts[0].OldStart, others[0].Parts[0].NewStart));
+        Assert.All(others, c => Assert.False(c.BySubagent));
+        Assert.Empty(Read(next: Two));
+    }
+
+    [Fact]
+    public void FilesChangedBySubagentsAreListedUnderTheReplyThatStartedThem()
+    {
+        Prompt(One);
+        Says(new { type = "tool_use", id = "call1", name = "Agent", input = new { } });
+        Prompt(Two);
+        Says(new { type = "tool_use", id = "call2", name = "Agent", input = new { } }, new { type = "text", text = "call1 has ended" });
+        Agent("a", "call1", Uses("e1", "Edit", "a.cs"), Answers("e1"), Uses("e2", "Write", "refused.cs"), Answers("e2", true), Uses("e3", "Edit", "waiting.cs"),
+            new { type = "tool_use", id = "deep", name = "Agent", input = new { } });
+        Agent("b", "deep", Uses("e4", "Write", "b.cs"), Answers("e4"), Uses("e5", "Edit", "b.cs"), Answers("e5"));
+        Agent("c", "call2", Uses("e6", "Write", "c.cs"), Answers("e6"));
+        Assert.Equal([(At("a.cs"), true), (At("b.cs"), true)], Others(next: Two).Select(c => (c.Path, c.BySubagent)));
+        Assert.Equal([At("c.cs")], Others(Two).Select(c => c.Path));
+    }
+
+    [Fact]
+    public void ALongCommandChangeStaysSmall()
+    {
+        Prompt(One);
+        Command(["a.cs"], null, null, Hunk("a.cs", [.. Enumerable.Repeat("+" + new string('x', 5000), 1000)]));
+        var part = Assert.Single(Assert.Single(Others()).Parts);
+        Assert.Equal((400, 600), (part.Lines.Count, part.More));
+        Assert.All(part.Lines, line => Assert.True(line.Length < 1010));
+    }
 }

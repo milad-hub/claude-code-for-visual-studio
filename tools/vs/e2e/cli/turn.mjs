@@ -129,7 +129,7 @@ export async function runTurn({ changeMode, host, message, options, send, server
     const [, owner] = name.split('__');
     if (owner && owner !== server?.name) return fillIn(owner);
     if (['Edit', 'Write'].includes(name)) session.copies.track(input.file_path, said);
-    if (!name.startsWith('mcp__')) return { ...fileTools[name](input), content: null };
+    if (!name.startsWith('mcp__')) return { ...fileTools[name](input, settings), content: null };
     const { content, isError } = await server.call('tools/call', { name: name.split('__').at(-1), arguments: input, _meta: { 'claudecode/toolUseId': id } }, signal);
     return { text: content.map((part) => part.text ?? '').join('\n'), content, result: content, failed: isError };
   }

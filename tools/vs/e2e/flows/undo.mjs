@@ -65,4 +65,14 @@ export async function run({ place, step, user }) {
     await user.asks('Which word should you remember? Answer with that word only.');
     await user.hears('walrus');
   });
+  await step('see what a command changed', async () => {
+    await user.asks('Use sed to replace Pot with Vat in Prices.cs.');
+    await user.click('Yes');
+    await user.hears('done');
+    await user.click('.turn:last-child .turn-changes');
+    await user.sees('by a command');
+    await user.sees('Only listed, because something else can have changed them too.');
+    expect(place.read('Prices.cs') === left.replace('Pot', 'Vat'), JSON.stringify(place.read('Prices.cs')));
+    await user.presses('Escape');
+  });
 }

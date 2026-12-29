@@ -81,6 +81,11 @@ function changeMode(mode) {
 }
 
 const requests = {
+  apply_flag_settings({ settings: given }) {
+    if (Object.keys(given).join() !== 'bashEditDiffEnabled') throw new Error(`the settings ${Object.keys(given)} are not known here`);
+    settings.reportsChanges = given.bashEditDiffEnabled;
+    return {};
+  },
   cancel_async_message({ message_uuid }) {
     const [cancelled] = takeBack(queue.filter((message) => message.uuid === message_uuid));
     return cancelled ? { cancelled: true, message_uuid } : { cancelled: false };
