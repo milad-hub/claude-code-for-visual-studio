@@ -95,6 +95,7 @@ node tools/vs/live/start.mjs
 | `undo.mjs` | Undoes single files of a reply and checks that all others stay |
 | `editor-area.mjs` | Moves the chat to the editor area and back, and checks the shared file, a proposed edit and a new chat there |
 | `flash.mjs` | Minimises the test Visual Studio and waits for the flash |
+| `notification.mjs` | Minimises the test Visual Studio, shows one real Windows notification, presses it and expects the chat in front. It does not use the mouse |
 | `forms.mjs` | Answers a form of a sample MCP server |
 | `debugger.mjs` | Stops a sample program on an exception and checks what Claude can read |
 | `updates.mjs` | Checks the improvements taken over from Claude Code. It needs the folder that is open in the test Visual Studio |
@@ -120,6 +121,7 @@ node tools/vs/live/start.mjs
 | `chat.mjs` | Opens the chat, reads the page and sends messages, for live checks |
 | `screen-reader.ps1` | Reads the chat as a screen reader finds it, or with `-Listen` prints every focus change and announcement |
 | `flashes.ps1` | Minimises the test Visual Studio and reports whether its taskbar button flashes |
+| `notification.ps1` | Minimises the test Visual Studio, presses its notification and reports whether the window came back |
 | `setup.mjs` | Makes a small solution, opens it in the test Visual Studio, runs one live check and cleans up |
 | `menu.ps1` | Lists the items of an open right-click menu |
 | `file-dialog.ps1` | Picks a file in an open file window |
