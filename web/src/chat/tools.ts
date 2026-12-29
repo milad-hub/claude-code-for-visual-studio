@@ -1,7 +1,8 @@
 import type { Picture } from '../ui/picture.ts';
+import { dropRequest } from './consult.ts';
 import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
-import { renderMarkdown } from '../ui/markdown.ts';
+import { renderMarkdown, renderOutside } from '../ui/markdown.ts';
 import type { CliEvent } from '../host.ts';
 import { folded } from './folded.ts';
 import { problemParts, type ProblemPart } from './problems.ts';
@@ -30,6 +31,7 @@ const ownTools: Record<string, (input: CliEvent) => string> = {
   get_debug_state: () => 'Read where the debugger stopped',
   get_debug_values: () => 'Read variables in the debugger',
   build: (input) => (input.rebuild === true ? 'Rebuild' : 'Build'),
+  consult: () => 'Second opinion',
 };
 
 type Texts = (key: string) => string;
@@ -179,7 +181,11 @@ const maxJson = 60_000;
 const problemLine = (parts: ProblemPart[]): HTMLElement =>
   h('div', { class: 'result-line' }, ...parts.map(({ text, kind }) => (kind ? h('span', { class: `problem ${kind}` }, text) : text)));
 
-export function resultView(text: string, problems = false): HTMLElement {
+export const isOpinion = (name: string): boolean => name === 'mcp__visual-studio__consult';
+const opinion = /<opinion>\n(.*?)\n<\/opinion>/s;
+export const opinionView = (output: string): HTMLElement => resultView(opinion.exec(output)?.[1] ?? output, false, renderOutside);
+
+export function resultView(text: string, problems = false, render: (line: string) => DocumentFragment = renderMarkdown): HTMLElement {
   let json = '';
   try {
     if (text.length <= maxJson && /^\s*[[{]/.test(text)) json = JSON.stringify(JSON.parse(text), null, 2);
@@ -189,7 +195,7 @@ export function resultView(text: string, problems = false): HTMLElement {
   const lines = (json || text.slice(0, maxChars).trim() || '(no output)').split('\n').filter((line) => json || line.trim());
   const draw = (line: string): HTMLElement => {
     const parts = problems ? problemParts(line) : null;
-    return parts ? problemLine(parts) : h('div', { class: json ? 'result-line code' : 'result-line md' }, json ? line : renderMarkdown(line.trim()));
+    return parts ? problemLine(parts) : h('div', { class: json ? 'result-line code' : 'result-line md' }, json ? line : render(line.trim()));
   };
   const hidden = lines.length > shownLines + 1 ? lines.length - shownLines : 0;
   const box = h('div', { class: 'result-lines' }, ...lines.slice(0, hidden ? shownLines : lines.length).map(draw));
@@ -216,7 +222,7 @@ export function agentView(prompt: string, report?: string): HTMLElement {
 const told = "The user doesn't want to proceed with this tool use. The tool use was rejected. To tell you how to proceed, the user said:\n";
 
 export const fromUser = (text: string): string => told + text;
-export const refusalText = (output: string): string => (output.startsWith(told) ? `You said: ${output.slice(told.length)}` : output);
+export const refusalText = (output: string): string => (output.startsWith(told) ? `You said: ${dropRequest(output.slice(told.length))}` : output);
 
 export function block(label: string, text: string): HTMLElement {
   const cut = text.slice(0, maxChars).split('\n');

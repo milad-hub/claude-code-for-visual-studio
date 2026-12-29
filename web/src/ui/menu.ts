@@ -19,10 +19,10 @@ export interface Item {
   mark?: () => void;
 }
 
-export interface Group { title?: string; hint?: () => Node; items: Item[]; menu?: (x: number, y: number) => void }
+export interface Group { title?: string; hint?: () => Node; body?: Node; items: Item[]; menu?: (x: number, y: number) => void }
 
 interface Options {
-  kind: 'model' | 'commands' | 'files' | 'modes' | 'sessions' | 'attach' | 'styles' | 'changes';
+  kind: 'model' | 'commands' | 'files' | 'modes' | 'sessions' | 'attach' | 'styles' | 'changes' | 'consult';
   label: string;
   groups: Group[];
   refresh?: () => void;
@@ -33,6 +33,7 @@ interface Options {
   tools?: Node;
   top?: Node;
   typing?: (query: string) => void;
+  back?: () => boolean;
   closed?: () => void;
 }
 
@@ -126,6 +127,16 @@ export class Menu {
     if (!query) this.select(Math.min(index, this.rows.length - 1), keys);
   }
 
+  turn(groups: Group[]): void {
+    if (!this.options) return;
+    this.options.groups = groups;
+    const { keys } = this;
+    this.draw('');
+    if (!this.el?.contains(document.activeElement)) this.el?.focus();
+    this.list.scrollTop = 0;
+    this.select(keys ? Math.max(0, this.rows.findIndex(({ item }) => item.checked)) : -1, keys);
+  }
+
   refresh(): void {
     this.options?.refresh?.();
   }
@@ -168,7 +179,9 @@ export class Menu {
     const move = moves[key];
     if (move && this.rows.length) this.step(move);
     else if (key === 'Enter' || (key === 'Tab' && this.typed)) this.run(this.current);
-    else if (key === 'Escape') this.close();
+    else if (key === 'Escape') {
+      if (!this.options?.back?.()) this.close();
+    }
     else return false;
     return true;
   }
@@ -184,13 +197,14 @@ export class Menu {
     this.list.replaceChildren();
     for (const group of this.options?.groups ?? []) {
       const items = group.items.filter((item) => words.every((word) => `${item.label} ${textOf(item.detail)}`.toLowerCase().includes(word)));
-      if (!items.length) continue;
+      if (!items.length && !group.body) continue;
       const box = h('div', { class: 'menu-group', role: 'group' });
       if (group.title) box.append(this.title(group, group.title));
+      if (group.body) box.append(group.body);
       for (const item of items) box.append(this.addRow(item));
       this.list.append(box);
     }
-    if (!this.rows.length) this.list.append(h('div', { class: 'menu-empty' }, this.options?.empty ?? 'Nothing found'));
+    if (!this.list.childElementCount) this.list.append(h('div', { class: 'menu-empty' }, this.options?.empty ?? 'Nothing found'));
     this.select(this.rows.length ? 0 : -1, true);
   }
 

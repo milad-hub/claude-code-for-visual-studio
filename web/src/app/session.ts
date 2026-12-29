@@ -19,7 +19,7 @@ import { clearRequests, drawCards } from './requests.ts';
 import { scrollDown } from './scroll.ts';
 import { attached, preferences, queue, state } from './state.ts';
 import { settle, start, tellEnd, trackCache } from './turn.ts';
-import { aside, changes, find, input, panel, sessions, transcript } from './view.ts';
+import { aside, changes, consult, find, input, panel, sessions, transcript } from './view.ts';
 
 export function putTextAway(next: string): void {
   giveBack(() => true);
@@ -56,6 +56,8 @@ export function newSession(): void {
 
 export function resetConversation(): void {
   aside.close(false);
+  consult.close(false);
+  state.consultSelf = false;
   transcript.clear();
   state.rewinding = null;
   state.rewindTo = '';

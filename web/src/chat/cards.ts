@@ -1,11 +1,11 @@
 import { h, type Child } from '../ui/dom.ts';
-import { post, type CliEvent } from '../host.ts';
+import { post, type CliEvent, type ConsultWish } from '../host.ts';
 import { icon } from '../ui/icons.ts';
 import { say } from '../ui/say.ts';
 import { changeCount, diff, hunksOf, type Hunk } from './diff.ts';
 import { build, isPart, split } from './parts.ts';
 import { commentedPlan } from './plan.ts';
-import { block, fromUser, summarize } from './tools.ts';
+import { block, fromUser, isOpinion, summarize } from './tools.ts';
 
 export interface Choice { label: string; run: () => void }
 
@@ -117,20 +117,22 @@ function partsOf(id: string, input: CliEvent, path: string | undefined, changed:
   return list;
 }
 
-interface Extra { always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
+export interface Offers { solution: string; auto: boolean; consult?: () => ConsultWish }
+interface Extra { consult?: ConsultWish; always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
 type Answer = (allow: boolean, extra?: Extra) => void;
 type Done = (waits: boolean, instead?: string) => void;
 
-export function requestCard(id: string, request: CliEvent, solution: string, auto: boolean, done: Done): HTMLElement {
+export function requestCard(id: string, request: CliEvent, { solution, auto, consult }: Offers, done: Done): HTMLElement {
   const input = request.input ?? {};
   const answer: Answer = (allow, extra) => {
     post({ kind: 'answer', id, allow, ...extra });
     done(allow && (isEdit(request) || isPlan(request)));
   };
   if (request.tool_name === 'AskUserQuestion' && Array.isArray(input.questions) && input.questions.length) return questionCard(input.questions, answer);
-  if (isPlan(request)) return planCard(id, input, auto, answer);
+  if (isPlan(request)) return planCard(id, input, auto, answer, consult);
   const own = request.mcp_server?.source === 'sdk';
   if (own && request.tool_name === 'mcp__visual-studio__get_debug_values') return valuesCard(input, answer);
+  if (own && isOpinion(request.tool_name)) return consultCard(input, answer);
   if (own && request.tool_name === 'mcp__visual-studio__build') return buildCard(request, input, solution, answer);
   if (isCommand(request))
     return commandCard(request, input, answer, (command) => {
@@ -269,16 +271,41 @@ function valuesCard(input: CliEvent, answer: Answer): HTMLElement {
   );
 }
 
-function planCard(id: string, input: CliEvent, auto: boolean, answer: Answer): HTMLElement {
+function consultCard(input: CliEvent, answer: Answer): HTMLElement {
+  const who = [input.provider, input.model, input.effort].filter(Boolean).join(', ');
+  return choiceCard(
+    ['Let Claude ask ', h('code', {}, who), ` to ${asksTo[String(input.action)] ?? asksTo.ask}?`],
+    [h('div', { class: 'detail-box' }, block('ASKS', String(input.question))), input.about && h('div', { class: 'muted' }, String(input.about))],
+    [
+      { label: 'Yes', run: () => answer(true) },
+      { label: `Yes, and ${input.provider} again in this chat`, run: () => answer(true, { always: true }) },
+      { label: 'No', run: () => answer(false, { message: 'The user said no. Go on without it.' }) },
+    ],
+    (text) => answer(false, { message: fromUser(text) }),
+  );
+}
+
+const asksTo: Record<string, string> = {
+  ask: 'answer a question',
+  plan: 'check the plan',
+  review: 'review the code',
+  final: 'do a final review',
+  cause: 'find the cause',
+  research: 'do research',
+};
+
+function planCard(id: string, input: CliEvent, auto: boolean, answer: Answer, consult?: () => ConsultWish): HTMLElement {
   const accept = (label: string, mode: string): Choice => ({ label, run: () => answer(true, { mode }) });
-  const refuse = (text = ''): void => {
+  const refuse = (text = '', wish?: ConsultWish): void => {
     const said = [plan.comments(), text].filter(Boolean).join('\n\n');
+    if (wish) return answer(false, { message: fromUser([consultFirst, said].filter(Boolean).join('\n\n')), consult: wish });
     answer(false, said ? { message: fromUser(said) } : {});
   };
   const plan = commentedPlan(String(input.plan ?? ''), () => {
     const count = plan.count();
     const choices = [...card.querySelectorAll<HTMLButtonElement>('.choice')];
     const no = choices.pop()!;
+    if (consult) choices.pop();
     for (const yes of choices) yes.disabled = count > 0;
     no.querySelector('span')!.textContent = count ? `No, send ${count} comment${count === 1 ? '' : 's'}` : keep;
   });
@@ -290,6 +317,7 @@ function planCard(id: string, input: CliEvent, auto: boolean, answer: Answer): H
     [
       auto ? accept('Yes, and use auto mode', 'auto') : accept('Yes, and accept edits automatically', 'acceptEdits'),
       accept('Yes, and manually approve edits', 'default'),
+      ...(consult ? [{ label: 'No, consult another AI first', run: () => refuse('', consult()) }] : []),
       { label: keep, run: () => refuse() },
     ],
     refuse,
@@ -297,6 +325,8 @@ function planCard(id: string, input: CliEvent, auto: boolean, answer: Answer): H
   card.querySelector('.card-title')!.after(open);
   return card;
 }
+
+const consultFirst = 'I want a second opinion on this plan first. Get it, take over the points that hold, then show me the plan again.';
 
 const typedIn = (event: Event): boolean => (event.target as HTMLElement).matches('.card-reply');
 

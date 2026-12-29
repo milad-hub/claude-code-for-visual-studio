@@ -5,7 +5,7 @@
   #menu-place { left: 10px; right: 10px; }
   .menu-model { left: 0; max-width: 100%; }
   .bar:has(#tasks:not([hidden])) #dictate { display: none; }
-  #remote span { display: none; }
+  #remote span, .consult-name { display: none; }
   #remote:not([hidden]) { padding: 0 5px; }
 }
 @media (max-width: 420px) {
@@ -15,5 +15,12 @@
   #dictate, .bar:has(#tasks:not([hidden])) #clock { display: none; }
 }
 @media (max-width: 420px) { #remote:not([data-shown="on"]) { display: none; } }
-@media (max-width: 350px) { #clock { display: none; } }
+@media (max-width: 350px) { #clock, #consult { display: none; } }
 @media (max-width: 290px) { #usage, #changes, .work, #context { display: none; } }
+@media (max-width: 400px) {
+  .menu-consult .menu-row:has(.menu-detail):not(:has(.slider, .menu-next)) .menu-label { flex: 0 1 auto; min-width: 0; }
+  .menu-consult .menu-right:has(.menu-next) { min-width: 0; }
+  .menu-consult .menu-row:has(.menu-right) .menu-detail:not(:has(+ .menu-right .slider)) { display: none; }
+  .own-types .segments { width: 100%; }
+  .own-types .segment { flex: 1 1 auto; min-width: 0; padding: 0 4px; }
+}

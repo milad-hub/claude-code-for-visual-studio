@@ -5,10 +5,13 @@ import { info } from '../panels/shared.ts';
 import { backgroundTasks, map, openMap } from '../panels/tasks.ts';
 import { withQuote } from '../chat/quote-text.ts';
 import { QuoteBar } from '../chat/quote.ts';
-import { byId, tokensText } from '../ui/dom.ts';
+import { byId, h, tokensText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { reviewTurn } from './review.ts';
+import { consults } from './advisers.ts';
 import { contextItems, openCommands } from './commands.ts';
+import { startConsult, startConsulting, toggleConsultSelf } from './consult.ts';
+import { changeConsult, openConsult } from './consult-menu.ts';
 import { openModels, openModes } from './models.ts';
 import { hand } from './deliver.ts';
 import { showNotice } from './notice.ts';
@@ -41,6 +44,8 @@ export function startButtons(): void {
   byId('tasks').addEventListener('click', openMap);
   byId('context').addEventListener('click', openUsage);
   byId('remote').addEventListener('click', showRemote);
+  byId('consult').append(icon('opinion', 14), h('span', { class: 'consult-name' }, 'Consult'), h('span', { class: 'switch' }));
+  byId('consult').addEventListener('click', toggleConsultSelf);
   byId('dictate').addEventListener('click', () => {
     input.focus();
     post({ kind: 'dictate' });
@@ -63,6 +68,10 @@ export function connectView(): void {
     find.look(query ?? '');
   };
   links.drawRecent = drawRecent;
+  links.consult = startConsult;
+  links.consultAgain = () => openConsult();
+  links.consultChange = changeConsult;
+  startConsulting();
 }
 
 function quote(text: string): void {
@@ -74,7 +83,11 @@ function quote(text: string): void {
 }
 
 export function startQuotes(): void {
-  document.body.append(new QuoteBar(transcript.el, scroller, () => !input.disabled, quote, (text) => aside.quote(text)).el);
+  const asks = [
+    { label: 'Ask', name: 'Ask a side question', about: 'Ask a side question about it', run: (text: string) => aside.quote(text) },
+    { label: 'Consult', name: 'Consult another AI', about: 'Ask another AI about it', on: consults, run: (text: string) => openConsult('ask', text) },
+  ];
+  document.body.append(new QuoteBar(transcript.el, scroller, () => !input.disabled, quote, asks).el);
 }
 
 export function connectPanels(): void {

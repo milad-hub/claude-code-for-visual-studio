@@ -64,7 +64,9 @@ export function drawChips(change: (message: Message) => void): void {
 }
 
 export function drawTint(): void {
-  tint.hidden = !/^\/btw(?:\s|$)/.test(input.value) || input.scrollTop > 4;
+  const command = (preferences.consult?.on ? /^\/(?:btw|consult)(?=\s|$)/ : /^\/btw(?=\s|$)/).exec(input.value)?.[0];
+  tint.hidden = !command || input.scrollTop > 4;
+  tint.textContent = command ?? '';
   if (tint.hidden) return;
   const { paddingLeft, paddingTop } = getComputedStyle(input);
   tint.style.left = `${input.offsetLeft + parseFloat(paddingLeft)}px`;

@@ -10,7 +10,21 @@ import { peek, setOpen } from './folded.ts';
 import { matches } from './matches.ts';
 import { type Problems, problemsOf } from './problems.ts';
 import { wordsIn } from './records.ts';
-import { agentView, answersView, block, isMcp, isPlanFile, picturesIn, refusalText, resultText, resultView, summarize, type Summary } from './tools.ts';
+import {
+  agentView,
+  answersView,
+  block,
+  isMcp,
+  isOpinion,
+  isPlanFile,
+  opinionView,
+  picturesIn,
+  refusalText,
+  resultText,
+  resultView,
+  summarize,
+  type Summary,
+} from './tools.ts';
 
 const longestOpenDiff = 60;
 const written: Record<string, string> = {
@@ -170,7 +184,8 @@ export class Step {
     this.result = result;
     const pictures = picturesIn(part.content);
     this.pictures = pictures.length;
-    if (isMcp(this.name) && (output || !pictures.length)) this.live.append(resultView(output, !!problemsOf(this.name, output)));
+    if (isOpinion(this.name)) this.live.append(opinionView(output));
+    else if (isMcp(this.name) && (output || !pictures.length)) this.live.append(resultView(output, !!problemsOf(this.name, output)));
     if (pictures.length) this.live.append(h('div', { class: 'pictures' }, ...pictures.map(thumbnail)));
     this.doing = '';
     this.el.classList.remove('running');

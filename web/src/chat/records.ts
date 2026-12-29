@@ -1,4 +1,5 @@
 import type { CliEvent } from '../host.ts';
+import { withoutRequest } from './consult.ts';
 import { wall } from './matches.ts';
 
 const recordsShown = 400;
@@ -27,7 +28,7 @@ export function shownFrom(records: CliEvent[]): number {
 export function cleanPrompt(raw: string): string {
   const command = /<command-name>(.*?)<\/command-name>/s.exec(raw)?.[1]?.trim();
   if (command) return `${command} ${/<command-args>(.*?)<\/command-args>/s.exec(raw)?.[1] ?? ''}`.trim();
-  return raw
+  return withoutRequest(raw)
     .replace(/<(system-reminder|task-notification|ide_(?:selection|opened_file|diagnostics)|local-command-(?:stdout|stderr|caveat))>.*?<\/\1>/gs, '')
     .trim();
 }

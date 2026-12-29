@@ -7,6 +7,8 @@ import { closeDialog, dialogName, redrawDialog, showDialog } from '../ui/dialog.
 import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { counts, inFolder, nameOf } from './changes.ts';
+import { consults } from './advisers.ts';
+import { openConsult } from './consult-menu.ts';
 import { hand } from './deliver.ts';
 import { showNotice } from './notice.ts';
 import { leftRewind } from './requests.ts';
@@ -87,10 +89,20 @@ function drawBar(current: Review): void {
     redraw();
     document.querySelector<HTMLElement>('.dialog-close')?.focus();
   } }, 'Keep all');
+  const look = { class: 'review-button', title: 'Ask another AI to review these changes', click: () => consultAbout(current) };
+  const opinion = h('button', look, 'Second opinion');
+  opinion.dataset.key = 'opinion';
   bar.replaceChildren(
     h('span', { class: 'review-count' }, keys.length ? `${files}, ${done} of ${keys.length} changes kept` : files),
+    ...(consults() ? [opinion] : []),
     ...(done < keys.length ? [all] : []),
   );
+}
+
+function consultAbout({ items, rest }: Review): void {
+  const paths = new Set([...items, ...rest].map(({ path }) => inFolder(path)));
+  closeDialog();
+  openConsult('review', `The changes of the last reply in ${[...paths].join(', ')}`);
 }
 
 const hint = (text: string): HTMLElement => h('div', { class: 'review-hint' }, text);

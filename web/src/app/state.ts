@@ -1,7 +1,7 @@
 import { type Attachment, type Message } from '../chat/attachments.ts';
 import { type Retry } from '../chat/retry.ts';
 import { type Prompt } from '../chat/prompt.ts';
-import { type CliEvent } from '../host.ts';
+import { type CliEvent, type ConsultSettings } from '../host.ts';
 import { type IconName } from '../ui/icons.ts';
 
 interface Model {
@@ -22,6 +22,7 @@ interface Preferences {
   suggestions?: boolean;
   saveAll?: boolean;
   readDebugger?: boolean;
+  consult?: ConsultSettings;
   flash?: boolean;
   notify?: boolean;
   share?: boolean;
@@ -81,6 +82,7 @@ export const state = {
   styles: [] as string[],
   style: 'default',
   stylesDir: '',
+  consultSelf: false,
   remoteAllowed: true,
   remoteAlways: false,
   remote: '' as '' | 'starting' | 'on' | 'stopping',
@@ -107,7 +109,7 @@ export interface Queued extends Message { id: string; sent: boolean; recalled?: 
 export const queue: Queued[] = [];
 export const requests = new Map<string, CliEvent>();
 
-function readPreferences(): Preferences {
+export function readPreferences(): Preferences {
   try {
     return JSON.parse(localStorage.getItem('preferences') ?? '{}') ?? {};
   } catch {

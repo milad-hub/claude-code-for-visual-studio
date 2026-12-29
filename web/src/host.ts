@@ -10,6 +10,7 @@ interface StartOptions {
   suggestions?: boolean;
   saveAll?: boolean;
   readDebugger?: boolean;
+  consult?: ConsultSettings;
   rewindTo?: string;
   fork?: boolean;
   browser?: boolean;
@@ -28,11 +29,31 @@ export interface Setup {
 }
 export type PluginAction = 'enable' | 'disable' | 'install' | 'uninstall' | 'update' | 'addMarket' | 'removeMarket' | 'refreshMarket';
 
+export interface AdviserModel { id: string; name: string; efforts?: string[] }
+export interface OwnAdviser { id: string; name: string; type: 'server' | 'command' | 'acp'; place: string; key?: string | null }
+export interface Adviser {
+  id: string;
+  name: string;
+  about: string;
+  installed: boolean;
+  own?: Pick<OwnAdviser, 'type' | 'place' | 'key'>;
+  models?: AdviserModel[];
+  problem?: string;
+  detail?: string;
+}
+export interface ConsultChoice { provider: string; model?: string; effort?: string }
+export interface ConsultWish extends ConsultChoice { action: string }
+export interface ConsultSettings { on?: boolean; choice?: ConsultChoice; actions?: Record<string, ConsultChoice | undefined>; self?: boolean }
+
 export type ChatState = '' | 'working' | 'needs' | 'done' | 'error';
 
 export type Command =
   | { kind: 'ready' | 'trust' | 'chooseFolder' | 'interrupt' | 'importSessions' | 'context' | 'settings' }
-  | { kind: 'attach' | 'dictate' | 'plugins' | 'checkUpdate' | 'checkSetup' | 'reopenChat' | 'ownActions' }
+  | { kind: 'attach' | 'dictate' | 'plugins' | 'checkUpdate' | 'checkSetup' | 'reopenChat' | 'ownActions' | 'stopConsult' | 'advisers' }
+  | { kind: 'setConsult'; consult: ConsultSettings }
+  | { kind: 'adviserModels'; provider: string; model?: string }
+  | { kind: 'tryAdviser'; item: OwnAdviser }
+  | { kind: 'saveOwnAdvisers'; items: OwnAdviser[] }
   | { kind: 'saveOwnActions'; request: number; items: OwnAction[] }
   | { kind: 'listSessions'; archived?: boolean }
   | {
@@ -76,8 +97,18 @@ export type Command =
   | { kind: 'openChange'; id: string; path: string }
   | { kind: 'turnChanges'; id: string; prompt: string; next?: string }
   | { kind: 'openTurnChange' | 'undoChange'; id: string; prompt: string; next?: string; path: string; part?: number }
-  | { kind: 'send'; id: string; text: string; images: Embedded[]; paths?: string[]; pasted?: string[]; share?: boolean; now?: boolean }
-  | { kind: 'answer'; id: string; allow: boolean; choice?: string; always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
+  | { kind: 'send'; id: string; text: string; images: Embedded[]; paths?: string[]; pasted?: string[]; share?: boolean; now?: boolean; consult?: ConsultWish }
+  | {
+      kind: 'answer';
+      id: string;
+      allow: boolean;
+      choice?: string;
+      always?: boolean;
+      mode?: string;
+      message?: string;
+      answers?: Record<string, string>;
+      consult?: ConsultWish;
+    }
   | { kind: 'answerForm'; id: string; action: 'accept' | 'decline' | 'cancel'; content?: Record<string, unknown> }
   | { kind: 'pick'; id: string; text: string }
   | { kind: 'sideQuestion'; number: number; question: string }
@@ -169,6 +200,20 @@ export type HostMessage =
   | { kind: 'theme'; background: string; text: string; link: string; highlight: string; button: string; dark: boolean }
   | { kind: 'update'; current: string; newer: string | null }
   | ({ kind: 'setup' } & Setup)
+  | { kind: 'advisers'; items: Adviser[]; problem?: string }
+  | { kind: 'adviserModels' | 'adviserTried'; provider: string; models?: AdviserModel[]; problem?: string; detail?: string }
+  | {
+      kind: 'consultStarted';
+      number: number;
+      action: string;
+      provider: { id: string; name: string };
+      model?: string | null;
+      effort?: string | null;
+      question: string;
+    }
+  | { kind: 'consultNews'; number: number; step?: string; text?: string }
+  | { kind: 'consultEnded'; number: number; state: 'done' | 'failed' | 'stopped'; text: string; changed?: boolean; problem?: string; detail?: string }
+  | { kind: 'consultMissed'; action: string }
   | { kind: 'error'; text: string };
 
 export interface Bridge {
