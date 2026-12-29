@@ -21,7 +21,16 @@ public sealed class WorktreeTests : IDisposable
     public void Dispose()
     {
         foreach (var file in new DirectoryInfo(root).GetFiles("*", SearchOption.AllDirectories)) file.Attributes = FileAttributes.Normal;
-        Directory.Delete(root, true);
+        for (var i = 0; i < 40; i++)
+            try
+            {
+                Directory.Delete(root, true);
+                return;
+            }
+            catch (IOException)
+            {
+                Thread.Sleep(100);
+            }
     }
 
     private string Do(string arguments, string? folder = null) =>
