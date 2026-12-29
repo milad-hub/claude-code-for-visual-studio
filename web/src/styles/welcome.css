@@ -22,6 +22,8 @@
 .setup { max-width: 520px; margin: 8vh auto 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
 .setup h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
 .setup p { margin: 0 0 12px; }
+.setup .card-buttons { flex-wrap: wrap; }
+.setup button { white-space: nowrap; }
 .path { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 .primary, .secondary { height: 28px; padding: 0 14px; border-radius: 6px; transition: transform .12s var(--ease), filter .12s; }
 .primary:active:not(:disabled), .secondary:active, .choice:active { transform: scale(.985); }

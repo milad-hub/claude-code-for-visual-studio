@@ -30,7 +30,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 
 ## Use
 
-1. Install [`claude`](https://code.claude.com/docs/en/setup) and sign in once in a terminal.
+1. Install [`claude`](https://code.claude.com/docs/en/setup) and sign in once in a terminal. Without it, the chat offers to run the official installer.
 2. Build the package as described in [docs/development.md](docs/development.md), close Visual Studio and open the `.vsix` file.
 3. Open a solution or folder in Visual Studio 2022 17.14 or later. Only Visual Studio 2026 Community has been tested.
 4. Press Ctrl+Alt+K, Ctrl+Alt+P, or choose **Claude Code** at the top of the **View** menu.

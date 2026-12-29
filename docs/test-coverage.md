@@ -31,7 +31,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Keys to send and to stop | | `send-and-stop-keys` | | `keys` | |
 | Shortcuts of Visual Studio from the chat | | | | `keys` | |
 | Screen reader | | `screen-reader` | | `screen-reader` | The voice of Narrator itself |
-| Setup check | `SetupTests` | `setup-check` | | | A sign-in that really ends |
+| Setup check, installing `claude` | `SetupTests` | `setup-check` | | | A sign-in that really ends, a computer without `claude` |
 | Quote or ask about selected text | | `quote` | | `busy-chat` | |
 | Side question `/btw` | `ControllerTests` | `side-question` | side question | `busy-chat` | |
 | Find, jump to the end, long sessions | `StoreTests` | `find`, `jump-to-latest`, `long-history` | | | |

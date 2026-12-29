@@ -388,6 +388,9 @@ internal sealed class ChatView : Grid, IDisposable
             case "openLink":
                 launcher.OpenLink(Text(command, "url") ?? "");
                 break;
+            case "installClaude":
+                launcher.InstallClaude();
+                break;
             case "openTerminal":
                 launcher.OpenTerminal(Text(command, "account"), Text(command, "mcp"), Flag(command, "update") == true);
                 break;
