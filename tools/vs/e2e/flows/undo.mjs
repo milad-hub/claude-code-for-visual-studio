@@ -65,6 +65,15 @@ export async function run({ place, step, user }) {
     await user.asks('Which word should you remember? Answer with that word only.');
     await user.hears('walrus');
   });
+  await step('change a command before it runs', async () => {
+    await user.asks('Use sed to replace Cup with Mug in Prices.cs.');
+    await user.click('Edit');
+    await user.clears('.command-box textarea');
+    await user.writes(`sed -i 's/Cup/Jug/' "${place.path('Prices.cs')}"`);
+    await user.click('Tell Claude to run this instead');
+    await user.hears('done');
+    expect(place.read('Prices.cs') === left.replace('Cup', 'Jug'), JSON.stringify(place.read('Prices.cs')));
+  });
   await step('see what a command changed', async () => {
     await user.asks('Use sed to replace Pot with Vat in Prices.cs.');
     await user.click('Yes');
@@ -72,7 +81,7 @@ export async function run({ place, step, user }) {
     await user.click('.turn:last-child .turn-changes');
     await user.sees('by a command');
     await user.sees('Only listed, because something else can have changed them too.');
-    expect(place.read('Prices.cs') === left.replace('Pot', 'Vat'), JSON.stringify(place.read('Prices.cs')));
+    expect(place.read('Prices.cs') === left.replace('Cup', 'Jug').replace('Pot', 'Vat'), JSON.stringify(place.read('Prices.cs')));
     await user.presses('Escape');
   });
 }

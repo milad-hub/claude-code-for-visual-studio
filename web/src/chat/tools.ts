@@ -213,6 +213,11 @@ export function agentView(prompt: string, report?: string): HTMLElement {
   );
 }
 
+const told = "The user doesn't want to proceed with this tool use. The tool use was rejected. To tell you how to proceed, the user said:\n";
+
+export const fromUser = (text: string): string => told + text;
+export const refusalText = (output: string): string => (output.startsWith(told) ? `You said: ${output.slice(told.length)}` : output);
+
 export function block(label: string, text: string): HTMLElement {
   const cut = text.slice(0, maxChars).split('\n');
   const shown = cut.slice(0, maxLines).join('\n');

@@ -75,11 +75,11 @@ export function createUser(chat, real) {
     await click('#commands');
     await click(name);
   }
-  async function clears() {
-    await click('#input');
+  async function clears(box = '#input') {
+    await click(box);
     await input.key('a', 'KeyA', 65, 2);
     await presses('Backspace');
-    await has('');
+    if (box === '#input') await has('');
   }
   async function types(text, box = '#input') {
     await click(box);

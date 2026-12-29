@@ -362,6 +362,7 @@ function handle(command: Command): void {
       } else work();
       break;
     case 'answer':
+      if (command.id.startsWith('own-')) break;
       if (command.allow && location.hash.includes('moved') && !moved) {
         moved = true;
         later(300, () => emit({ kind: 'answered', id: command.id, problem: 'OrderTotal.cs changed after this proposal opened, so nothing was written.' }));

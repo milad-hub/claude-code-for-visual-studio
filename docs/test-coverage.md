@@ -45,6 +45,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | `@browser` | `ProtocolTests` | `menus-and-keys` | | | Never tried with Chrome in a test |
 | Yes and No to an edit, the diff | `ChangesTests` | `edit-diff`, `diff-view`, `card-keys` | permission allowed, permission refused | `edit` | |
 | Change an edit before Yes | `ChangesTests`, `ControllerTests` | `edited-proposal` | permission changed | `change-the-proposal` | |
+| Change a command | | `edit-command` | | `undo` | |
 | Some parts of an edit | `ChangesTests` | `parts-of-edit` | | `undo` | |
 | Review a reply, undo a change or a file, comments | `TurnTests` | `undo-turn` | | `undo` | A created file and the Recycle Bin only in Core; the comments with a real Claude |
 | What commands and subagents changed | `TurnTests`, `ControllerTests` | `undo-turn` | | `undo` | Files of a subagent only in Core |

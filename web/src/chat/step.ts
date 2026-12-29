@@ -10,7 +10,7 @@ import { peek, setOpen } from './folded.ts';
 import { matches } from './matches.ts';
 import { type Problems, problemsOf } from './problems.ts';
 import { wordsIn } from './records.ts';
-import { agentView, answersView, block, isMcp, isPlanFile, picturesIn, resultText, resultView, summarize, type Summary } from './tools.ts';
+import { agentView, answersView, block, isMcp, isPlanFile, picturesIn, refusalText, resultText, resultView, summarize, type Summary } from './tools.ts';
 
 const longestOpenDiff = 60;
 const written: Record<string, string> = {
@@ -24,7 +24,7 @@ const written: Record<string, string> = {
   Task: 'prompt',
 };
 const looks: Record<string, string> = { completed: 'done', failed: 'failed' };
-const refusals = /^The user (?:said no|doesn't want to)/;
+const refusals = /^(?:The user (?:said no|doesn't want to)|You said: )/;
 
 export interface StepPlace { folder: () => string; width: () => number; wide: () => boolean; loading: () => boolean; toBackground: (tool: string) => void }
 
@@ -163,7 +163,7 @@ export class Step {
   }
 
   complete(part: CliEvent, result?: CliEvent): void {
-    const output = resultText(part.content).replace(/^<tool_use_error>([\s\S]*)<\/tool_use_error>$/, '$1');
+    const output = refusalText(resultText(part.content).replace(/^<tool_use_error>([\s\S]*)<\/tool_use_error>$/, '$1'));
     this.output = output;
     this.writing = undefined;
     this.live.replaceChildren();

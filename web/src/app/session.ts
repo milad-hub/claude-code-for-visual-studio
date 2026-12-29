@@ -15,9 +15,9 @@ import { drawTasks } from './meters.ts';
 import { notice, showNotice } from './notice.ts';
 import { drawQueue, giveBack } from './queue.ts';
 import { render, setDraft } from './render.ts';
-import { drawCards } from './requests.ts';
+import { clearRequests, drawCards } from './requests.ts';
 import { scrollDown } from './scroll.ts';
-import { attached, preferences, queue, requests, state } from './state.ts';
+import { attached, preferences, queue, state } from './state.ts';
 import { settle, start, tellEnd, trackCache } from './turn.ts';
 import { aside, changes, input, panel, sessions, transcript } from './view.ts';
 
@@ -67,7 +67,7 @@ export function resetConversation(): void {
   drawAway();
   state.browser = !!preferences.browserDefault;
   state.context = null;
-  requests.clear();
+  clearRequests();
   queue.length = 0;
   state.between = state.askedStop = false;
   state.suggestion = '';

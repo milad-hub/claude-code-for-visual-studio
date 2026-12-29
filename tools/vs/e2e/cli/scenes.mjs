@@ -40,7 +40,9 @@ const plan = async ({ path, say, use }, word) => {
 
 const replace = async ({ path, say, use }, from, to, file) => {
   const { refused } = await use('Bash', { command: `sed -i 's/${from}/${to}/' "${path(file)}"`, description: `Replace ${from}` });
-  return say(refused ?? 'done');
+  const [, command] = /the user said:\nI changed this command\.[^\n]+\n\n(.+)$/.exec(refused) ?? [];
+  if (command) await use('Bash', { command, description: `Replace ${from}` });
+  return say(command || !refused ? 'done' : refused);
 };
 
 const options = (...labels) => labels.map((label) => ({ label, description: `A little ${label.toLowerCase()}` }));

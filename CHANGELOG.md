@@ -19,6 +19,7 @@ Added:
 - Right-click in the Output window to let Claude explain the output or to add it to the chat.
 - Claude knows the open file and the selected lines. A label under the message box shows them, and a click stops sharing.
 - Type in the diff window to change Claude's edit before you approve it.
+- **Edit** on the card of a command changes it before it runs.
 - Accept only some parts of an edit, with tick boxes in the approval card. An open diff window follows them.
 - “3 files changed” after a reply opens a review page: every change can be undone alone, compared or marked as seen, and comments on lines go to Claude as one message.
 - The review page also lists files that commands and subagents changed in the reply.
@@ -59,6 +60,7 @@ Taken over from Claude Code up to 2.1.358:
 
 Fixed:
 
+- Claude follows what you type into **Tell Claude what to do instead**. It could take the text for output of the tool and ignore it.
 - In a project folder with `#` in its path, such as `C:\C#\Shop`, the content of attached files reaches Claude.
 - The chat is also visible on virtual machines without graphics hardware and when hardware graphics are switched off in Visual Studio. It was blank there.
 - The panel no longer stays blank when its browser part cannot start or stops. It says why and offers Retry, and the open session comes back.

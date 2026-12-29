@@ -44,3 +44,10 @@ kbd { flex: none; width: 16px; font: inherit; font-weight: 400; text-align: cent
 .question-card:focus-within { border-color: var(--accent); }
 #cards { position: relative; }
 #cards:has(.question-card) + #composer:not(:focus-within) { border-color: var(--edge); }
+
+.command-box { position: relative; }
+.command-box pre { padding-right: 40px; }
+.command-box textarea { display: block; width: 100%; max-height: 40vh; padding: 7px 10px; border: 1px solid var(--focus); border-radius: 8px; outline: 0; resize: none; background: none; color: var(--text); font: 11.7px/17.55px var(--mono); field-sizing: content; }
+.command-box .form-field { padding: 0; }
+.edit-command { position: absolute; top: 4px; right: 6px; height: 22px; padding: 0 6px; border-radius: 4px; color: var(--muted); font-size: 12px; }
+.edit-command:hover, .edit-command:focus-visible { background: var(--selected); color: var(--text); }

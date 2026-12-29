@@ -144,7 +144,7 @@ node tools/vs/e2e/run.mjs --real
 | `first-start.mjs` | Opens a folder that is not trusted, checks that nothing starts, trusts it, picks a model, asks and asks again |
 | `edit.mjs` | Looks at a change in the diff, says No, asks again, says Yes. The file is the same after No and right to the byte after Yes |
 | `change-the-proposal.mjs` | Types in the diff, then Yes. Nothing is overwritten when the file changed on disk or has unsaved text |
-| `undo.mjs` | Takes two of three parts, undoes one of them on the review page, undoes one of two files, goes back to before an earlier message |
+| `undo.mjs` | Takes two of three parts, undoes one of them on the review page, undoes one of two files, goes back to before an earlier message, changes a command and sees which file it changed |
 | `code.mjs` | Sends selected code that was not saved yet, clicks the links in the message and in the answer |
 | `code-from-reply.mjs` | Clicks a path in a reply, inserts a code block at the cursor, also while the chat covers the file, and takes it back with one Undo |
 | `code-actions.mjs` | Sends code with Review and Write Tests, makes an own action, uses it, finds it after a restart and removes it |
