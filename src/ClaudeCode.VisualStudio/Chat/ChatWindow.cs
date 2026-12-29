@@ -62,6 +62,8 @@ public sealed class ChatWindow : ToolWindowPane
         (Frame as IVsWindowFrame)?.SetProperty((int)__VSFPROPID5.VSFPROPID_OverrideToolTip, ChatTab.Tip(state, view.Title));
     }
 
+    public void ShowChats(JsonObject message) => view.ShowChats(message);
+
     public void FocusInput() => view.FocusInput();
 
     public void ComeForward()

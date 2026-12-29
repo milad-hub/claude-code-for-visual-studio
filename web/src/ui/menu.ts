@@ -15,9 +15,11 @@ export interface Item {
   run?: () => void;
   key?: (event: KeyboardEvent, at: DOMRect) => boolean;
   menu?: (x: number, y: number) => void;
+  marked?: boolean;
+  mark?: () => void;
 }
 
-export interface Group { title?: string; hint?: () => Node; items: Item[] }
+export interface Group { title?: string; hint?: () => Node; items: Item[]; menu?: (x: number, y: number) => void }
 
 interface Options {
   kind: 'model' | 'commands' | 'files' | 'modes' | 'sessions' | 'attach' | 'styles' | 'changes';
@@ -184,7 +186,7 @@ export class Menu {
       const items = group.items.filter((item) => words.every((word) => `${item.label} ${textOf(item.detail)}`.toLowerCase().includes(word)));
       if (!items.length) continue;
       const box = h('div', { class: 'menu-group', role: 'group' });
-      if (group.title) box.append(h('div', { class: 'menu-title' }, h('span', {}, group.title), group.hint?.()));
+      if (group.title) box.append(this.title(group, group.title));
       for (const item of items) box.append(this.addRow(item));
       this.list.append(box);
     }
@@ -192,18 +194,31 @@ export class Menu {
     this.select(this.rows.length ? 0 : -1, true);
   }
 
+  private title({ hint, menu }: Group, text: string): HTMLElement {
+    if (!menu) return h('div', { class: 'menu-title' }, h('span', {}, text), hint?.());
+    const open = (event: MouseEvent): void => {
+      event.preventDefault();
+      const { left, bottom } = el.getBoundingClientRect();
+      menu(event.clientX || left + 40, event.clientY || bottom);
+    };
+    const el = h('button', { class: 'menu-title', title: 'Rename or delete this group', click: open }, h('span', {}, text), hint?.());
+    el.addEventListener('contextmenu', open);
+    return el;
+  }
+
   private addRow(item: Item): HTMLElement {
     const index = this.rows.length;
-    const look = ['menu-row', item.off && 'off', item.current && 'current', item.quiet && 'quiet'].filter(Boolean).join(' ');
+    const look = ['menu-row', item.off && 'off', item.current && 'current', item.marked && 'marked', item.quiet && 'quiet'].filter(Boolean).join(' ');
     const el = h(
       'div',
-      { class: look, role: 'option', title: item.off ?? item.tip, click: () => this.run(index) },
+      { class: look, role: 'option', title: item.off ?? item.tip, click: (event) => (event.ctrlKey && item.mark ? item.mark() : this.run(index)) },
       item.icon && h('span', { class: 'menu-icon' }, icon(item.icon)),
       h('span', { class: 'menu-label' }, item.label),
       item.detail && h('span', { class: 'menu-detail' }, ...this.detail(item.detail)),
       (item.right || item.checked) && h('span', { class: 'menu-right' }, item.checked ? icon('check') : item.right),
     );
     if (item.off) el.setAttribute('aria-disabled', 'true');
+    if (item.mark) el.setAttribute('aria-checked', `${!!item.marked}`);
     if (item.menu)
       el.addEventListener('contextmenu', (event) => {
         event.preventDefault();

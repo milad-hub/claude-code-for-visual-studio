@@ -38,6 +38,17 @@ export async function run({ place, step, user }) {
     await lists([walrus, giraffe]);
     await user.finds(`document.querySelector('${list} .menu-title').textContent==='Pinned'`, 'There is no group Pinned.');
   });
+  await step('put it into a group', async () => {
+    await does(walrus, 'Group…');
+    await user.click('New Group…');
+    await user.writes('Animals');
+    await user.click('Create');
+    await user.finds(`document.querySelector('${list} .menu-title').textContent==='Animals'`, 'There is no group Animals.');
+    await user.click('Animals');
+    await user.click('Delete Group, Keep Sessions');
+    await user.finds(`document.querySelector('${list} .menu-title').textContent==='Pinned'`, 'The group is still there.');
+    await lists([walrus, giraffe]);
+  });
   await step('archive it', async () => {
     await does(walrus, 'Archive');
     await lists([giraffe]);

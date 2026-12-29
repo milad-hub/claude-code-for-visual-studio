@@ -59,6 +59,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Feature | Core | Page | Contract | Flow or live | Gap |
 |---|---|---|---|---|---|
 | Session list: rename, pin, archive, delete | `SessionFilesTests`, `StoreTests` | `session-list`, `session-menu` | a renamed copy | `sessions` | Import, export and the file windows; the deletes of many sessions |
+| Session groups and the filter by state | | `session-groups`, `groups.test.ts` | | `sessions`, `tab-state` | |
 | Search the messages of all sessions | `StoreTests` | `search-sessions` | | `sessions` | |
 | Chat in a git worktree | `WorktreeTests` | `worktree` | making one with `claude --worktree` | `worktree` | |
 | Copy of a session | `ProtocolTests` | `suggestion` | a renamed copy | `sessions` | “Fork session from here” of an earlier message |

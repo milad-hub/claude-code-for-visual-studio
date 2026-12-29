@@ -178,6 +178,7 @@ export async function runTurn({ changeMode, host, message, options, send, server
   const before = message.message.content.filter((part) => part.type === 'text' && part.text !== text).map((part) => part.text);
   heard(message.message.content, { uuid: message.uuid, isReplay: true });
   session.copies.begin(message.uuid);
+  session.end(text);
   const result = (more) => {
     session.end(text);
     const cost = { inputTokens: 2, outputTokens: 5, cacheReadInputTokens: 20_000, cacheCreationInputTokens: 0, costUSD: 0, contextWindow: 200_000, maxOutputTokens: 32_000 };

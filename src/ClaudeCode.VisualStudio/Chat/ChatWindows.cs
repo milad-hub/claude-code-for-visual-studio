@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json.Nodes;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Events;
@@ -68,7 +69,15 @@ internal static class ChatWindows
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         var several = Tabs().Count > 1;
-        foreach (var chat in All) chat.ShowState(several, chat.State);
+        var chats = All;
+        var states = new JsonObject();
+        foreach (var chat in chats)
+        {
+            chat.ShowState(several, chat.State);
+            if (chat.Session.Length > 0 && chat.State.Length > 0) states[chat.Session] = chat.State;
+        }
+        var message = new JsonObject { ["kind"] = "chatStates", ["states"] = states };
+        foreach (var chat in chats) chat.ShowChats(message);
     }
 
     public static void HideStates()

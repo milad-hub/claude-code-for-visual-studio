@@ -2,7 +2,7 @@ import { ok, sleep, start } from '../check.mjs';
 const p = await start(620, 700, false); const { js, until } = p; const value = () => js(`document.getElementById('input').value`); const sent = () => js(`JSON.stringify(demoHost.log.filter(x=>x.kind==='send'))`).then(JSON.parse);
 const say = async (text) => { const count = (await sent()).length; await js(`(()=>{const i=document.getElementById('input');i.value=${JSON.stringify(text)};i.dispatchEvent(new Event('input'));document.getElementById('send').click()})()`); await until(`demoHost.log.filter(x=>x.kind==='send').length>${count}`); return (await sent()).at(-1); };
 const refuse = (id) => js(`demoHost.emit({kind:'notSent',id:${JSON.stringify(id)},text:'Order.cs has unsaved changes in Visual Studio and is read-only. Save it, then send the message again.'})`);
-await until(`!document.getElementById('input').disabled`);
+await until(`document.activeElement?.id==='input'`);
 
 const row = `[...document.querySelectorAll('.menu-row')].find(e=>/^Save all files before commands/.test(e.innerText))`;
 await js(`document.getElementById('commands').click()`);

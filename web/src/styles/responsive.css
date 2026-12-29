@@ -11,7 +11,7 @@
 @media (max-width: 420px) {
   .menu-head { flex-wrap: wrap; height: auto; }
   .menu-search { flex-basis: 60%; }
-  .menu-tools { flex-basis: 100%; justify-content: flex-end; padding-bottom: 4px; }
+  .menu-tools { flex-basis: 100%; flex-wrap: wrap; justify-content: flex-end; padding-bottom: 4px; }
   #dictate, .bar:has(#tasks:not([hidden])) #clock { display: none; }
 }
 @media (max-width: 420px) { #remote:not([data-shown="on"]) { display: none; } }

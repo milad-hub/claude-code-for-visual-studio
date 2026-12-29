@@ -2,10 +2,11 @@ import { dropBookmarks } from '../chat/bookmarks.ts';
 import { closeDialog, note, row, showDialog } from '../ui/dialog.ts';
 import { h, type Child } from '../ui/dom.ts';
 import { matches } from '../chat/matches.ts';
-import type { Command, HostMessage, SearchStep, Session, SessionMatch } from '../host.ts';
+import type { ChatState, Command, HostMessage, SearchStep, Session, SessionMatch } from '../host.ts';
 import { icon, type IconName } from '../ui/icons.ts';
 import type { Group, Item, Menu } from '../ui/menu.ts';
 import { popup, type Choice } from '../ui/popup.ts';
+import { isNear, move, readGroups, saveGroups, type SessionGroup } from './groups.ts';
 
 interface Chat {
   panel: Menu;
@@ -26,6 +27,18 @@ const day = 86_400_000;
 const recentlyUsed = 600_000;
 const ages = [1, 3, 7, 14, 30, 90];
 const shortestSearch = 3;
+const signs: Record<Exclude<ChatState, ''>, [sign: string, words: string]> = {
+  working: ['\u25d4', 'Claude is working'],
+  needs: ['\u25cf', 'Claude needs you'],
+  done: ['\u2713', 'Claude is done'],
+  error: ['\u26a0', 'Claude stopped with an error'],
+};
+const filters: { label: string; states: ChatState[] }[] = [
+  { label: 'All sessions', states: [] },
+  { label: 'Needs you', states: ['needs', 'error'] },
+  { label: 'Working', states: ['working'] },
+  { label: 'Done', states: ['done'] },
+];
 const plural = (count: number): string => `${count} session${count === 1 ? '' : 's'}`;
 
 function readFlags(): Flags {
@@ -51,6 +64,9 @@ export class SessionList {
   private stored: Session[] = [];
   private archived = false;
   private showHidden = false;
+  private filter = filters[0]!;
+  private states: Record<string, ChatState> = {};
+  private marked: string[] = [];
   private query = '';
   private hits: SessionMatch[] = [];
   private left = 0;
@@ -87,13 +103,23 @@ export class SessionList {
   reset(): void {
     this.active = this.stored = [];
     this.archived = this.showHidden = false;
+    this.marked = [];
     this.refresh();
+  }
+
+  show(states: Record<string, ChatState>): void {
+    if (JSON.stringify(states) === JSON.stringify(this.states)) return;
+    this.states = states;
+    this.refresh();
+    this.chat.changed();
   }
 
   toggle(): void {
     const { panel, opener } = this.chat;
     if (panel.kind) return panel.close();
     this.archived = false;
+    this.filter = filters[0]!;
+    this.marked = [];
     this.load();
     this.drawHead();
     this.forget('');
@@ -120,6 +146,7 @@ export class SessionList {
       const flags = readFlags();
       const left = (ids: string[]): string[] => ids.filter((id) => !done.includes(id));
       this.save({ pinned: left(flags.pinned), locked: left(flags.locked), hidden: left(flags.hidden) });
+      saveGroups(move(readGroups(), done, '', []));
       dropBookmarks(done);
       this.refresh();
     }
@@ -179,7 +206,7 @@ export class SessionList {
   }
 
   private hitRows(): Item[] {
-    const { list, query } = this;
+    const { shown: list, query } = this;
     return this.hits.flatMap(({ id, message, text, count }) => {
       const session = list.find((s) => s.id === id);
       if (!session) return [];
@@ -198,6 +225,15 @@ export class SessionList {
   private get list(): Session[] {
     const all = this.archived ? this.stored : this.active;
     return this.showHidden ? all : all.filter((s) => !this.has('hidden', s.id));
+  }
+
+  private get shown(): Session[] {
+    const { states } = this.filter;
+    return this.archived || !states.length ? this.list : this.list.filter((s) => states.includes(this.states[s.id] ?? ''));
+  }
+
+  private get near(): string[] {
+    return [...this.active, ...this.stored].map((s) => s.id);
   }
 
   private load(): void {
@@ -234,9 +270,20 @@ export class SessionList {
       el.dataset.key = name;
       return el;
     };
+    const filter = tool('filter', this.filter === filters[0] ? 'Filter by state' : `Filter by state: ${this.filter.label}`, () => {
+      const { left, bottom } = filter.getBoundingClientRect();
+      const pick = (one: (typeof filters)[number]): Choice => ({ label: one.label, checked: one === this.filter, run: () => {
+        this.filter = one;
+        this.refresh();
+      } });
+      popup(left, bottom + 4, 'Filter by state', [filters.map(pick)]);
+    }, this.filter !== filters[0]);
+    filter.hidden = this.archived;
     this.tools.replaceChildren(
+      filter,
       tool('archive', this.archived ? 'Show active sessions' : 'Show archived sessions', () => {
         this.archived = !this.archived;
+        this.marked = [];
         this.load();
         if (this.query) this.startSearch();
         this.refresh();
@@ -256,18 +303,26 @@ export class SessionList {
   private groups(): Group[] {
     const flags = readFlags();
     const today = new Date().setHours(0, 0, 0, 0);
-    const { list } = this;
-    const loose = list.filter((s) => !flags.pinned.includes(s.id));
+    const { shown: list, near } = this;
+    const isPinned = (s: Session): boolean => flags.pinned.includes(s.id);
+    const named = readGroups().filter((group) => isNear(group, near)).sort((a, b) => a.name.localeCompare(b.name));
+    const free = list.filter((s) => !named.some((group) => group.ids.includes(s.id)));
+    const loose = free.filter((s) => !isPinned(s));
     const between = (from: number, to: number): Session[] => loose.filter((s) => s.modified >= from && s.modified < to);
     const parts: [string, Session[]][] = [
-      ['Pinned', list.filter((s) => flags.pinned.includes(s.id))],
       ['Today', between(today, Infinity)],
       ['Yesterday', between(today - day, today)],
       ['Past week', between(today - 7 * day, today - day)],
       ['Older', between(-Infinity, today - 7 * day)],
     ];
-    const titled = parts.map(([title, sessions]) => ({ title, items: sessions.map((s) => this.item(s, flags)) }));
-    return [...titled, { title: 'In messages', items: this.hitRows() }];
+    const titled = (title: string, sessions: Session[]): Group => ({ title, items: sessions.map((s) => this.item(s, flags)) });
+    const own = named.map((group) => {
+      const inside = list.filter((s) => group.ids.includes(s.id));
+      const sorted = [...inside.filter(isPinned), ...inside.filter((s) => !isPinned(s))];
+      return { ...titled(group.name, sorted), menu: (x: number, y: number) => this.groupMenu(group, x, y) };
+    });
+    const byAge = parts.map(([title, sessions]) => titled(title, sessions));
+    return [titled('Pinned', free.filter(isPinned)), ...own, ...byAge, { title: 'In messages', items: this.hitRows() }];
   }
 
   private recentRow(session: Session, flags: Flags): HTMLElement {
@@ -289,13 +344,22 @@ export class SessionList {
   private side({ id, modified, tree, gone }: Session, flags: Flags): HTMLElement {
     const about = { class: `session-tree${gone ? ' gone' : ''}`, title: gone ? 'This worktree was removed' : `Worktree ${tree}` };
     const mark = tree && h('span', about, icon('branch', 12), h('span', {}, tree));
-    const signs = [flags.locked.includes(id) && icon('lock', 12), flags.pinned.includes(id) && icon('pin', 12)];
-    return h('span', { class: 'session-side' }, mark, ...signs, ago(modified));
+    const marks = [flags.locked.includes(id) && icon('lock', 12), flags.pinned.includes(id) && icon('pin', 12)];
+    const state = this.states[id];
+    const [sign, words] = state ? signs[state] : [];
+    const doing = sign && h('span', { role: 'img', label: words, title: words }, sign);
+    return h('span', { class: 'session-side' }, doing, mark, ...marks, ago(modified));
   }
 
   private item(session: Session, flags: Flags): Item {
     const { id } = session;
     const current = !this.archived && this.chat.isCurrent(id);
+    const menu = (x: number, y: number): void =>
+      this.marked.length > 1 && this.marked.includes(id) ? this.moveMenu(this.marked, x, y) : this.showMenu(session, x, y, this.archived);
+    const mark = (): void => {
+      this.marked = this.marked.includes(id) ? this.marked.filter((other) => other !== id) : [...this.marked, id];
+      this.refresh();
+    };
     return {
       label: session.title,
       current,
@@ -303,10 +367,13 @@ export class SessionList {
       right: this.side(session, flags),
       keepOpen: this.archived,
       run: () => (this.archived ? this.chat.notice('Unarchive this session to open it.') : !current && this.chat.open(session)),
-      menu: (x, y) => this.showMenu(session, x, y, this.archived),
+      menu,
+      marked: this.marked.includes(id),
+      mark,
       key: (event, at) => {
         if (event.key === 'F2') this.askName(session, this.archived);
-        else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) this.showMenu(session, at.left + 40, at.bottom, this.archived);
+        else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) menu(at.left + 40, at.bottom);
+        else if (event.key === ' ' && event.ctrlKey) mark();
         else return false;
         return true;
       },
@@ -329,6 +396,7 @@ export class SessionList {
         { label: this.has('pinned', id) ? 'Unpin' : 'Pin', run: () => this.flip('pinned', id) },
         { label: locked ? 'Unlock' : 'Lock', run: () => this.flip('locked', id) },
         { label: this.has('hidden', id) ? 'Unhide' : 'Hide', run: () => this.flip('hidden', id) },
+        { label: 'Group…', run: () => this.moveMenu([id], x, y) },
       ],
       [
         { label: 'Rename…', keys: 'F2', run: () => this.askName(session, archived) },
@@ -347,6 +415,31 @@ export class SessionList {
       ],
     ];
     popup(x, y, `Actions for ${session.title}`, groups.map((g) => g.filter((c): c is Choice => !!c)).filter((g) => g.length), closed);
+  }
+
+  private moveMenu(ids: string[], x: number, y: number): void {
+    const { near } = this;
+    const groups = readGroups().filter((group) => isNear(group, near));
+    const holds = (group: SessionGroup): boolean => ids.every((id) => group.ids.includes(id));
+    const known = groups.map((group) => ({ label: group.name, checked: holds(group), run: () => this.regroup(ids, group.name) }));
+    const ask = (): void => this.askText('New group', 'Group name', '', 'Create', (name) => this.regroup(ids, name));
+    const out = { label: 'Remove from Group', run: () => this.regroup(ids, '') };
+    const isIn = groups.some((group) => isNear(group, ids));
+    popup(x, y, `Group for ${plural(ids.length)}`, [known, [{ label: 'New Group…', run: ask }, ...(isIn ? [out] : [])]].filter((part) => part.length));
+  }
+
+  private groupMenu({ name, ids }: SessionGroup, x: number, y: number): void {
+    const rename = (): void => this.askText('Rename group', 'Group name', name, 'Rename', (next) => this.regroup(ids, next));
+    popup(x, y, `Actions for the group ${name}`, [[
+      { label: 'Rename Group…', run: rename },
+      { label: 'Delete Group, Keep Sessions', run: () => this.regroup(ids, '') },
+    ]]);
+  }
+
+  private regroup(ids: string[], name: string): void {
+    saveGroups(move(readGroups(), ids, name, this.near));
+    this.marked = [];
+    this.refresh();
   }
 
   private copy(text: string): void {
@@ -368,16 +461,20 @@ export class SessionList {
   }
 
   private askName(session: Session, archived: boolean): void {
-    const input = h('input', { class: 'dialog-input', label: 'Session name' });
-    input.value = session.title;
+    this.askText('Rename session', 'Session name', session.title, 'Rename', (name) => this.act('rename', [session], archived, name));
+  }
+
+  private askText(title: string, label: string, old: string, button: string, run: (text: string) => void): void {
+    const input = h('input', { class: 'dialog-input', label });
+    input.value = old;
     input.maxLength = 200;
     input.spellcheck = false;
     input.dataset.first = '';
     const save = (): void => {
-      const name = input.value.trim();
-      if (!name) return input.focus();
+      const text = input.value.trim();
+      if (!text) return input.focus();
       closeDialog();
-      if (name !== session.title) this.act('rename', [session], archived, name);
+      if (text !== old) run(text);
     };
     input.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' || event.isComposing) return;
@@ -388,10 +485,10 @@ export class SessionList {
     const buttons = h(
       'div',
       { class: 'dialog-buttons dialog-form-end' },
-      h('button', { class: 'dialog-button primary', click: save }, 'Rename'),
+      h('button', { class: 'dialog-button primary', click: save }, button),
       h('button', { class: 'dialog-button', click: () => closeDialog() }, 'Cancel'),
     );
-    showDialog({ name: 'session', title: 'Rename session', draw: () => [h('div', { class: 'dialog-form-end' }, input), buttons] });
+    showDialog({ name: 'session', title, draw: () => [h('div', { class: 'dialog-form-end' }, input), buttons] });
     input.select();
   }
 
@@ -431,7 +528,8 @@ export class SessionList {
     const where = `${archived ? 'in the archive of this folder' : 'of this folder'}${chosen.some(({ tree }) => tree) ? ' and its worktrees' : ''}`;
     const age = days ? ` not used for ${days} day${days === 1 ? '' : 's'}` : '';
     const stay = kept ? `${plural(kept)} will stay: locked, pinned, hidden, open or used recently. ` : '';
-    const text = `These are all unlocked sessions ${where}${age}, whatever the search shows. ${stay}This cannot be undone.`;
+    const grouped = readGroups().some((group) => isNear(group, chosen.map((s) => s.id))) ? 'A group does not protect its sessions. ' : '';
+    const text = `These are all unlocked sessions ${where}${age}, whatever the search shows. ${stay}${grouped}This cannot be undone.`;
     this.ask(`Delete ${plural(chosen.length)}?`, text, `Delete ${plural(chosen.length)}`, () =>
       this.chat.post({ kind: 'sessionAction', action: 'delete', archived, items: chosen.map(({ id, version }) => ({ id, version })) }),
     );
