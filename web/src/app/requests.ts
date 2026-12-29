@@ -1,6 +1,6 @@
 import { mascot } from '../character/mascot.ts';
 import { join } from '../chat/attachments.ts';
-import { flaggedCard, isEdit, isFlagged, requestCard } from '../chat/cards.ts';
+import { flaggedCard, isCommand, isEdit, isFlagged, requestCard } from '../chat/cards.ts';
 import { formCard, isForm } from '../chat/form.ts';
 import { type CliEvent, post } from '../host.ts';
 import { dialogName } from '../ui/dialog.ts';
@@ -68,11 +68,27 @@ function cardOf(id: string, request: CliEvent): HTMLElement {
       post({ kind: 'answerForm', id, action, content });
       answered(id);
     });
-  const card: HTMLElement = requestCard(id, request, state.solution, !!model()?.supportsAutoMode, (waits) => {
+  const card: HTMLElement = requestCard(id, request, state.solution, !!model()?.supportsAutoMode, (waits, instead) => {
+    if (instead) changed = { ...request, command: instead, run: state.run };
     if (waits) card.inert = true;
     else answered(id);
   });
   return card;
+}
+
+let changed: CliEvent | null = null;
+
+export function isWritten(request: CliEvent): boolean {
+  if (!changed || !isCommand(request)) return false;
+  const { agent_id, command, run, tool_name } = changed;
+  changed = null;
+  const same = run === state.run && request.tool_name === tool_name && request.agent_id === agent_id && request.input?.command === command;
+  return same && !request.input.dangerouslyDisableSandbox;
+}
+
+export function clearRequests(): void {
+  requests.clear();
+  changed = null;
 }
 
 const longestAbout = 400;

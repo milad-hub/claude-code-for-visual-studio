@@ -42,6 +42,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 ## Approve and review
 
 - Approve or refuse edits and commands, once or for the session. The card says when a command runs outside the sandbox. Hidden control characters are shown in every card and edit
+- Change a command before it runs: **Edit** on its card. Claude is told to run your text instead and asks for it again, so every permission rule and hook checks the new command. When Claude asks for exactly your text in the same reply, it runs without a second question
 - Answer questions and review plans
 - Question cards with the Claude Code character, an orange border while they have the keyboard and an outline on the chosen answer
 - See each edit as a Visual Studio diff before you answer. The line count in the header opens the changes of the whole session, without changes by commands and subagents

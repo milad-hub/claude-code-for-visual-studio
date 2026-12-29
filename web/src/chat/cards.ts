@@ -5,7 +5,7 @@ import { renderMarkdown } from '../ui/markdown.ts';
 import { say } from '../ui/say.ts';
 import { changeCount, diff, hunksOf, type Hunk } from './diff.ts';
 import { build, isPart, split } from './parts.ts';
-import { block, summarize } from './tools.ts';
+import { block, fromUser, summarize } from './tools.ts';
 
 export interface Choice { label: string; run: () => void }
 
@@ -23,6 +23,8 @@ const rulePlaces: Record<string, string> = {
   userSettings: 'for every project',
 };
 const shells = new Set(['Bash', 'PowerShell']);
+
+export const isCommand = (request: CliEvent): boolean => shells.has(request.tool_name);
 
 function ruleText(rule: CliEvent): string {
   if (!rule.ruleContent) return rule.toolName;
@@ -115,7 +117,7 @@ function partsOf(id: string, input: CliEvent, path: string | undefined, changed:
 
 interface Extra { always?: boolean; mode?: string; message?: string; answers?: Record<string, string> }
 type Answer = (allow: boolean, extra?: Extra) => void;
-type Done = (waits: boolean) => void;
+type Done = (waits: boolean, instead?: string) => void;
 
 export function requestCard(id: string, request: CliEvent, solution: string, auto: boolean, done: Done): HTMLElement {
   const input = request.input ?? {};
@@ -128,7 +130,12 @@ export function requestCard(id: string, request: CliEvent, solution: string, aut
   const own = request.mcp_server?.source === 'sdk';
   if (own && request.tool_name === 'mcp__visual-studio__get_debug_values') return valuesCard(input, answer);
   if (own && request.tool_name === 'mcp__visual-studio__build') return buildCard(request, input, solution, answer);
-  if (shells.has(request.tool_name)) return commandCard(request, input, answer);
+  if (isCommand(request))
+    return commandCard(request, input, answer, (command) => {
+      const message = fromUser(`I changed this command. Run exactly this one instead, with the same tool:\n\n${command}`);
+      post({ kind: 'answer', id, allow: false, message });
+      done(false, command);
+    });
   const hunks = hunksOf(request.tool_name, input);
   return hunks.length ? editCard(id, request, input, hunks, answer) : toolCard(request, input, own, answer);
 }
@@ -158,18 +165,49 @@ function buildCard(request: CliEvent, input: CliEvent, solution: string, answer:
   );
 }
 
-function commandCard(request: CliEvent, input: CliEvent, answer: Answer): HTMLElement {
-  return permissionCard(
+function commandCard(request: CliEvent, input: CliEvent, answer: Answer, change: (command: string) => void): HTMLElement {
+  const box = h('textarea', { label: 'Command' });
+  box.value = String(input.command);
+  const original = box.value;
+  const typed = (): string => (box.isConnected && box.value !== original ? box.value.trim() : '');
+  const shown = block('RUN', original);
+  const refresh = (): void => {
+    const [yes, ...others] = [...card.querySelectorAll<HTMLButtonElement>('.choice')];
+    yes!.querySelector('span')!.textContent = typed() ? 'Tell Claude to run this instead' : 'Yes';
+    yes!.disabled = !box.value.trim();
+    if (always) others[0]!.disabled = box.value !== original;
+  };
+  box.addEventListener('input', refresh);
+  box.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      box.value = original;
+      box.closest('.form-field')!.replaceWith(shown);
+      refresh();
+      edit.hidden = false;
+      edit.focus();
+    }
+    if (event.key === 'Escape' || (event.key === 'Enter' && (event.shiftKey || yesIsOff()))) event.stopPropagation();
+  });
+  const yesIsOff = (): boolean => !box.value.trim();
+  const edit = h('button', { class: 'edit-command', click: () => {
+    shown.replaceWith(h('div', { class: 'form-field' }, box));
+    edit.hidden = true;
+    box.focus();
+  } }, 'Edit');
+  const always = alwaysLabel(request.permission_suggestions);
+  const card = permissionCard(
     [`Allow this ${request.tool_name === 'Bash' ? 'bash' : request.tool_name} command?`],
     [
       input.description && h('div', { class: 'muted' }, input.description),
-      h('div', { class: 'detail-box' }, block('RUN', String(input.command))),
+      h('div', { class: 'detail-box command-box' }, shown, edit),
       input.dangerouslyDisableSandbox === true && h('div', { class: 'card-warning' }, 'This command runs outside the sandbox.'),
     ],
-    alwaysLabel(request.permission_suggestions),
+    always,
     request.decision_reason,
-    answer,
+    (allow, extra) => (allow && typed() ? change(typed()) : answer(allow, extra)),
   );
+  return card;
 }
 
 function toolCard(request: CliEvent, input: CliEvent, own: boolean, answer: Answer): HTMLElement {
@@ -275,7 +313,7 @@ export function choiceCard(title: string | Child[], details: Child[], choices: C
   const input = h('input', { class: 'card-reply', label: 'Tell Claude what to do instead' });
   input.placeholder = 'Tell Claude what to do instead';
   input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.isComposing && input.value.trim()) reply?.(input.value.trim());
+    if (event.key === 'Enter' && !event.isComposing && input.value.trim()) reply?.(fromUser(input.value.trim()));
   });
   const heading = h('div', { class: 'card-title' }, ...(typeof title === 'string' ? [title] : title));
   const last = choices.length - 1;

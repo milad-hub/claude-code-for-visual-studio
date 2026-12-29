@@ -9,7 +9,7 @@ import { drawLimit, drawTasks } from './meters.ts';
 import { giveBack, onRead, onTurnStarted } from './queue.ts';
 import { render } from './render.ts';
 import { onReply } from './replies.ts';
-import { drawCards } from './requests.ts';
+import { drawCards, isWritten } from './requests.ts';
 import { previewRewind } from './rewind.ts';
 import { noteSameFile } from './same-file.ts';
 import { drawJump, nearBottom, scrollDown } from './scroll.ts';
@@ -57,6 +57,10 @@ function onControl(event: CliEvent): boolean {
     return true;
   }
   if (event.type !== 'control_request' && event.type !== 'control_cancel_request') return false;
+  if (event.type === 'control_request' && isWritten(event.request)) {
+    post({ kind: 'answer', id: event.request_id, allow: true });
+    return true;
+  }
   if (event.type === 'control_request') {
     requests.set(event.request_id, event.request);
     if (event.request.tool_name === 'ExitPlanMode') transcript.learn(event.request.tool_use_id, event.request.input ?? {});

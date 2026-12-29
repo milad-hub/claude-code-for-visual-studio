@@ -1,9 +1,9 @@
 import { type CliEvent, post } from '../host.ts';
 import { endForeground } from '../panels/tasks.ts';
 import { drawTasks } from './meters.ts';
-import { drawCards } from './requests.ts';
+import { clearRequests, drawCards } from './requests.ts';
 import { forgetSameFiles } from './same-file.ts';
-import { modes, preferences, requests, state } from './state.ts';
+import { modes, preferences, state } from './state.ts';
 import { transcript } from './view.ts';
 
 export function start(resume?: string, reopened = false): void {
@@ -25,7 +25,7 @@ export function settle(result?: CliEvent): void {
   endForeground();
   drawTasks();
   transcript.finish(result);
-  requests.clear();
+  clearRequests();
   drawCards();
 }
 
