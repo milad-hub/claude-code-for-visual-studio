@@ -79,6 +79,12 @@ internal static class ChatWindows
         ShowStatesWhenIdle();
     }
 
+    public static int In(string folder)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        return All.Count(chat => string.Equals(chat.Folder, folder, StringComparison.OrdinalIgnoreCase));
+    }
+
     public static void Asked(int id) => asked.Add(id);
 
     public static string? Session(string folder, int id) => open?.Session(folder, id) is { } session && sessions.Has(folder, session) ? session : null;
@@ -90,7 +96,7 @@ internal static class ChatWindows
         ThreadHelper.ThrowIfNotOnUIThread();
         asked.Remove(window.Number);
         ShowStatesWhenIdle();
-        if (VsShellUtilities.ShutdownToken.IsCancellationRequested || (window.Folder ?? Solution.Folder()) is not { } folder) return;
+        if (VsShellUtilities.ShutdownToken.IsCancellationRequested || (window.Home ?? Solution.Folder()) is not { } folder) return;
         if (open?.In(folder).FirstOrDefault(chat => chat.Window == window.Number) is not { } last) return;
         closed.Add((folder, last));
         Keep(folder, window.Number, "", false);

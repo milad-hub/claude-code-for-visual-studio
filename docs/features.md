@@ -72,6 +72,12 @@ Everything the panel does today. The [README](../README.md) has the short versio
   - The archive is `~/.claude/agent-session-archive`, the same folder the Agent Session extension for VS Code uses. Import and export never replace a file. Pins, locks and hidden sessions are kept by this extension only
 - A session opened again keeps Plan or Manual mode. Automatic edits come back only if they are also your own last choice
 - Fork a session from any message. The original session stays as it was
+- **New chat in a worktree…** in the `/` menu starts a chat in its own copy of the repository, made by `claude --worktree` in `.claude/worktrees/<name>` on the branch `worktree-<name>`
+  - The header shows the name. A click on it opens the solution of the copy in a second Visual Studio, goes back to the main folder, or removes the copy
+  - The whole repository has to be trusted, not only a folder in it. Your uncommitted changes are not in the copy. Visual Studio still shows the main folder, so Claude cannot read errors, build or debug with Visual Studio there and uses commands instead
+  - The session list has the sessions of all copies, with a mark. A click opens the session in its copy. A session of a removed copy goes on in a terminal
+  - Removing always asks first and counts the files that would be lost. Commits that are nowhere else stay on their branch. A copy that another chat, a terminal or Visual Studio uses is not removed
+  - Git shows `.claude/worktrees/` as new files in the main folder. Add it to `.gitignore` if that is in the way
 - `/fork` continues the session in a copy, also when the session belongs to another sign-in
 - Every session keeps its own unsent text with its attached files and the cursor, and new chats share one place. Switching sessions brings the text back, also after a restart. Text that is open in another chat stays there. A pasted picture, or more than a million characters of pasted text, survives a switch but not a restart. Text is dropped with its session or after 30 days
 - After a restart, the chats that were open come back in their places with their sessions, each solution with its own. When you open another solution, its chats come back beside the ones that are still open. A chat behind another tab starts `claude` only when you look at it, and nothing is sent by itself. A second Visual Studio with the same solution starts with an empty chat

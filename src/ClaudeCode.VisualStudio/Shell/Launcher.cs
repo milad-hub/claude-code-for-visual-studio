@@ -29,10 +29,10 @@ internal sealed class Launcher
         if (Terminal(extra, !update) is { } start) Start(start);
     }
 
-    public ProcessStartInfo? Terminal(string extra, bool tab)
+    public ProcessStartInfo? Terminal(string extra, bool tab, string? from = null)
     {
         var executable = ClaudeLocator.Find();
-        var open = folder();
+        var open = from ?? folder();
         if (executable == null || open == null || !Directory.Exists(open))
         {
             fail(executable == null ? "The claude command was not found." : "Open a folder first.");

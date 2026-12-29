@@ -105,6 +105,8 @@ public sealed class ProjectFiles
         }
     }
 
+    private static bool IsOtherCopy(int start, string folder) => folder.Substring(start).EndsWith(".claude\\worktrees", StringComparison.OrdinalIgnoreCase);
+
     private static IEnumerable<string> Walk(string root)
     {
         var start = root.TrimEnd('\\', '/').Length + 1;
@@ -125,7 +127,8 @@ public sealed class ProjectFiles
             {
                 var isFolder = (entry.Attributes & FileAttributes.Directory) != 0;
                 if (!isFolder) yield return entry.FullName.Substring(start).Replace('\\', '/');
-                else if (!Skipped.Contains(entry.Name) && (entry.Attributes & FileAttributes.ReparsePoint) == 0) waiting.Enqueue(entry.FullName);
+                else if (!Skipped.Contains(entry.Name) && (entry.Attributes & FileAttributes.ReparsePoint) == 0 && !IsOtherCopy(start, entry.FullName))
+                    waiting.Enqueue(entry.FullName);
             }
         }
     }

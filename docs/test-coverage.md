@@ -60,6 +60,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 |---|---|---|---|---|---|
 | Session list: rename, pin, archive, delete | `SessionFilesTests`, `StoreTests` | `session-list`, `session-menu` | a renamed copy | `sessions` | Import, export and the file windows; the deletes of many sessions |
 | Search the messages of all sessions | `StoreTests` | `search-sessions` | | `sessions` | |
+| Chat in a git worktree | `WorktreeTests` | `worktree` | making one with `claude --worktree` | `worktree` | |
 | Copy of a session | `ProtocolTests` | `suggestion` | a renamed copy | `sessions` | “Fork session from here” of an earlier message |
 | Long pasted text | `ProtocolTests` | `pasted-text`, `attachments`, `kept` | | `pasted-text` | Pasting with the real clipboard |
 | Unsent text per session, and the session after a restart | | `drafts`, `kept` | | `restart` | |

@@ -49,13 +49,16 @@ public sealed class ChatController : IDisposable
         this.locate = locate;
         this.store = store;
         background = new BackgroundWork(() => Folder, post);
-        sessions = new SessionActions(store, background, title => Ask("renameSession", id => ClaudeProtocol.RenameSession(id, title)));
+        var family = new BackgroundWork(() => Home ?? Folder, post);
+        sessions = new SessionActions(store, family, title => Ask("renameSession", id => ClaudeProtocol.RenameSession(id, title)));
         settings ??= new ClaudeSettings();
         this.settings = new SettingsCommands(() => Folder, post, settings, background, Executable, AskLater, actions ?? new OwnActions());
         this.updates = updates ?? new UpdateCheck();
     }
 
     public string? Folder { get; set; }
+
+    public string? Home { get; set; }
 
     public string Name
     {
@@ -123,7 +126,10 @@ public sealed class ChatController : IDisposable
     public IReadOnlyList<FileChange> Changes(string session) =>
         Folder is { } folder ? FileChanges.InSession(store.Transcript(folder, session)) : Array.Empty<FileChange>();
 
-    public string? SessionFile(string id, bool archived) => sessions.PathOf(Folder, id, archived);
+    public string? SessionFile(string id, bool archived) => sessions.PathOf(Home ?? Folder, id, archived);
+
+    public string? PlaceOf(string id) =>
+        (Home ?? Folder) is { } home && store.Place(home, id) is { } place && (place == home || Directory.Exists(place)) ? place : null;
 
     public void Export(string id, bool archived, string target) => sessions.Export(id, archived, target);
 
@@ -268,7 +274,7 @@ public sealed class ChatController : IDisposable
         {
             case "listSessions":
                 var archived = Flag(command, "archived") == true;
-                background.Run(folder => sessions.Listed(folder, archived));
+                sessions.List(archived);
                 return true;
             case "searchSessions":
                 sessions.Search(Text(command, "query") ?? "", Flag(command, "archived") == true);

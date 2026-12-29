@@ -286,8 +286,11 @@ export class SessionList {
     return el;
   }
 
-  private side({ id, modified }: Session, flags: Flags): HTMLElement {
-    return h('span', { class: 'session-side' }, flags.locked.includes(id) && icon('lock', 12), flags.pinned.includes(id) && icon('pin', 12), ago(modified));
+  private side({ id, modified, tree, gone }: Session, flags: Flags): HTMLElement {
+    const about = { class: `session-tree${gone ? ' gone' : ''}`, title: gone ? 'This worktree was removed' : `Worktree ${tree}` };
+    const mark = tree && h('span', about, icon('branch', 12), h('span', {}, tree));
+    const signs = [flags.locked.includes(id) && icon('lock', 12), flags.pinned.includes(id) && icon('pin', 12)];
+    return h('span', { class: 'session-side' }, mark, ...signs, ago(modified));
   }
 
   private item(session: Session, flags: Flags): Item {
@@ -425,7 +428,7 @@ export class SessionList {
     const chosen = this.bulk(days);
     if (!chosen.length) return this.chat.notice('No unlocked sessions to delete.');
     const kept = (archived ? this.stored : this.active).length - chosen.length;
-    const where = archived ? 'in the archive of this folder' : 'of this folder';
+    const where = `${archived ? 'in the archive of this folder' : 'of this folder'}${chosen.some(({ tree }) => tree) ? ' and its worktrees' : ''}`;
     const age = days ? ` not used for ${days} day${days === 1 ? '' : 's'}` : '';
     const stay = kept ? `${plural(kept)} will stay: locked, pinned, hidden, open or used recently. ` : '';
     const text = `These are all unlocked sessions ${where}${age}, whatever the search shows. ${stay}This cannot be undone.`;

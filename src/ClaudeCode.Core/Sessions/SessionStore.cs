@@ -84,7 +84,28 @@ public sealed class SessionStore
     public static bool IsSessionId(string value) => Uuid.IsMatch(value);
 
     public bool Has(string folder, string id) =>
-        IsSessionId(id) && ProjectFolder(folder) is { } project && File.Exists(Path.Combine(project, id + ".jsonl"));
+        Place(folder, id) is { } place && (place == folder || Directory.Exists(place));
+
+    public string? Place(string home, string id, bool archived = false) =>
+        IsSessionId(id)
+            ? Places(home, archived).FirstOrDefault(place => ProjectFolder(place, archived) is { } project && File.Exists(Path.Combine(project, id + ".jsonl")))
+            : null;
+
+    public IReadOnlyList<string> Places(string home, bool archived = false)
+    {
+        if (Worktrees.NameOf(home) != null) return new[] { home };
+        var repository = Worktrees.Repository(home);
+        var there = Worktrees.Of(repository);
+        var known = new HashSet<string>(there.Select(EncodeFolder), StringComparer.OrdinalIgnoreCase);
+        var start = EncodeFolder(Worktrees.Folder(repository, ""));
+        var all = archived ? Archive : projects;
+        var gone = Directory.Exists(all) && start.Length < MaxEncodedName
+            ? Directory.EnumerateDirectories(all, start + "?*").Select(Path.GetFileName)
+                .Where(name => name!.Length <= MaxEncodedName && !known.Contains(name))
+                .Select(name => Worktrees.Folder(repository, name!.Substring(start.Length)))
+            : Array.Empty<string>();
+        return new[] { home }.Concat(there.Concat(gone).Where(place => !place.Equals(home, StringComparison.OrdinalIgnoreCase))).ToArray();
+    }
 
     public static string EncodeFolder(string folder) => Regex.Replace(folder, "[^a-zA-Z0-9]", "-");
 
@@ -105,21 +126,21 @@ public sealed class SessionStore
     public void Search(string folder, string query, bool archived, Action<SessionMatch?, int> found, CancellationToken cancel)
     {
         var search = new SessionSearch(query);
-        var left = List(folder, archived);
-        for (var i = 0; i < left.Count; i++)
+        var left = Places(folder, archived).SelectMany(place => List(place, archived).Select(session => (Place: place, Session: session))).ToArray();
+        for (var i = 0; i < left.Length; i++)
         {
             SessionMatch? match = null;
             try
             {
-                match = search.In(left[i], Path.Combine(ProjectFolder(folder, archived) ?? "", left[i].Id + ".jsonl"), cancel);
+                match = search.In(left[i].Session, Path.Combine(ProjectFolder(left[i].Place, archived) ?? "", left[i].Session.Id + ".jsonl"), cancel);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
             }
             cancel.ThrowIfCancellationRequested();
-            found(match, left.Count - i - 1);
+            found(match, left.Length - i - 1);
         }
-        if (left.Count == 0) found(null, 0);
+        if (left.Length == 0) found(null, 0);
     }
 
     private static (string Version, SessionInfo? Info)? Known(Dictionary<string, (string Version, SessionInfo? Info)>? before, FileInfo file) =>

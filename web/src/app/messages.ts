@@ -24,6 +24,7 @@ import { onExit, onHistory, onSessions } from './session.ts';
 import { attached, state } from './state.ts';
 import { onUpdate } from './updates.ts';
 import { cards, input, sessions } from './view.ts';
+import { onWorktreeFailed, onWorktreeWork } from './worktree.ts';
 
 type Of<K extends HostMessage['kind']> = Extract<HostMessage, { kind: K }>;
 
@@ -31,6 +32,8 @@ const here = (id: string): boolean => id === state.sessionId;
 
 const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
   state: onState,
+  worktreeWork: onWorktreeWork,
+  worktreeFailed: ({ text }) => onWorktreeFailed(text),
   focus: () => {
     if (!dialogName()) (cards.querySelector<HTMLElement>('.card') ?? input).focus();
   },
