@@ -59,7 +59,8 @@ export type Command =
   | { kind: 'removeHook'; request: number; source: string; event: string; matcher: string; hook: CliEvent }
   | { kind: 'addStyle'; request: number; name: string; description: string; instructions: string; keepCoding: boolean; project: boolean }
   | { kind: 'setSkill'; request: number; name: string; value: string }
-  | { kind: 'setAutoMemory'; request: number; on: boolean }
+  | { kind: 'setAutoMemory' | 'setRemoteAlways'; request: number; on: boolean }
+  | { kind: 'remoteOn' | 'remoteOff' }
   | { kind: 'addMcp'; request: number; name: string; scope: string; transport: string; target: string; extra: string }
   | { kind: 'removeMcp'; request: number; name: string; scope: string }
   | { kind: 'openTerminal'; account?: 'login' | 'logout'; mcp?: string; update?: boolean }

@@ -371,6 +371,14 @@ export class Transcript {
     return !!target;
   }
 
+  addElsewhere(event: CliEvent): boolean {
+    const { raw, embedded } = promptOf(event.message?.content);
+    if (isInterruption(raw) || (!cleanPrompt(raw) && !embedded.length)) return false;
+    this.historyUser({ ...event, timestamp: event.timestamp ?? new Date().toISOString() });
+    markLong([...this.turn!.querySelectorAll<HTMLElement>('.bubble')]);
+    return true;
+  }
+
   private historyUser(record: CliEvent): void {
     const content = record.message?.content ?? record.attachment?.prompt;
     if (record.isCompactSummary) return this.compactSummary(resultText(content));

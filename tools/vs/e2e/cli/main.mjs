@@ -120,6 +120,15 @@ const requests = {
     return {};
   },
   mcp_status: () => ({ mcpServers: [...findServers(options), ...(server ? [{ name: server.name, status: 'connected', scope: 'dynamic', source: 'sdk' }] : [])] }),
+  remote_control({ enabled }) {
+    if (!enabled) return null;
+    const message = { uuid: randomUUID(), message: { role: 'user', content: [{ type: 'text', text: 'Remember the word lantern. Answer with the two letters ok only.' }] } };
+    setTimeout(() => {
+      send({ type: 'system', subtype: 'bridge_state', state: 'connected', uuid: randomUUID(), session_id: session.id });
+      received.user(message);
+    }, 300);
+    return { session_url: 'https://claude.ai/code/session_standin' };
+  },
   rename_session({ title }) {
     session.rename(title);
     send({ type: 'system', subtype: 'session_title_changed', title, uuid: randomUUID(), session_id: session.id });

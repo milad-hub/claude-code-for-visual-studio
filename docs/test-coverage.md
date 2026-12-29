@@ -64,7 +64,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Copy of a session | `ProtocolTests` | `suggestion` | a renamed copy | `sessions` | “Fork session from here” of an earlier message |
 | Long pasted text | `ProtocolTests` | `pasted-text`, `attachments`, `kept` | | `pasted-text` | Pasting with the real clipboard |
 | Unsent text per session, and the session after a restart | | `drafts`, `kept` | | `restart` | |
-| Remote Control, terminal | `ProtocolTests` | `remote-control` | | | The terminal itself is never opened in a test |
+| Remote Control | `CommandTests`, `ProtocolTests` | `remote-control` | a policy that forbids it | `remote` | A real connection: it was made once by hand, without a message from a phone. The terminal is never opened in a test |
 | Model, effort, mode | `ProtocolTests`, `ControllerTests` | `model-menu`, `menus-and-keys` | start, models and an answer; requests behind the menus | `first-start` | Effort, fast mode and Ultracode with a real `claude` |
 | A flagged message | `ControllerTests` | | | | The card has no page check |
 | Context, usage and account | | `context-panel`, `usage-bars`, `credits`, `account-card`, `cache-clock` | requests behind the menus | | |

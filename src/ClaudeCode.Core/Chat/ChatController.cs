@@ -219,6 +219,12 @@ public sealed class ChatController : IDisposable
             case "setSwitchOnFlag":
                 Ask("setSwitchOnFlag", id => ClaudeProtocol.SetSwitchOnFlag(id, Flag(command, "on") == true));
                 return true;
+            case "remoteOn":
+                Ask("remoteOn", id => ClaudeProtocol.RemoteControl(id, true));
+                return true;
+            case "remoteOff":
+                Ask("remoteOff", id => ClaudeProtocol.RemoteControl(id, false));
+                return true;
             case "setSaveAll":
                 saveAll = Flag(command, "on") == true;
                 return true;

@@ -169,6 +169,10 @@ internal sealed class SettingsCommands
                 var memory = Flag(command, "on") == true;
                 Save(command, "get_memory_dialog", _ => settings.SetAutoMemory(memory));
                 return true;
+            case "setRemoteAlways":
+                var always = Flag(command, "on") == true;
+                Save(command, "remote_control", _ => settings.SetRemoteAlways(always));
+                return true;
             default:
                 return false;
         }

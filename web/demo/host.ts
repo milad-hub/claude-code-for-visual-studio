@@ -299,7 +299,7 @@ function handle(command: Command): void {
       waiting = [];
       busy = 0;
       emit({ kind: 'started', run });
-      reply('initialize-1', { ...initialize, remote_control_available: !location.hash.includes('no-remote') });
+      reply('initialize-1', { ...initialize, remote_control_available: !location.hash.includes('no-remote'), remote_control_auto_enable: location.hash.includes('always-remote') });
       reply('settings-1', { applied: { model: 'claude-opus-5-5', effort: command.effort ?? 'high', ultracode, ultracodeAvailable: true }, switchOnFlag: command.switchOnFlag ?? switchOnFlag });
       break;
     case 'setUltracode':
@@ -525,6 +525,21 @@ function handle(command: Command): void {
     }
     case 'checkUpdate':
       if (location.hash.includes('update')) emit({ kind: 'update', current: updated ? '2.1.354' : '2.1.348', newer: updated ? null : '2.1.354' });
+      break;
+    case 'remoteOff':
+      if (location.hash.includes('slow')) return;
+      if (!location.hash.includes('stays')) return reply('remoteOff-1', {});
+      return cli({ type: 'control_response', response: { subtype: 'error', request_id: 'remoteOff-1', error: 'No answer from the server' } });
+    case 'remoteOn':
+      if (location.hash.includes('slow')) return;
+      if (location.hash.includes('fails')) return cli({ type: 'control_response', response: { subtype: 'error', request_id: 'remoteOn-1', error: 'Session creation failed' } });
+      later(400, () => {
+        reply('remoteOn-1', { session_url: 'https://claude.ai/code/session_demo' });
+        cli({ type: 'system', subtype: 'bridge_state', state: 'connected' });
+      });
+      break;
+    case 'setRemoteAlways':
+      emit({ kind: 'saved', request: command.request, change: command.kind, panel: 'remote_control', name: null });
       break;
     case 'remoteControl':
       emit({ kind: 'handedOff', id: command.id });

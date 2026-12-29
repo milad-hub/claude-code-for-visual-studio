@@ -98,6 +98,7 @@ const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
   pluginOptions: ({ name, options }) => openOptionsForm(name, options),
   ownActions: ({ items }) => onOwnActions(items),
   saved: (message) => {
+    if (message.error && message.change === 'setRemoteAlways') state.remoteAlways = !state.remoteAlways;
     if (!onSaved(message) && message.error) showNotice(message.error);
   },
   filesRead: ({ files }) => {

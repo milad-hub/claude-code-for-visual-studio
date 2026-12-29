@@ -20,7 +20,7 @@ let flipped = false;
 export const knob = (on: boolean): HTMLElement =>
   h('span', { class: `switch${on ? ' on' : ''}${flipped ? ' flipped' : ''}`, role: 'img', label: on ? 'On' : 'Off' });
 
-function flip(change: () => void): void {
+export function flip(change: () => void): void {
   change();
   flipped = true;
   menu.refresh();

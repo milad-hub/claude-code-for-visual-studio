@@ -57,7 +57,7 @@ An update must not undo these.
 - Attachments show the file name only, never the path, and keep their order.
 - Bookmarks, pinned, locked and hidden sessions, and the archive shared with Agent Session.
 - The Claude Code character lands, greets and plays 36 short acts in a new session, has an act for each of 24 special days, and visits a chat after 30 quiet seconds.
-- Remote Control hands the session to a terminal, because `claude` cannot start it in this mode.
+- Remote Control uses the request `remote_control`, which is not in the public SDK types. If it stops working, **Open in terminal instead** is the way out.
 - Sign-in, sign-out and updates run in a terminal, never inside the chat.
 - The panel never rewrites a settings file it cannot read.
 - Nothing starts in a folder the user has not trusted.

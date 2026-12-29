@@ -180,6 +180,8 @@ public static class ClaudeProtocol
 
     public static string SideQuestion(string id, string question) => Control(id, "side_question", "question", question);
 
+    public static string RemoteControl(string id, bool on) => Control(id, "remote_control", "enabled", on);
+
     public static string Settings(string id) => Control(id, "get_settings");
 
     public static string Context(string id) => Control(id, "get_context_usage");

@@ -13,7 +13,7 @@ public sealed class GitChangesTests : IDisposable
     }
 
     private void Do(string arguments) =>
-        ClaudeCommand.Run(Git, $"-c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false -c core.autocrlf=false {arguments}", root);
+        ClaudeCommand.Run(Git, $"-c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false -c maintenance.auto=false -c core.autocrlf=false {arguments}", root);
 
     private void Write(string name, string text)
     {

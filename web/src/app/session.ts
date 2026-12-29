@@ -64,6 +64,7 @@ export function resetConversation(): void {
   state.planModel = '';
   state.fork = false;
   state.away = false;
+  state.remote = state.remoteLink = '';
   drawAway();
   state.browser = !!preferences.browserDefault;
   state.context = null;
@@ -119,6 +120,7 @@ export function onExit(code: number, error: string): void {
   drawTasks();
   transcript.idle();
   state.alive = false;
+  state.remote = state.remoteLink = '';
   state.flaggedEnd = '';
   state.stopping = state.askedStop = state.between = false;
   giveBack(() => true);
