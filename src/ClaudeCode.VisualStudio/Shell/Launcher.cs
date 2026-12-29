@@ -29,6 +29,20 @@ internal sealed class Launcher
         if (Terminal(extra, !update) is { } start) Start(start);
     }
 
+    public void InstallClaude()
+    {
+        var shell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        var start = new ProcessStartInfo(
+            Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+            $"/d /k {shell} -NoProfile -Command \"irm https://claude.ai/install.ps1 | iex\"")
+        {
+            WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            UseShellExecute = false,
+        };
+        ClaudeCommand.OnlyRunFromPath(start);
+        Start(start);
+    }
+
     public ProcessStartInfo? Terminal(string extra, bool tab, string? from = null)
     {
         var executable = ClaudeLocator.Find();

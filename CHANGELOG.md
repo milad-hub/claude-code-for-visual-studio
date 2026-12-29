@@ -39,6 +39,7 @@ Added:
 - Put sessions into named groups, also several at once, and show only the sessions that need you, work or are done.
 - The search in the session list also looks into the messages of all sessions of the folder, and opens a session at the sentence it found.
 - Screen readers read out finished replies, questions, errors, and when Claude works. Every message has a heading.
+- Without the `claude` command, **Install Claude Code** runs the official installer in a terminal.
 - **Check the setup** says why Claude does not start or sign in, and warns before your sign-in ends.
 - **Remote Control** inside the chat: a button beside the model, the link, and a switch for all sessions. It has a lock and a reason when it is not available for your account.
 - Ctrl+F finds text in the chat.

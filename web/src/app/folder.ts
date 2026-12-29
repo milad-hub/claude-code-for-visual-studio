@@ -52,7 +52,7 @@ function checkSignIn(): void {
 
 export function onSetupFound(setup: Setup): void {
   const warning = onSetup(setup);
-  if (warning) showNotice(`${warning} Type /login to sign in again.`);
+  if (warning) showNotice(`${warning} Type /login to sign in${setup.signedIn === false ? '' : ' again'}.`);
 }
 
 let welcomed = '';
@@ -78,21 +78,28 @@ export function onFolderChanged(folder: string | null): void {
   }
 }
 
+function installPage(): HTMLElement {
+  const retry = h('button', { class: 'secondary', click: () => post({ kind: 'ready' }) }, 'Try again');
+  const install = h('button', { class: 'primary', click: () => {
+    post({ kind: 'installClaude' });
+    install.className = 'secondary';
+    retry.className = 'primary';
+  } }, 'Install Claude Code');
+  return h(
+    'div',
+    { class: 'setup' },
+    h('h2', {}, 'Claude Code is not installed'),
+    h('p', {}, 'This chat uses the claude command line tool, and it was not found. The button opens a terminal and runs the official installer:'),
+    h('p', { class: 'path' }, 'irm https://claude.ai/install.ps1 | iex'),
+    h('p', {}, 'When the terminal says that it is done, choose Try again.'),
+    h('div', { class: 'card-buttons' }, h('button', { class: 'secondary', click: openSetup }, 'Check the setup'), retry, install),
+  );
+}
+
 function setup(message: Extract<HostMessage, { kind: 'state' }>): void {
   const choose = h('button', { class: message.trusted ? 'primary' : 'secondary', click: () => post({ kind: 'chooseFolder' }) }, 'Choose folder');
   if (!message.installed)
-    showNotice(
-      h(
-        'div',
-        { class: 'setup' },
-        h('h2', {}, 'Claude CLI not found'),
-        h('p', {}, 'Install the claude command line tool, sign in once in a terminal, then try again.'),
-        h('div', { class: 'card-buttons' },
-          h('button', { class: 'secondary', click: openSetup }, 'Check the setup'),
-          h('button', { class: 'primary', click: () => post({ kind: 'ready' }) }, 'Try again'),
-        ),
-      ),
-    );
+    showNotice(installPage());
   else if (!message.folder)
     showNotice(h('div', { class: 'setup' }, h('h2', {}, 'No folder open'), h('p', {}, 'Open a solution or a folder, or choose one for this chat.'), choose));
   else

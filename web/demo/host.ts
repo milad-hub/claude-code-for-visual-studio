@@ -518,7 +518,7 @@ function handle(command: Command): void {
       break;
     case 'checkSetup': {
       const bad = location.hash.includes('setup');
-      const claude = { claude: 'C:\\Users\\you\\.local\\bin\\claude.exe', version: '2.1.358', signedIn: true, days: bad ? 1 : 24, ...(bad && { key: 'ANTHROPIC_API_KEY' }) };
+      const claude = { claude: 'C:\\Users\\you\\.local\\bin\\claude.exe', version: '2.1.358', signedIn: !location.hash.includes('signed-out'), days: bad ? 1 : 24, ...(bad && { key: 'ANTHROPIC_API_KEY' }) };
       const missing = location.hash.includes('missing');
       later(120, () => emit({ kind: 'setup', others: bad ? ['C:\\Users\\you\\AppData\\Roaming\\npm\\claude.cmd'] : [], git: !bad, ...(missing ? { claude: null } : claude) }));
       break;
