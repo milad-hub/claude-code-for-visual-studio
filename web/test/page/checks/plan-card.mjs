@@ -69,6 +69,25 @@ await enter();
 await sleep(150);
 ok('text in the reply box goes with the comments', (await last('answer')).message.endsWith('> Add a test\n\nTwo tests\n\nAnd be quick'), (await last('answer')).message);
 
+await ask('own-4');
+await comment('Add a test', 'Not saved yet');
+ok('a comment counts while it is typed', (await labels()).endsWith('|No, send 1 comment') && (await off()) === '110', await labels());
+await js(`document.querySelector('.card .choice:last-of-type').click()`);
+await sleep(150);
+ok('an open box is sent too', (await last('answer')).message.endsWith('> Add a test\n\nNot saved yet'), (await last('answer')).message);
+
+await ask('own-5');
+await comment('Add a test', 'Two tests');
+await enter();
+await sleep(120);
+await js(`document.querySelector('.comment-actions button').click()`);
+await p.type(' and more');
+await p.key('Escape', 'Escape', 27);
+await sleep(120);
+ok('Escape brings the saved comment back', (await js(`document.querySelector('.comment-text').innerText`)) === 'Two tests' && (await labels()).endsWith('|No, send 1 comment'));
+await js(`document.querySelector('.card .choice:last-of-type').click()`);
+await sleep(150);
+
 await ask('own-3');
 await js(`document.querySelector('.card .choice:last-of-type').click()`);
 await sleep(150);
