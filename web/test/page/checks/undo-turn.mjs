@@ -98,10 +98,21 @@ await sleep(150);
 await open();
 const texts = await js(`[...document.querySelectorAll('.comment-text')].map((el)=>el.innerText).join('|')`);
 ok('text in an open box stays when the page closes', / Now\?/.test(texts), texts);
+await js(`demoHost.addEventListener('message',({data})=>{if(data.kind==='turnChanges')window.changes=data})`);
+await js(`document.querySelector('.dialog-close').click()`);
+await sleep(150);
+await open();
+await js(`${file('Tax.cs')}.querySelector('.comment-line').click()`);
+await sleep(60);
+await p.type('Use the new rate.');
+await js(`demoHost.emit({...changes,items:changes.items.filter(({path})=>!path.endsWith('Tax.cs'))})`);
+await sleep(150);
+ok('a comment counts when its change is gone', await js(`!${file('Tax.cs')}&&/3 comments/.test(document.querySelector('.review-foot').innerText)`));
 await js(`document.querySelector('.review-foot .primary').click()`);
 await sleep(200);
 const sent = await last('send');
 ok('the comments are one message', /^My comments on your changes:/.test(sent.text) && /`=> price > 100 \? price \* 0\.1m : 0;`\nTake the limit from Settings\./.test(sent.text) && /the old line 28 `=> price \* 0\.1m;`\nWhy\?/.test(sent.text), sent.text);
+ok('also the one whose change is gone', /Tax\.cs\], in a change that is gone\nUse the new rate\./.test(sent.text), sent.text);
 ok('and the page is closed', await js(`!document.querySelector('.review')`));
 
 await js(`(()=>{

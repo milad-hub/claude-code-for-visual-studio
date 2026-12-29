@@ -251,7 +251,7 @@ export function commentMessage(comments: Comment[], items: TurnChange[]): Messag
   const said = comments.flatMap(({ path, part, line, text }) => {
     const found = items.find((change) => change.path === path)?.parts[part];
     const code = found?.lines[line];
-    if (!found || code === undefined) return [];
+    if (!found || code === undefined) return [`${token(add(files, { name: nameOf(path), path }))}, in a change that is gone\n${text}`];
     const at = numberOf(found, line);
     const here = code[0] !== '-' && !found.undone;
     const place = token(add(files, ranged({ name: nameOf(path), path, ...(here ? { from: at, to: at } : {}) })));

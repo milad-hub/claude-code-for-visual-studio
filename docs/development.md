@@ -167,6 +167,7 @@ node tools/vs/e2e/run.mjs --real
 | `exception.mjs` | Asks about an exception, switches on the debugger, says No and then Yes to reading the variables. A secret stays hidden |
 | `remote.mjs` | Turns on Remote Control, gets a message from the phone, goes on in the same session, turns it off |
 | `screen-reader.mjs` | Listens to what Windows tells a screen reader: names of all controls, an approval, a question, the reply, the heading of every message |
+| `keys.mjs` | Presses real keys: shortcuts of Visual Studio from the chat, also two-part ones, Ctrl+F, Ctrl+Enter, the Up arrow and Ctrl with the wheel in the chat, Alt+K and Ctrl+F in the code |
 | `server.mjs` | Adds an MCP server, answers and declines its form, removes it |
 
 `flow.mjs` starts and closes Visual Studio and `user.mjs` is the person: it clicks only what is visible, switched on and not covered, and waits for what it sees, never for a fixed time. `studio.mjs` does what happens in Visual Studio itself: selecting code, typing in a diff, using the Error List. When a step fails, the run prints the step and the types of all messages, and saves a picture in `tmp/user-flows`.

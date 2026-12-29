@@ -74,7 +74,7 @@ try {
   ok('the solution builds', started);
   await sleep(1500);
   await run(`document.getElementById('send').click()`);
-  const stopped = await answer(15);
+  const stopped = await answer(5);
   for (let i = 0; i < 20 && running; i++) running = (await sleep(300), building());
   ok('Stop in the chat stops the build', started && stopped.done && !running, { stopped, started, running });
 

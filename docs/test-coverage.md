@@ -27,8 +27,9 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Earlier prompts with the Up arrow | | `earlier-prompts` | | `restart` | |
 | Message at the top, Ctrl+Alt+Up and Down | | `pinned-prompt` | | | The keys through Visual Studio |
 | Times, length and tokens of a reply | | `times` | | | |
-| Text size | | `text-size` | | `two-chats`, `restart` | The keys and the wheel through Visual Studio |
-| Keys to send and to stop | | `send-and-stop-keys` | | | Ctrl+Enter through Visual Studio |
+| Text size | | `text-size` | | `two-chats`, `restart`, `keys` | |
+| Keys to send and to stop | | `send-and-stop-keys` | | `keys` | |
+| Shortcuts of Visual Studio from the chat | | | | `keys` | |
 | Screen reader | | `screen-reader` | | `screen-reader` | The voice of Narrator itself |
 | Setup check | `SetupTests` | `setup-check` | | | A sign-in that really ends |
 | Quote or ask about selected text | | `quote` | | `busy-chat` | |
