@@ -66,6 +66,7 @@ Taken over from Claude Code up to 2.1.358:
 
 Fixed:
 
+- A click on the Windows notification brings Visual Studio back from the taskbar. It got the focus but stayed minimised.
 - Shortcuts of Visual Studio with two parts, such as Ctrl+\\, E for the Error List, work from the chat also when the second part is a plain letter. The letter went into the message box.
 - A comment on a change that is no longer there is sent too. It was left out without a word.
 - Claude follows what you type into **Tell Claude what to do instead**. It could take the text for output of the tool and ignore it.
