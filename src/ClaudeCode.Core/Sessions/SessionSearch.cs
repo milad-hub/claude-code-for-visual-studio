@@ -30,9 +30,10 @@ public sealed class SessionSearch
 {
     private const int Before = 50;
     private const int After = 150;
-    private const string Hidden = "system-reminder|task-notification|ide_selection|ide_opened_file|ide_diagnostics|attached_files|local-command-[a-z]+";
+    private const string Hidden =
+        "system-reminder|task-notification|ide_selection|ide_opened_file|ide_diagnostics|attached_files|consult_request|local-command-[a-z]+";
     private static readonly string[] Aside = { "isSidechain", "isMeta", "isCompactSummary" };
-    private static readonly Regex NotTyped = new Regex($@"<({Hidden})>.*?(?:</\1>|\z)", RegexOptions.Singleline | RegexOptions.CultureInvariant);
+    private static readonly Regex NotTyped = new Regex($@"<({Hidden})(?: [^>]*)?>.*?(?:</\1>|\z)", RegexOptions.Singleline | RegexOptions.CultureInvariant);
     private static readonly Regex Spaces = new Regex(@"\s+", RegexOptions.CultureInvariant);
     private readonly Regex wanted;
     private readonly string word;

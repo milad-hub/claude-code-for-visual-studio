@@ -17,11 +17,14 @@ public sealed class ClaudeProcess : IDisposable
     private int disposed;
 
     public ClaudeProcess(string executable, string arguments, string folder, Action<string> received, Action<int, string> exited)
+        : this(WithCheckpoints(ClaudeCommand.Start(executable, arguments, folder)), ChildProcessJob.Add, received, exited)
     {
-        var start = ClaudeCommand.Start(executable, arguments, folder);
-        start.Environment["CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING"] = "true";
-        process = Process.Start(start) ?? throw new InvalidOperationException("The claude process did not start.");
-        ChildProcessJob.Add(process);
+    }
+
+    internal ClaudeProcess(ProcessStartInfo start, Action<Process> own, Action<string> received, Action<int, string> exited)
+    {
+        process = Process.Start(start) ?? throw new InvalidOperationException("The process did not start.");
+        own(process);
         var reading = Run(() => Read(process.StandardOutput, received));
         var readingErrors = Run(() => Read(process.StandardError, KeepError));
         Run(Write);
@@ -49,6 +52,8 @@ public sealed class ClaudeProcess : IDisposable
         }
     }
 
+    internal void EndInput() => outgoing.CompleteAdding();
+
     public void Dispose()
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;
@@ -57,6 +62,12 @@ public sealed class ClaudeProcess : IDisposable
         {
             if (!process.WaitForExit(3000)) ClaudeCommand.KillTree(process.Id);
         });
+    }
+
+    private static ProcessStartInfo WithCheckpoints(ProcessStartInfo start)
+    {
+        start.Environment["CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING"] = "true";
+        return start;
     }
 
     private static Task Run(Action action) =>

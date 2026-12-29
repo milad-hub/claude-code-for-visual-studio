@@ -58,6 +58,7 @@ internal sealed class ChatView : Grid, IDisposable
         this.window = window;
         chat = new ChatController(Post, ClaudeLocator.Find, new SessionStore(), actions: CodeActions.Own)
         {
+            OwnAdvisers = CodeActions.Advisers,
             SaveFiles = OpenDocuments.SaveAsync,
             Context = Context,
         };
