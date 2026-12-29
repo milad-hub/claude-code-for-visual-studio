@@ -1,6 +1,7 @@
 import { h } from './dom.ts';
+import { icon } from './icons.ts';
 
-export interface Choice { label: string; keys?: string; off?: string; run: () => void }
+export interface Choice { label: string; keys?: string; off?: string; checked?: boolean; run: () => void }
 
 let close: (() => void) | null = null;
 
@@ -25,12 +26,15 @@ export function popup(x: number, y: number, label: string, groups: Choice[][], c
   const rows = groups.flatMap((group, index) => {
     if (index) el.append(h('div', { class: 'popup-line', role: 'separator' }));
     return group.map((choice) => {
+      const role = choice.checked === undefined ? 'menuitem' : 'menuitemradio';
       const button = h(
         'button',
-        { class: 'popup-row', role: 'menuitem', title: choice.off, click: () => !choice.off && (shut(), choice.run()) },
+        { class: 'popup-row', role, title: choice.off, click: () => !choice.off && (shut(), choice.run()) },
         h('span', {}, choice.label),
         choice.keys && h('span', { class: 'popup-keys' }, choice.keys),
+        choice.checked && icon('check', 14),
       );
+      if (choice.checked !== undefined) button.setAttribute('aria-checked', `${choice.checked}`);
       if (choice.off) button.setAttribute('aria-disabled', 'true');
       button.tabIndex = -1;
       button.addEventListener('mouseenter', () => button.focus());

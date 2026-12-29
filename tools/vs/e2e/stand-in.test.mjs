@@ -46,9 +46,9 @@ test('a chat is saved where the extension looks for it', () => {
   const [project] = readdirSync(join(config, 'projects'));
   assert.match(project, /^[a-zA-Z0-9-]+$/);
   const lines = readFileSync(join(config, 'projects', project, `${session_id}.jsonl`), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
-  assert.deepEqual(lines.map((line) => line.type), ['user', 'file-history-snapshot', 'assistant', 'last-prompt']);
-  assert.equal(lines[3].lastPrompt, 'Answer with the single word pear.');
-  assert.equal(lines[2].parentUuid, id);
+  assert.deepEqual(lines.map((line) => line.type), ['user', 'file-history-snapshot', 'last-prompt', 'assistant', 'last-prompt']);
+  assert.equal(lines[2].lastPrompt, 'Answer with the single word pear.');
+  assert.equal(lines[3].parentUuid, id);
 });
 
 test('an edit keeps the byte order mark and Windows line endings', () => {

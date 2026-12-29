@@ -47,6 +47,7 @@ const paths = {
   clear: '<path d="M2.5 3.5h11M7.5 8h6M7.5 12.5h6M2.5 8l3.5 4.5M6 8l-3.5 4.5"/>',
   lock: '<rect x="3.3" y="7" width="9.4" height="6.5" rx="1.3"/><path d="M5.3 7V5a2.7 2.7 0 0 1 5.4 0v2"/>',
   pin: '<path d="M5.5 2.5h5M6.3 2.5v4.2L4.2 9.2h7.6L9.7 6.7V2.5M8 9.2v4.5"/>',
+  filter: '<path d="M2.2 3h11.6L9.5 8.3v4.9l-3-1.6V8.3z"/>',
   search: '<circle cx="7" cy="7" r="4.4"/><path d="m10.3 10.3 3.2 3.2"/>',
 } as const;
 

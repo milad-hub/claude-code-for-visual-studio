@@ -96,6 +96,11 @@ internal sealed class ChatView : Grid, IDisposable
         else asked.Add(message);
     }
 
+    public void ShowChats(JsonObject message)
+    {
+        if (listening) Send(message);
+    }
+
     public void ShowPlace(bool editor)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
@@ -314,6 +319,7 @@ internal sealed class ChatView : Grid, IDisposable
                 listening = true;
                 foreach (var message in asked) Send(message);
                 asked.Clear();
+                ChatWindows.ShowStates();
                 break;
             case "trust":
                 if (chat.Folder != null) trust.Trust(chat.Folder);
@@ -322,6 +328,7 @@ internal sealed class ChatView : Grid, IDisposable
             case "sessionShown":
                 Session = Text(command, "id") ?? "";
                 Remember();
+                ChatWindows.ShowStates();
                 break;
             case "chatState":
                 ShowState(Text(command, "state") ?? "", Text(command, "title") ?? "");

@@ -67,10 +67,12 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - Open a recent session from the empty screen, or right-click it for the same menu as in the session list. A folder without sessions shows a tip there, and a card names models that are new in your `claude`
 - Manage sessions in the session list:
   - Right-click a session (or select it and press Shift+F10; F2 renames) to open, resume in a terminal, pin, lock, hide, rename, copy its ID or resume command, show its file, export, archive or delete it
+  - Put sessions into named groups: **Group…** in the menu of a session, or click several with Ctrl (Ctrl+Space with the keyboard) and right-click one of them. A click on the name of a group renames or deletes it, and its sessions stay
+  - The funnel shows only the sessions of open chats that need you, work, or are done. The row of such a session has the same sign as its tab. Chats in another Visual Studio window are not known here
   - The search looks at titles and, from three letters on, at the messages of all sessions of this folder: what you typed and what Claude answered, not the output of tools. Results come in while it searches, with **Stop**. A click opens the session at the last such sentence, with **Ctrl+F** ready for the others
   - Icons beside the search: archived sessions, hidden sessions, import, refresh, delete unlocked sessions older than a chosen age, delete all unlocked sessions
-  - The bulk deletes keep locked, pinned and hidden sessions, the open one and those used in the last 10 minutes. A session that is open in any chat of this extension, or changed since the list was loaded, is never deleted
-  - The archive is `~/.claude/agent-session-archive`, the same folder the Agent Session extension for VS Code uses. Import and export never replace a file. Pins, locks and hidden sessions are kept by this extension only
+  - The bulk deletes keep locked, pinned and hidden sessions, the open one and those used in the last 10 minutes. A group protects nothing, and the filter does not change what they delete. A session that is open in any chat of this extension, or changed since the list was loaded, is never deleted
+  - The archive is `~/.claude/agent-session-archive`, the same folder the Agent Session extension for VS Code uses. Import and export never replace a file. Pins, locks, groups and hidden sessions are kept by this extension only
 - A session opened again keeps Plan or Manual mode. Automatic edits come back only if they are also your own last choice
 - Fork a session from any message. The original session stays as it was
 - **New chat in a worktree…** in the `/` menu starts a chat in its own copy of the repository, made by `claude --worktree` in `.claude/worktrees/<name>` on the branch `worktree-<name>`

@@ -64,8 +64,16 @@ export async function run({ another, place, restart, step, studio, user }) {
     await reads(first, `${working} Count until I stop you.`);
     studio.showTab(0);
   });
+  await step('the session list shows only the chats that work', async () => {
+    const rows = `[...document.querySelectorAll('.menu-list .menu-label')].map((el)=>el.textContent).join()`;
+    await user.click('#history');
+    await user.click('Filter by state');
+    await user.click('Working');
+    await user.finds(`${rows}==='Count until I stop you.'`, 'The list does not have only the chat that works.');
+    await user.presses('Escape');
+  });
   await step('no state is left after a restart', async () => {
     await restart(() => place.go());
-    await reads(first, 'Count until I stop you.');
+    await reads('Count until I stop you.', 'Count until I stop you.');
   });
 }

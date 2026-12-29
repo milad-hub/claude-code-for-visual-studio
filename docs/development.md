@@ -157,13 +157,13 @@ node tools/vs/e2e/run.mjs --real
 | `restart.mjs` | Restarts Visual Studio with a message that was not sent, continues the session, sends it, and brings earlier prompts back with the Up arrow |
 | `chats-reopen.mjs` | Three chats, one in the editor area, are back after a restart, also with another solution in between. Reopens a closed chat |
 | `same-file.mjs` | Two chats change the same file. The card of the second one names the first, an edit without a question leaves a note, and nothing is said when the first chat is done |
-| `tab-state.mjs` | Reads the names of the tabs while Claude works, needs an answer, is done or ends behind another window, with one and two chats and after a restart |
+| `tab-state.mjs` | Reads the names of the tabs while Claude works, needs an answer, is done or ends behind another window, with one and two chats and after a restart. Shows only the working chat in the session list |
 | `two-chats.mjs` | One chat in the editor area, one at the side. One answers while the other is busy, another solution is opened during the reply, and selected code goes to the chat that is still open |
 | `crash.mjs` | `claude` ends in the middle of a reply, then the browser part of the chat. **Retry** brings the conversation back |
 | `light-bulb.mjs` | Finds the entry on an error in C# and JSON, after the usual fixes and not on other lines, and lets Claude fix the error |
 | `git-changes.mjs` | Reviews staged, unsaved and new files, asks for a commit message, mentions a commit with `@` |
 | `plan-and-questions.mjs` | Changes a plan by a message, a comment and in the editor, accepts it, answers two questions, says No to a subagent |
-| `sessions.mjs` | Goes on in a copy, renames, pins, archives, brings back, opens and deletes a session |
+| `sessions.mjs` | Goes on in a copy, renames, pins, puts into a group, archives, brings back, opens and deletes a session |
 | `exception.mjs` | Asks about an exception, switches on the debugger, says No and then Yes to reading the variables. A secret stays hidden |
 | `remote.mjs` | Turns on Remote Control, gets a message from the phone, goes on in the same session, turns it off |
 | `screen-reader.mjs` | Listens to what Windows tells a screen reader: names of all controls, an approval, a question, the reply, the heading of every message |

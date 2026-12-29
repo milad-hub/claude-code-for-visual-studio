@@ -138,6 +138,7 @@ export type HostMessage =
   | { kind: 'sameFile'; run: number; tool: string; path: string; chat: string }
   | { kind: 'history'; id: string; records: CliEvent[]; partial?: boolean }
   | { kind: 'sessions'; items: Session[]; archived?: boolean }
+  | { kind: 'chatStates'; states: Record<string, ChatState> }
   | ({ kind: 'sessionMatch' } & SearchStep)
   | { kind: 'sessionDone'; action: string; done: string[]; failed: { id: string; text: string }[] }
   | { kind: 'title'; id: string; title: string }

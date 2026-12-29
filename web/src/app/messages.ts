@@ -67,6 +67,7 @@ const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
     if (id === state.restoring) onHistory(records, !!partial);
   },
   sessions: ({ items, archived }) => onSessions(items, archived),
+  chatStates: ({ states }) => sessions.show(states),
   sessionMatch: (step) => sessions.found(step),
   sessionDone: (message) => {
     if (message.action === 'delete' && state.folder) drafts.forget(state.folder, message.done);

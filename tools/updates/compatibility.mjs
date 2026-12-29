@@ -284,7 +284,7 @@ const cases = {
       await first.close();
       const projects = join(env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'projects');
       const saved = readdirSync(projects).map((project) => join(projects, project, `${session}.jsonl`)).find(existsSync);
-      expect(/"type":"(?:last-prompt|ai-title)"/.test(readFileSync(saved, 'utf8')), 'the saved session has no title');
+      expect(/"type":"(?:last-prompt|ai-title)"/.test(readFileSync(saved, 'utf8').split('"type":"assistant"')[0]), 'the saved session has no title before the first answer');
       const again = open(folder, { at, keep: true, resume: session });
       await again.start();
       const { text } = await again.say('Which word should you remember? Answer with that word only.');
