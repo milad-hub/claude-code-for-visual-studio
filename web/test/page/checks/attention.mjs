@@ -10,4 +10,9 @@ await card(); await sleep(400); const before = await calls(); await js(`document
 await say('fix'); await until(`document.getElementById('send').ariaLabel==='Stop'`); await sleep(300); const running = await calls(); await js(`document.getElementById('send').click()`); await idle(); await sleep(300); ok('a stopped reply does not', (await calls()) === running, `${running} ${await calls()}`);
 await js(`document.getElementById('commands').click()`); await sleep(200); await js(`[...document.querySelectorAll('.menu-row')].find(e=>/Flash when Claude needs you/.test(e.innerText)).click()`); await p.key('Escape', 'Escape', 27);
 await say('fix'); await card(); await sleep(500); ok('it can be turned off', (await calls()) === running && await js(`JSON.parse(localStorage.getItem('preferences')).flash===false`), await calls());
+await js(`document.getElementById('commands').click()`); await sleep(200); await js(`[...document.querySelectorAll('.menu-row')].find(e=>/Notify me when Claude/.test(e.innerText)).click()`); await p.key('Escape', 'Escape', 27);
+await js(`document.querySelector('.card .choice').click()`); await until(`demoHost.log.filter(x=>x.kind==='attention').length>${running}`);
+const notes = await js(`JSON.stringify(demoHost.log.filter(x=>x.kind==='attention').slice(${running}))`);
+ok('a notification without a flash, with the reason', /"why":"(needs|done)","flash":false,"notify":true/.test(notes), notes);
+ok('no notification unless it was turned on', await js(`demoHost.log.filter(x=>x.kind==='attention').slice(0,${running}).every(x=>x.flash&&!x.notify)`));
 await p.finish();

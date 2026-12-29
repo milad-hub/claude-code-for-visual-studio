@@ -55,6 +55,10 @@ export function toggleFlash(): void {
   flip(() => prefer({ flash: preferences.flash === false }));
 }
 
+export function toggleNotify(): void {
+  flip(() => prefer({ notify: !preferences.notify }));
+}
+
 export function toggleUpdateCheck(): void {
   flip(() => {
     prefer({ updateCheck: preferences.updateCheck === false, skippedUpdate: undefined });

@@ -69,7 +69,7 @@ function onControl(event: CliEvent): boolean {
   } else requests.delete(event.request_id);
   drawCards();
   render();
-  if (event.type === 'control_request') callUser();
+  if (event.type === 'control_request') callUser('needs');
   return true;
 }
 

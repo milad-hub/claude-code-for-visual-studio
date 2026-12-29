@@ -83,7 +83,7 @@ export type Command =
   | { kind: 'sideQuestion'; number: number; question: string }
   | { kind: 'setModel' | 'setEffort' | 'setMode'; value: string }
   | { kind: 'usage'; full?: boolean }
-  | { kind: 'attention' }
+  | { kind: 'attention'; why: 'needs' | 'done' | 'error'; flash: boolean; notify: boolean }
   | { kind: 'moveChat'; editor: boolean }
   | { kind: 'sessionShown'; id: string }
   | { kind: 'chatState'; state: ChatState; title: string }

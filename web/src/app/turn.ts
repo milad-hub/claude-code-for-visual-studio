@@ -37,11 +37,13 @@ export function askTitle(): void {
 
 export function tellEnd(failed: boolean): void {
   state.ended = failed ? 'error' : 'done';
-  callUser();
+  callUser(state.ended || 'done');
 }
 
-export function callUser(): void {
-  if (preferences.flash !== false) post({ kind: 'attention' });
+export function callUser(why: 'needs' | 'done' | 'error'): void {
+  const flash = preferences.flash !== false;
+  const notify = !!preferences.notify;
+  if (flash || notify) post({ kind: 'attention', why, flash, notify });
 }
 
 export function trackCache(usage: CliEvent | undefined, at = Date.now()): void {

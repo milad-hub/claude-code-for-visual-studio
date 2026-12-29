@@ -21,6 +21,17 @@ public sealed class ChatTabTests
     }
 
     [Fact]
+    public void ANotificationHasTheStateAndTheNameAsPlainText()
+    {
+        Assert.Equal(
+            """<toast><visual><binding template="ToastGeneric"><text>Claude needs you</text><text>Fix &lt;b&gt; &amp; "total"</text></binding></visual></toast>""",
+            ChatTab.Notice("needs", "Fix <b>\u0001&\n\"total\"")
+        );
+        Assert.Contains("Claude is done</text><text>Claude Code", ChatTab.Notice("done", ""));
+        Assert.Null(ChatTab.Notice("", "Fix the order total"));
+    }
+
+    [Fact]
     public void ALongOrOddNameIsShortened()
     {
         Assert.Equal("Fix the order total and all t\u2026", ChatTab.Caption("", "Fix the\r\norder\u202E total and all the other totals", true));
