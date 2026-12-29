@@ -63,6 +63,19 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - Command steps show the folder, live output, the exit code of a failed command and **Run in background**. Long commands and output fold in the middle
 - Agent map: click the running tasks to see the main agent, subagents and background commands. A task page shows its command, live output and Stop
 
+## Second opinion
+
+- **Consult** asks another AI and gives its opinion to Claude. Claude writes the question, checks every point of the answer in the code and does the work. The other AI only advises. It is off until you switch it on in **Consult settings** in the `/` menu
+- `/consult` with a question asks anything. `/consult plan`, `review`, `final`, `cause` and `research` check the plan, review the changes, say whether the work is ready, look for the cause of a problem, or compare ways to do something. Without text it shows the list. The same is in the `/` menu, on the card of a plan, on the review page and on selected text
+- A window above the message box shows which AI is asked, what it does and its answer. **Stop** ends only the other AI; Claude goes on without it. Steps and the full question are behind one line
+- When the other AI cannot answer, the window says why in plain words, with the original text below: not signed in, limit reached, wrong model or effort, question too long, not reachable, service problem, silent for 30 minutes or longer than an hour. It offers **Change model** or **Change AI**, and **Try again**. A short connection or service problem is tried once more by itself. Claude tells you and goes on without the opinion
+- The **Consult** switch in the message box lets Claude suggest a second opinion by itself in this chat. It shows the question first and waits for your yes
+- The extension looks for known AI tools on the computer without starting them: Claude, Codex, Gemini, GitHub Copilot, OpenCode, Qwen Code, Cursor, Grok, Kimi, Goose, Kilo, Cline, Auggie, Mistral Vibe, Kiro and Junie, and for Ollama and LM Studio while they run. They use their own sign-in. Models and effort levels are loaded only for the AI you choose
+- **Add your own AI** takes any server with the API format of OpenAI, a command that reads the question and prints the answer, or an agent with the Agent Client Protocol. **Test** checks it. An address outside this computer needs `https`. Keys are never saved: you give the name of an environment variable
+- One AI, model and effort for everything, or another one for each action. A cheap model can do the work and ask a strong one
+- What the others may do: a second Claude has only reading tools and only this folder. Codex runs in its read-only sandbox and can read files outside the folder. The other tools run in their read-only mode, every permission they ask for is refused, and a tool without such a mode is not asked. Servers and own commands get only the text of the question. An own command does what it was written for
+- Known kinds of keys are taken out of the question, and files such as `.env` are left out of the changes. Links in an answer are shown as text
+
 ## Sessions
 
 - Session history, shared with the `claude` command line

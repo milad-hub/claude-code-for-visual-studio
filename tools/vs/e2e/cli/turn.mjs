@@ -79,7 +79,7 @@ export async function runTurn({ changeMode, host, message, options, send, server
   }
 
   const suggestion = (name) => (name.startsWith('mcp__') ? { type: 'addRules', rules: [{ toolName: name }], behavior: 'allow', destination: 'localSettings' } : { type: 'setMode', mode: 'acceptEdits', destination: 'session' });
-  const isFree = (name) => ['Agent', 'Read'].includes(name) || settings.allowed.has(name) || (options.mode === 'acceptEdits' && ['Edit', 'Write'].includes(name));
+  const isFree = (name) => ['Agent', 'Read', 'mcp__visual-studio__consult'].includes(name) || settings.allowed.has(name) || (options.mode === 'acceptEdits' && ['Edit', 'Write'].includes(name));
 
   async function permission(name, input, id) {
     if (isFree(name)) return { input };

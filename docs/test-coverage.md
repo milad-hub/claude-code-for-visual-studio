@@ -92,6 +92,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Feature | Core | Page | Contract | Flow or live | Gap |
 |---|---|---|---|---|---|
 | MCP servers and their forms | `SettingsTests`, `ControllerTests` | `settings-panels`, `server-forms`, `fields` | | `server`, `forms` (live) | `claude mcp add-json` and `remove` have no contract check, because they change your settings. Signing in to a server |
+| Second opinion | `ConsultTests`, `AdviserTests`, `ControllerTests` | `consult` | | `second-opinion` | Only Codex, Claude and OpenCode were tried for real. Gemini, Copilot and Qwen only up to their sign-in, the other tools not at all |
 | Plugins | `PluginTests`, `CommandTests` | `plugins` | | | Never tried in Visual Studio |
 | Rules, hooks, styles, memory, skills | `SettingsTests`, `CommandTests` | `settings-panels`, `hooks-styles-chrome`, `dialogs` | requests behind the menus | | Whether `claude` obeys what was written |
 | Trust | `TrustTests` | `first-run-tips` | | `first-start`, `trust` (live) | The button only on GitHub |

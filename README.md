@@ -23,6 +23,7 @@ The Claude Code chat panel, inside Visual Studio. It uses the `claude` command l
 - **Helps while debugging:** **Ask Claude Code** in the exception window sends the exception and the call stack. When you allow it, Claude reads the debugger itself and asks before it reads variables
 - **Your sessions:** the same history as the `claude` command line, with search, pins, archive, export, fork and rewind
 - **Your setup:** models, effort, permission modes, MCP servers, plugins, hooks and memory, all from the command menu
+- **Second opinion:** Claude can ask Codex, Gemini, a local model or another AI of yours, checks the answer and does the work itself
 
 ![The exception window of Visual Studio with Ask Claude Code as its first button](docs/pictures/exception.png)
 

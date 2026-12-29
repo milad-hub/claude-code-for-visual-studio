@@ -12,6 +12,7 @@
 | `…Core/Sessions` | Saved sessions: list, history, rename, archive, delete, export and import |
 | `…Core/Changes` | What Claude changed in files, undoing it, and reading Git |
 | `…Core/Settings` | Claude's settings files, plugins, MCP servers, output styles and trusted folders |
+| `…Core/Consult` | The second opinion of another AI. `Consultations` is the tool for Claude, `KnownAdvisers` the list of AI tools, and there is one class for each way to ask: Claude, Codex, `AcpAdviser` (Agent Client Protocol), `ServerAdviser` (API format of OpenAI) and `CommandAdviser` |
 | `…Core/Tools` | The server for tools that run inside Visual Studio, and their reports |
 | `src/ClaudeCode.VisualStudio` | Everything that needs Visual Studio. `ClaudeCodePackage.cs` has the menu commands |
 | `…VisualStudio/Chat` | The tool window. `ChatView` hosts the page and answers its messages; `ChatWindows` brings chats back after a restart and shows their state on the tabs; `EditReview` shows and undoes edits |
@@ -170,6 +171,7 @@ node tools/vs/e2e/run.mjs --real
 | `remote.mjs` | Turns on Remote Control, gets a message from the phone, goes on in the same session, turns it off |
 | `screen-reader.mjs` | Listens to what Windows tells a screen reader: names of all controls, an approval, a question, the reply, the heading of every message |
 | `keys.mjs` | Presses real keys: shortcuts of Visual Studio from the chat, also two-part ones, Ctrl+F, Ctrl+Enter, the Up arrow and Ctrl with the wheel in the chat, Alt+K and Ctrl+F in the code |
+| `second-opinion.mjs` | Switches Consult on, adds an own AI, asks it, stops it, answers Claude's suggestion with No and Yes, removes it |
 | `server.mjs` | Adds an MCP server, answers and declines its form, removes it |
 
 `flow.mjs` starts and closes Visual Studio and `user.mjs` is the person: it clicks only what is visible, switched on and not covered, and waits for what it sees, never for a fixed time. `studio.mjs` does what happens in Visual Studio itself: selecting code, typing in a diff, using the Error List. When a step fails, the run prints the step and the types of all messages, and saves a picture in `tmp/user-flows`.
