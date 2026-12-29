@@ -37,6 +37,7 @@ internal sealed class ChatView : Grid, IDisposable
     private readonly EditReview review;
     private readonly WorktreeActions worktrees;
     private readonly ActiveFile active;
+    private readonly Notification notification;
     private readonly ChatWindow window;
     private readonly List<JsonObject> asked = new List<JsonObject>();
     private static int uses;
@@ -62,6 +63,7 @@ internal sealed class ChatView : Grid, IDisposable
             Context = Context,
         };
         launcher = new Launcher(() => chat.Folder, Fail);
+        notification = new Notification(ComeForward);
         files = new FileOpener(() => chat.Folder, Fail);
         review = new EditReview(chat, Send, Fail);
         worktrees = new WorktreeActions(chat, launcher, trust.IsTrusted, Send, Fail, Move);
@@ -123,6 +125,7 @@ internal sealed class ChatView : Grid, IDisposable
         if (disposed) return;
         disposed = true;
         review.Dispose();
+        notification.Dispose();
         SolutionEvents.OnAfterOpenSolution -= SolutionChanged;
         SolutionEvents.OnAfterCloseSolution -= SolutionChanged;
         SolutionEvents.OnAfterOpenFolder -= SolutionChanged;
@@ -354,7 +357,7 @@ internal sealed class ChatView : Grid, IDisposable
                 ReadAgain(command);
                 break;
             case "attention":
-                Taskbar.Flash();
+                CallUser(command);
                 break;
             case "dictate":
                 Dictation.Start();
@@ -522,9 +525,24 @@ internal sealed class ChatView : Grid, IDisposable
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         State = state;
+        if (state == "working") notification.Hide();
         Title = chat.Name = title;
         ChatWindows.ShowStates();
     }
+
+    private void CallUser(JsonElement command)
+    {
+        if (Taskbar.InFront()) return;
+        if (Flag(command, "flash") == true) Taskbar.Flash();
+        if (Flag(command, "notify") == true) notification.Show(Text(command, "why") ?? "", Title);
+    }
+
+    private void ComeForward() =>
+        ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (!disposed) window.ComeForward();
+        }).FileAndForget("claudeCode/notification");
 
     private void SendPlace() => Send(new JsonObject { ["kind"] = "place", ["editor"] = inEditorArea });
 

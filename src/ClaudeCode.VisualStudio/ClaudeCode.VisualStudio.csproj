@@ -37,6 +37,9 @@
     <Reference Include="PresentationFramework" />
     <Reference Include="WindowsBase" />
     <Reference Include="System.Xaml" />
+    <Reference Include="$(SystemRoot)\System32\WinMetadata\Windows.Data.winmd;$(SystemRoot)\System32\WinMetadata\Windows.Foundation.winmd;$(SystemRoot)\System32\WinMetadata\Windows.UI.winmd">
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Microsoft.VisualStudio.Debugger.UI.Interfaces">
       <HintPath>$(MSBuildExtensionsPath)\..\Common7\IDE\CommonExtensions\Platform\Debugger\Microsoft.VisualStudio.Debugger.UI.Interfaces.dll</HintPath>
       <Private>false</Private>

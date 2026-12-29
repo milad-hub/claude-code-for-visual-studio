@@ -20,7 +20,7 @@ States: **done**, **planned**, **later** (looked at, not chosen now), **to choos
 
 | Version | Change | Where | State |
 |---|---|---|---|
-| 2.1.354 | Notification when Claude needs you and you are in another window | here | done: the taskbar flashes |
+| 2.1.354 | Notification when Claude needs you and you are in another window | here | done: the taskbar flashes, or a Windows notification |
 | 2.1.354 | A failed request that waits for a retry is shown | here | done |
 | 2.1.354 | Warning when prompt caching is turned off by a variable | here | not for us: only for people who set that variable themselves |
 | 2.1.354 | Number and Enter in the message box answer a permission question | here | later |

@@ -23,6 +23,7 @@ interface Preferences {
   saveAll?: boolean;
   readDebugger?: boolean;
   flash?: boolean;
+  notify?: boolean;
   share?: boolean;
   focusView?: boolean;
   pinPrompt?: boolean;

@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
+using System.Windows;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Imaging.Interop;
 using Microsoft.VisualStudio.Shell;
@@ -62,6 +63,16 @@ public sealed class ChatWindow : ToolWindowPane
     }
 
     public void FocusInput() => view.FocusInput();
+
+    public void ComeForward()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (Application.Current?.MainWindow is not { } main) return;
+        if (main.WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(main);
+        main.Activate();
+        (Frame as IVsWindowFrame)?.Show();
+        FocusInput();
+    }
 
     private void ShowPlace()
     {

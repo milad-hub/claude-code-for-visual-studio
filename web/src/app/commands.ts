@@ -21,6 +21,7 @@ import {
   toggleFast,
   toggleFlash,
   toggleFocusView,
+  toggleNotify,
   togglePinPrompt,
   toggleReadDebugger,
   toggleSaveAll,
@@ -178,6 +179,13 @@ export function commandGroups(): Group[] {
           right: knob(preferences.flash !== false),
           keepOpen: true,
           run: toggleFlash,
+        },
+        {
+          label: 'Notify me when Claude needs you',
+          tip: 'A Windows notification with the name of the chat, when Visual Studio is not in front. A click opens the chat',
+          right: knob(!!preferences.notify),
+          keepOpen: true,
+          run: toggleNotify,
         },
         {
           label: 'Enable Remote Control for all sessions',

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace ClaudeCode.Core;
 
@@ -26,6 +28,14 @@ public static class ChatTab
     {
         var name = OneLine(title);
         return States.TryGetValue(state, out var known) ? name + "\n" + known.Words : name;
+    }
+
+    public static string? Notice(string state, string title)
+    {
+        if (!States.TryGetValue(state, out var known)) return null;
+        var words = new[] { known.Words, OneLine(title) }.Select(line => new XElement("text", line));
+        var binding = new XElement("binding", new XAttribute("template", "ToastGeneric"), words);
+        return new XElement("toast", new XElement("visual", binding)).ToString(SaveOptions.DisableFormatting);
     }
 
     private static string Short(string name) => name.Length <= Longest ? name : name.Substring(0, Longest - 1).TrimEnd() + "\u2026";

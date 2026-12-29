@@ -11,13 +11,15 @@ internal static class Taskbar
     private const uint TaskbarButton = 2;
     private const uint Times = 3;
 
+    public static bool InFront()
+    {
+        GetWindowThreadProcessId(GetForegroundWindow(), out var front);
+        using (var own = Process.GetCurrentProcess()) return front == own.Id;
+    }
+
     public static void Flash()
     {
         if (!(Application.Current?.MainWindow is { } window)) return;
-        GetWindowThreadProcessId(GetForegroundWindow(), out var front);
-        using (var own = Process.GetCurrentProcess())
-            if (front == own.Id)
-                return;
         var info = new FlashInfo
         {
             Size = (uint)Marshal.SizeOf<FlashInfo>(),
