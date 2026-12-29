@@ -45,6 +45,7 @@ export const studio = {
     if (!/^\d+$/.test(ended)) throw new Error(`Not one browser was ended: ${ended}`);
   },
   codeMenu: () => script('code', '-Menu').split(/\r?\n/).join(),
+  keys: (keys) => script('keys', '-Keys', keys),
   listen,
   menusWithAdd: (menus) => script('explorer', '-Menu', menus.join('|')).split(/\r?\n/),
   openFolder: (folder) => script('command', '-Command', 'File.OpenFolder', '-Arguments', folder),
@@ -69,5 +70,6 @@ export const studio = {
   tabNames: () => script('tabs', '-Names').split(/\r?\n/),
   tabs: () => Number(script('tabs')),
   typeAbove: (file, text) => code('-File', file, '-Insert', text),
+  turnsWheel: (steps) => script('keys', '-Wheel', String(steps)),
   typeInDiff: (find, replace) => code('-Find', find, '-Replace', replace),
 };

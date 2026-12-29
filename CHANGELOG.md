@@ -65,6 +65,7 @@ Taken over from Claude Code up to 2.1.358:
 
 Fixed:
 
+- Shortcuts of Visual Studio with two parts, such as Ctrl+\\, E for the Error List, work from the chat also when the second part is a plain letter. The letter went into the message box.
 - Claude follows what you type into **Tell Claude what to do instead**. It could take the text for output of the tool and ignore it.
 - In a project folder with `#` in its path, such as `C:\C#\Shop`, the content of attached files reaches Claude.
 - The chat is also visible on virtual machines without graphics hardware and when hardware graphics are switched off in Visual Studio. It was blank there.

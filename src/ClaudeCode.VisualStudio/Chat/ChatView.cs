@@ -41,6 +41,7 @@ internal sealed class ChatView : Grid, IDisposable
     private static int uses;
     private bool listening;
     private bool inEditorArea;
+    private readonly ShortcutRouter shortcuts = new ShortcutRouter();
     private WebView2 web = new WebView2();
     private CoreWebView2? page;
     private StartProblem? problem;
@@ -78,6 +79,7 @@ internal sealed class ChatView : Grid, IDisposable
         {
             if ((bool)e.NewValue) LastUse = ++uses;
         };
+        Children.Add(shortcuts);
         Children.Add(web);
         IsVisibleChanged += ShownOrHidden;
     }
@@ -156,7 +158,7 @@ internal sealed class ChatView : Grid, IDisposable
 
     private void Open()
     {
-        web.PreviewKeyDown += ShortcutRouter.Offer;
+        web.PreviewKeyDown += shortcuts.Offer;
         ThreadHelper.JoinableTaskFactory.RunAsync(OpenAsync).FileAndForget("claudeCode/start");
     }
 
