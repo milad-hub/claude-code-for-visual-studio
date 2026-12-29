@@ -118,6 +118,7 @@ node tools/vs/live/start.mjs
 | `seen.ps1` | Says how much of the test Visual Studio's window has the colour given with `-Color` |
 | `first-start.ps1` | Answers the questions of a Visual Studio that starts for the first time, and waits for the solution |
 | `chat.mjs` | Opens the chat, reads the page and sends messages, for live checks |
+| `screen-reader.ps1` | Reads the chat as a screen reader finds it, or with `-Listen` prints every focus change and announcement |
 | `flashes.ps1` | Minimises the test Visual Studio and reports whether its taskbar button flashes |
 | `setup.mjs` | Makes a small solution, opens it in the test Visual Studio, runs one live check and cleans up |
 | `menu.ps1` | Lists the items of an open right-click menu |
@@ -165,6 +166,7 @@ node tools/vs/e2e/run.mjs --real
 | `sessions.mjs` | Goes on in a copy, renames, pins, archives, brings back, opens and deletes a session |
 | `exception.mjs` | Asks about an exception, switches on the debugger, says No and then Yes to reading the variables. A secret stays hidden |
 | `remote.mjs` | Turns on Remote Control, gets a message from the phone, goes on in the same session, turns it off |
+| `screen-reader.mjs` | Listens to what Windows tells a screen reader: names of all controls, an approval, a question, the reply, the heading of every message |
 | `server.mjs` | Adds an MCP server, answers and declines its form, removes it |
 
 `flow.mjs` starts and closes Visual Studio and `user.mjs` is the person: it clicks only what is visible, switched on and not covered, and waits for what it sees, never for a fixed time. `studio.mjs` does what happens in Visual Studio itself: selecting code, typing in a diff, using the Error List. When a step fails, the run prints the step and the types of all messages, and saves a picture in `tmp/user-flows`.

@@ -29,7 +29,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Times, length and tokens of a reply | | `times` | | | |
 | Text size | | `text-size` | | `two-chats`, `restart` | The keys and the wheel through Visual Studio |
 | Keys to send and to stop | | `send-and-stop-keys` | | | Ctrl+Enter through Visual Studio |
-| Screen reader | | `screen-reader` | | | Narrator |
+| Screen reader | | `screen-reader` | | `screen-reader` | The voice of Narrator itself |
 | Setup check | `SetupTests` | `setup-check` | | | A sign-in that really ends |
 | Quote or ask about selected text | | `quote` | | `busy-chat` | |
 | Side question `/btw` | `ControllerTests` | `side-question` | side question | `busy-chat` | |
@@ -98,5 +98,5 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Same file in two chats | `ControllerTests`, `SaveHookTests` | `same-file` | | `same-file` | |
 | State on the tab | `ChatTabTests` | `tab-state` | | `tab-state` | How the signs look on the screen |
 | Flash and Windows notification | `ChatTabTests` | `attention` | | `flash` (live) | The notification of Visual Studio itself and the click on it. Windows accepted the ID and gave the click back in a test program |
-| Look, character, small windows | | `card-look`, `small-window`, the `mascot` checks | | `graphics` (live) | High contrast, a screen reader and Remote Desktop |
+| Look, character, small windows | | `card-look`, `small-window`, the `mascot` checks | | `graphics` (live) | High contrast and Remote Desktop |
 | Speed and memory | | | | `speed` (live), `tools/measure` | |

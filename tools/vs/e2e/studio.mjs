@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { port, script, sleep } from '../chat.mjs';
 
 export async function until(look, what, seconds = 30) {
@@ -14,6 +15,18 @@ export async function until(look, what, seconds = 30) {
 }
 
 const code = (...args) => script('code', ...args.map(String));
+
+async function listen() {
+  const file = fileURLToPath(new URL('../screen-reader.ps1', import.meta.url));
+  const reader = spawn('powershell.exe', ['-NoProfile', '-MTA', '-ExecutionPolicy', 'Bypass', '-File', file, '-Listen'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  let heard = '';
+  reader.stdout.setEncoding('utf8').on('data', (text) => (heard += text));
+  const hears = async (what) => {
+    for (const end = Date.now() + 20_000; !what.test(heard); await sleep(200)) if (Date.now() > end) throw new Error(`A screen reader does not hear ${what} but ${heard.slice(-600)}`);
+  };
+  await hears(/^listening/m);
+  return { hears };
+}
 
 export const studio = {
   addsOutput: (pane, rows) => script('output', '-Pane', pane, '-Rows', String(rows)),
@@ -31,11 +44,13 @@ export const studio = {
     if (!/^\d+$/.test(ended)) throw new Error(`Not one browser was ended: ${ended}`);
   },
   codeMenu: () => script('code', '-Menu').split(/\r?\n/).join(),
+  listen,
   menusWithAdd: (menus) => script('explorer', '-Menu', menus.join('|')).split(/\r?\n/),
   openFolder: (folder) => script('command', '-Command', 'File.OpenFolder', '-Arguments', folder),
   open: (solution) => until(() => script('command', '-Solution', solution), 'The solution did not open.'),
   problem: () => until(() => JSON.parse(script('problem')).text, 'No message with Retry is shown.'),
   proposes: (text) => until(() => code('-Find', text), `The diff does not show ${text}.`),
+  readPage: () => script('screen-reader').split(/\r?\n/),
   retry: () => script('problem', '-Retry'),
   rows: () => script('rows'),
   outputMenu: () => script('output', '-Menu').split(/\r?\n/),

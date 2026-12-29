@@ -10,8 +10,6 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
-using System.Windows.Media;
 using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Events;
@@ -43,7 +41,7 @@ internal sealed class ChatView : Grid, IDisposable
     private static int uses;
     private bool listening;
     private bool inEditorArea;
-    private IWebView2 web = NewBrowser();
+    private WebView2 web = new WebView2();
     private CoreWebView2? page;
     private StartProblem? problem;
     private string? chosen;
@@ -80,7 +78,7 @@ internal sealed class ChatView : Grid, IDisposable
         {
             if ((bool)e.NewValue) LastUse = ++uses;
         };
-        Children.Add(Browser);
+        Children.Add(web);
         IsVisibleChanged += ShownOrHidden;
     }
 
@@ -115,7 +113,7 @@ internal sealed class ChatView : Grid, IDisposable
             problem.FocusRetry();
             return;
         }
-        Browser.Focus();
+        web.Focus();
         if (page != null) Post("{\"kind\":\"focus\"}");
     }
 
@@ -137,14 +135,6 @@ internal sealed class ChatView : Grid, IDisposable
         web.Dispose();
     }
 
-    private FrameworkElement Browser => (FrameworkElement)web;
-
-    private static IWebView2 NewBrowser()
-    {
-        var hasGraphics = RenderCapability.Tier >> 16 > 0 && RenderOptions.ProcessRenderMode != RenderMode.SoftwareOnly;
-        return hasGraphics ? new WebView2CompositionControl() : new WebView2();
-    }
-
     private void ShownOrHidden(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (!Started && IsVisible) ThreadHelper.JoinableTaskFactory.StartOnIdle(OpenWhenShown).FileAndForget("claudeCode/shown");
@@ -161,7 +151,7 @@ internal sealed class ChatView : Grid, IDisposable
 
     private void Open()
     {
-        Browser.PreviewKeyDown += ShortcutRouter.Offer;
+        web.PreviewKeyDown += ShortcutRouter.Offer;
         ThreadHelper.JoinableTaskFactory.RunAsync(OpenAsync).FileAndForget("claudeCode/start");
     }
 
@@ -188,7 +178,7 @@ internal sealed class ChatView : Grid, IDisposable
         page = null;
         listening = false;
         ShowState("", Title);
-        Children.Remove(Browser);
+        Children.Remove(web);
         web.Dispose();
         Children.Add(problem = shown);
         if (focused) shown.FocusRetry();
@@ -200,10 +190,10 @@ internal sealed class ChatView : Grid, IDisposable
         Children.Remove(problem);
         problem = null;
         reloaded = false;
-        web = NewBrowser();
-        Children.Add(Browser);
+        web = new WebView2();
+        Children.Add(web);
         Open();
-        if (focused) Browser.Focus();
+        if (focused) web.Focus();
     }
 
     private async Task StartAsync()
