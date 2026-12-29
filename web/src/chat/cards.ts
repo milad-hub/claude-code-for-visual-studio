@@ -273,12 +273,18 @@ function valuesCard(input: CliEvent, answer: Answer): HTMLElement {
 
 function consultCard(input: CliEvent, answer: Answer): HTMLElement {
   const who = [input.provider, input.model, input.effort].filter(Boolean).join(', ');
+  const changes = String(input.changes ?? '');
+  const withChanges = input.action === 'review' || input.action === 'final';
   return choiceCard(
     ['Let Claude ask ', h('code', {}, who), ` to ${asksTo[String(input.action)] ?? asksTo.ask}?`],
-    [h('div', { class: 'detail-box' }, block('ASKS', String(input.question))), input.about && h('div', { class: 'muted' }, String(input.about))],
+    [
+      h('div', { class: 'detail-box' }, block('ASKS', String(input.question)), changes && block('FILES', changes)),
+      changes && h('div', { class: 'muted' }, 'Your changes in these files are sent too.'),
+      input.about && h('div', { class: 'muted' }, String(input.about)),
+    ],
     [
       { label: 'Yes', run: () => answer(true) },
-      { label: `Yes, and ${input.provider} again in this chat`, run: () => answer(true, { always: true }) },
+      { label: `Yes, and ${input.provider} again in this chat${withChanges ? ', with my changes' : ''}`, run: () => answer(true, { always: true }) },
       { label: 'No', run: () => answer(false, { message: 'The user said no. Go on without it.' }) },
     ],
     (text) => answer(false, { message: fromUser(text) }),

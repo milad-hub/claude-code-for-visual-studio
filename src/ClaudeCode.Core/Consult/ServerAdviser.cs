@@ -23,7 +23,7 @@ public sealed class ServerAdviser : Adviser
     private readonly bool own;
 
     public ServerAdviser(string id, string name, Uri address, string? key = null, bool own = false)
-        : base(id, name, $"Goes to {Where(address)}. Sees only the question, no files.")
+        : base(id, name, $"Goes to {Where(address)}. Gets the question, and your changes for a code review.")
     {
         this.address = address;
         this.key = key;

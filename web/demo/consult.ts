@@ -43,7 +43,7 @@ export function saveOwn(emit: Emit, items: OwnAdviser[]): void {
   const problem = items.some(({ name }) => !name) ? 'Give it a name of up to 40 characters.' : undefined;
   if (!problem) {
     advisers = advisers.filter(({ own }) => !own);
-    const about = 'Goes to a server on this computer. Sees only the question, no files.';
+    const about = 'Goes to a server on this computer. Gets the question, and your changes for a code review.';
     advisers.push(...items.map(({ id, name, type, place, key }) => ({ id, name, about, installed: true, own: { type, place, key } })));
   }
   emit({ kind: 'advisers', items: advisers, problem });

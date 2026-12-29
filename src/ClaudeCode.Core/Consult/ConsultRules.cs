@@ -7,7 +7,7 @@ namespace ClaudeCode.Core;
 internal sealed class ConsultRules
 {
     private const string FirstChoice = """{"provider":"claude"}""";
-    private readonly HashSet<string> allowed = new HashSet<string>();
+    private readonly HashSet<(string Provider, bool Changes)> allowed = new HashSet<(string Provider, bool Changes)>();
     private readonly JsonElement? settings;
 
     public ConsultRules(JsonElement? settings = null) => this.settings = settings?.Clone();
@@ -21,14 +21,14 @@ internal sealed class ConsultRules
         return ConsultChoice.Read(Part(Part(settings, "actions"), action) ?? usual, action);
     }
 
-    public bool Allows(string provider)
+    public bool Allows(string provider, bool changes)
     {
-        lock (allowed) return allowed.Contains(provider);
+        lock (allowed) return allowed.Contains((provider, changes));
     }
 
-    public void Allow(string provider)
+    public void Allow(string provider, bool changes)
     {
-        lock (allowed) allowed.Add(provider);
+        lock (allowed) allowed.UnionWith(new[] { (provider, false), (provider, changes) });
     }
 
     public void Keep(ConsultRules before)

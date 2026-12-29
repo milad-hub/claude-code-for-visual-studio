@@ -16,12 +16,14 @@ internal sealed class ConsultChanges
     private static readonly string LeftOut = string.Join(" ", Private.Select(name => $"\":(exclude,icase,glob)**/{name}\""));
     private readonly string state;
 
-    private ConsultChanges(string state, string text)
+    private ConsultChanges(string status, string diff)
     {
-        this.state = state;
-        Text = text;
+        state = status + diff;
+        Files = Listed(status);
+        Text = Told(Files, diff);
     }
 
+    public string Files { get; }
     public string Text { get; }
 
     public static ConsultChanges? Take(string folder, string? git)
@@ -30,7 +32,7 @@ internal sealed class ConsultChanges
         {
             var status = GitChanges.Read(git, "status --porcelain=v1 --untracked-files=all -- . " + LeftOut, folder);
             var diff = GitChanges.Read(git, Diff + LeftOut, folder);
-            return new ConsultChanges(status + diff, Told(status, diff));
+            return new ConsultChanges(status, diff);
         }
         catch (Exception error) when (BackgroundWork.IsExpected(error))
         {
@@ -40,11 +42,15 @@ internal sealed class ConsultChanges
 
     public bool IsSame(ConsultChanges? later) => later?.state == state;
 
-    private static string Told(string status, string diff)
+    private static string Listed(string status)
     {
-        if (status.Length == 0) return "Git shows no uncommitted changes in the current folder.";
         var lines = status.TrimEnd('\n').Split('\n');
-        var list = string.Join("\n", lines.Take(MostNew)) + (lines.Length > MostNew ? $"\n{lines.Length - MostNew} more files" : "");
+        return string.Join("\n", lines.Take(MostNew)) + (lines.Length > MostNew ? $"\n{lines.Length - MostNew} more files" : "");
+    }
+
+    private static string Told(string list, string diff)
+    {
+        if (list.Length == 0) return "Git shows no uncommitted changes in the current folder.";
         var shown = diff.Length > LongestDiff
             ? $"{diff.Substring(0, LongestDiff)}\n{diff.Length - LongestDiff} more characters were left out. Read those files directly."
             : diff;

@@ -15,7 +15,7 @@ public sealed class CommandAdviser : Adviser
     private readonly string arguments;
 
     public CommandAdviser(string id, string name, string executable, string arguments)
-        : base(id, name, $"Runs your command {Path.GetFileName(executable)} with the question as input.")
+        : base(id, name, $"Runs your command {Path.GetFileName(executable)}. It gets the question, and your changes for a code review.")
     {
         this.executable = executable;
         this.arguments = arguments;
