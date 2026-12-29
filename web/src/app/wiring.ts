@@ -13,6 +13,7 @@ import { openModels, openModes } from './models.ts';
 import { hand } from './deliver.ts';
 import { showNotice } from './notice.ts';
 import { drawActive, render } from './render.ts';
+import { showRemote } from './remote.ts';
 import { leftRewind } from './requests.ts';
 import { previewRewind } from './rewind.ts';
 import { drawRecent, leave, newSession, openBookmarks, openSession } from './session.ts';
@@ -39,6 +40,7 @@ export function startButtons(): void {
   byId('commands').addEventListener('click', openCommands);
   byId('tasks').addEventListener('click', openMap);
   byId('context').addEventListener('click', openUsage);
+  byId('remote').addEventListener('click', showRemote);
   byId('dictate').addEventListener('click', () => {
     input.focus();
     post({ kind: 'dictate' });

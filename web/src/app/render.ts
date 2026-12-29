@@ -62,6 +62,20 @@ function drawMode(): void {
   modeButton.replaceChildren(symbol, mode.label);
 }
 
+const remoteLabels = { '': 'Remote Control', starting: 'Connecting…', on: 'Remote Control', stopping: 'Turning off…' };
+
+function drawRemote(): void {
+  const button = byId('remote');
+  const { remote, remoteAllowed } = state;
+  button.hidden = !state.ready || state.away;
+  button.dataset.tip = remote === 'on' ? 'This session is also on claude.ai/code' : 'Continue this session from claude.ai/code or your phone';
+  const shown = remoteAllowed ? remote : 'locked';
+  if (button.dataset.shown === shown) return;
+  button.dataset.shown = shown;
+  button.ariaLabel = remote === 'on' ? 'Remote Control is on' : remoteLabels[remote];
+  button.replaceChildren(icon(remoteAllowed ? 'globe' : 'lock', 14), h('span', {}, remoteLabels[remote]));
+}
+
 function placeholder(): string {
   if (state.away) return 'Open in a terminal';
   return state.busy ? 'Queue another message…' : 'Ask Claude';
@@ -136,6 +150,7 @@ export function render(): void {
   if (state.busy || cards.firstChild) stir();
   drawPerch();
   drawPill();
+  drawRemote();
   drawMode();
   drawInput();
   drawSend();

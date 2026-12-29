@@ -1,5 +1,4 @@
 import { post } from '../host.ts';
-import { openRemote } from '../panels/remote.ts';
 import { backgroundTasks } from '../panels/tasks.ts';
 import { byId } from '../ui/dom.ts';
 import { showNotice } from './notice.ts';
@@ -20,14 +19,13 @@ function blocked(away: string, changed: boolean): string | undefined {
 
 const rewinds = (): boolean => !!state.rewindTo || !!state.rewinding;
 export const forkBlock = (): string | undefined => blocked('Continue the session here first', rewinds() || state.fork);
-const notAllowed = 'Remote Control is not available for this account. Your organization may have turned it off';
-export const remoteBlock = (): string | undefined =>
-  state.remoteAllowed ? blocked('This session is already open in a terminal', rewinds()) : notAllowed;
+export const terminalBlock = (): string | undefined => blocked('This session is already open in a terminal', rewinds());
 
 export function forkSession(): void {
   const block = forkBlock();
   if (block) return showNotice(`${block}.`);
   state.fork = true;
+  state.remote = state.remoteLink = '';
   state.cacheEnds = 0;
   state.suggestion = '';
   start(state.sessionId);
@@ -36,21 +34,18 @@ export function forkSession(): void {
   scrollDown();
 }
 
-export function startRemote(): void {
-  const block = remoteBlock();
+export function handToTerminal(): void {
+  const block = terminalBlock();
   if (block) return showNotice(`${block}.`);
-  openRemote(() => {
-    const changed = remoteBlock();
-    if (changed) return showNotice(`${changed}.`);
-    const { model, effort } = preferences;
-    post({ kind: 'remoteControl', id: state.sessionId, model, effort, mode: state.mode, ...(state.browser ? { browser: true } : {}) });
-  });
+  const { model, effort } = preferences;
+  post({ kind: 'remoteControl', id: state.sessionId, model, effort, mode: state.mode, ...(state.browser ? { browser: true } : {}) });
 }
 
 export function onHandedOff(): void {
   state.alive = false;
   state.run = -1;
   state.away = true;
+  state.remote = state.remoteLink = '';
   settle();
   drawAway();
   render();

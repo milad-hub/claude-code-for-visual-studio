@@ -160,6 +160,9 @@ public sealed class ClaudeSettings
     public void SetAutoMemory(bool on) =>
         Edit(Path.Combine(configFolder, "settings.json"), root => root["autoMemoryEnabled"] = on);
 
+    public void SetRemoteAlways(bool on) =>
+        Edit(Path.Combine(configFolder, "settings.json"), root => root["remoteControlAtStartup"] = on);
+
     private string FileOf(string folder, string source)
     {
         switch (source)

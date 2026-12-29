@@ -5,6 +5,8 @@
   #menu-place { left: 10px; right: 10px; }
   .menu-model { left: 0; max-width: 100%; }
   .bar:has(#tasks:not([hidden])) #dictate { display: none; }
+  #remote span { display: none; }
+  #remote:not([hidden]) { padding: 0 5px; }
 }
 @media (max-width: 420px) {
   .menu-head { flex-wrap: wrap; height: auto; }
@@ -12,5 +14,6 @@
   .menu-tools { flex-basis: 100%; justify-content: flex-end; padding-bottom: 4px; }
   #dictate, .bar:has(#tasks:not([hidden])) #clock { display: none; }
 }
+@media (max-width: 420px) { #remote:not([data-shown="on"]) { display: none; } }
 @media (max-width: 350px) { #clock { display: none; } }
 @media (max-width: 290px) { #usage, #changes, .work, #context { display: none; } }

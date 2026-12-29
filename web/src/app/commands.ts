@@ -5,9 +5,10 @@ import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { type Group, type Item } from '../ui/menu.ts';
 import { insert } from './draft.ts';
-import { forkBlock, forkSession, remoteBlock, startRemote } from './handover.ts';
+import { forkBlock, forkSession } from './handover.ts';
 import { effortItem, openModels, ultracodeItem } from './models.ts';
 import { render } from './render.ts';
+import { remoteBlock, showRemote, toggleRemoteAlways } from './remote.ts';
 import { openRewind } from './rewind.ts';
 import { submit } from './send.ts';
 import { exportSession, leave, newSession, openBookmarks } from './session.ts';
@@ -68,9 +69,9 @@ export function commandGroups(): Group[] {
         {
           label: 'Remote Control',
           detail: '/remote-control, /rc',
-          right: state.remoteAllowed ? undefined : icon('lock', 13),
+          right: remoteSign(),
           off: remoteBlock(),
-          run: startRemote,
+          run: showRemote,
         },
         { label: 'Bookmarks', detail: 'Saved responses', run: openBookmarks },
         { label: 'Find in chat', detail: 'Ctrl+F', run: () => find.open() },
@@ -178,6 +179,14 @@ export function commandGroups(): Group[] {
           keepOpen: true,
           run: toggleFlash,
         },
+        {
+          label: 'Enable Remote Control for all sessions',
+          tip: 'Every session is also on claude.ai/code and in the Claude mobile app',
+          right: state.remoteAllowed ? knob(state.remoteAlways) : icon('lock', 13),
+          off: state.remoteAllowed ? undefined : remoteBlock(),
+          keepOpen: state.remoteAlways,
+          run: toggleRemoteAlways,
+        },
         { label: 'Check for Claude updates', right: knob(preferences.updateCheck !== false), keepOpen: true, run: toggleUpdateCheck },
         { label: 'Claude in Chrome', run: () => openPanel('chrome') },
       ],
@@ -231,6 +240,11 @@ export function openCommands(): void {
     { kind: 'commands', label: 'Commands', groups: commandGroups(), refresh: updateCommands, filter: 'Filter commands…', closed: () => input.focus() },
     byId('commands'),
   );
+}
+
+function remoteSign(): string | SVGSVGElement | undefined {
+  if (!state.remoteAllowed) return icon('lock', 13);
+  return state.remote === 'on' ? 'On' : undefined;
 }
 
 function runCommand(command: SlashCommand): void {

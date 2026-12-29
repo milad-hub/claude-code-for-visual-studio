@@ -1,7 +1,8 @@
 import { post } from '../host.ts';
 import { openUsage } from '../panels/context.ts';
 import { openPanel } from '../panels/panels.ts';
-import { forkSession, startRemote } from './handover.ts';
+import { forkSession } from './handover.ts';
+import { showRemote } from './remote.ts';
 import { openStyles } from './settings.ts';
 
 export const commandPanels: Record<string, (() => void) | undefined> = {
@@ -21,7 +22,7 @@ export const commandPanels: Record<string, (() => void) | undefined> = {
   context: () => openUsage(),
   login: () => post({ kind: 'openTerminal', account: 'login' }),
   logout: () => openPanel('signout'),
-  'remote-control': () => startRemote(),
-  rc: () => startRemote(),
+  'remote-control': () => showRemote(),
+  rc: () => showRemote(),
   fork: () => forkSession(),
 };

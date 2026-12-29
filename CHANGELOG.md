@@ -38,7 +38,7 @@ Added:
 - The search in the session list also looks into the messages of all sessions of the folder, and opens a session at the sentence it found.
 - Screen readers read out finished replies, questions, errors, and when Claude works. Every message has a heading.
 - **Check the setup** says why Claude does not start or sign in, and warns before your sign-in ends.
-- **Remote Control** has a lock and a reason when it is not available for your account.
+- **Remote Control** inside the chat: a button beside the model, the link, and a switch for all sessions. It has a lock and a reason when it is not available for your account.
 - Ctrl+F finds text in the chat.
 - `/btw` asks a quick side question, also while Claude works. It opens a panel with its own text box that you can minimize. Questions and answers stay out of the session.
 - A button opens the chat in the editor area, as a wide tab, and moves it back.

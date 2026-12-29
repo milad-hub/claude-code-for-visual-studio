@@ -77,6 +77,8 @@ public sealed class CommandTests : IDisposable
             ("""{"kind":"setEffort","value":"high"}""", """{"subtype":"apply_flag_settings","settings":{"effortLevel":"high"}}"""),
             ("""{"kind":"setMode","value":"plan"}""", """{"subtype":"set_permission_mode","mode":"plan"}"""),
             ("""{"kind":"setFastMode","on":true}""", """{"subtype":"apply_flag_settings","settings":{"fastMode":true}}"""),
+            ("""{"kind":"remoteOn"}""", """{"subtype":"remote_control","enabled":true}"""),
+            ("""{"kind":"remoteOff"}""", """{"subtype":"remote_control","enabled":false}"""),
             ("""{"kind":"setSwitchOnFlag","on":true}""", """{"subtype":"apply_flag_settings","settings":{"switchModelsOnFlag":true}}"""),
             ("""{"kind":"setOutputStyle","value":"Terse"}""", """{"subtype":"update_settings","source":"localSettings","settings":{"outputStyle":"Terse"}}"""),
             ("""{"kind":"context"}""", """{"subtype":"get_context_usage"}"""),
@@ -161,6 +163,8 @@ public sealed class CommandTests : IDisposable
         Assert.Equal("Terse", (string?)Local()["outputStyle"]);
         Saved("""{"kind":"setAutoMemory","on":false}""");
         Assert.Contains("false", File.ReadAllText(Path.Combine(root, "settings.json")));
+        Saved("""{"kind":"setRemoteAlways","on":true}""");
+        Assert.Contains("\"remoteControlAtStartup\": true", File.ReadAllText(Path.Combine(root, "settings.json")));
     }
 
     [Fact]

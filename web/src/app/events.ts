@@ -6,7 +6,8 @@ import { trackTask } from '../panels/tasks.ts';
 import { say } from '../ui/say.ts';
 import { runQueue } from './deliver.ts';
 import { drawLimit, drawTasks } from './meters.ts';
-import { giveBack, onRead, onTurnStarted } from './queue.ts';
+import { giveBack, onTurnStarted } from './queue.ts';
+import { onBridge, onReplay } from './remote.ts';
 import { render } from './render.ts';
 import { onReply } from './replies.ts';
 import { drawCards, isWritten } from './requests.ts';
@@ -25,7 +26,7 @@ const onlyAddsText = (event: CliEvent): boolean => event.event?.delta?.text !== 
 export function onCli(event: CliEvent): void {
   if (onlyAddsText(event)) return transcript.handle(event);
   if (onControl(event)) return;
-  if (event.type === 'user' && event.isReplay) return onRead(event.uuid);
+  if (event.type === 'user' && event.isReplay) return onReplay(event);
   if (state.between && startsTurn(event)) onTurnStarted();
   if (event.type === 'prompt_suggestion') return onSuggestion(event.suggestion);
   trackThinking(event);
@@ -86,6 +87,7 @@ const before: Record<string, (event: CliEvent) => void> = {
 
 function onSystem(event: CliEvent): void {
   if (String(event.subtype).includes('task')) onTask(event);
+  if (event.subtype === 'bridge_state') onBridge(event);
   if (event.session_id && state.fork && event.session_id !== state.sessionId) {
     state.fork = false;
     state.rewindTo = '';

@@ -164,6 +164,7 @@ node tools/vs/e2e/run.mjs --real
 | `plan-and-questions.mjs` | Changes a plan, accepts it, answers two questions, says No to a subagent |
 | `sessions.mjs` | Goes on in a copy, renames, pins, archives, brings back, opens and deletes a session |
 | `exception.mjs` | Asks about an exception, switches on the debugger, says No and then Yes to reading the variables. A secret stays hidden |
+| `remote.mjs` | Turns on Remote Control, gets a message from the phone, goes on in the same session, turns it off |
 | `server.mjs` | Adds an MCP server, answers and declines its form, removes it |
 
 `flow.mjs` starts and closes Visual Studio and `user.mjs` is the person: it clicks only what is visible, switched on and not covered, and waits for what it sees, never for a fixed time. `studio.mjs` does what happens in Visual Studio itself: selecting code, typing in a diff, using the Error List. When a step fails, the run prints the step and the types of all messages, and saves a picture in `tmp/user-flows`.

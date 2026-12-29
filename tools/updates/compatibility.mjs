@@ -13,7 +13,7 @@ const panels = ['mcp_status', 'get_hooks_listing', 'get_memory_dialog', 'get_san
 
 const wanted = process.argv.slice(2).filter((name) => name !== '--stand-in');
 const standIn = process.argv.includes('--stand-in') && fileURLToPath(new URL('../vs/e2e/cli/main.mjs', import.meta.url));
-const needsClaude = ['shared selection', 'attachments'];
+const needsClaude = ['shared selection', 'attachments', 'Remote Control'];
 const claude = standIn ? process.execPath : [join(homedir(), '.local', 'bin'), ...(process.env.PATH ?? '').split(delimiter)].map((folder) => join(folder, 'claude.exe')).find(existsSync);
 if (!claude) throw new Error('claude.exe was not found.');
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('CLAUDE') || name === 'CLAUDE_CONFIG_DIR'));
@@ -27,11 +27,12 @@ const expect = (value, what) => {
   return value;
 };
 
-function open(folder, { at, fork = false, keep = false, resume, tree, ask = () => ({ behavior: 'deny', message: 'Not in this check.' }), tool, hook } = {}) {
+function open(folder, { at, fork = false, keep = false, resume, settings, tree, ask = () => ({ behavior: 'deny', message: 'Not in this check.' }), tool, hook } = {}) {
   const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages', '--permission-prompt-tool', 'stdio', '--model', 'haiku', '--permission-mode', 'default', '--strict-mcp-config', '--setting-sources', 'project'];
   if (!keep) args.push('--no-session-persistence');
   if (resume) args.push('--resume', resume);
   if (tree) args.push('--worktree', tree);
+  if (settings) args.push('--settings', JSON.stringify(settings));
   if (fork) args.push('--fork-session');
   if (at) args.push('--resume-session-at', at);
   const child = spawn(claude, standIn ? [standIn, ...args] : args, { cwd: folder, env, windowsHide: true });
@@ -436,6 +437,17 @@ const cases = {
     expect(/walnut/i.test(text), 'the selection was not seen');
     expect(/giraffe/i.test(text), 'the mentioned file was not read');
     expect(!/turnip/i.test(text), 'a path in the selection attached a file');
+  },
+  'Remote Control': async (folder) => {
+    const chat = open(folder, { settings: { disableRemoteControl: true, remoteControlAtStartup: true } });
+    const about = await chat.start();
+    expect(about.remote_control_available === false, 'a policy is not reported');
+    expect(typeof about.remote_control_auto_enable === 'boolean', 'the setting for all sessions is not reported');
+    chat.send({ type: 'control_request', request_id: 'remote', request: { subtype: 'remote_control', enabled: true } });
+    const { response } = await chat.next((event) => event.type === 'control_response' && event.response.request_id === 'remote', 'the answer to remote_control');
+    await chat.close();
+    expect(response.subtype === 'error' && /disabled by your organization/.test(response.error), 'the request is not known, or the policy is not the reason');
+    expect(chat.events.some((event) => event.subtype === 'bridge_state' && event.state === 'failed' && event.detail), 'no bridge_state');
   },
   attachments: async (folder) => {
     mkdirSync(join(folder, 'my files'));
