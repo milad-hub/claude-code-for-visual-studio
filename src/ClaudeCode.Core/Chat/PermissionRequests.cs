@@ -12,6 +12,7 @@ namespace ClaudeCode.Core;
 
 internal sealed class PermissionRequests
 {
+    public const string YesForThisChat = "yes, for this chat";
     private const string Chosen = "chosen_input";
     private const string Refused = "The user said no. Stop and wait for their next message.";
     private readonly ConcurrentDictionary<string, JsonObject> pending = new ConcurrentDictionary<string, JsonObject>();
@@ -44,13 +45,14 @@ internal sealed class PermissionRequests
             Take(id, asked, picked);
     }
 
-    public string? Answer(JsonElement command)
+    public string? Answer(JsonElement command, string? added = null)
     {
         var id = Text(command, "id") ?? "";
         if (!pending.TryGetValue(id, out var asked) || IsForm(asked) || !pending.TryRemove(id, out _)) return null;
         if (questions.TryRemove(id, out var question))
         {
-            question.TrySetResult(Flag(command, "allow") == true ? null : Text(command, "message") ?? Refused);
+            var yes = Flag(command, "always") == true ? YesForThisChat : null;
+            question.TrySetResult(Flag(command, "allow") == true ? yes : Text(command, "message") ?? Refused);
             return null;
         }
         if (IsFlagged(asked))
@@ -58,7 +60,7 @@ internal sealed class PermissionRequests
             var choice = Text(command, "choice");
             return ClaudeProtocol.DialogChoice(id, ClaudeProtocol.FlaggedChoices.Contains(choice) ? choice : null);
         }
-        var message = Text(command, "message");
+        var message = Text(command, "message") + added is { Length: > 0 } told ? told : null;
         if (Flag(command, "allow") != true) return ClaudeProtocol.Deny(id, message ?? Refused, message == null && asked["agent_id"] == null);
         var tool = asked["tool_name"]?.ToString();
         var input = (JsonObject)Input(asked)!.DeepClone();

@@ -327,6 +327,9 @@ public sealed class ControllerTests : IDisposable
     private void FromCli(string id, string request) =>
         Do(new JsonObject { ["kind"] = "send", ["text"] = $$"""raw {"type":"control_request","request_id":"{{id}}","request":{{request}} }""" }.ToJsonString());
 
+    private void CallConsult(string id) =>
+        FromCli(id, """{"subtype":"mcp_message","server_name":"visual-studio","message":{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"consult","arguments":{"question":"Why?"}}}}""");
+
     private void CallTool(string id, string tool) =>
         FromCli(id, $$$"""{"subtype":"mcp_message","server_name":"visual-studio","message":{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{} } } }""");
 
@@ -343,6 +346,43 @@ public sealed class ControllerTests : IDisposable
         Assert.Equal("visual-studio", (string?)Request("initialize")["sdkMcpServers"]!.AsArray().Single());
         CallTool("t2", "quick");
         Assert.Contains("\"text\":\"ok\"", Echo("control_response")["response"]!.ToJsonString());
+    }
+
+    [Fact]
+    public void AConsultMessageCarriesAHiddenRequestThatStartsTheOtherAi()
+    {
+        const string id = "3f0f3c3e-8a0c-4d7b-9d0d-0a1b2c3d4e5f";
+        var standIn = new ConsultTests.StandIn();
+        chat.Tools = [new Tool("quick", "", (_, _) => Task.FromResult(new ToolResult("ok")))];
+        chat.Consult.Advisers = () => [standIn];
+        Do("""{"kind":"start"}""");
+        CallTool("t1", "consult");
+        Assert.Contains("Unknown tool", Echo("control_response")["response"]!.ToJsonString());
+        Do("""{"kind":"setConsult","consult":{"on":true}}""");
+        Assert.Equal("notifications/tools/list_changed", (string?)Request("mcp_message")["message"]!["method"]);
+        Do($$"""{"kind":"send","id":"{{id}}","text":"Is it right?","consult":{"action":"review","provider":"stand-in"} }""");
+        var text = (string?)Echo("user")["message"]!["content"]!.AsArray().Last()!["text"];
+        Assert.StartsWith("Is it right?\n\n<consult_request id=\"", text!.ReplaceLineEndings("\n"));
+        var slip = text.Split('"')[1];
+        FromCli("t2", $$$"""{"subtype":"mcp_message","server_name":"visual-studio","message":{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"consult","arguments":{"request":"{{{slip}}}","question":"Why?"} } } }""");
+        Assert.Equal("Why?", (string?)Next(m => (string?)m["kind"] == "consultStarted")["question"]);
+        Assert.Equal("done", (string?)Next(m => (string?)m["kind"] == "consultEnded")["state"]);
+        Assert.Contains("fine", Echo("control_response")["response"]!.ToJsonString());
+        Do("""{"kind":"setConsult","consult":{"on":true,"self":true,"choice":{"provider":"stand-in"}}}""");
+        CallConsult("t3");
+        var card = Next(m => (string?)m["event"]?["request"]?["tool_name"] == "mcp__visual-studio__consult")["event"]!;
+        Do($$"""{"kind":"answer","id":"{{(string?)card["request_id"]}}","allow":true,"always":true}""");
+        Next(m => (string?)m["kind"] == "consultEnded");
+        CallConsult("t4");
+        Assert.Equal(3, (int?)Next(m => (string?)m["kind"] == "consultEnded")["number"]);
+        FromCli("p9", """{"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"1. Do it"}}""");
+        Next(m => (string?)m["event"]?["request_id"] == "p9");
+        Do("""{"kind":"answer","id":"p9","allow":false,"message":"First another view.","consult":{"action":"plan","provider":"stand-in"}}""");
+        var no = Echo("control_response")["response"]!.ToJsonString();
+        Assert.Contains("First another view.", no);
+        Assert.Contains("consult_request id=", no);
+        Do("""{"kind":"advisers"}""");
+        Assert.Equal("claude", (string?)Next(m => (string?)m["kind"] == "advisers")["items"]![0]!["id"]);
     }
 
     [Fact]

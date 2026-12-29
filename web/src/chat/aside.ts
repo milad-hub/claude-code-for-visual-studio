@@ -6,35 +6,31 @@ import { sends } from '../ui/send-key.ts';
 import { withQuote } from './quote-text.ts';
 import { spokenText } from './spoken.ts';
 import { type Exchange, sideQuestion, withEarlier } from './side-question.ts';
+import { dots, SlidePanel } from './slide.ts';
 
 interface Waiting {
   question: string;
   place: HTMLElement;
 }
 
-export class AsidePanel {
-  readonly el = h('div', { class: 'aside-panel', role: 'region', label: 'Side question' });
-  private readonly note = h('span', { class: 'aside-note' });
-  private readonly fold = h('button', { class: 'ghost aside-fold' });
-  private readonly thread = h('div', { class: 'aside-thread' });
+export class AsidePanel extends SlidePanel {
+  private readonly thread: HTMLElement;
   private readonly input = h('textarea', { label: 'Side question' });
   private readonly submit = h('button', { class: 'ghost aside-send', title: 'Ask', label: 'Ask', click: () => this.fromInput() }, icon('send', 14));
-  private readonly body = h('div', { class: 'aside-body' }, this.thread, h('div', { class: 'aside-form' }, this.input, this.submit));
   private readonly waiting = new Map<number, Waiting>();
   private answered: Exchange[] = [];
   private last = '';
   private run = 0;
-  private small = false;
 
   constructor(
     private readonly send: (number: number, question: string) => boolean,
-    private readonly left: () => void,
+    left: () => void,
   ) {
-    const close = h('button', { class: 'ghost', title: 'Close', label: 'Close', click: () => this.close() }, icon('close', 14));
-    const head = h('div', { class: 'aside-head' }, h('span', { class: 'aside-title' }, 'Side question'), this.note, this.fold, close);
-    head.addEventListener('click', (event) => {
-      if (!close.contains(event.target as Node)) this.minimize(!this.small);
-    });
+    const thread = h('div', { class: 'aside-thread' });
+    const form = h('div', { class: 'aside-form' });
+    super('Side question', h('div', { class: 'aside-body' }, thread, form), left);
+    this.thread = thread;
+    form.append(this.input, this.submit);
     this.input.rows = 1;
     this.input.addEventListener('input', () => this.drawSubmit());
     this.input.addEventListener('keydown', (event) => {
@@ -42,20 +38,6 @@ export class AsidePanel {
       event.preventDefault();
       this.fromInput();
     });
-    this.el.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || event.isComposing || this.small) return;
-      event.preventDefault();
-      event.stopPropagation();
-      this.minimize(true);
-    });
-    this.el.append(head, this.body);
-    this.el.hidden = true;
-  }
-
-  open(): void {
-    if (this.el.hidden) this.reset();
-    this.el.hidden = false;
-    this.minimize(false);
   }
 
   quote(text: string): void {
@@ -90,19 +72,34 @@ export class AsidePanel {
     say(`Side question: ${spokenText(asked.place)}`);
     const exchange = asked.place.parentElement!;
     if (!exchange.nextSibling) this.thread.scrollTop = exchange.offsetTop;
-    this.el.classList.toggle('fresh', this.small);
-    this.draw();
+    this.finished();
   }
 
   stop(problem = 'Stopped.'): void {
     for (const number of [...this.waiting.keys()]) this.answer(number, problem, true);
   }
 
-  close(focus = true): void {
-    if (this.el.hidden) return;
+  protected forget(): void {
     this.waiting.clear();
-    this.el.hidden = true;
-    if (focus) this.left();
+  }
+
+  protected focus(): void {
+    this.input.focus({ preventScroll: true });
+  }
+
+  protected reset(): void {
+    this.answered = [];
+    this.last = '';
+    this.thread.replaceChildren();
+    this.input.value = '';
+    this.input.placeholder = 'Ask a quick side question…';
+    this.el.classList.remove('fresh');
+    this.drawSubmit();
+  }
+
+  protected drawNote(): void {
+    if (!this.small) return this.note.replaceChildren('Not part of this session');
+    this.note.replaceChildren(this.waiting.size ? dots() : '', this.el.classList.contains('fresh') ? `Answered: ${this.last}` : this.last);
   }
 
   private fromInput(): void {
@@ -116,39 +113,7 @@ export class AsidePanel {
     this.drawSubmit();
   }
 
-  private minimize(small: boolean): void {
-    this.small = small;
-    this.body.inert = small;
-    this.el.classList.toggle('small', small);
-    if (!small) this.el.classList.remove('fresh');
-    this.draw();
-    if (small) this.left();
-    else this.input.focus({ preventScroll: true });
-  }
-
-  private reset(): void {
-    this.answered = [];
-    this.last = '';
-    this.thread.replaceChildren();
-    this.input.value = '';
-    this.input.placeholder = 'Ask a quick side question…';
-    this.el.classList.remove('fresh');
-    this.drawSubmit();
-  }
-
   private drawSubmit(): void {
     this.submit.disabled = !this.input.value.trim();
   }
-
-  private draw(): void {
-    const label = this.small ? 'Open' : 'Minimize (Esc)';
-    this.fold.dataset.tip = label;
-    this.fold.setAttribute('aria-label', this.small ? 'Open' : 'Minimize');
-    this.fold.setAttribute('aria-expanded', String(!this.small));
-    this.fold.replaceChildren(icon(this.small ? 'up' : 'down', 14));
-    if (!this.small) return this.note.replaceChildren('Not part of this session');
-    this.note.replaceChildren(this.waiting.size ? dots() : '', this.el.classList.contains('fresh') ? `Answered: ${this.last}` : this.last);
-  }
 }
-
-const dots = (): HTMLElement => h('span', { class: 'dots' }, h('i'), h('i'), h('i'));

@@ -54,7 +54,7 @@ public sealed class SessionStore
     private const int TailSize = 512 * 1024;
     private const int MaxModeSearch = 64 * 1024 * 1024;
     private const int MaxEncodedName = 200;
-    private static readonly string[] AttachedFiles = { "<attached_files>" };
+    private static readonly string[] AttachedFiles = { "<attached_files>", "<consult_request " };
     private static readonly Regex Uuid = new Regex(@"\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex BackupName = new Regex(@"\A[0-9a-f]+@v[0-9]+\z", RegexOptions.CultureInvariant);
     private readonly string projects;

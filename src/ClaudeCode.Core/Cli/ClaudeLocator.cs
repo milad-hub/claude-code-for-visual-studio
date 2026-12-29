@@ -24,11 +24,51 @@ public static class ClaudeLocator
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             File.Exists);
 
-    private static IEnumerable<string> Installed(string path, string home, string appData, Func<string, bool> exists) =>
+    public static string? FindTool(string name) =>
+        Installed(
+            Environment.GetEnvironmentVariable("PATH") ?? "",
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            File.Exists,
+            name,
+            MoreFolders()).FirstOrDefault();
+
+    private static IEnumerable<string> MoreFolders()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return new[]
+        {
+            Path.Combine(home, ".bun", "bin"),
+            Path.Combine(home, ".cargo", "bin"),
+            Path.Combine(home, ".volta", "bin"),
+            Path.Combine(home, ".opencode", "bin"),
+            Path.Combine(home, "bin"),
+            Path.Combine(home, "scoop", "shims"),
+            Path.Combine(local, "pnpm"),
+            Path.Combine(local, "Volta", "bin"),
+            Path.Combine(local, "Yarn", "bin"),
+            Path.Combine(local, "cursor-agent"),
+            Path.Combine(local, "Microsoft", "WinGet", "Links"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "chocolatey", "bin"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "nodejs"),
+        };
+    }
+
+    private static IEnumerable<string> Installed(
+        string path,
+        string home,
+        string appData,
+        Func<string, bool> exists,
+        string name = "claude",
+        IEnumerable<string>? more = null
+    ) =>
         Folders(path)
             .Concat(new[] { Path.Combine(home, ".local", "bin"), Path.Combine(appData, "npm") })
+            .Concat(more ?? Array.Empty<string>())
+            .Where(folder => !folder.TrimEnd('\\', '/').EndsWith("copilot-shim", StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(folder => new[] { Path.Combine(folder, "claude.exe"), Path.Combine(folder, "claude.cmd") }.FirstOrDefault(exists))
+            .Select(folder => new[] { Path.Combine(folder, $"{name}.exe"), Path.Combine(folder, $"{name}.cmd") }.FirstOrDefault(exists))
             .OfType<string>();
 
     public static string? FindGit() =>

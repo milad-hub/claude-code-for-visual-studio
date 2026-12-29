@@ -16,6 +16,7 @@ internal static class CodeActions
     private const string Property = "OwnActions";
 
     public static OwnActions Own { get; private set; } = new OwnActions();
+    public static OwnAdvisers Advisers { get; private set; } = new OwnAdvisers();
 
     public static void Start(ClaudeCodePackage package)
     {
@@ -23,6 +24,7 @@ internal static class CodeActions
         var suffix = Regex.Match(Path.GetFileName(package.UserLocalDataPath.TrimEnd('\\')), "(?<=_[0-9a-f]{8}).+$").Value;
         var data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         Own = new OwnActions(Path.Combine(data, "ClaudeCodeUnofficial", $"own-actions{suffix}.json"));
+        Advisers = new OwnAdvisers(Path.Combine(data, "ClaudeCodeUnofficial", $"own-advisers{suffix}.json"));
         var settings = new ShellSettingsManager(package).GetWritableSettingsStore(SettingsScope.UserSettings);
         void Remember()
         {

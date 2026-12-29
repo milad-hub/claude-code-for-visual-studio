@@ -70,7 +70,15 @@ const readVariables = async ({ say, use }) => {
   return say(`\`\`\`\n${text}\n\`\`\``);
 };
 
+const consult = async ({ say, use }, request, action) => {
+  const { text } = await use('mcp__visual-studio__consult', { ...(request && { request }), action, question: 'Is price * 2 the right total?' });
+  const [, opinion = text] = /<opinion>\n([^]*)\n<\/opinion>/.exec(text) ?? [];
+  return say(`The other AI says: ${opinion}`);
+};
+
 const answers = [
+  [/<consult_request id="([\w-]+)" action="(\w+)">/, consult],
+  [/^Fix the total, with help if you want it\.$/, (turn) => consult(turn, '', 'plan')],
   [/^Answer with the single word (\w+)\.$/, ({ say }, word) => say(word)],
   [/^Answer with the single word (\w+)\.\nAnswer with the single word (\w+)\.$/, ({ say }, ...words) => say(words.join(' '))],
   [/^Count until I stop you\.$/, ({ say }) => say('1 2 3', { waits: true })],

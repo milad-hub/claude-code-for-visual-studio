@@ -9,7 +9,7 @@ import { post } from '../host.ts';
 
 const allowedLinks = /^(?:https?:|mailto:|file:|[a-z]:[\\/]|[^a-z]|[a-z+.-]+(?:[^a-z+.:-]|$))/i;
 
-export function renderMarkdown(text: string, later = false): DocumentFragment {
+function sanitized(text: string): DocumentFragment {
   const fragment = DOMPurify.sanitize(marked.parse(text, { async: false }), {
     RETURN_DOM_FRAGMENT: true,
     USE_PROFILES: { html: true },
@@ -18,7 +18,21 @@ export function renderMarkdown(text: string, later = false): DocumentFragment {
     FORBID_ATTR: ['style', 'id', 'name', 'target'],
     ALLOWED_URI_REGEXP: allowedLinks,
   });
-  if (!fragment) return new DocumentFragment();
+  return fragment ?? new DocumentFragment();
+}
+
+export function renderOutside(text: string): DocumentFragment {
+  const fragment = sanitized(text);
+  for (const el of fragment.querySelectorAll('[class]')) el.removeAttribute('class');
+  for (const link of fragment.querySelectorAll('a')) {
+    const address = link.getAttribute('href') ?? '';
+    link.replaceWith(address && !link.textContent.includes(address) ? `${link.textContent} (${address})` : link.textContent);
+  }
+  return fragment;
+}
+
+export function renderMarkdown(text: string, later = false): DocumentFragment {
+  const fragment = sanitized(text);
   const languages = new Map([...fragment.querySelectorAll('pre > code')].map((code) => [code, /\blanguage-(\S+)/.exec(code.className)?.[1] ?? '']));
   for (const el of fragment.querySelectorAll('[class]')) el.removeAttribute('class');
   for (const link of fragment.querySelectorAll('a')) if (isWebLink(link.getAttribute('href') ?? '')) link.append(icon('external', 12));

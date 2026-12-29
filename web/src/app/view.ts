@@ -1,4 +1,5 @@
 import { AsidePanel } from '../chat/aside.ts';
+import { ConsultPanel } from '../chat/consult-panel.ts';
 import { FindBar } from '../chat/find.ts';
 import { Transcript } from '../chat/transcript.ts';
 import { type Prompt, type Turn } from '../chat/prompt.ts';
@@ -6,6 +7,8 @@ import { post, type Session } from '../host.ts';
 import { SessionList } from '../panels/sessions.ts';
 import { byId } from '../ui/dom.ts';
 import { Menu } from '../ui/menu.ts';
+import { type ConsultAction, type ConsultWish } from '../chat/consult.ts';
+import { advisers, settingsOf } from './advisers.ts';
 import { showNotice } from './notice.ts';
 import { state } from './state.ts';
 
@@ -15,6 +18,9 @@ export const links = {
   start: (_resume?: string): void => {},
   open: (_session: Session, _message?: string, _query?: string): void => {},
   drawRecent: (): void => {},
+  consult: (_wish: ConsultWish): void => {},
+  consultAgain: (): void => {},
+  consultChange: (_action: ConsultAction, _what: 'ai' | 'model'): void => {},
 };
 
 export const scroller = byId('scroller');
@@ -48,6 +54,16 @@ export const aside = new AsidePanel((number, question) => {
   return true;
 }, () => input.focus());
 
+export const consult = new ConsultPanel({
+  advisers,
+  choice: settingsOf,
+  start: (wish) => links.consult(wish),
+  stop: () => post({ kind: 'stopConsult' }),
+  another: () => links.consultAgain(),
+  change: (action, what) => links.consultChange(action, what),
+  left: () => input.focus(),
+});
+
 export const sessions = new SessionList({
   panel,
   opener: byId('history'),
@@ -61,4 +77,4 @@ export const sessions = new SessionList({
 
 byId('content').prepend(transcript.el);
 byId('panel-place').after(find.el);
-byId('queue').before(aside.el);
+byId('queue').before(aside.el, consult.el);

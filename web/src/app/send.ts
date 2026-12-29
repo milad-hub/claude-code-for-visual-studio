@@ -1,6 +1,9 @@
 import { sideQuestion } from '../chat/side-question.ts';
 import { used } from '../chat/attachments.ts';
+import { type ConsultWish, readWish } from '../chat/consult.ts';
 import { keepPast } from '../chat/past.ts';
+import { consults } from './advisers.ts';
+import { openConsult } from './consult-menu.ts';
 import { hand } from './deliver.ts';
 import { showNotice } from './notice.ts';
 import { setDraft } from './render.ts';
@@ -8,21 +11,15 @@ import { leftRewind } from './requests.ts';
 import { leave, newSession } from './session.ts';
 import { commandPanels } from './slash.ts';
 import { attached, state } from './state.ts';
-import { aside, input } from './view.ts';
+import { aside, consult, input } from './view.ts';
 
 export function submit(): void {
   const text = input.value.trim();
   if (!text || !state.ready) return;
-  if (text === '/clear') {
-    input.value = '';
-    leave(newSession);
-    return;
-  }
-  const shown = commandPanels[/^\/([\w-]+)$/.exec(text)?.[1] ?? ''];
+  const shown = text === '/clear' ? () => leave(newSession) : commandPanels[/^\/([\w-]+)$/.exec(text)?.[1] ?? ''];
   if (shown) {
     input.value = '';
-    shown();
-    return;
+    return shown();
   }
   const side = sideQuestion.exec(text);
   if (side) {
@@ -33,7 +30,16 @@ export function submit(): void {
     else aside.open();
     return;
   }
+  sendOn(text, consults() ? readWish(text) : null);
+}
+
+function sendOn(text: string, wish: ConsultWish | null): void {
+  if (wish?.action === 'ask' && !wish.text) {
+    setDraft({ text: '', files: [] });
+    return openConsult();
+  }
   if (!leftRewind()) return;
+  if (wish) consult.asked(wish);
   const message = { text, files: used(text, attached) };
   setDraft({ text: '', files: [] });
   if (state.folder) keepPast(state.folder, message);

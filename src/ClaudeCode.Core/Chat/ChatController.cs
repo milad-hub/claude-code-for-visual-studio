@@ -26,6 +26,8 @@ public sealed class ChatController : IDisposable
     private readonly PermissionRequests requests = new PermissionRequests();
     private readonly EditedFiles edited = new EditedFiles();
     private readonly UpdateCheck updates;
+    private readonly Consultations consult;
+    private readonly AdviserCommands advisers;
     private readonly ProjectFiles files = new ProjectFiles();
     private readonly object gate = new object();
     private ClaudeProcess? process;
@@ -54,9 +56,23 @@ public sealed class ChatController : IDisposable
         settings ??= new ClaudeSettings();
         this.settings = new SettingsCommands(() => Folder, post, settings, background, Executable, AskLater, actions ?? new OwnActions());
         this.updates = updates ?? new UpdateCheck();
+        advisers = new AdviserCommands(locate);
+        consult = new Consultations(
+            () => KnownAdvisers.With(locate, OwnAdvisers),
+            message => post(message.ToJsonString()),
+            () => Folder,
+            ConfirmAsync
+        );
     }
 
     public string? Folder { get; set; }
+    internal Consultations Consult => consult;
+
+    public OwnAdvisers OwnAdvisers
+    {
+        get => advisers.Own;
+        set => advisers.Own = value;
+    }
 
     public string? Home { get; set; }
 
@@ -99,6 +115,7 @@ public sealed class ChatController : IDisposable
             requests.Clear();
             edited.Clear();
         }
+        consult.End();
         server?.Dispose();
         server = null;
         process?.Dispose();
@@ -152,7 +169,8 @@ public sealed class ChatController : IDisposable
             case "send":
                 var now = Flag(command, "now") == true;
                 var context = Flag(command, "share") == true ? Context?.Invoke() : null;
-                Say(ClaudeProtocol.User(Text(command, "text") ?? "", Images(command), Text(command, "id"), now, Pasted(command).Append(context)));
+                var wish = consult.Ask(ConsultOf(command), Text(command, "id"));
+                Say(ClaudeProtocol.User((Text(command, "text") ?? "") + wish, Images(command), Text(command, "id"), now, Pasted(command).Append(context)));
                 if (now)
                     Ask("sendNow", id => ClaudeProtocol.Interrupt(id, false));
                 return true;
@@ -181,7 +199,7 @@ public sealed class ChatController : IDisposable
                     Ask($"sideQuestion-{turn}", id => ClaudeProtocol.SideQuestion(id, question));
                 return true;
             case "answer":
-                if (process is { } asking && requests.Answer(command) is { } answer) asking.Send(answer);
+                if (process is { } asking && requests.Answer(command, consult.AskNow(ConsultOf(command))) is { } answer) asking.Send(answer);
                 return true;
             case "answerForm":
                 if (process is { } waiting && requests.AnswerForm(command) is { } form) waiting.Send(form);
@@ -231,6 +249,19 @@ public sealed class ChatController : IDisposable
             case "setReadDebugger":
                 readsDebugger = Flag(command, "on") == true;
                 if (Tools.Count > 0) Ask("tools", ClaudeProtocol.ToolsChanged);
+                return true;
+            case "setConsult":
+                if (consult.Set(ConsultOf(command)) && Tools.Count > 0) Ask("tools", ClaudeProtocol.ToolsChanged);
+                return true;
+            case "stopConsult":
+                consult.StopRun();
+                return true;
+            case "advisers":
+            case "adviserModels":
+            case "tryAdviser":
+            case "saveOwnAdvisers":
+                var about = command.Clone();
+                background.Run(folder => advisers.Answer(about, folder));
                 return true;
             case "settings":
                 Ask("settings", ClaudeProtocol.Settings);
@@ -330,6 +361,7 @@ public sealed class ChatController : IDisposable
     {
         saveAll = Flag(command, "saveAll") == true;
         readsDebugger = Flag(command, "readDebugger") == true;
+        consult.Set(ConsultOf(command));
         var options = new StartOptions
         {
             Suggestions = Flag(command, "suggestions") != false,
@@ -409,7 +441,7 @@ public sealed class ChatController : IDisposable
         var arguments = ClaudeProtocol.Arguments(options);
         post(new JsonObject { ["kind"] = "started", ["run"] = current }.ToJsonString());
         if (options.ResumeId is { } resumed && !options.Fork) sessions.Claim(resumed, () => current == Volatile.Read(ref run));
-        var tools = Tools;
+        var tools = Tools.Count > 0 ? Tools.Append(consult.Tool).ToList() : Tools;
         ClaudeProcess? started = null;
         var saver = SaveFiles;
         var serving = server = new ToolServer(tools, line => started?.Send(line), saver == null ? null : (about, cancel) =>
@@ -450,7 +482,12 @@ public sealed class ChatController : IDisposable
             && Text(init, "session_id") is { } session
         )
             sessions.Claim(session, () => from == Volatile.Read(ref run));
-        if (line.Contains("\"type\":\"result\"") && SessionStore.TryParse(line, out var end) && Text(end, "type") == "result") edited.Clear();
+        if (line.Contains("\"type\":\"result\"") && SessionStore.TryParse(line, out var end) && Text(end, "type") == "result")
+        {
+            edited.Clear();
+            consult.TurnEnded();
+        }
+        else if (line.Contains("\"type\":\"user\"")) consult.Heard(line);
         var shown = line.Contains("\"control_") ? Control(from, tools, line) : line;
         if (shown != null) post($"{{\"kind\":\"cli\",\"run\":{from},\"event\":{shown}}}");
     }
@@ -574,6 +611,9 @@ public sealed class ChatController : IDisposable
             return first == ending;
         }
     }
+
+    private static JsonElement? ConsultOf(JsonElement command) =>
+        command.TryGetProperty("consult", out var settings) && settings.ValueKind == JsonValueKind.Object ? settings : (JsonElement?)null;
 
     private static IEnumerable<string?> Pasted(JsonElement command) =>
         command.TryGetProperty("pasted", out var texts) && texts.ValueKind == JsonValueKind.Array

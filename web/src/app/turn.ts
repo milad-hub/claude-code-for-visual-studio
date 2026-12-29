@@ -14,6 +14,7 @@ export function start(resume?: string, reopened = false): void {
   post({
     kind: 'start',
     ...preferences,
+    ...(preferences.consult && { consult: { ...preferences.consult, self: state.consultSelf } }),
     ...(browser && { browser }),
     ...(resume && { resume, ...(reopened ? { reopened } : known && { mode }), ...(fork && { fork }), ...(rewindTo && { rewindTo }) }),
   });

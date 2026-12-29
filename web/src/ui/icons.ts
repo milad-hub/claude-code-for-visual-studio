@@ -22,6 +22,7 @@ const paths = {
   bottom: '<path d="M8 3v9.5M4 8.7l4 4 4-4"/>',
   up: '<path d="m4 10 4-4 4 4"/>',
   down: '<path d="m4 6 4 4 4-4"/>',
+  left: '<path d="m10 4-4 4 4 4"/>',
   right: '<path d="m6 4 4 4-4 4"/>',
   task: '<circle cx="8" cy="8" r="3" fill="currentColor" stroke="none"/><path d="M1.2 8h2M12.8 8h2"/>',
   info: '<circle cx="8" cy="8" r="6"/><path d="M8 7.3v3.7M8 5h.01"/>',
@@ -48,6 +49,7 @@ const paths = {
   lock: '<rect x="3.3" y="7" width="9.4" height="6.5" rx="1.3"/><path d="M5.3 7V5a2.7 2.7 0 0 1 5.4 0v2"/>',
   pin: '<path d="M5.5 2.5h5M6.3 2.5v4.2L4.2 9.2h7.6L9.7 6.7V2.5M8 9.2v4.5"/>',
   filter: '<path d="M2.2 3h11.6L9.5 8.3v4.9l-3-1.6V8.3z"/>',
+  opinion: '<path d="M2 3.2h8.3v5.6H6.2L3.8 11V8.8H2zM12.3 6h1.7v5.6h-1.6v2l-2.2-2H7.4v-.9"/>',
   search: '<circle cx="7" cy="7" r="4.4"/><path d="m10.3 10.3 3.2 3.2"/>',
 } as const;
 

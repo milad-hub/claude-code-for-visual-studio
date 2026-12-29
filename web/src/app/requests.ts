@@ -2,10 +2,11 @@ import { mascot } from '../character/mascot.ts';
 import { join } from '../chat/attachments.ts';
 import { flaggedCard, isCommand, isEdit, isFlagged, isPlan, requestCard } from '../chat/cards.ts';
 import { formCard, isForm } from '../chat/form.ts';
-import { type CliEvent, post } from '../host.ts';
+import { type CliEvent, type ConsultWish, post } from '../host.ts';
 import { dialogName } from '../ui/dialog.ts';
 import { h, reveal } from '../ui/dom.ts';
 import { say } from '../ui/say.ts';
+import { consults, settingsOf } from './advisers.ts';
 import { draft } from './draft.ts';
 import { showNotice } from './notice.ts';
 import { recall } from './queue.ts';
@@ -13,7 +14,7 @@ import { render, setDraft } from './render.ts';
 import { warningOnCard } from './same-file.ts';
 import { scrollDown } from './scroll.ts';
 import { model, nameOf, queue, requests, state } from './state.ts';
-import { cards, input, menu, transcript } from './view.ts';
+import { cards, consult, input, menu, transcript } from './view.ts';
 
 export function onAnswered(id: string, problem?: string | null): void {
   if (!requests.has(id)) return;
@@ -68,12 +69,18 @@ function cardOf(id: string, request: CliEvent): HTMLElement {
       post({ kind: 'answerForm', id, action, content });
       answered(id);
     });
-  const card: HTMLElement = requestCard(id, request, state.solution, !!model()?.supportsAutoMode, (waits, instead) => {
+  const context = { solution: state.solution, auto: !!model()?.supportsAutoMode, ...(consults() && { consult: planWish }) };
+  const card: HTMLElement = requestCard(id, request, context, (waits, instead) => {
     if (instead) changed = { ...request, command: instead, run: state.run };
     if (waits) card.inert = true;
     else answered(id);
   });
   return card;
+}
+
+function planWish(): ConsultWish {
+  consult.asked({ action: 'plan', text: '' });
+  return { action: 'plan', ...settingsOf('plan') };
 }
 
 let changed: CliEvent | null = null;

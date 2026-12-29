@@ -1,4 +1,5 @@
 import type { Bridge, ChangePart, CliEvent, Command, GitItem, HostMessage, OtherChange, OwnAction, SessionMatch, TurnChange } from '../src/host.ts';
+import { advisers, listModels, runConsult, saveOwn, stopConsult, tryAdviser } from './consult.ts';
 import { at, hour, initialize, panels, server } from './replies.ts';
 
 type Listener = (event: { data: HostMessage }) => void;
@@ -368,6 +369,12 @@ function handle(command: Command): void {
         cli({ type: 'result', subtype: 'success', is_error: true, result: refused });
         break;
       }
+      if (command.consult) {
+        busy = 1;
+        cli({ type: 'system', subtype: 'init', session_id: session });
+        runConsult(emit, cli, command.consult, command.text, finish);
+        break;
+      }
       flagged = command.text.startsWith('flag');
       if (flagged) pause();
       else if (command.text.startsWith('tasks')) runTasks();
@@ -625,6 +632,21 @@ function handle(command: Command): void {
       break;
     case 'readFiles':
       emit({ kind: 'filesRead', files: command.paths.map((path) => ({ name: path.split('\\').pop()!, path, mediaType: 'image/png', data: 'iVBORw0KGgo=' })) });
+      break;
+    case 'adviserModels':
+      later(400, () => listModels(emit, command.provider, command.model));
+      break;
+    case 'tryAdviser':
+      later(200, () => tryAdviser(emit, command.item));
+      break;
+    case 'saveOwnAdvisers':
+      saveOwn(emit, command.items);
+      break;
+    case 'advisers':
+      later(150, () => emit({ kind: 'advisers', items: advisers }));
+      break;
+    case 'stopConsult':
+      stopConsult();
       break;
     case 'sideQuestion':
       setTimeout(() => (command.question.endsWith('fail') ? cli({ type: 'control_response', response: { subtype: 'error', request_id: `sideQuestion-${command.number}-1`, error: 'Overloaded' } }) : reply(`sideQuestion-${command.number}-1`, { response: `About **${command.question.split('New side question: ').at(-1)}**: 11 of 20 steps.`, synthetic: false })), 700);

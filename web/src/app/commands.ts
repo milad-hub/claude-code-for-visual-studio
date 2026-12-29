@@ -4,6 +4,8 @@ import { openSetup } from '../panels/setup.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { type Group, type Item } from '../ui/menu.ts';
+import { consults } from './advisers.ts';
+import { openConsult, openConsultSettings } from './consult-menu.ts';
 import { insert } from './draft.ts';
 import { forkBlock, forkSession } from './handover.ts';
 import { effortItem, openModels, ultracodeItem } from './models.ts';
@@ -100,6 +102,13 @@ export function commandGroups(): Group[] {
           keepOpen: true,
           run: toggleSwitchOnFlag,
         },
+      ],
+    },
+    {
+      title: 'Consult',
+      items: [
+        ...(consults() ? [{ label: 'Ask another AI', detail: '/consult', run: () => openConsult() }] : []),
+        { label: 'Consult settings', detail: 'A second opinion from another AI', right: consults() ? 'On' : 'Off', run: openConsultSettings },
       ],
     },
     {
@@ -230,7 +239,7 @@ export function commandGroups(): Group[] {
     ...groups,
     {
       title: 'Slash commands',
-      items: [...(state.commands.some((c) => c.name === 'btw') ? [] : [btw]), ...state.commands].map((c): Item => ({
+      items: [...ownCommands(), ...state.commands].map((c): Item => ({
         label: `/${c.name}`,
         detail: c.description,
         run: () => runCommand(c),
@@ -239,6 +248,10 @@ export function commandGroups(): Group[] {
   ];
 }
 
+const ownCommands = (): SlashCommand[] =>
+  [btw, ...(consults() ? [consult] : [])].filter(({ name }) => !state.commands.some((command) => command.name === name));
+
+const consult: SlashCommand = { name: 'consult', description: 'Get a second opinion from another AI', argumentHint: '[ask|plan|review|final|cause|research]' };
 const btw: SlashCommand = { name: 'btw', description: 'Ask a quick side question without interrupting Claude', argumentHint: '<question>' };
 export const updateCommands = (): void => menu.update(commandGroups(), /^\/(\S*)$/.exec(input.value)?.[1]);
 

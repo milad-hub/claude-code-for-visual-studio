@@ -4,13 +4,30 @@ using System.Runtime.InteropServices;
 
 namespace ClaudeCode.Core;
 
-internal static class ChildProcessJob
+internal sealed class ChildProcessJob : IDisposable
 {
     private const int ExtendedLimitInformation = 9;
     private const uint KillOnJobClose = 0x2000;
-    private static readonly IntPtr Job = Create();
+    private static readonly ChildProcessJob Shared = new ChildProcessJob();
+    private readonly object gate = new object();
+    private IntPtr job = Create();
 
-    public static void Add(Process process) => AssignProcessToJobObject(Job, process.Handle);
+    public static void Add(Process process) => Shared.Take(process);
+
+    public void Take(Process process)
+    {
+        lock (gate)
+            if (job != IntPtr.Zero) AssignProcessToJobObject(job, process.Handle);
+    }
+
+    public void Dispose()
+    {
+        lock (gate)
+        {
+            if (job != IntPtr.Zero) CloseHandle(job);
+            job = IntPtr.Zero;
+        }
+    }
 
     private static IntPtr Create()
     {
@@ -63,4 +80,9 @@ internal static class ChildProcessJob
     [DllImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr handle);
 }

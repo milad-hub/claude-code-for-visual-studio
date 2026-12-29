@@ -8,7 +8,7 @@ import { say } from '../ui/say.ts';
 import { draft, drafts, drawChips, drawTint, openSessionId, suggestion } from './draft.ts';
 import { drawPerch, stir } from './idle.ts';
 import { attached, effortNames, model, modelName, modes, preferences, requests, state } from './state.ts';
-import { cards, composer, input, modeButton, pill, send, title, transcript, working } from './view.ts';
+import { cards, composer, consult, input, modeButton, pill, send, title, transcript, working } from './view.ts';
 
 const words = 'Thinking Working Pondering Reading Sketching Connecting Weighing Untangling Assembling Polishing Exploring Piecing'.split(' ');
 const clock = byId('clock');
@@ -74,6 +74,15 @@ function drawRemote(): void {
   button.dataset.shown = shown;
   button.ariaLabel = remote === 'on' ? 'Remote Control is on' : remoteLabels[remote];
   button.replaceChildren(icon(remoteAllowed ? 'globe' : 'lock', 14), h('span', {}, remoteLabels[remote]));
+}
+
+function drawConsult(): void {
+  const button = byId('consult');
+  button.hidden = !preferences.consult?.on || !state.ready || state.away;
+  button.classList.toggle('on', state.consultSelf);
+  button.querySelector('.switch')?.classList.toggle('on', state.consultSelf);
+  button.ariaPressed = String(state.consultSelf);
+  button.dataset.tip = state.consultSelf ? 'Claude can suggest a consult in this chat' : 'Let Claude suggest a consult in this chat';
 }
 
 function placeholder(): string {
@@ -143,6 +152,7 @@ export function render(): void {
   tellState();
   sayBusy();
   drawActive();
+  drawConsult();
   drawChips(setDraft);
   title.textContent = state.title || 'New session';
   byId('welcome').hidden = !transcript.empty || !state.ready;
@@ -163,6 +173,7 @@ export function render(): void {
 }
 
 export function drawTime(): void {
+  consult.tick();
   if (state.busy) {
     const seconds = Math.floor((Date.now() - state.since) / 1000);
     const tokens = state.thinkingTokens ? ` · ${tokensText(state.thinkingTokens)} tokens` : '';

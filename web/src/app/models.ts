@@ -30,10 +30,12 @@ export function setMode(value: string): void {
   render();
 }
 
-let shownRatio = '';
+interface Efforts { key: string; levels: string[]; current: string; name: (effort: string) => string; pick: (effort: string) => void; empty?: boolean }
+const shownRatios: Record<string, string> = {};
 
-function slider(levels: string[]): HTMLElement {
-  const current = Math.max(0, levels.indexOf(state.effort));
+function slider({ key, levels, current: effort, name, pick, empty }: Efforts): HTMLElement {
+  const current = empty ? levels.indexOf(effort) : Math.max(0, levels.indexOf(effort));
+  const shownRatio = shownRatios[key];
   const at = (i: number): string => String(levels.length < 2 ? 0 : i / (levels.length - 1));
   const fill = h('span', { class: 'slider-fill' });
   const knob = h('span', { class: 'slider-knob' });
@@ -45,14 +47,14 @@ function slider(levels: string[]): HTMLElement {
     fill.animate([{ width: place(shownRatio, 18) }, { width: place(at(current), 18) }], timing);
     knob.animate([{ left: place(shownRatio, 2) }, { left: place(at(current), 2) }], timing);
   }
-  shownRatio = at(current);
+  shownRatios[key] = at(current);
   const stops = levels.map((level, i) => {
-    const stop = h('span', { class: i <= current ? 'slider-stop on' : 'slider-stop', click: (event) => (event.stopPropagation(), pickEffort(level)) });
+    const stop = h('span', { class: i <= current ? 'slider-stop on' : 'slider-stop', click: (event) => (event.stopPropagation(), pick(level)) });
     stop.style.setProperty('--ratio', at(i));
     return stop;
   });
-  const el = h('span', { class: 'slider', role: 'slider', label: 'Effort' }, fill, ...stops, knob);
-  el.setAttribute('aria-valuetext', effortNames[state.effort] ?? state.effort);
+  const el = h('span', { class: 'slider', role: 'slider', label: 'Effort' }, ...(current < 0 ? stops : [fill, ...stops, knob]));
+  el.setAttribute('aria-valuetext', name(effort));
   return el;
 }
 
@@ -64,21 +66,25 @@ function pickEffort(level: string): void {
 export function effortItem(): Item[] {
   const levels = model()?.supportedEffortLevels ?? [];
   if (!levels.length) return [];
-  const move = (step: number): void => pickEffort(levels[Math.max(0, Math.min(levels.length - 1, levels.indexOf(state.effort) + step))]!);
-  return [
-    {
-      label: 'Effort',
-      detail: `(${effortNames[state.effort] ?? 'Default'})`,
-      right: slider(levels),
-      keepOpen: true,
-      run: () => pickEffort(levels[(levels.indexOf(state.effort) + 1) % levels.length]!),
-      key: (event) => {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return false;
-        move(event.key === 'ArrowRight' ? 1 : -1);
-        return true;
-      },
+  return [effortRow({ key: 'model', levels, current: state.effort, name: (effort) => effortNames[effort] ?? 'Default', pick: pickEffort })];
+}
+
+export function effortRow(efforts: Efforts): Item {
+  const { levels, current, name, pick, empty } = efforts;
+  const steps = empty ? ['', ...levels] : levels;
+  const at = steps.indexOf(current);
+  return {
+    label: 'Effort',
+    detail: `(${name(current)})`,
+    right: slider(efforts),
+    keepOpen: true,
+    run: () => pick(steps[(at + 1) % steps.length]!),
+    key: (event) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return false;
+      pick(steps[Math.max(0, Math.min(steps.length - 1, at + (event.key === 'ArrowRight' ? 1 : -1)))]!);
+      return true;
     },
-  ];
+  };
 }
 
 export const ultracodeItem = (detail?: string): Item[] =>

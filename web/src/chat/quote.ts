@@ -17,6 +17,8 @@ function selected(place: HTMLElement): { text: string; range: Range } | null {
   return words(range.toString()) === words(inside.toString()) ? { text, range: inside } : null;
 }
 
+interface Ask { label: string; name: string; about: string; run: (text: string) => void; on?: () => boolean }
+
 export class QuoteBar {
   readonly el = h('div', { class: 'quote-bar', role: 'toolbar', label: 'Selected text' });
   private pressed = false;
@@ -27,12 +29,12 @@ export class QuoteBar {
     scroller: HTMLElement,
     private readonly usable: () => boolean,
     private readonly quote: (text: string) => void,
-    private readonly ask: (text: string) => void,
+    private readonly asks: Ask[],
   ) {
     this.el.hidden = true;
     this.el.append(
       h('button', { title: 'Put it in the message box', click: () => this.use(this.quote) }, 'Quote'),
-      h('button', { title: 'Ask a side question about it', click: () => this.use(this.ask) }, 'Ask'),
+      ...this.asks.map(({ label, about, run }) => h('button', { title: about, click: () => this.use(run) }, label)),
     );
     this.el.addEventListener('mousedown', (event) => event.preventDefault());
     document.addEventListener('pointerdown', (event) => {
@@ -61,6 +63,10 @@ export class QuoteBar {
     run(quoted(text));
   }
 
+  private offered(): Ask[] {
+    return this.asks.filter(({ on }) => !on || on());
+  }
+
   private hide(): void {
     this.el.hidden = true;
   }
@@ -69,6 +75,7 @@ export class QuoteBar {
     const found = this.usable() ? selected(this.place) : null;
     if (!found) return this.hide();
     this.text = found.text;
+    this.el.querySelectorAll('button').forEach((button, i) => (button.hidden = !!i && !this.offered().includes(this.asks[i - 1]!)));
     this.el.hidden = false;
     const lines = found.range.getClientRects();
     const [first, last] = [lines[0], lines[lines.length - 1]];
@@ -99,7 +106,7 @@ export class QuoteBar {
       [{ label: 'Copy', keys: 'Ctrl+C', run: copy }],
       [
         { label: 'Quote', run: () => this.use(this.quote) },
-        { label: 'Ask a side question', run: () => this.use(this.ask) },
+        ...this.offered().map(({ name, run }) => ({ label: name, run: () => this.use(run) })),
       ],
     ]);
   }

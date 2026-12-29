@@ -1,5 +1,6 @@
 import { join, type Message, shares, toCli } from '../chat/attachments.ts';
-import { post } from '../host.ts';
+import { choiceFor, readWish, sentText } from '../chat/consult.ts';
+import { type ConsultWish, post } from '../host.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon, type IconName } from '../ui/icons.ts';
 import { draft } from './draft.ts';
@@ -10,10 +11,17 @@ import { input, transcript } from './view.ts';
 
 const queued = byId('queue');
 export const needsBrowser = (text: string): boolean => !state.browser && /(?:^|\s)@browser(?=\s|$)/.test(text);
-export const outgoing = (message: Message): ReturnType<typeof toCli> & { share?: boolean } => ({
-  ...toCli(message, state.folder ?? ''),
-  ...(preferences.share !== false && shares(state.active, message) ? { share: true } : {}),
-});
+type Outgoing = ReturnType<typeof toCli> & { share?: boolean; consult?: ConsultWish };
+
+export function outgoing(typed: Message): Outgoing {
+  const wish = preferences.consult?.on ? readWish(typed.text) : null;
+  const message = wish ? { ...typed, text: sentText(wish.text) } : typed;
+  return {
+    ...toCli(message, state.folder ?? ''),
+    ...(preferences.share !== false && shares(state.active, message) ? { share: true } : {}),
+    ...(wish && { consult: { action: wish.action, ...choiceFor(preferences.consult, wish.action) } }),
+  };
+}
 
 export function onRead(id: string): void {
   const index = queue.findIndex((m) => m.id === id);

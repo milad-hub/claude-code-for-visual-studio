@@ -9,6 +9,7 @@ import { dialogName } from '../ui/dialog.ts';
 import { aimAt } from '../ui/insert-code.ts';
 import { onAsked } from './asked.ts';
 import { onChanges } from './changes.ts';
+import { onAdvisers, onModels, onTried } from './consult-menu.ts';
 import { attach, onFiles, onGitItems } from './composer.ts';
 import { onNotSent } from './deliver.ts';
 import { drafts } from './draft.ts';
@@ -23,7 +24,7 @@ import { onSameFile } from './same-file.ts';
 import { onExit, onHistory, onSessions } from './session.ts';
 import { attached, state } from './state.ts';
 import { onUpdate } from './updates.ts';
-import { cards, input, sessions } from './view.ts';
+import { cards, consult, input, sessions } from './view.ts';
 import { onWorktreeFailed, onWorktreeWork } from './worktree.ts';
 
 type Of<K extends HostMessage['kind']> = Extract<HostMessage, { kind: K }>;
@@ -120,6 +121,13 @@ const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
   },
   update: ({ current, newer }) => onUpdate(current, newer),
   setup: onSetupFound,
+  advisers: (message) => onAdvisers(message),
+  adviserModels: (message) => onModels(message),
+  adviserTried: (message) => onTried(message),
+  consultStarted: (message) => consult.started(message),
+  consultNews: (message) => consult.news(message),
+  consultEnded: (message) => consult.ended(message),
+  consultMissed: () => consult.missed(),
   error: ({ text }) => {
     if (!onHostError(text)) showNotice(text);
   },

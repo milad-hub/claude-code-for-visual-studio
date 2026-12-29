@@ -55,6 +55,7 @@ public sealed class Tool
     public bool ReadOnly { get; set; }
     public bool WithoutAsking { get; set; }
     public Func<bool>? Offered { get; set; }
+    public Func<string>? Describe { get; set; }
     internal bool IsOffered => Offered == null || Offered();
 }
 
@@ -146,7 +147,7 @@ public sealed class ToolServer : IDisposable
     private static JsonNode? Listed(Tool tool) => new JsonObject
     {
         ["name"] = tool.Name,
-        ["description"] = tool.Description,
+        ["description"] = tool.Describe?.Invoke() ?? tool.Description,
         ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = JsonNode.Parse(tool.Properties) },
         ["annotations"] = new JsonObject { ["readOnlyHint"] = tool.ReadOnly },
         ["_meta"] = new JsonObject { ["anthropic/alwaysLoad"] = true },
