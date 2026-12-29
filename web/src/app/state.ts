@@ -66,6 +66,7 @@ export const state = {
   cacheMinutes: 0,
   restoring: '',
   reveal: '',
+  words: '',
   stale: false,
   rewindTo: '',
   partial: false,

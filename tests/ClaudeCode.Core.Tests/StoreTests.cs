@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ClaudeCode.Core;
 using Xunit;
 
@@ -185,5 +186,69 @@ public sealed class StoreTests : IDisposable
         Assert.Equal(@"C:\tools\claude.exe", ClaudeLocator.Find(@"C:\tools", @"C:\Users\u", @"C:\x", _ => true));
         Assert.Equal(@"C:\Users\u\.local\bin\claude.exe", ClaudeLocator.Find("", @"C:\Users\u", @"C:\x", _ => true));
         Assert.Null(ClaudeLocator.Find("", @"C:\Users\u", @"C:\x", _ => false));
+    }
+
+    private const string Folder = @"C:\search";
+
+    private void Session(string id, int daysAgo, params object[] records)
+    {
+        var file = Path.Combine(Project(Folder), id + ".jsonl");
+        File.WriteAllLines(file, records.Prepend(new { type = "ai-title", aiTitle = "Session " + id[..1] }).Select(record => JsonSerializer.Serialize(record)));
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-daysAgo));
+    }
+
+    private static object Said(string type, string uuid, object content, bool isMeta = false, bool isSidechain = false) =>
+        new { type, uuid, isMeta, isSidechain, message = new { content } };
+
+    private List<(SessionMatch? Match, int Left)> Search(string query, CancellationToken cancel = default)
+    {
+        var found = new List<(SessionMatch?, int)>();
+        new SessionStore(root).Search(Folder, query, false, (match, left) => found.Add((match, left)), cancel);
+        return found;
+    }
+
+    [Fact]
+    public void TextIsFoundInWhatWasSaidAndNowhereElse()
+    {
+        Session("11111111-1111-1111-1111-111111111111", 1,
+            Said("user", "u1", "Why is the Müller  invoice \"late\"?"),
+            Said("assistant", "a1", new object[] { new { type = "thinking", thinking = "late thought" }, new { type = "text", text = "The invoice\nis late, very LATE." } }),
+            Said("user", "u2", new object[] { new { type = "tool_result", content = "late output" } }));
+        Session("22222222-2222-2222-2222-222222222222", 0,
+            Said("user", "u3", "ok <system-reminder>late</system-reminder> <attached_files> late.cs"),
+            Said("user", "u4", "late", isMeta: true),
+            Said("assistant", "a2", new object[] { new { type = "text", text = "late" } }, isSidechain: true),
+            new { type = "last-prompt", lastPrompt = "late" });
+        var found = Search("late");
+        Assert.Equal([1, 0], found.Select(f => f.Left));
+        Assert.Null(found[0].Match);
+        var match = found[1].Match!;
+        Assert.Equal(("Session 1", "a1", 3, "The invoice is late, very LATE."), (match.Session.Title, match.Message, match.Count, match.Text));
+        Assert.Equal("a1", Search("invoice is")[1].Match?.Message);
+        Assert.Equal("u1", Search("müller invoice")[1].Match?.Message);
+        Assert.Equal("u1", Search("\"late\"?")[1].Match?.Message);
+        Assert.All(Search("thought"), f => Assert.Null(f.Match));
+        Assert.All(Search("(.*)"), f => Assert.Null(f.Match));
+    }
+
+    [Fact]
+    public void ALongTextShowsOnlyThePartAroundTheMatch()
+    {
+        Session(Id, 0, Said("assistant", "a1", new object[] { new { type = "text", text = string.Concat(Enumerable.Repeat("\U0001F600", 400)) + " needle " + new string('y', 900) } }));
+        var text = Assert.Single(Search("needle")).Match!.Text;
+        Assert.InRange(text.Length, 150, 220);
+        Assert.StartsWith("…\U0001F600", text);
+        Assert.EndsWith("y…", text);
+        Assert.DoesNotContain('\uFFFD', System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(text)));
+    }
+
+    [Fact]
+    public void ASearchCanBeStoppedAndAnswersInAnEmptyFolder()
+    {
+        Assert.Equal([(null, 0)], Search("late"));
+        Session(Id, 0, Said("user", "u1", "late"));
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        Assert.Throws<OperationCanceledException>(() => Search("late", stop.Token));
     }
 }

@@ -8,6 +8,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace ClaudeCode.Core;
 
@@ -99,6 +100,26 @@ public sealed class SessionStore
             .ToList();
         described[project] = sessions.Where(s => s.Found != null).ToDictionary(s => s.Id, s => s.Found!.Value);
         return sessions.Select(s => s.Found?.Info).OfType<SessionInfo>().ToList();
+    }
+
+    public void Search(string folder, string query, bool archived, Action<SessionMatch?, int> found, CancellationToken cancel)
+    {
+        var search = new SessionSearch(query);
+        var left = List(folder, archived);
+        for (var i = 0; i < left.Count; i++)
+        {
+            SessionMatch? match = null;
+            try
+            {
+                match = search.In(left[i], Path.Combine(ProjectFolder(folder, archived) ?? "", left[i].Id + ".jsonl"), cancel);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+            }
+            cancel.ThrowIfCancellationRequested();
+            found(match, left.Count - i - 1);
+        }
+        if (left.Count == 0) found(null, 0);
     }
 
     private static (string Version, SessionInfo? Info)? Known(Dictionary<string, (string Version, SessionInfo? Info)>? before, FileInfo file) =>

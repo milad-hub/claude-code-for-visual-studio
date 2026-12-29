@@ -359,7 +359,8 @@ export class Transcript {
   }
 
   reveal(id: string): boolean {
-    const find = (): HTMLElement | undefined => [...this.el.querySelectorAll<HTMLElement>('.answer')].find((el) => el.dataset.id === id);
+    const rows = (): NodeListOf<HTMLElement> => this.el.querySelectorAll('.answer, [data-prompt]');
+    const find = (): HTMLElement | undefined => [...rows()].find((el) => id === (el.dataset.id ?? el.dataset.prompt));
     let target = find();
     while (!target && this.older.length) {
       this.showOlder();

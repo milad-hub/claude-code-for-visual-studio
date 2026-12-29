@@ -56,6 +56,18 @@ export async function run({ place, step, user }) {
     await lists([walrus, giraffe]);
     expect(place.sessions().length === 2 && !place.sessions('agent-session-archive').length, 'The file did not come back.');
   });
+  await step('find a sentence in the messages', async () => {
+    await user.types('the word', '.menu-filter');
+    await user.sees('Found in the messages of 2 sessions');
+    await user.clears('.menu-filter');
+    await user.writes('word giraffe');
+    await user.sees('Found in the messages of 1 session');
+    await user.click('.menu-row:has(.found-text)');
+    await user.finds(`document.getElementById('title').textContent.trim()===${JSON.stringify(giraffe)}&&/^1 of/.test(document.querySelector('.find-count').textContent)`, 'The session did not open at the sentence.');
+    await user.presses('Escape');
+    await user.click('#history');
+    await lists([walrus, giraffe]);
+  });
   await step('open it and talk on', async () => {
     await user.click(walrus);
     await user.sees(walrus);

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
 using static ClaudeCode.Core.JsonFields;
 
 namespace ClaudeCode.Core;
@@ -13,10 +14,12 @@ internal sealed class SessionActions
 {
     private static readonly ConcurrentDictionary<SessionActions, string> Open = new ConcurrentDictionary<SessionActions, string>();
     private static readonly object Gate = new object();
+    private const int ShortestSearch = 3;
     private readonly SessionStore store;
     private readonly SessionFiles sessions;
     private readonly BackgroundWork background;
     private readonly Action<string> rename;
+    private CancellationTokenSource? searching;
 
     public SessionActions(SessionStore store, BackgroundWork background, Action<string> rename)
     {
@@ -51,6 +54,40 @@ internal sealed class SessionActions
             ["kind"] = "sessions",
             ["archived"] = archived,
             ["items"] = new JsonArray(store.List(folder, archived).Select(Item).ToArray<JsonNode?>()),
+        }.ToJsonString();
+
+    public void Search(string query, bool archived)
+    {
+        var mine = new CancellationTokenSource();
+        Interlocked.Exchange(ref searching, mine)?.Cancel();
+        if (query.Trim().Length < ShortestSearch) return;
+        background.Run(folder =>
+        {
+            try
+            {
+                store.Search(folder, query, archived, (match, left) => background.Post(folder, Matched(query, archived, match, left)), mine.Token);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            return null;
+        });
+    }
+
+    private static string Matched(string query, bool archived, SessionMatch? match, int left) =>
+        new JsonObject
+        {
+            ["kind"] = "sessionMatch",
+            ["query"] = query,
+            ["archived"] = archived,
+            ["left"] = left,
+            ["item"] = match == null ? null : new JsonObject
+            {
+                ["id"] = match.Session.Id,
+                ["message"] = match.Message,
+                ["text"] = match.Text,
+                ["count"] = match.Count,
+            },
         }.ToJsonString();
 
     public string? PathOf(string? folder, string id, bool archived)

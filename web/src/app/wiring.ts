@@ -18,7 +18,7 @@ import { previewRewind } from './rewind.ts';
 import { drawRecent, leave, newSession, openBookmarks, openSession } from './session.ts';
 import { modelName, prefer, preferences, state } from './state.ts';
 import { start } from './turn.ts';
-import { aside, changes, input, links, menu, modeButton, panel, pill, scroller, sessions, transcript } from './view.ts';
+import { aside, changes, find, input, links, menu, modeButton, panel, pill, scroller, sessions, transcript } from './view.ts';
 
 export function startButtons(): void {
   byId('new').append(icon('plus'));
@@ -55,7 +55,11 @@ export function connectView(): void {
   links.rewind = previewRewind;
   links.review = reviewTurn;
   links.start = start;
-  links.open = (session) => leave(() => openSession(session));
+  links.open = (session, message, query) => {
+    if (session.id !== state.sessionId || !message) return leave(() => openSession(session, message, query));
+    transcript.reveal(message);
+    find.look(query ?? '');
+  };
   links.drawRecent = drawRecent;
 }
 

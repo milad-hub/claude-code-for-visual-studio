@@ -70,7 +70,11 @@ export class FindBar {
   open(): void {
     const selected = String(getSelection()).trim();
     const usable = selected && !selected.includes('\n') && selected.length < 100;
-    if (usable && this.chat.el.contains(getSelection()!.anchorNode)) this.input.value = selected;
+    this.look(usable && this.chat.el.contains(getSelection()!.anchorNode) ? selected : this.input.value);
+  }
+
+  look(query: string): void {
+    this.input.value = query;
     if (this.el.hidden) this.observer.observe(this.chat.el, watched);
     this.el.hidden = false;
     this.input.focus();

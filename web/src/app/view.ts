@@ -13,7 +13,7 @@ export const links = {
   rewind: (_prompt: Prompt): void => {},
   review: (_turn: Turn): void => {},
   start: (_resume?: string): void => {},
-  open: (_session: Session): void => {},
+  open: (_session: Session, _message?: string, _query?: string): void => {},
   drawRecent: (): void => {},
 };
 
@@ -55,7 +55,7 @@ export const sessions = new SessionList({
   notice: (text) => showNotice(text),
   current: () => state.sessionId,
   isCurrent: (id) => !state.fork && id === state.sessionId,
-  open: (session) => links.open(session),
+  open: (session, message, query) => links.open(session, message, query),
   changed: () => links.drawRecent(),
 });
 

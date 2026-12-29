@@ -69,6 +69,14 @@
 .menu-model .menu-row:not(:has(.menu-detail, .switch)) .menu-right { margin-left: 5px; padding: 0; }
 .menu-sessions .menu-detail { margin-left: 10px; }
 .menu-sessions .menu-label { flex: 1 1 auto; min-width: 60%; }
+.menu-row:has(.found-text) { display: grid; grid-template-columns: 1fr auto; row-gap: 1px; margin-bottom: 4px; padding-block: 5px; }
+.menu-sessions .menu-detail:has(.found-text) { grid-area: 2 / 1 / auto / -1; margin: 0; font-size: 12px; line-height: 17px; white-space: normal; }
+.found-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.found-text mark { border-radius: 2px; background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--text); }
+.search-progress { display: flex; align-items: center; gap: 8px; padding: 4px 12px 2px; color: var(--muted); font-size: 12px; line-height: 18px; }
+.search-progress[hidden] { display: none; }
+.stop-search { color: var(--link); }
+.stop-search:hover, .stop-search:focus-visible { text-decoration: underline; }
 .menu-empty { padding: 10px 8px; color: var(--muted); }
 .slider { position: relative; display: block; width: 76px; height: 18px; border-radius: 9px; background: var(--track); overflow: hidden; }
 .slider-fill { position: absolute; inset: 0 auto 0 0; width: calc(18px + (100% - 18px) * var(--ratio, 0)); border-radius: 9px; background: var(--focus); }

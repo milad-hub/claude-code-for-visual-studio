@@ -1,7 +1,8 @@
 import { dropBookmarks } from '../chat/bookmarks.ts';
 import { closeDialog, note, row, showDialog } from '../ui/dialog.ts';
 import { h, type Child } from '../ui/dom.ts';
-import type { Command, HostMessage, Session } from '../host.ts';
+import { matches } from '../chat/matches.ts';
+import type { Command, HostMessage, SearchStep, Session, SessionMatch } from '../host.ts';
 import { icon, type IconName } from '../ui/icons.ts';
 import type { Group, Item, Menu } from '../ui/menu.ts';
 import { popup, type Choice } from '../ui/popup.ts';
@@ -13,7 +14,7 @@ interface Chat {
   notice: (text: string) => void;
   current: () => string | null;
   isCurrent: (id: string) => boolean;
-  open: (session: Session) => void;
+  open: (session: Session, message?: string, query?: string) => void;
   changed: () => void;
 }
 
@@ -24,6 +25,7 @@ const storageKey = 'session-flags';
 const day = 86_400_000;
 const recentlyUsed = 600_000;
 const ages = [1, 3, 7, 14, 30, 90];
+const shortestSearch = 3;
 const plural = (count: number): string => `${count} session${count === 1 ? '' : 's'}`;
 
 function readFlags(): Flags {
@@ -49,6 +51,11 @@ export class SessionList {
   private stored: Session[] = [];
   private archived = false;
   private showHidden = false;
+  private query = '';
+  private hits: SessionMatch[] = [];
+  private left = 0;
+  private waiting?: number;
+  private readonly progress = h('div', { class: 'search-progress', role: 'status' });
   private readonly tab = h('span');
   private readonly tools = h('div', { class: 'menu-tools' });
 
@@ -89,6 +96,7 @@ export class SessionList {
     this.archived = false;
     this.load();
     this.drawHead();
+    this.forget('');
     panel.open(
       {
         kind: 'sessions',
@@ -96,7 +104,10 @@ export class SessionList {
         groups: this.groups(),
         tab: this.tab,
         tools: this.tools,
-        filter: 'Search sessions…',
+        filter: 'Search titles and messages…',
+        top: this.progress,
+        typing: (text) => this.search(text),
+        closed: () => this.search(''),
         empty: 'No sessions to show',
       },
       opener,
@@ -118,6 +129,70 @@ export class SessionList {
     const bad = failed.length ? `${plural(failed.length)} ${action === 'import' ? 'skipped' : 'not changed'}. ${[...new Set(reasons)].join(' ')}` : '';
     const text = [done.length ? good : '', bad].filter(Boolean).join(' ');
     if (text) this.chat.notice(text);
+  }
+
+  search(text: string): void {
+    const query = text.trim().length < shortestSearch ? '' : text.trim();
+    if (query === this.query) return;
+    clearTimeout(this.waiting);
+    const wasSearching = this.left > 0;
+    this.forget(query);
+    this.refresh();
+    if (!query && wasSearching) this.chat.post({ kind: 'searchSessions', query, archived: this.archived });
+    if (query) this.waiting = window.setTimeout(() => this.startSearch(), 250);
+  }
+
+  found({ query, archived, left, item }: SearchStep): void {
+    if (query !== this.query || archived !== this.archived || !this.left) return;
+    this.left = left;
+    if (item) this.hits.push(item);
+    this.drawProgress();
+    if (item) this.refresh();
+  }
+
+  private forget(query: string): void {
+    this.query = query;
+    this.hits = [];
+    this.left = 0;
+    this.drawProgress();
+  }
+
+  private startSearch(): void {
+    this.hits = [];
+    this.left = Math.max(1, (this.archived ? this.stored : this.active).length);
+    this.drawProgress();
+    this.chat.post({ kind: 'searchSessions', query: this.query, archived: this.archived });
+  }
+
+  private drawProgress(): void {
+    const { left, progress, query } = this;
+    const rows = this.hitRows().length;
+    progress.hidden = !query;
+    if (!query) return progress.replaceChildren();
+    if (!left) return progress.replaceChildren(rows ? `Found in the messages of ${plural(rows)}` : 'Not found in any message');
+    const stop = h('button', { class: 'stop-search', click: () => {
+      this.chat.post({ kind: 'searchSessions', query: '', archived: this.archived });
+      this.left = 0;
+      this.drawProgress();
+    } }, 'Stop');
+    progress.replaceChildren(`Searching messages, ${plural(left)} left`, stop);
+  }
+
+  private hitRows(): Item[] {
+    const { list, query } = this;
+    return this.hits.flatMap(({ id, message, text, count }) => {
+      const session = list.find((s) => s.id === id);
+      if (!session) return [];
+      const [[from, to] = [0, 0]] = matches(text, query);
+      const run = (): void => (this.archived ? this.chat.notice('Unarchive this session to open it.') : this.chat.open(session, message, query));
+      return [{
+        ...this.item(session, readFlags()),
+        current: false,
+        detail: h('span', { class: 'found-text' }, text.slice(0, from), h('mark', {}, text.slice(from, to)), text.slice(to)),
+        right: h('span', { class: 'session-side' }, count > 1 && h('span', {}, `${count.toLocaleString()} times`), ago(session.modified)),
+        run,
+      }];
+    });
   }
 
   private get list(): Session[] {
@@ -163,6 +238,7 @@ export class SessionList {
       tool('archive', this.archived ? 'Show active sessions' : 'Show archived sessions', () => {
         this.archived = !this.archived;
         this.load();
+        if (this.query) this.startSearch();
         this.refresh();
       }, this.archived),
       tool('eye', this.showHidden ? 'Hide hidden sessions' : 'Show hidden sessions', () => {
@@ -190,7 +266,8 @@ export class SessionList {
       ['Past week', between(today - 7 * day, today - day)],
       ['Older', between(-Infinity, today - 7 * day)],
     ];
-    return parts.map(([title, sessions]) => ({ title, items: sessions.map((s) => this.item(s, flags)) }));
+    const titled = parts.map(([title, sessions]) => ({ title, items: sessions.map((s) => this.item(s, flags)) }));
+    return [...titled, { title: 'In messages', items: this.hitRows() }];
   }
 
   private recentRow(session: Session, flags: Flags): HTMLElement {
