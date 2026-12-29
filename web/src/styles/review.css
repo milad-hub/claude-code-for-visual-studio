@@ -1,0 +1,37 @@
+.dialog:has(.review-bar) { inset: 0; max-width: none; max-height: none; border: 0; border-radius: 0; box-shadow: none; background: var(--background); }
+.dialog:has(.review-bar) > .dialog-head { border-bottom: 1px solid var(--line); padding: 8px 10px 8px 16px; }
+.dialog:has(.review-bar) > .dialog-head h2 { flex: none; }
+.dialog:has(.review-bar) > .dialog-body { display: flex; flex-direction: column; padding: 0; }
+.review-bar { display: flex; align-items: center; flex: 1; gap: 8px; min-width: 0; }
+.review-bar .review-count { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-count, .review-folder, .review-note, .review-hint { color: var(--muted); font-size: 12px; line-height: 18px; }
+.review { flex: 1 0 auto; width: 100%; max-width: 960px; margin: 0 auto; padding: 0 12px 16px; }
+.review-file { padding-top: 14px; }
+.review-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 28px; padding: 0 4px; }
+.review-head h3 { margin: 0; font-size: 13px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.review-folder { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.review-head .ghost { color: var(--muted); }
+.review-button { flex: none; height: 24px; padding: 0 10px; border-radius: 4px; background: var(--pressed); color: var(--text); font-size: 12px; }
+.review-button:hover { filter: brightness(1.12); }
+.review-button:disabled { opacity: .5; }
+.review-button.sure { color: var(--red); }
+.review-button[aria-pressed='true'] { display: inline-flex; align-items: center; gap: 4px; background: none; color: var(--green); }
+.review-problem { padding: 2px 4px 4px; color: var(--red); font-size: 12px; line-height: 18px; }
+.review-part { margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--well); overflow: hidden; }
+.review-place { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 3px 6px 3px 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.review-place > :first-child { flex: 1; }
+.review-place .review-note { padding-right: 6px; }
+.review-part:is(.kept, .undone) .diff { opacity: .55; }
+.review-part > .review-hint { padding: 6px 12px; border-top: 1px solid var(--line); }
+.review ~ .review-hint { width: 100%; max-width: 960px; margin: 0 auto; padding: 0 16px 16px; }
+.commented { position: relative; }
+.comment-line { position: absolute; z-index: 1; top: 1px; left: 3px; width: 18px; height: 18px; border-radius: 4px; background: var(--button); color: #fff; opacity: 0; }
+.comment-line .icon { display: block; margin: 0 auto; }
+.commented:hover > .comment-line, .comment-line:focus-visible { opacity: 1; }
+.line-comment { margin: 6px 12px 8px 48px; padding: 8px 10px; border: 1px solid var(--focus); border-radius: 6px; background: var(--background); font: 13px/19px var(--sans); }
+.comment-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.line-comment textarea { display: block; width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; resize: vertical; }
+.comment-actions { display: flex; gap: 12px; margin-top: 4px; }
+.comment-actions button { color: var(--muted); font-size: 12px; line-height: 18px; }
+.comment-actions button:hover { color: var(--text); text-decoration: underline; }
+.review-foot { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--background); }

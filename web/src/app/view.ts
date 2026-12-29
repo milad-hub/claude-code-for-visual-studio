@@ -11,7 +11,7 @@ import { state } from './state.ts';
 
 export const links = {
   rewind: (_prompt: Prompt): void => {},
-  review: (_turn: Turn, _line: HTMLElement): void => {},
+  review: (_turn: Turn): void => {},
   start: (_resume?: string): void => {},
   open: (_session: Session): void => {},
   drawRecent: (): void => {},
@@ -34,7 +34,7 @@ export const transcript = new Transcript(
   (prompt) => links.rewind(prompt),
   () => state.folder ?? '',
   (tool) => post({ kind: 'moveToBackground', id: tool }),
-  (turn, line) => links.review(turn, line),
+  (turn) => links.review(turn),
 );
 export const find = new FindBar(transcript, byId('scroller'), () => input.focus());
 

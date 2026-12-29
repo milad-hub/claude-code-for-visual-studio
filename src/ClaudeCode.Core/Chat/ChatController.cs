@@ -614,6 +614,14 @@ public sealed class ChatController : IDisposable
             ["removed"] = c.Change.Removed,
             ["created"] = c.Created,
             ["note"] = c.Note,
+            ["parts"] = ListOf(c.Parts.Select(p => new JsonObject
+            {
+                ["oldStart"] = p.OldStart,
+                ["newStart"] = p.NewStart,
+                ["lines"] = ListOf(p.Lines.Select(line => JsonValue.Create(line))),
+                ["more"] = p.More,
+                ["undone"] = p.Undone,
+            })),
         });
         return new JsonObject { ["kind"] = "turnChanges", ["id"] = session, ["prompt"] = prompt, ["items"] = ListOf(items) }.ToJsonString();
     }

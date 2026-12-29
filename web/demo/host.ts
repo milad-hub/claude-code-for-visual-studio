@@ -1,4 +1,4 @@
-import type { Bridge, CliEvent, Command, GitItem, HostMessage, OwnAction } from '../src/host.ts';
+import type { Bridge, ChangePart, CliEvent, Command, GitItem, HostMessage, OwnAction, TurnChange } from '../src/host.ts';
 import { at, hour, initialize, panels, server } from './replies.ts';
 
 type Listener = (event: { data: HostMessage }) => void;
@@ -220,11 +220,30 @@ function switched(): void {
 const refused = "Nothing was sent: this session can't continue on your current sign-in. To keep your current sign-in, start a new session, or run /fork to continue in a copy.";
 let updated = false;
 let moved = false;
-const turnFiles = [
-  { path: 'C:\\Work\\Shop\\src\\OrderTotal.cs', added: 1, removed: 2, created: false, note: '' },
-  { path: 'C:\\Work\\Shop\\src\\Tax.cs', added: 3, removed: 0, created: false, note: '' },
-  { path: 'C:\\Work\\Shop\\tests\\OrderTotalTests.cs', added: 24, removed: 0, created: true, note: '' },
-  { path: 'C:\\Work\\Shop\\data\\prices.json', added: 1, removed: 1, created: false, note: 'too large' },
+const part = (oldStart: number, newStart: number, ...lines: string[]): ChangePart => ({ oldStart, newStart, lines, more: 0, undone: false });
+const testLines = ['public class OrderTotalTests', '{', '    [Fact]', '    public void Tax_is_added_once() =>', '        Assert.Equal(108m, new OrderTotal(100, 10).Total);'];
+const turnFiles: TurnChange[] = [
+  {
+    path: 'C:\\Work\\Shop\\src\\OrderTotal.cs',
+    added: 2,
+    removed: 3,
+    created: false,
+    note: '',
+    parts: [
+      part(11, 11, ' {', '-    var total = price * (1 + taxRate);', '-    return total * (1 + taxRate);', '+    return (price - discount) * (1 + taxRate);', ' }'),
+      part(27, 26, ' public decimal Discount(decimal price)', '-    => price * 0.1m;', '+    => price > 100 ? price * 0.1m : 0;', ' '),
+    ],
+  },
+  { path: 'C:\\Work\\Shop\\src\\Tax.cs', added: 1, removed: 0, created: false, note: '', parts: [part(3, 3, ' public static class Tax', ' {', '+    public const decimal Rate = 0.08m;', ' }')] },
+  {
+    path: 'C:\\Work\\Shop\\tests\\OrderTotalTests.cs',
+    added: 24,
+    removed: 0,
+    created: true,
+    note: '',
+    parts: [part(1, 1, ...testLines.map((line) => `+${line}`), ...Array.from({ length: 19 }, (_, i) => `+    // case ${i + 1}`))],
+  },
+  { path: 'C:\\Work\\Shop\\data\\prices.json', added: 1, removed: 1, created: false, note: 'too large', parts: [] },
 ];
 const threeParts = { file_path: 'src/OrderTotal.cs', old_string: 'var price = 1;\nvar rate = 2;\nvar tax = 3;\nvar total = 4;\nreturn total;', new_string: 'var price = 10;\nvar rate = 2;\nvar tax = 30;\nvar total = 4;\nLog(total);\nreturn total;', replace_all: location.hash.includes('all') };
 function handle(command: Command): void {
@@ -528,7 +547,11 @@ function handle(command: Command): void {
     case 'undoChange': {
       const file = turnFiles.find((f) => f.path === command.path)!;
       const problem = file.path.endsWith('Tax.cs') ? 'Tax.cs was not undone: changed since.' : null;
-      file.note = problem ? 'changed since' : 'undone';
+      const undone = file.parts[command.part ?? -1];
+      if (undone) undone.undone = !problem;
+      const left = undone && file.parts.some((one) => !one.undone);
+      if (problem) file.note = 'changed since';
+      else if (!left) file.note = 'undone';
       emit({ kind: 'undone', id: command.id, prompt: command.prompt, problem });
       break;
     }

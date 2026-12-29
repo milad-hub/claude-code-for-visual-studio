@@ -91,6 +91,92 @@ public sealed class TurnTests : IDisposable
     }
 
     [Fact]
+    public void OnePartIsUndoneAndTheRestStays()
+    {
+        const string old = "\uFEFFusing A;\r\nint a = 1;\r\nint b = 2;\nint c = 3;\r\nint d = 4;";
+        const string clean = "using A;\nint a = 1;\nint b = 2;\nint c = 3;\nint d = 4;";
+        Prompt(One);
+        Keep("a.cs", old);
+        Edit("a.cs", clean, "int a = 1;", "int a = 10;\nint x = 0;");
+        Edit("a.cs", clean.Replace("int a = 1;", "int a = 10;\nint x = 0;"), "int c = 3;\n", "");
+        Edit("a.cs", "using A;\nint a = 10;\nint x = 0;\nint b = 2;\nint d = 4;", "int d = 4;", "int d = 4;\nint e = 5;");
+        File.WriteAllText(At("a.cs"), "\uFEFFusing A;\r\nint a = 10;\r\nint x = 0;\r\nint b = 2;\nint d = 4;\r\nint e = 5;");
+        var change = Assert.Single(Read());
+        Assert.Equal(["-int a = 1;", "+int a = 10;", "+int x = 0;"], change.Parts[0].Lines.Where(l => l[0] != ' '));
+        Assert.Equal([(1, 1), (1, 2), (3, 3)], change.Parts.Select(p => (p.OldStart, p.NewStart)));
+        change.Undo(2, NoBin);
+        Assert.Equal("\uFEFFusing A;\r\nint a = 10;\r\nint x = 0;\r\nint b = 2;\nint d = 4;", Encoding.UTF8.GetString(File.ReadAllBytes(At("a.cs"))));
+        change = Assert.Single(Read());
+        Assert.Equal("", change.Note);
+        Assert.Equal([false, false, true], change.Parts.Select(p => p.Undone));
+        Assert.Throws<InvalidOperationException>(() => change.Undo(2, NoBin));
+        change.Undo(0, NoBin);
+        Assert.Equal("\uFEFFusing A;\r\nint a = 1;\r\nint b = 2;\nint d = 4;", Encoding.UTF8.GetString(File.ReadAllBytes(At("a.cs"))));
+        Assert.Single(Read()).Undo(1, NoBin);
+        Assert.Equal(old, Encoding.UTF8.GetString(File.ReadAllBytes(At("a.cs"))));
+        Assert.Equal("undone", Assert.Single(Read()).Note);
+    }
+
+    [Fact]
+    public void AfterOnePartTheWholeFileCanStillBeUndone()
+    {
+        Prompt(One);
+        Keep("a.cs", "one\ntwo\nthree\n");
+        Edit("a.cs", "one\ntwo\nthree\n", "one", "1");
+        Edit("a.cs", "1\ntwo\nthree\n", "three", "3");
+        File.WriteAllText(At("a.cs"), "1\ntwo\n3\n");
+        Assert.Single(Read()).Undo(0, NoBin);
+        Assert.Equal("one\ntwo\n3\n", File.ReadAllText(At("a.cs")));
+        var change = Assert.Single(Read());
+        File.WriteAllText(At("a.cs"), "one\ntwo\n3\nmine\n");
+        Assert.Contains("changed since", Assert.Throws<InvalidOperationException>(() => change.Undo(1, NoBin)).Message);
+        Assert.Equal("changed since", Assert.Single(Read()).Note);
+        File.WriteAllText(At("a.cs"), "one\ntwo\n3\n");
+        Assert.Single(Read()).Undo(NoBin);
+        Assert.Equal("one\ntwo\nthree\n", File.ReadAllText(At("a.cs")));
+    }
+
+    [Fact]
+    public void PartsOfALongFileStaySmall()
+    {
+        var old = string.Join("\n", Enumerable.Range(0, 20_000).Select(i => $"line {i}"));
+        Prompt(One);
+        Keep("a.cs", old);
+        Edit("a.cs", old, "line 10\n", "first\n");
+        Edit("a.cs", old.Replace("line 10\n", "first\n"), "line 19000\n", "last\n");
+        File.WriteAllText(At("a.cs"), old.Replace("line 10\n", "first\n").Replace("line 19000\n", "last\n"));
+        var parts = Assert.Single(Read()).Parts;
+        Assert.Equal([(8, 8), (18998, 8)], parts.Select(p => (p.NewStart, p.Lines.Count)));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void EveryOrderOfUndoEndsAtTheOriginal(int seed)
+    {
+        var random = new Random(seed);
+        string Text(int lines) => string.Concat(Enumerable.Range(0, lines).Select(_ => "abcd"[random.Next(4)] + (random.Next(3) == 0 ? "\r\n" : "\n")));
+        for (var round = 0; round < 40; round++)
+        {
+            string old = Text(random.Next(1, 14)), left = Text(random.Next(1, 14)), name = $"r{round}.cs";
+            if (old.Replace("\r", "") == left.Replace("\r", "")) continue;
+            lines.Clear();
+            last = null;
+            Prompt(One);
+            Keep(name, old);
+            Result(new { type = "update", filePath = At(name), content = left.Replace("\r", ""), originalFile = old.Replace("\r", "") });
+            File.WriteAllText(At(name), left);
+            for (var change = Read()[0]; change.CanUndo; change = Read()[0])
+            {
+                var open = change.Parts.Select((p, i) => (p, i)).Where(x => !x.p.Undone).Select(x => x.i).ToList();
+                change.Undo(open[random.Next(open.Count)], NoBin);
+            }
+            Assert.Equal(old, File.ReadAllText(At(name)));
+        }
+    }
+
+    [Fact]
     public void AnUndoThatCannotFinishLeavesTheFileAsItWas()
     {
         Prompt(One);

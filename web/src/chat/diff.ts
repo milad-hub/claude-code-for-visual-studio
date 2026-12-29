@@ -157,7 +157,7 @@ function markText(el: HTMLElement, marks: [number, number][]): void {
   }
 }
 
-interface DiffOptions { later?: boolean; width?: number; split?: boolean }
+interface DiffOptions { later?: boolean; width?: number; split?: boolean; wrap?: (row: HTMLElement, line: number) => HTMLElement }
 
 const lineClasses: Record<string, string> = { '+': 'add', '-': 'del' };
 
@@ -172,7 +172,7 @@ function rowsToShow(heights: number[]): number {
   return end < 0 ? heights.length : Math.max(1, end);
 }
 
-export function diff(hunks: Hunk[], path?: string, { later = false, width = 0, split = false }: DiffOptions = {}): HTMLElement {
+export function diff(hunks: Hunk[], path?: string, { later = false, width = 0, split = false, wrap }: DiffOptions = {}): HTMLElement {
   const language = languageOf(path);
   const { added, removed } = changeCount(hunks);
   const halves = split && added > 0 && removed > 0;
@@ -194,13 +194,13 @@ export function diff(hunks: Hunk[], path?: string, { later = false, width = 0, s
   };
   const columns = Math.max(20, Math.floor((halves ? width / 2 : width) / characterWidth) - 12);
   const height = (line?: Line): number => (line && (!halves || line.sign !== ' ') ? Math.max(1, Math.ceil(line.text.length / columns)) : 1);
-  const box = h('div', { class: `diff${isNewFile(hunks) ? ' fresh' : ''}${halves ? ' split' : ''}${width ? ' folds' : ''}` });
+  const box = h('div', { class: `diff${!wrap && isNewFile(hunks) ? ' fresh' : ''}${halves ? ' split' : ''}${width ? ' folds' : ''}` });
   if (halves) {
     const shown = rowsToShow(pairs.map(([a, b]) => Math.max(height(a), height(b))));
     box.append(...fold(pairs, shown, 0, ([a, b]) => h('div', { class: 'pair' }, draw(a, a?.other), draw(b))));
   } else {
     const all = lines.flat();
-    box.append(...fold(all, width ? rowsToShow(all.map(height)) : maxLines, 0, (line) => draw(line)));
+    box.append(...fold(all, width ? rowsToShow(all.map(height)) : maxLines, 0, (line, i) => (wrap ? wrap(draw(line), i) : draw(line))));
   }
   if (later) whenSeen(box, () => {
     painting = true;

@@ -63,7 +63,7 @@ export class Transcript {
     private readonly rewind: (prompt: Prompt) => void,
     folder: () => string,
     toBackground: (tool: string) => void,
-    private readonly review: (turn: Turn, line: HTMLElement) => void,
+    private readonly review: (turn: Turn) => void,
   ) {
     this.place = { folder, toBackground, width: () => this.el.clientWidth, wide: () => this.wide, loading: () => this.loading };
     new ResizeObserver(() => {
@@ -555,7 +555,7 @@ export class Transcript {
     const line = h('button', { class: 'turn-changes', title: 'Review or undo these changes', click: () => {
       const turns = [...this.el.querySelectorAll<HTMLElement>('[data-prompt]')];
       const at = turns.findLastIndex((turn) => turn.contains(line) || turn.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING);
-      if (at >= 0) this.review({ prompt: turns[at]!.dataset.prompt!, next: turns[at + 1]?.dataset.prompt, others }, line);
+      if (at >= 0) this.review({ prompt: turns[at]!.dataset.prompt!, next: turns[at + 1]?.dataset.prompt, others });
     } }, icon('file', 13), `${files} file${files === 1 ? '' : 's'} changed`, icon('right', 11));
     body.append(line);
   }

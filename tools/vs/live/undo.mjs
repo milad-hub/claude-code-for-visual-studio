@@ -36,21 +36,22 @@ try {
   const session = await talk(chat);
   made = session.made;
   await session.post({ kind: 'setMode', value: 'acceptEdits' });
-  const row = (name) => `[...document.querySelectorAll('.menu-changes .menu-row')].find((el)=>el.querySelector('.menu-label').textContent==='${name}')`;
-  const note = (name) => chat.run(`${row(name)}?.querySelector('.change-note')?.textContent??''`);
+  const row = (name) => `[...document.querySelectorAll('.review-file')].find((el)=>el.ariaLabel==='${name}')`;
+  const note = (name) => chat.run(`${row(name)}?.querySelector('.review-head .review-note')?.textContent??''`);
   const undo = (name) => chat.run(`${row(name)}.querySelector('.undo-change').click()`);
-  const noted = (name, what) => chat.until(`${row(name)}?.querySelector('.change-note')?.textContent===${JSON.stringify(what)}`, 10);
+  const refused = (name, why) => chat.until(`${why}.test(${row(name)}.querySelector('.review-problem')?.innerText)`, 10);
+  const noted = (name, what) => chat.until(`${row(name)}?.querySelector('.review-head .review-note')?.textContent===${JSON.stringify(what)}`, 10);
   const list = async (nth, count) => {
     await chat.run(`document.querySelectorAll('.turn-changes')[${nth}].click()`);
-    return chat.until(`document.querySelectorAll('.menu-changes:not(.leaving) .menu-row').length===${count}`, 10);
+    return chat.until(`document.querySelectorAll('.review-file').length===${count}`, 10);
   };
 
   const all = names.map((name) => `"tmp/undo check/${name}"`).join(', ');
   const first = await session.ask(`Read ${all}. In each of them change "Price = 3" to "Price = 5" with one Edit per file. Then use Write to create "tmp/undo check/New.txt" with the content "hello". Then edit Order.cs once more: "Rate = 4" to "Rate = 6". Use only Read, Edit and Write. Answer with "done".`, 120);
   ok('Claude edits', /Price = 5/.test(text('Order.cs')) && /Rate = 6/.test(text('Order.cs')) && existsSync(file('New.txt')), first);
   ok('the line names five files', await chat.until(`document.querySelector('.turn-changes')?.textContent==='5 files changed'`, 10), await chat.run(`document.querySelector('.turn-changes')?.textContent`));
-  ok('the list has five files', await list(0, 5), await chat.run(`document.querySelector('.menu-changes')?.innerText`));
-  await chat.run(`${row('Order.cs')}.click()`);
+  ok('the list has five files', await list(0, 5), await chat.run(`document.querySelector('.review')?.innerText`));
+  await chat.run(`${row('Order.cs')}.querySelector('.ghost').click()`);
   await sleep(1500);
   ok('a click compares', /ClaudeCodeUnofficial.*[\\\\]before[\\\\]Order\.cs/.test(script('code', '-Documents')), [script('code', '-Documents').split(/\r?\n/).filter((name) => /Unofficial|undo check/.test(name)), await chat.run(`document.getElementById('notice').innerText+JSON.stringify(__live.filter((m)=>m.kind==='error'))`)]);
 
@@ -61,24 +62,24 @@ try {
 
   writeFileSync(file('Moved.cs'), text('Moved.cs').replace('Sample', 'Mine'));
   await undo('Moved.cs');
-  ok('a file changed since is refused', await chat.until(`/changed since/.test(document.getElementById('notice').innerText)`, 10), await chat.run(`document.getElementById('notice').innerText`));
+  ok('a file changed since is refused', await refused('Moved.cs', /changed since/), await note('Moved.cs'));
   ok('and keeps the change', /Mine/.test(text('Moved.cs')) && /Price = 5/.test(text('Moved.cs')), text('Moved.cs'));
 
   script('code', '-File', file('Typed.cs'), '-Insert', '// not saved\n');
   await undo('Typed.cs');
-  ok('unsaved text is refused', await chat.until(`/unsaved changes in the editor/.test(document.getElementById('notice').innerText)`, 10), await chat.run(`document.getElementById('notice').innerText`));
+  ok('unsaved text is refused', await refused('Typed.cs', /unsaved changes in the editor/), await note('Typed.cs'));
   ok('and the file stays', /Price = 5/.test(text('Typed.cs')), text('Typed.cs'));
 
   await undo('New.txt');
   ok('a new file asks first', existsSync(file('New.txt')) && (await chat.run(`/Recycle Bin/.test(${row('New.txt')}.innerText)`)));
   await undo('New.txt');
   ok('then it is gone', (await noted('New.txt', 'undone')) && !existsSync(file('New.txt')), await note('New.txt'));
-  await chat.run(`document.querySelector('.turn-changes').click()`);
+  await chat.run(`document.querySelector('.dialog-close').click()`);
 
   const second = await session.ask('Read "tmp/undo check/Order.cs" again and change "Price = 3" to "Price = 7" with one Edit. Answer with "done".', 60);
   ok('Claude goes on with the undone file', /Price = 7/.test(text('Order.cs')), second);
   await chat.until(`document.querySelectorAll('.turn-changes').length===2`, 10);
-  ok('the second reply lists one file', await list(1, 1), await chat.run(`document.querySelector('.menu-changes')?.innerText`));
+  ok('the second reply lists one file', await list(1, 1), await chat.run(`document.querySelector('.review')?.innerText`));
   await undo('Order.cs');
   ok('and is undone alone', (await noted('Order.cs', 'undone')) && text('Order.cs') === original && /Price = 5/.test(text('Tax.cs')), text('Order.cs'));
 } catch (error) {

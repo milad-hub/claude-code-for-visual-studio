@@ -20,7 +20,7 @@ Added:
 - Claude knows the open file and the selected lines. A label under the message box shows them, and a click stops sharing.
 - Type in the diff window to change Claude's edit before you approve it.
 - Accept only some parts of an edit, with tick boxes in the approval card. An open diff window follows them.
-- “3 files changed” after a reply lists its files, and each one can be compared or undone alone.
+- “3 files changed” after a reply opens a review page: every change can be undone alone, compared or marked as seen, and comments on lines go to Claude as one message.
 - Long pasted text becomes a small attachment that you can open, or turn back into normal text.
 - The `/` menu can review your uncommitted changes and write a commit message. `@` offers uncommitted changes, the changes of the branch and the last commits.
 - Select text in a reply to quote it in your message or to ask a side question about it.
