@@ -122,6 +122,21 @@ public sealed class ControllerTests : IDisposable
     }
 
     [Fact]
+    public void AYesToAPlanUsesTheTextTheUserTyped()
+    {
+        Do("""{"kind":"start"}""");
+        FromCli("p1", new JsonObject { ["subtype"] = "can_use_tool", ["tool_name"] = "ExitPlanMode", ["input"] = new JsonObject { ["plan"] = "1. tea\n", ["planFilePath"] = "a.md" } }.ToJsonString());
+        Next(m => (string?)m["event"]?["type"] == "control_request");
+        var shown = chat.Proposed("p1")!;
+        Assert.True(shown.IsPlan && shown.Editable && shown.After == "1. tea\n");
+        Assert.Throws<InvalidOperationException>(() => chat.Change("p1", shown, " \r\n"));
+        chat.Change("p1", shown, "1. coffee\r\n");
+        Do("""{"kind":"answer","id":"p1","allow":true,"mode":"default"}""");
+        var input = Echo("control_response")["response"]!["response"]!["updatedInput"]!;
+        Assert.Equal(("1. coffee\n", "a.md"), ((string?)input["plan"], (string?)input["planFilePath"]));
+    }
+
+    [Fact]
     public void ASideQuestionIsAControlRequestAndNoMessage()
     {
         Do("""{"kind":"start"}""");

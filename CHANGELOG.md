@@ -20,6 +20,7 @@ Added:
 - Claude knows the open file and the selected lines. A label under the message box shows them, and a click stops sharing.
 - Type in the diff window to change Claude's edit before you approve it.
 - **Edit** on the card of a command changes it before it runs.
+- Comment on parts of a plan, or open it in the editor and change it before you approve it.
 - Accept only some parts of an edit, with tick boxes in the approval card. An open diff window follows them.
 - “3 files changed” after a reply opens a review page: every change can be undone alone, compared or marked as seen, and comments on lines go to Claude as one message.
 - The review page also lists files that commands and subagents changed in the reply.

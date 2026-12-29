@@ -26,7 +26,10 @@ public sealed class FileChange
     public string? After { get; }
     public int Added { get; }
     public int Removed { get; }
+    public bool IsPlan { get; private set; }
     public bool Editable => After != null && Before.IndexOf('\uFFFD') < 0;
+
+    public static FileChange Plan(string text) => new FileChange("Plan.md", text, text) { IsPlan = true };
 }
 
 public static class FileChanges
@@ -36,6 +39,7 @@ public static class FileChanges
 
     public static FileChange? Proposed(string tool, JsonObject input)
     {
+        if (tool == "ExitPlanMode") return Text(input["plan"]) is { } plan ? FileChange.Plan(plan) : null;
         var path = ProjectFiles.OnDrive(Text(input["file_path"]));
         if (path == null) return null;
         var current = Read(path);
@@ -47,6 +51,7 @@ public static class FileChanges
 
     public static JsonObject Changed(string tool, JsonObject input, FileChange shown, string text)
     {
+        if (shown.IsPlan) return ChangedPlan(input, Lines(text));
         var name = System.IO.Path.GetFileName(shown.Path);
         string before = Lines(shown.Before), after = Lines(text);
         var exists = File.Exists(shown.Path);
@@ -86,6 +91,14 @@ public static class FileChanges
     internal static bool IsPlan(string path) => PlanFile.IsMatch(path);
 
     public static bool Same(string one, string other) => Lines(one) == Lines(other);
+
+    private static JsonObject ChangedPlan(JsonObject input, string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) throw new InvalidOperationException("The plan is empty. Answer No instead.");
+        var changed = (JsonObject)input.DeepClone();
+        changed["plan"] = text;
+        return changed;
+    }
 
     public static IReadOnlyList<FileChange> InSession(IEnumerable<string> records)
     {

@@ -4,10 +4,12 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Microsoft.VisualStudio;
+using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.Editor;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.Text;
+using Microsoft.VisualStudio.TextManager.Interop;
 using ClaudeCode.Core;
 
 namespace ClaudeCode.VisualStudio;
@@ -59,6 +61,44 @@ internal sealed class DiffWindows : IDisposable
             if (frame == null) Delete(own);
         }
         if (frame != null) open[key] = new Window(this, key, frame, own, change, proposed && change.Editable ? Data(right) : null);
+    }
+
+    public void ShowPlan(string key, FileChange plan)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        Close(key);
+        var own = Path.Combine(folder, Guid.NewGuid().ToString("N"));
+        IVsWindowFrame? frame = null;
+        try
+        {
+            var file = Save(Path.Combine(own, "after"), plan.Path, plan.After!, false, false);
+            using (new NewDocumentStateScope(__VSNEWDOCUMENTSTATE.NDS_Provisional, VSConstants.NewDocumentStateReason.Navigation))
+                VsShellUtilities.OpenDocument(ServiceProvider.GlobalProvider, file, VSConstants.LOGVIEWID_Primary, out _, out _, out frame);
+            KeepOutOfLists(file);
+            open[key] = new Window(this, key, frame, own, plan, Data(file));
+        }
+        finally
+        {
+            if (frame == null) Delete(own);
+        }
+    }
+
+    private static void KeepOutOfLists(string file)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var table = Package.GetGlobalService(typeof(SVsRunningDocumentTable)) as IVsRunningDocumentTable;
+        if (!(table is IVsRunningDocumentTable4 documents)) return;
+        const _VSRDTFLAGS flags = _VSRDTFLAGS.RDT_DontAddToMRU | _VSRDTFLAGS.RDT_DontAutoOpen;
+        ErrorHandler.ThrowOnFailure(table.ModifyDocumentFlags(documents.GetDocumentCookie(file), (uint)flags, 1));
+    }
+
+    private static ITextBuffer? BufferOf(IVsWindowFrame frame, IVsPersistDocData2 data)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (ErrorHandler.Succeeded(frame.GetProperty((int)__VSFPROPID.VSFPROPID_DocView, out var view)) && view is IVsDifferenceCodeWindow difference)
+            return difference.DifferenceViewer.DifferenceBuffer.RightBuffer;
+        var components = Package.GetGlobalService(typeof(SComponentModel)) as IComponentModel;
+        return data is IVsTextBuffer text ? components?.GetService<IVsEditorAdaptersFactoryService>().GetDocumentBuffer(text) : null;
     }
 
     private static (string What, string Before, string After) Titles(bool proposed, bool turn, bool saved)
@@ -147,8 +187,7 @@ internal sealed class DiffWindows : IDisposable
             this.data = data;
             if (data == null)
                 return;
-            if (ErrorHandler.Succeeded(frame.GetProperty((int)__VSFPROPID.VSFPROPID_DocView, out var view)) && view is IVsDifferenceCodeWindow difference)
-                buffer = difference.DifferenceViewer.DifferenceBuffer.RightBuffer;
+            buffer = BufferOf(frame, data);
             if (buffer == null)
                 return;
             first = Text;

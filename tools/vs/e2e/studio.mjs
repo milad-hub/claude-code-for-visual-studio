@@ -34,6 +34,7 @@ export const studio = {
   building: () => script('command', '-Building') === 'True',
   askAboutException: () => until(() => ((found) => found.shown && found)(JSON.parse(script('exception', '-Click'))), 'The exception window has no Ask Claude Code.'),
   command: (name) => script('command', '-Command', name),
+  documents: () => code('-Documents').split(/\r?\n/),
   async debug() {
     script('debug', '-Start');
     await until(() => script('debug', '-Mode') === 'stopped', 'The program did not stop.', 60);

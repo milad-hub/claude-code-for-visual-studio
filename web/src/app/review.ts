@@ -1,11 +1,11 @@
 import { add, type Attachment, inert, type Message, ranged, token } from '../chat/attachments.ts';
+import { takeComments } from '../chat/comments.ts';
 import { diff } from '../chat/diff.ts';
 import { type Turn } from '../chat/prompt.ts';
 import { type ChangePart, type OtherChange, post, type TurnChange } from '../host.ts';
 import { closeDialog, dialogName, redrawDialog, showDialog } from '../ui/dialog.ts';
 import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
-import { sends } from '../ui/send-key.ts';
 import { counts, inFolder, nameOf } from './changes.ts';
 import { hand } from './deliver.ts';
 import { showNotice } from './notice.ts';
@@ -218,29 +218,13 @@ function lines(current: Review, change: TurnChange, part: ChangePart, index: num
   if (before) return before;
   const wrap = (row: HTMLElement, line: number): HTMLElement => {
     const key = `${line}:${keyOf(change.path, index)}`;
-    const place = h('div', { class: 'commented' }, row);
+    const place = h('div', {}, row);
     const comment = (): Comment => current.comments.get(key) ?? { path: change.path, part: index, line, text: '' };
-    const plus = h('button', { class: 'comment-line', label: `Comment on line ${numberOf(part, line)}`, click: () => edit() }, icon('plus', 12));
-    const show = (): void => {
-      place.replaceChildren(plus, row, ...(current.comments.has(key) ? [commentBox(comment().text, edit, remove)] : []));
-    };
-    const save = (text: string): void => {
+    takeComments(place, `Comment on line ${numberOf(part, line)}`, () => comment().text, (text) => {
       if (text) current.comments.set(key, { ...comment(), text });
       else current.comments.delete(key);
-      show();
       redraw();
-      plus.focus();
-    };
-    const remove = (): void => save('');
-    const edit = (): void => {
-      const editor = commentEditor(comment().text, save, () => {
-        show();
-        plus.focus();
-      });
-      place.replaceChildren(plus, row, editor);
-      editor.querySelector('textarea')!.focus();
-    };
-    show();
+    });
     return place;
   };
   const el = diff([part], change.path, { width: widthOf(), wrap });
@@ -252,29 +236,6 @@ function numberOf({ oldStart, newStart, lines: all }: ChangePart, line: number):
   const removed = all[line]![0] === '-';
   const counted = all.slice(0, line).filter((text) => text[0] !== (removed ? '+' : '-')).length;
   return (removed ? oldStart : newStart) + counted;
-}
-
-const commentBox = (text: string, edit: () => void, remove: () => void): HTMLElement =>
-  h(
-    'div',
-    { class: 'line-comment' },
-    h('div', { class: 'comment-text' }, text),
-    h('div', { class: 'comment-actions' }, h('button', { click: edit }, 'Edit'), h('button', { click: remove }, 'Remove')),
-  );
-
-function commentEditor(text: string, save: (text: string) => void, cancel: () => void): HTMLElement {
-  const box = h('textarea', { label: 'Comment for Claude' });
-  box.value = text;
-  box.rows = 2;
-  box.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' && !sends(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.key === 'Escape') cancel();
-    else save(box.value.trim());
-  });
-  const done = h('button', { click: () => save(box.value.trim()) }, 'Save');
-  return h('div', { class: 'line-comment editing' }, box, h('div', { class: 'comment-actions' }, done, h('button', { click: cancel }, 'Cancel')));
 }
 
 function foot(current: Review): HTMLElement {

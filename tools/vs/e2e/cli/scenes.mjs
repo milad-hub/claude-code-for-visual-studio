@@ -33,7 +33,9 @@ const fix = async ({ files, say, use }, name) => {
 const plan = async ({ path, say, use }, word) => {
   let now = word;
   const show = () => use('ExitPlanMode', { plan: `Write Drink.txt with the word ${now}.`, planFilePath: path('plan.md') });
-  for (let { refused } = await show(); refused; { refused } = await show()) now = /(\w+) instead/.exec(refused)[1];
+  let { refused, text } = await show();
+  for (; refused; { refused, text } = await show()) now = /(\w+) instead/.exec(refused)[1];
+  now = /\(edited by user\)[^]* word (\w+)/.exec(text)?.[1] ?? now;
   await use('Write', { file_path: path('Drink.txt'), content: now });
   return say(`Drink.txt says ${now}.`);
 };

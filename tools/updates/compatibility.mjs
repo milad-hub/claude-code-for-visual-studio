@@ -302,7 +302,9 @@ const cases = {
         const { input, tool_name } = request;
         if (input.file_path?.endsWith('.md')) plans.push(input.file_path);
         if (tool_name === 'AskUserQuestion') return { behavior: 'allow', updatedInput: { ...input, answers: { [input.questions[0].question]: 'Water' } } };
-        return tool_name === 'ExitPlanMode' ? { ...allow(request), updatedPermissions: [{ type: 'setMode', mode: 'default', destination: 'session' }] } : allow(request);
+        if (tool_name !== 'ExitPlanMode') return allow(request);
+        const updatedInput = { ...input, plan: `${input.plan}\n\nThe word is walrus.` };
+        return { behavior: 'allow', updatedInput, updatedPermissions: [{ type: 'setMode', mode: 'default', destination: 'session' }] };
       },
     });
     await chat.start();
@@ -313,6 +315,7 @@ const cases = {
     plans.forEach((file) => rmSync(file, { force: true }));
     const plan = expect(chat.asked.find((request) => request.tool_name === 'ExitPlanMode'), 'the plan was not presented');
     expect(plan.input.plan && plan.requires_user_interaction, 'the plan has no text');
+    expect(/edited by user[^]*walrus/i.test(JSON.stringify(chat.events)), 'Claude was not told that the plan was changed');
     const modes = chat.events.filter((event) => event.type === 'system' && event.permissionMode).map((event) => event.permissionMode);
     expect(modes[0] === 'plan' && modes.at(-1) === 'default', 'the mode did not change with the plan');
     const [question] = expect(chat.asked.find((request) => request.tool_name === 'AskUserQuestion'), 'there was no question').input.questions;

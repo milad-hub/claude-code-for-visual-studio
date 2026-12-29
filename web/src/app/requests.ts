@@ -1,6 +1,6 @@
 import { mascot } from '../character/mascot.ts';
 import { join } from '../chat/attachments.ts';
-import { flaggedCard, isCommand, isEdit, isFlagged, requestCard } from '../chat/cards.ts';
+import { flaggedCard, isCommand, isEdit, isFlagged, isPlan, requestCard } from '../chat/cards.ts';
 import { formCard, isForm } from '../chat/form.ts';
 import { type CliEvent, post } from '../host.ts';
 import { dialogName } from '../ui/dialog.ts';
@@ -44,10 +44,10 @@ function answerFlagged(id: string, request: CliEvent, choice?: 'retry_fallback' 
 
 let previewed = '';
 
-function previewEdit(id: string): void {
+function previewEdit(id: string, opens = false): void {
   if (id === previewed) return;
   if (previewed && !id) post({ kind: 'closePreview', id: previewed });
-  if (id && !state.inEditorArea) post({ kind: 'previewEdit', id });
+  if (id && opens && !state.inEditorArea) post({ kind: 'previewEdit', id });
   previewed = id;
 }
 
@@ -100,7 +100,8 @@ function aboutCard(card: HTMLElement): string {
 
 export function drawCards(): void {
   const first = requests.entries().next().value;
-  previewEdit(first && isEdit(first[1]) ? first[0] : '');
+  const [asked, about] = first ?? ['', {}];
+  previewEdit(isEdit(about) || isPlan(about) ? asked : '', isEdit(about));
   if (!first) {
     const had = cards.firstChild;
     cards.replaceChildren();

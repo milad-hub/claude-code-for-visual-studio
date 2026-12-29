@@ -162,7 +162,7 @@ node tools/vs/e2e/run.mjs --real
 | `crash.mjs` | `claude` ends in the middle of a reply, then the browser part of the chat. **Retry** brings the conversation back |
 | `light-bulb.mjs` | Finds the entry on an error in C# and JSON, after the usual fixes and not on other lines, and lets Claude fix the error |
 | `git-changes.mjs` | Reviews staged, unsaved and new files, asks for a commit message, mentions a commit with `@` |
-| `plan-and-questions.mjs` | Changes a plan, accepts it, answers two questions, says No to a subagent |
+| `plan-and-questions.mjs` | Changes a plan by a message, a comment and in the editor, accepts it, answers two questions, says No to a subagent |
 | `sessions.mjs` | Goes on in a copy, renames, pins, archives, brings back, opens and deletes a session |
 | `exception.mjs` | Asks about an exception, switches on the debugger, says No and then Yes to reading the variables. A secret stays hidden |
 | `remote.mjs` | Turns on Remote Control, gets a message from the phone, goes on in the same session, turns it off |
