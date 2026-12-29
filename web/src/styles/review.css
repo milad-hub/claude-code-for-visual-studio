@@ -16,6 +16,8 @@
 .review-button:disabled { opacity: .5; }
 .review-button.sure { color: var(--red); }
 .review-button[aria-pressed='true'] { display: inline-flex; align-items: center; gap: 4px; background: none; color: var(--green); }
+.review-rest { margin-top: 22px; padding: 14px 4px 0; border-top: 1px solid var(--line); }
+.review-rest h3 { margin: 0; font-size: 13px; line-height: 20px; font-weight: 600; }
 .review-problem { padding: 2px 4px 4px; color: var(--red); font-size: 12px; line-height: 18px; }
 .review-part { margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--well); overflow: hidden; }
 .review-place { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 3px 6px 3px 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }

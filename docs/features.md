@@ -44,12 +44,13 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - Approve or refuse edits and commands, once or for the session. The card says when a command runs outside the sandbox. Hidden control characters are shown in every card and edit
 - Answer questions and review plans
 - Question cards with the Claude Code character, an orange border while they have the keyboard and an outline on the chosen answer
-- See each edit as a Visual Studio diff before you answer. The line count in the header opens the changes of the whole session, without changes by shell commands and subagents
+- See each edit as a Visual Studio diff before you answer. The line count in the header opens the changes of the whole session, without changes by commands and subagents
 - Changes show side by side in wide windows, with the changed words marked and the folder next to the file name
 - Change an edit before you approve it: type in the **Proposed** side of the diff window, then answer **Yes** in the chat. The card says when your text is used, and Claude is told that you changed it. If the file changed in the meantime, or has unsaved text in the editor, nothing is written. Closing the diff window drops what you typed. Files that are not saved as UTF-8 or UTF-16 cannot be changed this way
 - Accept only some parts of an edit: when Claude's edit changes separate places, each one has a tick box in the card, and **Yes** says how many parts it writes. New files, whole-file writes and “replace all” are all or nothing
 - Review a reply: **3 files changed** under it opens a page with every change, file by file. **Undo** takes back one change and leaves the rest of the file as it is, **Undo file** takes back all of them, and the arrow compares the file in Visual Studio. **Keep** only marks a change as seen
-- Undo writes back the exact old text, and a file Claude created goes to the Recycle Bin after a second click. It works inside the folder of the chat, and is refused when anything else in the file was changed since or the file has unsaved text. Changes by commands and subagents are not listed
+- Undo writes back the exact old text, and a file Claude created goes to the Recycle Bin after a second click. It works inside the folder of the chat, and is refused when anything else in the file was changed since or the file has unsaved text.
+- The same page lists what commands and subagents changed in that reply, with the lines for commands. These files are only listed, without Undo, because something else can have changed them at the same time. Claude Code reports them for commands in Bash, in a Git repository, that do not run in the background; not for PowerShell and not for the commands of a subagent
 - Comment on lines: the plus at a line on that page. The comments are collected, also when you close the page, and **Send comments to Claude** sends them as one message with links to the lines. Marks and unsent comments are gone when the chat is closed
 - Rewind code, conversation or both to before any message. Shell command and subagent changes are not undone
 

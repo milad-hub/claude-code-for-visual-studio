@@ -72,6 +72,14 @@ export class Step {
     return this.is('done') && !isPlanFile(this.input.file_path) && this.hunks.length > 0;
   }
 
+  get commandFiles(): { changedFiles?: string[]; createdFiles?: string[]; deletedFiles?: string[] } {
+    return this.result?.bashEditDiff ?? {};
+  }
+
+  get agentEdits(): boolean {
+    return this.isAgent && !!this.result?.toolsUsed?.some((name: string) => ['Edit', 'MultiEdit', 'Write', 'NotebookEdit'].includes(name));
+  }
+
   get inBackground(): boolean {
     return !!this.result?.backgroundTaskId;
   }
@@ -340,4 +348,18 @@ function countOf(result?: CliEvent): string | undefined {
   if (result.mode === 'content') return typeof result.numLines === 'number' ? said(result.numLines, 'line') : undefined;
   if (result.mode === 'count') return typeof result.numMatches === 'number' ? said(result.numMatches, 'match').replace('matchs', 'matches') : undefined;
   return said(result.numFiles, 'file');
+}
+
+export function changedIn(steps: Step[]): number {
+  const key = (path: unknown): string => String(path).replaceAll('\\', '/').toLowerCase();
+  const files = new Set<string>();
+  const fresh = new Set<string>();
+  for (const step of steps) {
+    const { changedFiles = [], createdFiles = [], deletedFiles = [] } = step.commandFiles;
+    if (step.changedFile) files.add(key(step.input.file_path));
+    for (const path of createdFiles) fresh.add(key(path));
+    for (const path of changedFiles) files.add(key(path));
+    for (const path of deletedFiles) if (fresh.has(key(path))) files.delete(key(path));
+  }
+  return files.size;
 }

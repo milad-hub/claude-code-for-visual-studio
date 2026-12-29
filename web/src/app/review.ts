@@ -1,7 +1,7 @@
 import { add, type Attachment, inert, type Message, ranged, token } from '../chat/attachments.ts';
 import { diff } from '../chat/diff.ts';
 import { type Turn } from '../chat/prompt.ts';
-import { type ChangePart, post, type TurnChange } from '../host.ts';
+import { type ChangePart, type OtherChange, post, type TurnChange } from '../host.ts';
 import { closeDialog, dialogName, redrawDialog, showDialog } from '../ui/dialog.ts';
 import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
@@ -17,6 +17,7 @@ interface Comment { path: string; part: number; line: number; text: string }
 interface Marks { kept: Set<string>; comments: Map<string, Comment> }
 interface Review extends Turn, Marks {
   items: TurnChange[];
+  rest: OtherChange[];
   opening: boolean;
   drawn: Map<string, HTMLElement>;
   problems: Map<string, string>;
@@ -30,13 +31,14 @@ let review: Review | null = null;
 
 const keyOf = (path: string, part: number): string => `${part}:${path}`;
 const isOpen = (): boolean => !!review && dialogName() === 'review';
+const widthOf = (): number => Math.min(scroller.clientWidth, 960) - 60;
 const redraw = (): void => redrawDialog('review');
 const openParts = ({ parts, note }: TurnChange): ChangePart[] => (note === 'undone' ? [] : parts.filter((part) => !part.undone));
 
 export function reviewTurn(turn: Turn): void {
   const kept = marks.get(turn.prompt) ?? { kept: new Set(), comments: new Map() };
   marks.set(turn.prompt, kept);
-  review = { ...turn, ...kept, items: [], opening: true, drawn: new Map(), problems: new Map() };
+  review = { ...turn, ...kept, items: [], rest: [], opening: true, drawn: new Map(), problems: new Map() };
   ask();
 }
 
@@ -44,13 +46,14 @@ function ask(): void {
   post({ kind: 'turnChanges', id: state.sessionId, prompt: review!.prompt, next: review!.next });
 }
 
-export function onTurnChanges(prompt: string, items: TurnChange[]): void {
+export function onTurnChanges(prompt: string, items: TurnChange[], rest: OtherChange[]): void {
   if (review?.prompt !== prompt) return;
   review.items = items;
+  review.rest = rest;
   if (isOpen()) return redraw();
   if (!review.opening) return;
   review.opening = false;
-  if (!items.length) return showNotice('Nothing is left of these changes.');
+  if (!items.length && !rest.length) return showNotice('Nothing is left of these changes.');
   showDialog({ name: 'review', title: 'Review this reply', action: bar, draw: () => drawReview(review!) });
 }
 
@@ -67,17 +70,18 @@ export function onUndone(prompt: string, problem?: string | null): void {
 function drawReview(current: Review): HTMLElement[] {
   drawBar(current);
   return [
-    h('div', { class: 'review' }, ...current.items.map((change) => drawFile(current, change))),
-    ...(current.others ? [h('div', { class: 'review-hint' }, 'Changes by commands and subagents are not included.')] : []),
+    h('div', { class: 'review' }, ...current.items.map((change) => drawFile(current, change)), ...drawRest(current)),
+    ...(current.others ? [hint('Commands are only watched in Bash and in a Git repository, so some changes can be missing.')] : []),
     ...(current.comments.size ? [foot(current)] : []),
   ];
 }
 
 function drawBar(current: Review): void {
-  const { items, kept } = current;
+  const { items, kept, rest } = current;
   const keys = items.flatMap((change) => change.parts.flatMap((part, i) => (openParts(change).includes(part) ? keyOf(change.path, i) : [])));
   const done = keys.filter((key) => kept.has(key)).length;
-  const files = `${items.length} file${items.length === 1 ? '' : 's'}`;
+  const count = new Set([...items, ...rest].map(({ path }) => path.toLowerCase())).size;
+  const files = `${count} file${count === 1 ? '' : 's'}`;
   const all = h('button', { class: 'review-button', click: () => {
     for (const key of keys) kept.add(key);
     redraw();
@@ -89,10 +93,47 @@ function drawBar(current: Review): void {
   );
 }
 
+const hint = (text: string): HTMLElement => h('div', { class: 'review-hint' }, text);
+
+const folderOf = (path: string): HTMLElement => h('span', { class: 'review-folder' }, inFolder(path).split('\\').slice(0, -1).join('\\'));
+
+function drawRest(current: Review): HTMLElement[] {
+  if (!current.rest.length) return [];
+  const why = hint('Only listed, because something else can have changed them too.');
+  const title = h('div', { class: 'review-rest' }, h('h3', {}, 'By commands and subagents'), why);
+  return [title, ...current.rest.map((change) => drawOther(current, change))];
+}
+
+function drawOther(current: Review, change: OtherChange): HTMLElement {
+  const { path, subagent, created, deleted, added, removed, parts } = change;
+  const kind = [created && 'new', deleted && 'deleted', subagent ? 'by a subagent' : 'by a command'].filter(Boolean).join(', ');
+  const open = (): void => post({ kind: 'openFile', path });
+  const show = h('button', { class: 'ghost', label: `Open ${nameOf(path)}`, title: 'Open', click: open }, icon('external', 14));
+  show.dataset.key = `open ${path}`;
+  const known = `rest ${subagent} ${path}`;
+  const shown = current.drawn.get(known) ?? h('div', { class: 'review-part' }, diff(parts, path, { width: widthOf() }));
+  current.drawn.set(known, shown);
+  const more = parts.reduce((sum, part) => sum + part.more, 0);
+  return h(
+    'section',
+    { class: 'review-file', label: nameOf(path) },
+    h(
+      'div',
+      { class: 'review-head' },
+      h('h3', {}, nameOf(path)),
+      folderOf(path),
+      h('span', { class: 'review-note' }, kind),
+      counts(added, removed),
+      deleted ? null : show,
+    ),
+    parts.length ? shown : null,
+    more ? hint(`${more.toLocaleString()} more lines.`) : null,
+  );
+}
+
 function drawFile(current: Review, change: TurnChange): HTMLElement {
   const { path, note, parts } = change;
   const problem = current.problems.get(path);
-  const folder = inFolder(path).split('\\').slice(0, -1).join('\\');
   const { prompt, next } = current;
   const compare = h('button', {
     class: 'ghost',
@@ -108,7 +149,7 @@ function drawFile(current: Review, change: TurnChange): HTMLElement {
       'div',
       { class: 'review-head' },
       h('h3', {}, nameOf(path)),
-      h('span', { class: 'review-folder' }, folder),
+      folderOf(path),
       note ? h('span', { class: 'review-note' }, note === 'undone' ? 'undone' : `${note}, so it cannot be undone here`) : counts(change.added, change.removed),
       note === 'too large' ? null : compare,
       !note && openParts(change).length > 1 ? undoButton(current, change, 'Undo file') : null,
@@ -167,7 +208,7 @@ function drawPart(current: Review, change: TurnChange, part: ChangePart, index: 
     { class: look },
     h('div', { class: 'review-place' }, h('span', {}, placeText(change, part)), ...(part.undone ? [h('span', { class: 'review-note' }, 'Undone')] : buttons)),
     lines(current, change, part, index),
-    part.more ? h('div', { class: 'review-hint' }, `${part.more.toLocaleString()} more lines. Compare in Visual Studio to see them.`) : null,
+    part.more ? hint(`${part.more.toLocaleString()} more lines. Compare in Visual Studio to see them.`) : null,
   );
 }
 
@@ -202,8 +243,7 @@ function lines(current: Review, change: TurnChange, part: ChangePart, index: num
     show();
     return place;
   };
-  const width = Math.min(scroller.clientWidth, 960) - 60;
-  const el = diff([part], change.path, { width, wrap });
+  const el = diff([part], change.path, { width: widthOf(), wrap });
   current.drawn.set(known, el);
   return el;
 }

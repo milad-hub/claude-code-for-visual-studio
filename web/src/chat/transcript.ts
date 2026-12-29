@@ -10,7 +10,7 @@ import { matches, most } from './matches.ts';
 import { findPaths } from './paths.ts';
 import { markLong, noRewind, type Prompt, promptHeading, rewindButton, type Turn, userBubble } from './prompt.ts';
 import { cleanPrompt, compactLabel, isBoundary, isInterruption, isSummary, olderEnd, recordWords, shownFrom, taskNote } from './records.ts';
-import { Step, type StepPlace } from './step.ts';
+import { changedIn, Step, type StepPlace } from './step.ts';
 import { activity, resultText } from './tools.ts';
 
 const wideWidth = 800;
@@ -549,14 +549,17 @@ export class Transcript {
     if (!body) return;
     body.querySelector('.turn-changes')?.remove();
     const steps = [...this.steps.values()].filter((step) => body.contains(step.el));
-    const files = new Set(steps.filter((step) => step.changedFile).map((step) => String(step.input.file_path).replaceAll('\\', '/').toLowerCase())).size;
-    if (!files) return;
+    const files = changedIn(steps);
+    const agents = steps.some((step) => step.agentEdits);
+    if (!files && !agents) return;
+    const more = agents ? ' or more' : '';
+    const said = files ? `${files}${more} file${files === 1 && !agents ? '' : 's'} changed` : 'Files changed by a subagent';
     const others = steps.some((step) => step.isCommand || step.isAgent);
     const line = h('button', { class: 'turn-changes', title: 'Review or undo these changes', click: () => {
       const turns = [...this.el.querySelectorAll<HTMLElement>('[data-prompt]')];
       const at = turns.findLastIndex((turn) => turn.contains(line) || turn.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING);
       if (at >= 0) this.review({ prompt: turns[at]!.dataset.prompt!, next: turns[at + 1]?.dataset.prompt, others });
-    } }, icon('file', 13), `${files} file${files === 1 ? '' : 's'} changed`, icon('right', 11));
+    } }, icon('file', 13), said, icon('right', 11));
     body.append(line);
   }
 

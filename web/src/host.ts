@@ -98,6 +98,7 @@ export type CliEvent = Record<string, any>;
 
 export interface ChangePart { oldStart: number; newStart: number; lines: string[]; more: number; undone: boolean }
 export interface TurnChange { path: string; added: number; removed: number; created: boolean; note: string; parts: ChangePart[] }
+export interface OtherChange { path: string; subagent: boolean; created: boolean; deleted: boolean; added: number; removed: number; parts: ChangePart[] }
 export interface McpProblem { name: string | null; scope: string; text: string }
 export interface Saved { request: number; change: string; panel: string; name: string | null; error?: string }
 
@@ -124,7 +125,7 @@ export type HostMessage =
   | { kind: 'handedOff'; id: string }
   | { kind: 'changes'; id: string; items: { path: string; added: number; removed: number }[] }
   | { kind: 'filesRead'; files: Attachment[] }
-  | { kind: 'turnChanges'; id: string; prompt: string; items: TurnChange[] }
+  | { kind: 'turnChanges'; id: string; prompt: string; items: TurnChange[]; others: OtherChange[] }
   | { kind: 'undone'; id: string; prompt: string; problem?: string | null }
   | { kind: 'files'; query: string; items: string[] }
   | { kind: 'paths'; request: number; files: Record<string, string> }

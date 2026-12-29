@@ -284,7 +284,7 @@ public sealed class ChatController : IDisposable
             case "turnChanges":
                 string of = Text(command, "id") ?? "", prompt = Text(command, "prompt") ?? "";
                 var next = Text(command, "next");
-                background.Run(_ => TurnChangeList(of, prompt, next));
+                background.Run(folder => TurnChangeList(folder, of, prompt, next));
                 return true;
             case "history":
                 var session = Text(command, "id") ?? "";
@@ -465,7 +465,9 @@ public sealed class ChatController : IDisposable
                 tools.Cancel(id);
                 return line;
             case "control_response":
-                if (message["response"] is JsonObject response) KeepPrivate(response);
+                if (message["response"] is not JsonObject response) return message.ToJsonString();
+                if (LeavesOutCommands(response)) Ask("commandChanges", ClaudeProtocol.ReportCommandChanges);
+                KeepPrivate(response);
                 return message.ToJsonString();
             default:
                 return line;
@@ -485,6 +487,10 @@ public sealed class ChatController : IDisposable
         var tool = about["tool_use_id"]?.ToString();
         post(new JsonObject { ["kind"] = "sameFile", ["run"] = from, ["tool"] = tool, ["path"] = path, ["chat"] = other }.ToJsonString());
     }
+
+    private static bool LeavesOutCommands(JsonObject response) =>
+        response["request_id"]?.ToString().StartsWith("settings-", StringComparison.Ordinal) == true
+        && response["response"]?["effective"] is JsonObject effective && effective["bashEditDiffEnabled"] == null;
 
     private static void KeepPrivate(JsonObject response)
     {
@@ -605,26 +611,46 @@ public sealed class ChatController : IDisposable
         return new JsonObject { ["kind"] = "changes", ["id"] = session, ["items"] = ListOf(items) }.ToJsonString();
     }
 
-    private string TurnChangeList(string session, string prompt, string? next)
+    private string TurnChangeList(string folder, string session, string prompt, string? next)
     {
-        var items = TurnChanges(session, prompt, next).Select(c => new JsonObject
+        var turn = store.Turn(folder, session, prompt, next);
+        var others = OtherChanges.InTurn(turn, store.Subagents(folder, session, turn)).Select(c => new JsonObject
+        {
+            ["path"] = c.Path,
+            ["subagent"] = c.BySubagent,
+            ["created"] = c.Created,
+            ["deleted"] = c.Deleted,
+            ["added"] = c.Added,
+            ["removed"] = c.Removed,
+            ["parts"] = PartList(c.Parts),
+        });
+        var items = FileChanges.InTurn(folder, turn, store.Backups(folder, session)).Select(c => new JsonObject
         {
             ["path"] = c.Change.Path,
             ["added"] = c.Change.Added,
             ["removed"] = c.Change.Removed,
             ["created"] = c.Created,
             ["note"] = c.Note,
-            ["parts"] = ListOf(c.Parts.Select(p => new JsonObject
-            {
-                ["oldStart"] = p.OldStart,
-                ["newStart"] = p.NewStart,
-                ["lines"] = ListOf(p.Lines.Select(line => JsonValue.Create(line))),
-                ["more"] = p.More,
-                ["undone"] = p.Undone,
-            })),
+            ["parts"] = PartList(c.Parts),
         });
-        return new JsonObject { ["kind"] = "turnChanges", ["id"] = session, ["prompt"] = prompt, ["items"] = ListOf(items) }.ToJsonString();
+        return new JsonObject
+        {
+            ["kind"] = "turnChanges",
+            ["id"] = session,
+            ["prompt"] = prompt,
+            ["items"] = ListOf(items),
+            ["others"] = ListOf(others),
+        }.ToJsonString();
     }
+
+    private static JsonArray PartList(IEnumerable<ChangePart> parts) => ListOf(parts.Select(p => new JsonObject
+    {
+        ["oldStart"] = p.OldStart,
+        ["newStart"] = p.NewStart,
+        ["lines"] = ListOf(p.Lines.Select(line => JsonValue.Create(line))),
+        ["more"] = p.More,
+        ["undone"] = p.Undone,
+    }));
 
     private string FileList(string folder, string query)
     {

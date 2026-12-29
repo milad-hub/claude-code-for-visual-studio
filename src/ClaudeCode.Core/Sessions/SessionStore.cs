@@ -156,6 +156,38 @@ public sealed class SessionStore
         return records.SkipWhile(line => !Is(line, prompt)).Skip(1).TakeWhile(line => !Is(line, next)).ToList();
     }
 
+    public IReadOnlyList<string> Subagents(string folder, string id, IReadOnlyList<string> records)
+    {
+        var found = new List<string>();
+        var project = ProjectFolder(folder);
+        if (project == null || !IsSessionId(id)) return found;
+        var place = Path.Combine(project, id, "subagents");
+        if (!Directory.Exists(place)) return found;
+        var waiting = Directory.GetFiles(place, "agent-*.meta.json")
+            .Select(file => (File: file, Call: CallOf(file)))
+            .Where(agent => agent.Call != null)
+            .ToList();
+        for (var calls = records; calls.Count > 0 && waiting.Count > 0;)
+        {
+            var started = waiting.Where(agent => calls.Any(line => line.Contains(agent.Call!))).ToList();
+            waiting = waiting.Except(started).ToList();
+            calls = started.Select(agent => agent.File.Replace(".meta.json", ".jsonl")).Where(File.Exists).SelectMany(Lines).ToList();
+            found.AddRange(calls);
+        }
+        return found;
+    }
+
+    private static string? CallOf(string file) =>
+        TryParse(string.Join(" ", Lines(file)), out var about) && Text(about, "toolUseId") is { } tool ? $"\"id\":\"{tool}\"" : null;
+
+    private static List<string> Lines(string file)
+    {
+        var lines = new List<string>();
+        using (var reader = new StreamReader(Open(file), Encoding.UTF8))
+            while (reader.ReadLine() is { } line) lines.Add(line);
+        return lines;
+    }
+
     public IReadOnlyList<Backup> Backups(string folder, string id)
     {
         var found = new List<Backup>();

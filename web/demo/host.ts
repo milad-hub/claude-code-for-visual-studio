@@ -1,4 +1,4 @@
-import type { Bridge, ChangePart, CliEvent, Command, GitItem, HostMessage, OwnAction, TurnChange } from '../src/host.ts';
+import type { Bridge, ChangePart, CliEvent, Command, GitItem, HostMessage, OtherChange, OwnAction, TurnChange } from '../src/host.ts';
 import { at, hour, initialize, panels, server } from './replies.ts';
 
 type Listener = (event: { data: HostMessage }) => void;
@@ -222,6 +222,19 @@ let updated = false;
 let moved = false;
 const part = (oldStart: number, newStart: number, ...lines: string[]): ChangePart => ({ oldStart, newStart, lines, more: 0, undone: false });
 const testLines = ['public class OrderTotalTests', '{', '    [Fact]', '    public void Tax_is_added_once() =>', '        Assert.Equal(108m, new OrderTotal(100, 10).Total);'];
+const otherFiles: OtherChange[] = [
+  {
+    path: 'C:\\Work\\Shop\\src\\Shop.csproj',
+    subagent: false,
+    created: false,
+    deleted: false,
+    added: 1,
+    removed: 1,
+    parts: [part(4, 4, '   <PropertyGroup>', '-    <Version>1.4.0</Version>', '+    <Version>1.5.0</Version>', '   </PropertyGroup>')],
+  },
+  { path: 'C:\\Work\\Shop\\docs\\old.md', subagent: false, created: false, deleted: true, added: 0, removed: 2, parts: [part(1, 0, '-# Old notes', '-Nothing here.')] },
+  { path: 'C:\\Work\\Shop\\src\\Rates.cs', subagent: true, created: false, deleted: false, added: 0, removed: 0, parts: [] },
+];
 const turnFiles: TurnChange[] = [
   {
     path: 'C:\\Work\\Shop\\src\\OrderTotal.cs',
@@ -542,7 +555,7 @@ function handle(command: Command): void {
       break;
     }
     case 'turnChanges':
-      emit({ kind: 'turnChanges', id: command.id, prompt: command.prompt, items: turnFiles });
+      emit({ kind: 'turnChanges', id: command.id, prompt: command.prompt, items: turnFiles, others: otherFiles });
       break;
     case 'undoChange': {
       const file = turnFiles.find((f) => f.path === command.path)!;
@@ -598,5 +611,5 @@ const log: Command[] = [];
 if (location.hash.includes('own')) ((panels.mcp_status as CliEvent).mcpServers as CliEvent[]).push({ ...server('visual-studio', 'dynamic', 'connected', 'sdk'), source: 'sdk' });
 window.demoHost = Object.assign(
   { postMessage: (command: Command) => (log.push(command), later(0, () => handle(command)), undefined), addEventListener: (_: 'message', listener: Listener) => void listeners.push(listener) } satisfies Bridge,
-  { emit, log },
+  { cli, emit, log },
 );

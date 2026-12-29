@@ -83,6 +83,8 @@ public static class FileChanges
         return picked;
     }
 
+    internal static bool IsPlan(string path) => PlanFile.IsMatch(path);
+
     public static bool Same(string one, string other) => Lines(one) == Lines(other);
 
     public static IReadOnlyList<FileChange> InSession(IEnumerable<string> records)
@@ -188,7 +190,7 @@ public static class FileChanges
         {
             if (!(line["toolUseResult"] is JsonObject result)) continue;
             var path = ProjectFiles.OnDrive(Text(result["filePath"]));
-            if (path == null || PlanFile.IsMatch(path)) continue;
+            if (path == null || IsPlan(path)) continue;
             DateTimeOffset.TryParse(Text(line["timestamp"]), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time);
             yield return new Edit(path, result, time);
         }

@@ -584,6 +584,13 @@ public sealed class ControllerTests : IDisposable
     }
 
     [Fact]
+    public void StartAsksForTheFilesThatCommandsChange()
+    {
+        Do("""{"kind":"start"}""");
+        Next(m => (bool?)m["event"]?["message"]?["request"]?["settings"]?["bashEditDiffEnabled"] == true);
+    }
+
+    [Fact]
     public void ReportsACrashOnceAndCanStartAgain()
     {
         Do("""{"kind":"start"}""");

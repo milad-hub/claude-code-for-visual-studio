@@ -49,8 +49,14 @@ export const fileTools = {
       result: { type: before === null ? 'create' : 'update', filePath: file_path, content, structuredPatch: before === null ? [] : patch(before, content), originalFile: before },
     };
   },
-  Bash() {
-    throw new Error('the stand-in never runs a command');
+  Bash({ command }, { reportsChanges }) {
+    const [, from, to, file] = /^sed -i 's\/(\w+)\/(\w+)\/' "([^"]+)"$/.exec(command) ?? [];
+    if (!file) throw new Error('the stand-in never runs a command');
+    const { save, text } = read(file);
+    const changed = text.replace(from, to);
+    save(changed);
+    const bashEditDiff = { files: [{ filePath: file, hunks: patch(text, changed) }], moreFiles: 0, changedFiles: [file], screened: true };
+    return { text: '', result: { stdout: '', stderr: '', interrupted: false, isImage: false, ...(reportsChanges ? { bashEditDiff } : {}) } };
   },
 };
 

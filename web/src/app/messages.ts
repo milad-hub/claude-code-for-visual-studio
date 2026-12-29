@@ -71,8 +71,8 @@ const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
   changes: ({ id, items }) => {
     if (here(id)) onChanges(items);
   },
-  turnChanges: ({ id, prompt, items }) => {
-    if (here(id)) onTurnChanges(prompt, items);
+  turnChanges: ({ id, prompt, items, others }) => {
+    if (here(id)) onTurnChanges(prompt, items, others);
   },
   undone: ({ id, prompt, problem }) => {
     if (here(id)) onUndone(prompt, problem);
