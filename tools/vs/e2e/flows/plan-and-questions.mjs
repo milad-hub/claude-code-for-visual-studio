@@ -1,6 +1,6 @@
 import { expect } from '../flow.mjs';
 
-export async function run({ place, step, user }) {
+export async function run({ place, step, studio, user }) {
   await step('switch to Plan', async () => {
     await user.click('#mode');
     await user.click('Plan');
@@ -22,6 +22,29 @@ export async function run({ place, step, user }) {
     await user.click('Yes');
     await user.hears('Drink.txt says coffee.');
     expect(place.read('Drink.txt') === 'coffee', place.read('Drink.txt'));
+  });
+  await step('comment on a plan', async () => {
+    await user.click('#mode');
+    await user.click('Plan');
+    await user.asks('Plan a file with the word milk.');
+    await user.sees('Write Drink.txt with the word milk.');
+    await user.click('Comment on Write Drink.txt with the word milk.');
+    await user.writes('Take cocoa instead');
+    await user.presses('Enter');
+    await user.click('No, send 1 comment');
+    await user.sees('Write Drink.txt with the word cocoa.');
+  });
+  await step('change the plan in the editor', async () => {
+    await user.click('Open in editor');
+    await studio.proposes('word cocoa');
+    studio.typeInDiff('cocoa', 'water');
+    await user.sees('You changed this plan in the editor.');
+    await user.click('Yes, and manually approve edits');
+    await user.sees('Write Drink.txt?');
+    expect(!studio.documents().some((file) => file.endsWith('Plan.md')), 'The plan is still open in the editor.');
+    await user.click('Yes');
+    await user.hears('Drink.txt says water.');
+    expect(place.read('Drink.txt') === 'water', place.read('Drink.txt'));
   });
   await step('answer two questions', async () => {
     await user.asks('Ask me what to drink.');

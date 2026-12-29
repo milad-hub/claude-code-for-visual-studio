@@ -123,8 +123,8 @@ export async function runTurn({ changeMode, host, message, options, send, server
     return { text: content[0].text, content, result: content };
   }
 
-  async function act(name, input, { id, said, work }) {
-    if (asksTheUser[name]) return asksTheUser[name](input);
+  async function act(name, input, { before, id, said, work }) {
+    if (asksTheUser[name]) return asksTheUser[name](input, before);
     if (name === 'Agent') return delegate(input, id, work);
     const [, owner] = name.split('__');
     if (owner && owner !== server?.name) return fillIn(owner);
@@ -141,7 +141,7 @@ export async function runTurn({ changeMode, host, message, options, send, server
       heard([{ type: 'tool_result', content: allowed.refused, is_error: true, tool_use_id: id }], { tool_use_result: `Error: ${allowed.refused}` });
       return { refused: allowed.refused, text: '' };
     }
-    const done = await act(name, allowed.input, { id, said, work });
+    const done = await act(name, allowed.input, { before: input, id, said, work });
     const own = ['Edit', 'Write'].includes(name);
     const userModified = own && JSON.stringify(allowed.input) !== JSON.stringify(input);
     const text = done.text + (userModified ? '\n\nThe user modified your proposed changes before accepting them.' : '');

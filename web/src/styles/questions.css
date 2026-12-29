@@ -21,7 +21,13 @@
 .reply kbd { position: absolute; left: 8px; top: 4px; pointer-events: none; }
 .question .card-reply { width: auto; margin-left: 52px; padding-left: 10px; }
 .card-reply:focus { border-color: var(--focus); }
-.plan-text { padding: 4px 2px; }
+.plan-text { padding: 4px 2px 4px 26px; }
+.plan-text > .commented:first-child > :not(.comment-line) { margin-top: 0; }
+.plan-text > .commented > .comment-line { left: -25px; }
+.plan-text li > .comment-line { left: -48px; }
+.plan-text .line-comment { margin: 4px 0 8px; }
+.open-plan { align-self: flex-start; color: var(--muted); font-size: 12px; line-height: 18px; }
+.open-plan:hover, .open-plan:focus-visible { color: var(--text); text-decoration: underline; }
 .question { display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; }
 .option { display: flex; gap: 8px; align-items: flex-start; padding: 5px 8px; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
 .option:hover { background: var(--selected); }

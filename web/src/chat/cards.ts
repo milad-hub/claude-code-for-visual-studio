@@ -1,10 +1,10 @@
 import { h, type Child } from '../ui/dom.ts';
 import { post, type CliEvent } from '../host.ts';
 import { icon } from '../ui/icons.ts';
-import { renderMarkdown } from '../ui/markdown.ts';
 import { say } from '../ui/say.ts';
 import { changeCount, diff, hunksOf, type Hunk } from './diff.ts';
 import { build, isPart, split } from './parts.ts';
+import { commentedPlan } from './plan.ts';
 import { block, fromUser, summarize } from './tools.ts';
 
 export interface Choice { label: string; run: () => void }
@@ -61,6 +61,7 @@ export function flaggedCard(from: string, to: string, choose: (choice?: 'retry_f
 }
 
 export const isEdit = (request: CliEvent): boolean => ['Edit', 'MultiEdit', 'Write'].includes(request.tool_name);
+export const isPlan = (request: CliEvent): boolean => request.tool_name === 'ExitPlanMode';
 
 const around = 2;
 
@@ -72,8 +73,9 @@ const editedText = {
 
 export function drawEdited(card: Element, state: keyof typeof editedText): void {
   const note = card.querySelector('.card-edited');
-  if (note) note.textContent = editedText[state];
-  say(editedText[state]);
+  const text = card.querySelector('.plan-text') ? editedText[state].replaceAll('edit.', 'plan.').replace('this edit', 'this plan') : editedText[state];
+  if (note) note.textContent = text;
+  say(text);
   for (const box of card.querySelectorAll<HTMLInputElement>('.part input')) box.disabled = state === 'changed';
   const parts = card.querySelector('.card-parts');
   parts?.classList.toggle('off', state === 'changed');
@@ -123,10 +125,10 @@ export function requestCard(id: string, request: CliEvent, solution: string, aut
   const input = request.input ?? {};
   const answer: Answer = (allow, extra) => {
     post({ kind: 'answer', id, allow, ...extra });
-    done(allow && isEdit(request));
+    done(allow && (isEdit(request) || isPlan(request)));
   };
   if (request.tool_name === 'AskUserQuestion' && Array.isArray(input.questions) && input.questions.length) return questionCard(input.questions, answer);
-  if (request.tool_name === 'ExitPlanMode') return planCard(input, auto, answer);
+  if (isPlan(request)) return planCard(id, input, auto, answer);
   const own = request.mcp_server?.source === 'sdk';
   if (own && request.tool_name === 'mcp__visual-studio__get_debug_values') return valuesCard(input, answer);
   if (own && request.tool_name === 'mcp__visual-studio__build') return buildCard(request, input, solution, answer);
@@ -149,7 +151,7 @@ function permissionCard(title: Child[], details: Child[], always: string | null,
       ...(always ? [{ label: always, run: () => answer(true, { always: true }) }] : []),
       { label: 'No', run: () => answer(false) },
     ],
-    (message) => answer(false, { message }),
+    (text) => answer(false, { message: fromUser(text) }),
   );
 }
 
@@ -263,22 +265,37 @@ function valuesCard(input: CliEvent, answer: Answer): HTMLElement {
       h('div', { class: 'muted' }, 'Values whose name looks like a password, token, key or secret are hidden. Other values are sent as they are.'),
     ],
     [{ label: 'Yes, this time', run: () => answer(true) }, { label: 'No', run: () => answer(false) }],
-    (message) => answer(false, { message }),
+    (text) => answer(false, { message: fromUser(text) }),
   );
 }
 
-function planCard(input: CliEvent, auto: boolean, answer: Answer): HTMLElement {
+function planCard(id: string, input: CliEvent, auto: boolean, answer: Answer): HTMLElement {
   const accept = (label: string, mode: string): Choice => ({ label, run: () => answer(true, { mode }) });
-  return choiceCard(
+  const refuse = (text = ''): void => {
+    const said = [plan.comments(), text].filter(Boolean).join('\n\n');
+    answer(false, said ? { message: fromUser(said) } : {});
+  };
+  const plan = commentedPlan(String(input.plan ?? ''), () => {
+    const count = plan.count();
+    const choices = [...card.querySelectorAll<HTMLButtonElement>('.choice')];
+    const no = choices.pop()!;
+    for (const yes of choices) yes.disabled = count > 0;
+    no.querySelector('span')!.textContent = count ? `No, send ${count} comment${count === 1 ? '' : 's'}` : keep;
+  });
+  const keep = 'No, keep planning';
+  const open = h('button', { class: 'open-plan', click: () => post({ kind: 'previewEdit', id }) }, 'Open in editor');
+  const card = choiceCard(
     'Accept this plan?',
-    [h('div', { class: 'md plan-text' }, renderMarkdown(String(input.plan ?? '')))],
+    [plan.el, editedNote()],
     [
       auto ? accept('Yes, and use auto mode', 'auto') : accept('Yes, and accept edits automatically', 'acceptEdits'),
       accept('Yes, and manually approve edits', 'default'),
-      { label: 'No, keep planning', run: () => answer(false) },
+      { label: keep, run: () => refuse() },
     ],
-    (message) => answer(false, { message }),
+    refuse,
   );
+  card.querySelector('.card-title')!.after(open);
+  return card;
 }
 
 const typedIn = (event: Event): boolean => (event.target as HTMLElement).matches('.card-reply');
@@ -287,7 +304,7 @@ function listen(card: HTMLElement, onKey: (event: KeyboardEvent) => void): void 
   const shown = performance.now();
   card.tabIndex = -1;
   card.addEventListener('keydown', (event) => {
-    const typing = typedIn(event) || (event.target as HTMLElement).closest('.form-field');
+    const typing = typedIn(event) || (event.target as HTMLElement).closest('.form-field, .line-comment');
     const tooEarly = event.repeat || performance.now() - shown < settle;
     if (card.inert || (!typing && tooEarly)) event.preventDefault();
     else if (!card.classList.contains('folded')) onKey(event);
@@ -309,11 +326,11 @@ function moveFocus(card: HTMLElement, by: number): void {
 
 const arrows: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 
-export function choiceCard(title: string | Child[], details: Child[], choices: Choice[], reply?: (message: string) => void): HTMLElement {
+export function choiceCard(title: string | Child[], details: Child[], choices: Choice[], reply?: (text: string) => void): HTMLElement {
   const input = h('input', { class: 'card-reply', label: 'Tell Claude what to do instead' });
   input.placeholder = 'Tell Claude what to do instead';
   input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.isComposing && input.value.trim()) reply?.(fromUser(input.value.trim()));
+    if (event.key === 'Enter' && !event.isComposing && input.value.trim()) reply?.(input.value.trim());
   });
   const heading = h('div', { class: 'card-title' }, ...(typeof title === 'string' ? [title] : title));
   const last = choices.length - 1;
@@ -339,6 +356,7 @@ export function choiceCard(title: string | Child[], details: Child[], choices: C
     else if (choices[number - 1] && !buttons[number - 1]!.disabled) take(event, choices[number - 1]!.run);
   };
   listen(card, (event) => {
+    if ((event.target as HTMLElement).closest('.line-comment')) return;
     if (event.key === 'Escape') return choices[last]!.run();
     if (event.isComposing) return;
     if ((event.target as HTMLElement).closest('.form-field')) {

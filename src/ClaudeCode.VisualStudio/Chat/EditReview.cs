@@ -67,7 +67,7 @@ internal sealed class EditReview : IDisposable
         ThreadHelper.ThrowIfNotOnUIThread();
         if (preview != id || !(diffs.Typed("edit:" + id) is { } typed))
             return null;
-        if (OpenDocuments.IsUnsaved(typed.Shown.Path))
+        if (!typed.Shown.IsPlan && OpenDocuments.IsUnsaved(typed.Shown.Path))
             return $"{Path.GetFileName(typed.Shown.Path)} has unsaved changes in the editor, so nothing was written. "
                 + "Answer No, or close the diff to use Claude's edit.";
         try
@@ -150,7 +150,8 @@ internal sealed class EditReview : IDisposable
                 var change = await Task.Run(() => path == null ? chat.Proposed(id) : chat.Changes(id).FirstOrDefault(c => c.Path == path));
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                 if (disposed || change == null || (path == null && preview != id)) return;
-                diffs.Show(key, change, path == null);
+                if (change.IsPlan) diffs.ShowPlan(key, change);
+                else diffs.Show(key, change, path == null);
                 if (path == null && picked != picks) FollowPicks(id);
             }
             catch (Exception error) when (IsExpected(error))

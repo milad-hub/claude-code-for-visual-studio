@@ -65,8 +65,8 @@ export const asksTheUser = {
     const said = Object.entries(answers).map(([question, answer]) => `"${question}"="${answer}"`).join(', ');
     return { text: `Your questions have been answered: ${said}. You can now continue with these answers in mind.`, result: { questions, answers } };
   },
-  ExitPlanMode: ({ plan, planFilePath }) => ({
-    text: 'User has approved your plan. You can now start coding.',
+  ExitPlanMode: ({ plan, planFilePath }, before) => ({
+    text: plan === before.plan ? 'User has approved your plan. You can now start coding.' : `User has approved your plan.\n\n## Approved Plan (edited by user):\n${plan}`,
     result: { plan, isAgent: false, filePath: planFilePath },
   }),
 };
