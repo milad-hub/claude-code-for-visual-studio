@@ -1,21 +1,28 @@
 import { choiceText, effortName, modelOf } from '../chat/consult-choice.ts';
-import { type ConsultAction, consultActions, firstChoice } from '../chat/consult.ts';
+import { type ConsultAction, firstChoice } from '../chat/consult.ts';
 import { withQuote } from '../chat/quote-text.ts';
 import { type Adviser, type ConsultChoice, type OwnAdviser, post } from '../host.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { type Group, type Item } from '../ui/menu.ts';
-import { advisers, change, choose, consults, forgetModels, type Listed, loadModels, loadsModels, setAdvisers, setModels, settingsOf } from './advisers.ts';
+import {
+  actions, advisers, change, choose, consults, forgetModels, type Listed, loadModels, loadsModels, ownActions, setAdvisers, setModels, settingsOf,
+} from './advisers.ts';
 import { toggleConsult, toggleConsultSelf } from './consult.ts';
 import { effortRow } from './models.ts';
+import { mostActions, OwnActionForm } from './own-action.ts';
 import { OwnAdviserForm } from './own-adviser.ts';
 import { knob } from './settings.ts';
 import { preferences, state } from './state.ts';
 import { consult, input, menu } from './view.ts';
 
-interface Page { title: string; groups: () => Group[]; form?: OwnAdviserForm; filter?: HTMLInputElement }
+interface Page { title: string; groups: () => Group[]; form?: OwnActionForm | OwnAdviserForm; filter?: HTMLInputElement }
 type Save = (choice: ConsultChoice) => void;
 
+const adviserForm = (): OwnAdviserForm | null => {
+  const form = trail.at(-1)?.form;
+  return form instanceof OwnAdviserForm ? form : null;
+};
 const usualText = 'Same as usual';
 const fewModels = 12;
 const head = h('div', { class: 'menu-top' });
@@ -74,6 +81,24 @@ const addRow: Item = {
   keepOpen: true,
   run: () => edit(),
 };
+
+const addAction: Item = {
+  label: 'Add your own action',
+  detail: 'For example UI design or security',
+  right: icon('plus', 12),
+  keepOpen: true,
+  run: () => editAction(),
+};
+const addActions = (): Item[] => (ownActions().length < mostActions ? [addAction] : []);
+
+function editAction(id?: string): void {
+  const old = ownActions().find((action) => action.id === id);
+  const form = new OwnActionForm(old, () => {
+    if (id) goBack();
+    goBack();
+  });
+  go({ title: old?.name ?? 'Add your own action', form, groups: () => [{ body: form.el, items: [] }] });
+}
 
 function missing(): Item[] {
   const names = advisers().filter(({ installed }) => !installed).map(({ name }) => name).join(', ');
@@ -164,9 +189,9 @@ export function onAdvisers({ items, problem }: { items: Adviser[]; problem?: str
   setAdvisers(items);
   const saved = waiting && !problem;
   waiting = false;
-  if (problem) trail.at(-1)?.form?.tell(problem, true);
+  if (problem) adviserForm()?.tell(problem, true);
   if (menu.kind !== 'consult') return;
-  if (saved && trail.at(-1)?.form) goBack();
+  if (saved && adviserForm()) goBack();
   else menu.refresh();
 }
 
@@ -178,7 +203,7 @@ export function onModels(message: Listed): void {
 }
 
 export const onTried = ({ models, problem, detail }: Listed): void =>
-  trail.at(-1)?.form?.tried(models, problem && [problem, detail].filter(Boolean).join(' '));
+  adviserForm()?.tried(models, problem && [problem, detail].filter(Boolean).join(' '));
 
 function choiceRows(key: string, get: () => ConsultChoice, set: Save): Item[] {
   const choice = get();
@@ -199,20 +224,23 @@ function choiceRows(key: string, get: () => ConsultChoice, set: Save): Item[] {
   ];
 }
 
-export function changeConsult(action: ConsultAction, what: 'ai' | 'model'): void {
+export function changeConsult(action: string, what: 'ai' | 'model'): void {
   open(settings);
-  const page = consultActions.find(({ id }) => id === action)!;
+  const page = actions().find(({ id }) => id === action);
   const [get, set]: [() => ConsultChoice, Save] = own(action)
     ? [() => own(action) ?? usual(), (choice) => choose(action, choice)]
     : [usual, (choice) => change({ choice })];
-  if (own(action)) go(actionPage(page));
+  if (page && own(action)) go(actionPage(page));
   loadModels(get().provider, true, get().model);
   go(what === 'model' ? modelPage(get, set) : providers(get, set));
 }
 
-const own = (action: ConsultAction): ConsultChoice | undefined => preferences.consult?.actions?.[action];
+const own = (action: string): ConsultChoice | undefined => preferences.consult?.actions?.[action];
 
-function actionPage({ id, label, about }: (typeof consultActions)[number]): Page {
+function actionPage({ id, label, about }: ConsultAction): Page {
+  const edits: Item[] = ownActions().some((action) => action.id === id)
+    ? [{ label: 'Edit this action', right: withNext(''), keepOpen: true, run: () => editAction(id) }]
+    : [];
   return {
     title: label,
     groups: () => [
@@ -229,6 +257,7 @@ function actionPage({ id, label, about }: (typeof consultActions)[number]): Page
               draw();
             },
           },
+          ...edits,
         ],
       },
       ...(own(id) ? [{ title: 'Only for this action', items: choiceRows(id, () => own(id) ?? usual(), (choice) => choose(id, choice)) }] : []),
@@ -275,7 +304,7 @@ const settings: Page = {
           { title: 'Usual AI', items: choiceRows('usual', usual, (choice) => change({ choice })) },
           {
             title: 'Per action',
-            items: consultActions.map((action): Item => {
+            items: [...actions().map((action): Item => {
               const choice = own(action.id);
               return {
                 label: action.label,
@@ -287,7 +316,7 @@ const settings: Page = {
                   go(actionPage(action));
                 },
               };
-            }),
+            }), ...addActions()],
           },
         ]
       : []),
@@ -301,18 +330,18 @@ const asks: Page = {
   title: 'Consult another AI',
   groups: () => [
     {
-      items: consultActions.map(({ id, label, about }): Item => ({
+      items: actions().map(({ id, label, about }): Item => ({
         label,
         detail: about,
         right: choiceText(advisers(), settingsOf(id)),
         run: () => write(id),
       })),
     },
-    { items: [{ label: 'Consult settings', right: withNext(''), keepOpen: true, run: () => go(settings) }] },
+    { items: [...addActions(), { label: 'Consult settings', right: withNext(''), keepOpen: true, run: () => go(settings) }] },
   ],
 };
 
-function write(action: ConsultAction, text = ''): void {
+function write(action: string, text = ''): void {
   const words = action === 'ask' ? '' : `${action} `;
   const old = /^\/\S*$/.test(input.value.trim()) ? '' : input.value;
   input.value = `/consult ${words}${text ? withQuote(text, old) : old}`;
@@ -321,7 +350,7 @@ function write(action: ConsultAction, text = ''): void {
   input.dispatchEvent(new Event('input'));
 }
 
-export function openConsult(action?: ConsultAction, text = ''): void {
+export function openConsult(action?: string, text = ''): void {
   if (consult.busy) return consult.open();
   if (action) write(action, text);
   else open(asks);

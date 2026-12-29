@@ -6,6 +6,7 @@ const own = join(process.env.LOCALAPPDATA, 'ClaudeCodeUnofficial', 'own-advisers
 const adviser = `let question = '';
 process.stdin.on('data', (part) => (question += part)).on('end', () => {
   if (question.includes('find the cause') || question.includes('possible causes')) return setInterval(() => {}, 1000);
+  if (question.includes('This is about: UI design. Look above all at: Contrast')) return console.log('The contrast is fine');
   if (question.includes('Give a recommendation')) {
     console.error('WARNING: old version\\nError: You have hit your usage limit.');
     return process.exit(1);
@@ -85,6 +86,20 @@ export async function run({ another, place, step, user }) {
     await user.sees('Let Claude ask My adviser to check the plan?');
     await user.click('Yes');
     await user.hears(opinion);
+    await user.waits();
+    await user.click('Close');
+  });
+  await step('an own action', async () => {
+    await settings();
+    await user.click('Add your own action');
+    await user.types('UI design', '.own-adviser > .own-field:nth-child(1) input');
+    await user.types('Contrast', '.own-adviser textarea');
+    await user.click('Save');
+    await user.sees('UI design');
+    await user.presses('Escape');
+    await user.asks('/consult ui-design the dialog');
+    await user.hears('The other AI says: The contrast is fine');
+    await user.finds(`document.querySelector('.consult').parentElement.querySelector('.aside-title').innerText==='UI design'`, 'The window does not have the name of the action.');
     await user.waits();
     await user.click('Close');
   });

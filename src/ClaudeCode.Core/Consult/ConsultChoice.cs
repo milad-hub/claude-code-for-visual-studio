@@ -8,27 +8,29 @@ public sealed class ConsultChoice
 {
     private const int LongestEffort = 20;
 
-    private ConsultChoice(string action, string provider, string? model, string? effort)
+    private ConsultChoice(string action, ConsultAction does, string provider, string? model, string? effort)
     {
         Action = action;
+        Does = does;
         Provider = provider;
         Model = model;
         Effort = effort;
     }
 
     public string Action { get; }
+    internal ConsultAction Does { get; }
     public string Provider { get; }
     public string? Model { get; }
     public string? Effort { get; }
 
-    public static ConsultChoice? Read(JsonElement from, string? action)
+    internal static ConsultChoice? Read(JsonElement from, string? action, ConsultAction? does)
     {
         var provider = Text(from, "provider");
         var model = Text(from, "model") is { Length: > 0 } name ? name : null;
         var effort = Text(from, "effort") is { Length: > 0 } level ? level : null;
-        var known = action != null && provider != null && ConsultAction.All.ContainsKey(action);
-        return known && (model == null || ClaudeProtocol.IsModelName(model)) && (effort == null || IsEffort(effort))
-            ? new ConsultChoice(action!, provider!, model, effort)
+        if (action == null || does == null || provider == null) return null;
+        return (model == null || ClaudeProtocol.IsModelName(model)) && (effort == null || IsEffort(effort))
+            ? new ConsultChoice(action, does, provider, model, effort)
             : null;
     }
 

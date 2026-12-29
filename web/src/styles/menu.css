@@ -110,6 +110,8 @@ button.menu-title:hover { color: var(--text); }
 .own-types { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .own-types .own-about { flex: 1 1 220px; }
 .own-about { color: var(--muted); font-size: 12px; }
+.own-switch { display: flex; justify-content: space-between; align-items: center; padding: 2px 0; text-align: start; }
+.own-field textarea { max-height: 20vh; resize: none; field-sizing: content; }
 .own-said { color: var(--muted); overflow-wrap: anywhere; }
 .own-said:empty { display: none; }
 .own-said.bad { color: var(--red); }

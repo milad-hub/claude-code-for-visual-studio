@@ -4,18 +4,19 @@ import { icon } from '../ui/icons.ts';
 import { renderOutside } from '../ui/markdown.ts';
 import { say } from '../ui/say.ts';
 import { choiceText } from './consult-choice.ts';
-import { type ConsultAction, actionLabel, type ConsultWish } from './consult.ts';
+import type { ConsultWish } from './consult.ts';
 import { dots, SlidePanel } from './slide.ts';
 
 type News<K> = Extract<HostMessage, { kind: K }>;
 
 interface Hooks {
   advisers: () => Adviser[];
-  choice: (action: ConsultAction) => ConsultChoice;
+  choice: (action: string) => ConsultChoice;
+  label: (action: string) => string;
   start: (wish: ConsultWish) => void;
   stop: () => void;
   another: () => void;
-  change: (action: ConsultAction, what: 'ai' | 'model') => void;
+  change: (action: string, what: 'ai' | 'model') => void;
   left: () => void;
 }
 
@@ -69,7 +70,7 @@ export class ConsultPanel extends SlidePanel {
     const choice = { provider: provider.id, ...(model && { model }), ...(effort && { effort }) };
     this.begin(action, choiceText([...this.hooks.advisers(), { ...provider, about: '', installed: true }], choice));
     this.run = number;
-    this.wish = wish ?? { action: action as ConsultAction, text: '' };
+    this.wish = wish ?? { action, text: '' };
     this.since = Date.now();
     this.now.replaceChildren(dots(), 'Reads the question');
     this.body.replaceChildren(
@@ -157,7 +158,7 @@ export class ConsultPanel extends SlidePanel {
   private begin(action: string, who: string): void {
     this.open(false);
     this.clear();
-    this.title.textContent = actionLabel(action);
+    this.title.textContent = this.hooks.label(action);
     this.who = who;
   }
 

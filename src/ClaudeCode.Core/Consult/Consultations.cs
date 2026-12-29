@@ -14,12 +14,13 @@ namespace ClaudeCode.Core;
 public sealed class Consultations
 {
     internal const string ToolName = "consult";
+    private const string OwnToo = "\nThe user also has own actions. Call it with one of them when its sentence fits:";
     private static readonly Regex Frame = new Regex(@"<(?=\s*/?\s*opinion)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private const int LongestQuestion = 200_000;
     private const int LongestAnswer = 19_000;
     private const string Properties = """
         {"request":{"type":"string","description":"The id of the consult_request in the message of the user"},
-        "action":{"type":"string","enum":["ask","plan","review","final","cause","research"]},
+        "action":{"type":"string","description":"ask, plan, review, final, cause, research, or an own action of the user"},
         "question":{"type":"string","description":"The complete question. The other AI sees nothing of this conversation."}}
         """;
     private const string OnRequest =
@@ -58,7 +59,7 @@ public sealed class Consultations
             ReadOnly = true,
             WithoutAsking = true,
             Offered = () => rules.On,
-            Describe = () => rules.Self ? OnRequest + BySelf : OnRequest,
+            Describe = () => Described(rules),
         };
     }
 
@@ -78,7 +79,15 @@ public sealed class Consultations
         rules = next;
         if (!next.On) End();
         else if (!next.Self) StopRun(true);
-        return next.On != before.On || next.Self != before.Self;
+        return next.On != before.On || Described(next) != Described(before);
+    }
+
+    private static string Described(ConsultRules now)
+    {
+        if (!now.Self) return OnRequest;
+        var own = now.Own.Where(action => action.Value.When.Length > 0).Select(action => $"\n- {action.Key} ({action.Value.Name}): {action.Value.When}");
+        var list = string.Concat(own);
+        return OnRequest + BySelf + (list.Length > 0 ? OwnToo + list : "");
     }
 
     public string? AskNow(JsonElement? wish)
@@ -92,7 +101,8 @@ public sealed class Consultations
     public string? Ask(JsonElement? wish, string? message)
     {
         if (!rules.On || message == null || !(wish is { } asked) || asked.ValueKind != JsonValueKind.Object) return null;
-        if (!(ConsultChoice.Read(asked, Text(asked, "action")) is { } choice) || !(Find(choice.Provider) is { } adviser)) return null;
+        var action = Text(asked, "action");
+        if (!(ConsultChoice.Read(asked, action, rules.Action(action)) is { } choice) || !(Find(choice.Provider) is { } adviser)) return null;
         var id = slips.Issue(choice, message);
         var sees = adviser.ReadsFiles
             ? "It can read the files of this folder and change nothing. Name files by their path."
@@ -104,7 +114,7 @@ public sealed class Consultations
             The user wants a second opinion from another AI on this. Do these steps now:
             1. Read what you need to ask well. Change nothing yet.
             2. Call the consult tool of the visual-studio server once, with request "{id}" and action "{choice.Action}".
-            Write {ConsultAction.All[choice.Action].Write} into the question.
+            Write {choice.Does.Write} into the question.
             The other AI does not see this conversation. {sees} Leave out secrets and your own opinion.
             3. The answer can be wrong. Check every point in the code, then tell the user for each point: accepted, rejected or unsure, and why.
             Then do what the user asked for, if there is more to do.
@@ -166,7 +176,7 @@ public sealed class Consultations
     }
 
     private static ConsultChanges? Changes(ConsultChoice choice, string place) =>
-        ConsultAction.All[choice.Action].Changes ? ConsultChanges.Take(place, ClaudeLocator.FindGit()) : null;
+        choice.Does.Changes ? ConsultChanges.Take(place, ClaudeLocator.FindGit()) : null;
 
     private ConsultChoice ChosenBySelf(string action)
     {
@@ -181,17 +191,19 @@ public sealed class Consultations
     private async Task AllowedAsync(ConsultChoice choice, string question, ConsultChanges? changes, CancellationTokenSource stop)
     {
         var adviser = Find(choice.Provider) ?? throw new InvalidOperationException("That AI is not known here.");
-        var withChanges = ConsultAction.All[choice.Action].Changes;
+        var withChanges = choice.Does.Changes;
         if (rules.Allows(adviser.Id, withChanges)) return;
         var about = new JsonObject
         {
             ["action"] = choice.Action,
+            ["name"] = choice.Does.Name,
             ["provider"] = adviser.Name,
             ["model"] = choice.Model,
             ["effort"] = choice.Effort,
             ["about"] = adviser.About,
             ["question"] = question,
             ["changes"] = changes?.Files,
+            ["withChanges"] = withChanges,
         };
         string? no;
         try
@@ -216,7 +228,7 @@ public sealed class Consultations
     )
     {
         var adviser = Find(choice.Provider) ?? throw new InvalidOperationException("That AI is not known here.");
-        var action = ConsultAction.All[choice.Action];
+        var action = choice.Does;
         var number = Interlocked.Increment(ref runs);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var spoke = false;

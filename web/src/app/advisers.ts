@@ -1,5 +1,5 @@
-import { choiceFor, type ConsultAction } from '../chat/consult.ts';
-import { type Adviser, type AdviserModel, type ConsultChoice, type ConsultSettings, post } from '../host.ts';
+import { allActions, choiceFor, type ConsultAction, type ConsultWish, readWish } from '../chat/consult.ts';
+import { type Adviser, type AdviserModel, type ConsultChoice, type ConsultOwn, type ConsultSettings, post } from '../host.ts';
 import { prefer, preferences, readPreferences, state } from './state.ts';
 
 const claude: Adviser = { id: 'claude', name: 'Claude', about: '', installed: true };
@@ -8,7 +8,11 @@ const listed = new Map<string, { models?: AdviserModel[]; problem?: string; deta
 const asked = new Set<string>();
 
 export const consults = (): boolean => !!preferences.consult?.on;
-export const settingsOf = (action: ConsultAction): ConsultChoice => choiceFor(preferences.consult, action);
+export const settingsOf = (action: string): ConsultChoice => choiceFor(preferences.consult, action);
+export const ownActions = (): ConsultOwn[] => preferences.consult?.own ?? [];
+export const actions = (): ConsultAction[] => allActions(ownActions());
+export const wishOf = (text: string): ConsultWish | null => (consults() ? readWish(text, actions()) : null);
+export const actionLabel = (action: string): string => actions().find(({ id }) => id === action)?.label ?? 'Second opinion';
 
 export function advisers(): Adviser[] {
   const own = state.models.filter(({ value }) => value !== 'default');
@@ -47,7 +51,14 @@ export function letConsult(self: boolean): void {
   tell();
 }
 
-export function choose(action: ConsultAction, choice?: ConsultChoice): void {
+export function saveAction(old: string | undefined, made?: ConsultOwn): void {
+  const { [old ?? '']: choice, ...choices } = preferences.consult?.actions ?? {};
+  const own = ownActions();
+  const next = old ? own.flatMap((action) => (action.id === old ? (made ?? []) : action)) : [...own, ...(made ? [made] : [])];
+  change({ own: next, actions: { ...choices, ...(made && choice && { [made.id]: choice }) } });
+}
+
+export function choose(action: string, choice?: ConsultChoice): void {
   change({ actions: { ...preferences.consult?.actions, [action]: choice } });
 }
 

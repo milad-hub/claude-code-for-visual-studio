@@ -1,8 +1,8 @@
 import { sideQuestion } from '../chat/side-question.ts';
 import { used } from '../chat/attachments.ts';
-import { type ConsultWish, readWish } from '../chat/consult.ts';
+import type { ConsultWish } from '../chat/consult.ts';
 import { keepPast } from '../chat/past.ts';
-import { consults } from './advisers.ts';
+import { wishOf } from './advisers.ts';
 import { openConsult } from './consult-menu.ts';
 import { hand } from './deliver.ts';
 import { showNotice } from './notice.ts';
@@ -30,7 +30,7 @@ export function submit(): void {
     else aside.open();
     return;
   }
-  sendOn(text, consults() ? readWish(text) : null);
+  sendOn(text, wishOf(text));
 }
 
 function sendOn(text: string, wish: ConsultWish | null): void {
