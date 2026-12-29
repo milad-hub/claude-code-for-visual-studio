@@ -221,9 +221,10 @@ function lines(current: Review, change: TurnChange, part: ChangePart, index: num
     const place = h('div', {}, row);
     const comment = (): Comment => current.comments.get(key) ?? { path: change.path, part: index, line, text: '' };
     takeComments(place, `Comment on line ${numberOf(part, line)}`, () => comment().text, (text) => {
+      const count = current.comments.size;
       if (text) current.comments.set(key, { ...comment(), text });
       else current.comments.delete(key);
-      redraw();
+      if (current.comments.size !== count) redraw();
     });
     return place;
   };

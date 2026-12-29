@@ -44,7 +44,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - Approve or refuse edits and commands, once or for the session. The card says when a command runs outside the sandbox. Hidden control characters are shown in every card and edit
 - Change a command before it runs: **Edit** on its card. Claude is told to run your text instead and asks for it again, so every permission rule and hook checks the new command. When Claude asks for exactly your text in the same reply, it runs without a second question
 - Answer questions
-- Review a plan: the plus at a paragraph or list item takes a comment, and **No, send 2 comments** sends them with the lines they are about. **Open in editor** opens the plan as a Markdown document. What you type there is the plan that **Yes** approves, and Claude is told that you changed it. The document closes by itself and is never saved in your project
+- Review a plan: the plus at a paragraph or list item takes a comment, and **No, send 2 comments** sends them with the lines they are about, also one you have not saved yet. **Open in editor** opens the plan as a Markdown document. What you type there is the plan that **Yes** approves, and Claude is told that you changed it. The document closes by itself and is never saved in your project
 - Question cards with the Claude Code character, an orange border while they have the keyboard and an outline on the chosen answer
 - See each edit as a Visual Studio diff before you answer. The line count in the header opens the changes of the whole session, without changes by commands and subagents
 - Changes show side by side in wide windows, with the changed words marked and the folder next to the file name

@@ -10,10 +10,15 @@ const commentBox = (text: string, edit: () => void, remove: () => void): HTMLEle
     h('div', { class: 'comment-actions' }, h('button', { click: edit }, 'Edit'), h('button', { click: remove }, 'Remove')),
   );
 
-function commentEditor(text: string, save: (text: string) => void, cancel: () => void): HTMLElement {
+function commentEditor(text: string, keep: (text: string) => void, save: (text: string) => void): HTMLElement {
+  const cancel = (): void => save(text);
   const box = h('textarea', { label: 'Comment for Claude' });
   box.value = text;
   box.rows = 2;
+  box.addEventListener('input', (event) => {
+    if (!(event as InputEvent).isComposing) keep(box.value.trim());
+  });
+  box.addEventListener('compositionend', () => keep(box.value.trim()));
   box.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' && !sends(event)) return;
     event.preventDefault();
@@ -34,16 +39,13 @@ export function takeComments(place: HTMLElement, label: string, text: () => stri
     if (next) place.insertBefore(next, place.querySelector(':scope > ul, :scope > ol'));
   };
   const show = (): void => put(text() ? commentBox(text(), edit, () => save('')) : undefined);
-  const leave = (): void => {
+  const save = (said: string): void => {
+    keep(said);
     show();
     plus.focus();
   };
-  const save = (said: string): void => {
-    keep(said);
-    leave();
-  };
   const edit = (): void => {
-    const editor = commentEditor(text(), save, leave);
+    const editor = commentEditor(text(), keep, save);
     put(editor);
     editor.querySelector('textarea')!.focus();
   };
