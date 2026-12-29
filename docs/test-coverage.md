@@ -99,6 +99,6 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Update notice | `UpdateTests` | `update-notice` | | | The update itself |
 | Same file in two chats | `ControllerTests`, `SaveHookTests` | `same-file` | | `same-file` | |
 | State on the tab | `ChatTabTests` | `tab-state` | | `tab-state` | How the signs look on the screen |
-| Flash and Windows notification | `ChatTabTests` | `attention` | | `flash` (live) | The notification of Visual Studio itself and the click on it. Windows accepted the ID and gave the click back in a test program |
+| Flash and Windows notification | `ChatTabTests` | `attention` | | `flash`, `notification` (live) | |
 | Look, character, small windows | | `card-look`, `small-window`, the `mascot` checks | | `graphics` (live) | High contrast and Remote Desktop |
 | Speed and memory | | | | `speed` (live), `tools/measure` | |

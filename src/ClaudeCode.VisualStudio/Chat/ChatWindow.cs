@@ -70,7 +70,7 @@ public sealed class ChatWindow : ToolWindowPane
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         if (Application.Current?.MainWindow is not { } main) return;
-        if (main.WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(main);
+        if (main.WindowState == WindowState.Minimized) Taskbar.Restore(main);
         main.Activate();
         (Frame as IVsWindowFrame)?.Show();
         FocusInput();

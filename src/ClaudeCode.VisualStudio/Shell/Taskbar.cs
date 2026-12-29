@@ -10,6 +10,7 @@ internal static class Taskbar
 {
     private const uint TaskbarButton = 2;
     private const uint Times = 3;
+    private const int AsBefore = 9;
 
     public static bool InFront()
     {
@@ -30,6 +31,8 @@ internal static class Taskbar
         FlashWindowEx(ref info);
     }
 
+    public static void Restore(Window window) => ShowWindow(new WindowInteropHelper(window).Handle, AsBefore);
+
     [StructLayout(LayoutKind.Sequential)]
     private struct FlashInfo
     {
@@ -48,6 +51,11 @@ internal static class Taskbar
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindow(IntPtr window, int how);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("user32.dll")]
