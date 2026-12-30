@@ -203,7 +203,7 @@ await p.send('Emulation.setDeviceMetricsOverride', { width: 210, height: 760, de
 const inside = (selector) => js(`(()=>{const b=document.querySelector('${selector}').getBoundingClientRect();return [...document.querySelectorAll('${selector} button')].filter(e=>e.offsetWidth).every(e=>{const r=e.getBoundingClientRect();return r.left>=b.left&&r.right<=b.right+1})})()`);
 ok('every button is reachable in a narrow panel', await inside('.aside-panel:has(.consult)')); await p.shot('narrow');
 await press('Close'); await openSettings(); await p.shot('narrow-settings');
-await row('Add your own AI'); ok('also in the form', await inside('.menu-consult')); await p.shot('narrow-own');
+await row('Add your own AI'); await until(`!document.querySelector('.menu-consult .menu-list').getAnimations().length`); ok('also in the form', await inside('.menu-consult')); await p.shot('narrow-own');
 await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 await openSettings(); await row('AI');
 ok('nothing moves when Windows animation effects are off', await js(`document.querySelector('.menu-consult').getAnimations({subtree:true}).length===0`));
