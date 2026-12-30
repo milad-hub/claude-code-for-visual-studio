@@ -4,7 +4,7 @@ import { openSetup } from '../panels/setup.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { type Group, type Item } from '../ui/menu.ts';
-import { consults } from './advisers.ts';
+import { actions, consults } from './advisers.ts';
 import { openConsult, openConsultSettings } from './consult-menu.ts';
 import { insert } from './draft.ts';
 import { forkBlock, forkSession } from './handover.ts';
@@ -249,9 +249,13 @@ export function commandGroups(): Group[] {
 }
 
 const ownCommands = (): SlashCommand[] =>
-  [btw, ...(consults() ? [consult] : [])].filter(({ name }) => !state.commands.some((command) => command.name === name));
+  [btw, ...(consults() ? [consult()] : [])].filter(({ name }) => !state.commands.some((command) => command.name === name));
 
-const consult: SlashCommand = { name: 'consult', description: 'Get a second opinion from another AI', argumentHint: '[ask|plan|review|final|cause|research]' };
+const consult = (): SlashCommand => ({
+  name: 'consult',
+  description: 'Get a second opinion from another AI',
+  argumentHint: `[${actions().map(({ id }) => id).join('|')}]`,
+});
 const btw: SlashCommand = { name: 'btw', description: 'Ask a quick side question without interrupting Claude', argumentHint: '<question>' };
 export const updateCommands = (): void => menu.update(commandGroups(), /^\/(\S*)$/.exec(input.value)?.[1]);
 

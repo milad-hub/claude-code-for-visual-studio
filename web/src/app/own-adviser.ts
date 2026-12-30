@@ -20,7 +20,6 @@ export class OwnAdviserForm {
   private readonly said = h('div', { class: 'own-said', role: 'status' });
   private readonly keyField = field('Key, only if it needs one', this.key, 'The name of an environment variable. The key itself is never saved.');
   private readonly tabs: HTMLButtonElement[];
-  private sure = false;
 
   constructor(private item: OwnAdviser, private readonly hooks: Hooks) {
     this.name.value = item.name;
@@ -29,22 +28,15 @@ export class OwnAdviserForm {
     this.tabs = types.map(([type, label]) => h('button', { class: 'segment', click: () => this.turn(type) }, label));
     const save = h('button', { class: 'dialog-button primary', click: () => hooks.save(this.read()) }, 'Save');
     const test = h('button', { class: 'dialog-button', click: () => this.test() }, 'Test');
-    const remove = h('button', { class: 'dialog-button', click: () => this.remove(remove) }, 'Remove');
     this.el.append(
       field('Name', this.name),
       h('div', { class: 'own-types' }, h('div', { class: 'segments', role: 'group', label: 'How it is reached' }, ...this.tabs), this.about),
       h('label', { class: 'own-field' }, this.placeName, this.place),
       this.keyField,
       this.said,
-      h('div', { class: 'own-buttons' }, save, test, h('span', { class: 'space' }), hooks.remove && remove),
+      h('div', { class: 'own-buttons' }, save, test, h('span', { class: 'space' }), hooks.remove && removeButton(hooks.remove)),
     );
-    this.el.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') return;
-      event.stopPropagation();
-      if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
-      event.preventDefault();
-      hooks.save(this.read());
-    });
+    savesOnEnter(this.el, () => hooks.save(this.read()));
     this.turn(item.type);
   }
 
@@ -73,13 +65,6 @@ export class OwnAdviserForm {
     this.hooks.test({ ...this.read(), name: this.name.value.trim() || 'Test' });
   }
 
-  private remove(button: HTMLElement): void {
-    if (this.sure) return this.hooks.remove?.();
-    this.sure = true;
-    button.textContent = 'Remove for good?';
-    button.classList.add('danger');
-  }
-
   private turn(type: Type): void {
     this.item = { ...this.item, type };
     types.forEach(([id, , label, example, about], i) => {
@@ -96,12 +81,33 @@ export class OwnAdviserForm {
   }
 }
 
-function input(example: string): HTMLInputElement {
+export function savesOnEnter(form: HTMLElement, save: () => void): void {
+  form.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') return;
+    event.stopPropagation();
+    if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+    event.preventDefault();
+    save();
+  });
+}
+
+export function removeButton(remove: () => void): HTMLElement {
+  let sure = false;
+  const button = h('button', { class: 'dialog-button', click: () => {
+    if (sure) return remove();
+    sure = true;
+    button.textContent = 'Remove for good?';
+    button.classList.add('danger');
+  } }, 'Remove');
+  return button;
+}
+
+export function input(example: string): HTMLInputElement {
   const el = h('input', { class: 'dialog-input' });
   el.placeholder = example;
   el.spellcheck = false;
   return el;
 }
 
-const field = (label: string, el: HTMLElement, about?: Child): HTMLElement =>
+export const field = (label: string, el: HTMLElement, about?: Child): HTMLElement =>
   h('label', { class: 'own-field' }, h('span', {}, label), el, about && h('span', { class: 'own-about' }, about));

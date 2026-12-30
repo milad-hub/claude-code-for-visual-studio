@@ -7,8 +7,8 @@ import { post, type Session } from '../host.ts';
 import { SessionList } from '../panels/sessions.ts';
 import { byId } from '../ui/dom.ts';
 import { Menu } from '../ui/menu.ts';
-import { type ConsultAction, type ConsultWish } from '../chat/consult.ts';
-import { advisers, settingsOf } from './advisers.ts';
+import type { ConsultWish } from '../chat/consult.ts';
+import { actionLabel, advisers, settingsOf } from './advisers.ts';
 import { showNotice } from './notice.ts';
 import { state } from './state.ts';
 
@@ -20,7 +20,7 @@ export const links = {
   drawRecent: (): void => {},
   consult: (_wish: ConsultWish): void => {},
   consultAgain: (): void => {},
-  consultChange: (_action: ConsultAction, _what: 'ai' | 'model'): void => {},
+  consultChange: (_action: string, _what: 'ai' | 'model'): void => {},
 };
 
 export const scroller = byId('scroller');
@@ -57,6 +57,7 @@ export const aside = new AsidePanel((number, question) => {
 export const consult = new ConsultPanel({
   advisers,
   choice: settingsOf,
+  label: actionLabel,
   start: (wish) => links.consult(wish),
   stop: () => post({ kind: 'stopConsult' }),
   another: () => links.consultAgain(),

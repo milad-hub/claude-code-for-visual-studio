@@ -77,7 +77,7 @@ const consult = async ({ say, use }, request, action) => {
 };
 
 const answers = [
-  [/<consult_request id="([\w-]+)" action="(\w+)">/, consult],
+  [/<consult_request id="([\w-]+)" action="([\w-]+)">/, consult],
   [/^Fix the total, with help if you want it\.$/, (turn) => consult(turn, '', 'plan')],
   [/^Answer with the single word (\w+)\.$/, ({ say }, word) => say(word)],
   [/^Answer with the single word (\w+)\.\nAnswer with the single word (\w+)\.$/, ({ say }, ...words) => say(words.join(' '))],

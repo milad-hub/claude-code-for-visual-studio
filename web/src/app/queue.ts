@@ -1,8 +1,9 @@
 import { join, type Message, shares, toCli } from '../chat/attachments.ts';
-import { choiceFor, readWish, sentText } from '../chat/consult.ts';
+import { sentText } from '../chat/consult.ts';
 import { type ConsultWish, post } from '../host.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon, type IconName } from '../ui/icons.ts';
+import { settingsOf, wishOf } from './advisers.ts';
 import { draft } from './draft.ts';
 import { render, setDraft } from './render.ts';
 import { nearBottom, scrollDown } from './scroll.ts';
@@ -14,12 +15,12 @@ export const needsBrowser = (text: string): boolean => !state.browser && /(?:^|\
 type Outgoing = ReturnType<typeof toCli> & { share?: boolean; consult?: ConsultWish };
 
 export function outgoing(typed: Message): Outgoing {
-  const wish = preferences.consult?.on ? readWish(typed.text) : null;
+  const wish = wishOf(typed.text);
   const message = wish ? { ...typed, text: sentText(wish.text) } : typed;
   return {
     ...toCli(message, state.folder ?? ''),
     ...(preferences.share !== false && shares(state.active, message) ? { share: true } : {}),
-    ...(wish && { consult: { action: wish.action, ...choiceFor(preferences.consult, wish.action) } }),
+    ...(wish && { consult: { action: wish.action, ...settingsOf(wish.action) } }),
   };
 }
 

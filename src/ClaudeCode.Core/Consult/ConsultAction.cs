@@ -58,6 +58,19 @@ internal sealed class ConsultAction
         Answer = answer;
     }
 
+    public static ConsultAction Own(string name, string when, string check, bool changes) =>
+        new ConsultAction(
+            $"the goal, the facts and the code that matter for \"{name}\"",
+            $"This is about: {name}. {(check.Length > 0 ? $"Look above all at: {check}\n" : "")}{Findings}"
+        )
+        {
+            Name = name,
+            When = when,
+            Changes = changes,
+        };
+
+    public string? Name { get; private set; }
+    public string When { get; private set; } = "";
     public string Write { get; }
     public string Answer { get; }
     public bool Web { get; private set; }

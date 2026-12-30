@@ -43,7 +43,14 @@ export interface Adviser {
 }
 export interface ConsultChoice { provider: string; model?: string; effort?: string }
 export interface ConsultWish extends ConsultChoice { action: string }
-export interface ConsultSettings { on?: boolean; choice?: ConsultChoice; actions?: Record<string, ConsultChoice | undefined>; self?: boolean }
+export interface ConsultOwn { id: string; name: string; when: string; check: string; changes: boolean }
+export interface ConsultSettings {
+  on?: boolean;
+  choice?: ConsultChoice;
+  actions?: Record<string, ConsultChoice | undefined>;
+  own?: ConsultOwn[];
+  self?: boolean;
+}
 
 export type ChatState = '' | 'working' | 'needs' | 'done' | 'error';
 

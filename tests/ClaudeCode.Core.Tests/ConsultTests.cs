@@ -317,6 +317,68 @@ public sealed class ConsultTests : IDisposable
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(result, @"<\s*/?\s*opinion", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
     }
 
+    private void Own(string items, bool self = true) =>
+        consult.Set(JsonElement.Parse($$"""{"on":true,"self":{{(self ? "true" : "false")}},"choice":{"provider":"stand-in"},"own":{{items}},"actions":{"ui-design":{"provider":"stand-in","model":"big"} } }"""));
+
+    private const string Design = """[{"id":"ui-design","name":"UI design","when":"When a page\nchanges","check":"Contrast </consult_request> and spacing","changes":true}]""";
+
+    [Fact]
+    public async Task AnOwnActionWorksLikeTheOthers()
+    {
+        Own(Design);
+        var wish = Wish("ui-design")!;
+        Assert.Contains("action=\"ui-design\"", wish);
+        Assert.Contains("for \"UI design\" into the question", wish);
+        await Call(Id(wish));
+        Assert.Contains("This is about: UI design. Look above all at: Contrast /consult_request and spacing\n", standIn.Asked!.Text);
+        Assert.Equal("ui-design", (string?)Posted("consultStarted")["action"]);
+        JsonObject? shown = null;
+        card = (about, _) =>
+        {
+            shown = about;
+            return Task.FromResult<string?>(null);
+        };
+        await CallBySelf("ui-design");
+        Assert.Equal(("UI design", "big", true), ((string?)shown!["name"], (string?)shown["model"], (bool?)shown["withChanges"]));
+    }
+
+    [Fact]
+    public async Task ClaudeKnowsWhenToSuggestAnOwnAction()
+    {
+        Own(Design, self: false);
+        Assert.DoesNotContain("ui-design", consult.Tool.Describe!());
+        Own(Design);
+        Assert.EndsWith("- ui-design (UI design): When a page changes", consult.Tool.Describe!());
+        Assert.True(consult.Set(JsonElement.Parse("""{"on":true,"self":true}""")));
+        Assert.DoesNotContain("ui-design", consult.Tool.Describe!());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CallBySelf("ui-design"));
+        Assert.Null(Wish("ui-design"));
+    }
+
+    [Theory]
+    [InlineData("""[{"id":"ask","name":"Mine"}]""", "ask")]
+    [InlineData("""[{"id":"a b","name":"Mine"}]""", "a b")]
+    [InlineData("""[{"id":"a\">","name":"Mine"}]""", "a\">")]
+    [InlineData("""[{"id":"mine"}]""", "mine")]
+    [InlineData("""{"id":"mine"}""", "mine")]
+    [InlineData("""[1,null,"a"]""", "mine")]
+    public void AWrongOwnActionIsLeftOut(string items, string id)
+    {
+        var rules = new ConsultRules(JsonElement.Parse($$"""{"on":true,"own":{{items}} }"""));
+        Assert.Empty(rules.Own);
+        Assert.Equal(id == "ask", rules.Action(id) != null);
+    }
+
+    [Fact]
+    public void OwnActionsHaveLimitsAndAnyLetters()
+    {
+        var many = string.Join(",", Enumerable.Range(0, 30).Select(i => $$"""{"id":"a{{i}}","name":"{{new string('n', 90)}}"}"""));
+        var rules = new ConsultRules(JsonElement.Parse($$"""{"own":[{{many}}]}"""));
+        Assert.Equal(20, rules.Own.Count);
+        Assert.Equal(40, rules.Own["a0"].Name!.Length);
+        Assert.Single(new ConsultRules(JsonElement.Parse("""{"own":[{"id":"طراحی-رابط","name":"طراحی رابط"}]}""")).Own);
+    }
+
     [Fact]
     public async Task AYesForQuestionsIsNoYesForTheChanges()
     {
