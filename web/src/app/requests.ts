@@ -105,6 +105,11 @@ function aboutCard(card: HTMLElement): string {
   return text.length > longestAbout ? `${text.slice(0, longestAbout)}…` : text;
 }
 
+function mayTakeFocus(): boolean {
+  const at = document.activeElement;
+  return !dialogName() && (at === input || !at?.matches('input, textarea'));
+}
+
 export function drawCards(): void {
   const first = requests.entries().next().value;
   const [asked, about] = first ?? ['', {}];
@@ -112,7 +117,7 @@ export function drawCards(): void {
   if (!first) {
     const had = cards.firstChild;
     cards.replaceChildren();
-    if (had && !dialogName()) input.focus();
+    if (had && mayTakeFocus()) input.focus();
     return;
   }
   const [id, request] = first;
@@ -125,7 +130,7 @@ export function drawCards(): void {
   reveal(card);
   cards.replaceChildren(card, ...(!isFlagged(request) && request.tool_name === 'AskUserQuestion' ? [mascot()] : []));
   card.ariaDescription = aboutCard(card);
-  if (!input.value && !dialogName()) card.focus();
+  if (!input.value && mayTakeFocus()) card.focus();
   else say(`Claude asks: ${card.ariaLabel}. ${card.ariaDescription}`);
   scrollDown();
 }

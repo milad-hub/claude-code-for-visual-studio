@@ -24,6 +24,6 @@ await p.key('Escape', 'Escape', 27); ok('Esc closes, cleans up and goes back to 
 await p.visit('?again');
 await js(`(()=>{const i=document.getElementById('input');i.value='fix';i.dispatchEvent(new Event('input'));document.getElementById('send').click()})()`); await until(`!!document.querySelector('.card .choice')`); await sleep(500);
 await p.key('f', 'KeyF', 70, 2); await type('No discount 120.00'); ok('nothing across table cells', (await count()) === 'No results', await count()); await type('tax was added twice'); ok('nothing there yet', (await count()) === 'No results', await count());
-await js(`document.querySelector('.card .choice').click()`); ok('text that arrives later is found, across bold text', await until(`document.querySelector('.find-count').textContent==='1 of 1'`), await count()); ok('and no focus is taken', await js(`document.activeElement.id==='input'`)); await p.shot('live');
+await p.click('.card .choice'); ok('text that arrives later is found, across bold text', await until(`document.querySelector('.find-count').textContent==='1 of 1'`), await count()); ok('and no focus is taken', await js(`document.activeElement.id==='input'`)); await p.shot('live');
 await p.key('F', 'KeyF', 70, 10); ok('Ctrl+Shift+F is left alone', (await count()) === '1 of 1');
 await p.finish();

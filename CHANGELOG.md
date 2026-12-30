@@ -68,6 +68,7 @@ Taken over from Claude Code up to 2.1.358:
 
 Fixed:
 
+- A question of Claude no longer takes the focus while you write in the side question or another text box. Your next Enter could have answered it.
 - A click on the Windows notification brings Visual Studio back from the taskbar. It got the focus but stayed minimised.
 - Shortcuts of Visual Studio with two parts, such as Ctrl+\\, E for the Error List, work from the chat also when the second part is a plain letter. The letter went into the message box.
 - A comment on a change that is no longer there is sent too. It was left out without a word.
