@@ -8,11 +8,11 @@ import { type Group, type Item } from '../ui/menu.ts';
 import {
   actions, advisers, change, choose, consults, forgetModels, type Listed, loadModels, loadsModels, ownActions, setAdvisers, setModels, settingsOf,
 } from './advisers.ts';
-import { toggleConsult, toggleConsultSelf } from './consult.ts';
+import { consultWith, toggleConsult, toggleConsultSelf } from './consult.ts';
 import { effortRow } from './models.ts';
 import { mostActions, OwnActionForm } from './own-action.ts';
 import { OwnAdviserForm } from './own-adviser.ts';
-import { knob } from './settings.ts';
+import { flip, knob } from './settings.ts';
 import { preferences, state } from './state.ts';
 import { consult, input, menu } from './view.ts';
 
@@ -33,12 +33,12 @@ const usual = (): ConsultChoice => preferences.consult?.choice ?? firstChoice;
 const adviserOf = (choice: ConsultChoice): Adviser | undefined => advisers().find(({ id }) => id === choice.provider);
 const withNext = (text: string): Node => h('span', { class: 'menu-next' }, h('span', {}, text), icon('right', 12));
 
-function draw(moved = false): void {
+function draw(way?: number): void {
   const page = trail.at(-1)!;
   const back = trail.length > 1 && h('button', { class: 'ghost', title: 'Back (Esc)', label: 'Back', click: goBack }, icon('left', 14));
-  if (moved) {
+  if (way !== undefined) {
     head.replaceChildren(...(back ? [back] : []), page.title, ...(page.filter ? [page.filter] : []));
-    menu.turn(page.groups());
+    menu.turn(page.groups(), way);
   } else if (!page.form) menu.update(page.groups());
 }
 
@@ -47,15 +47,15 @@ function open(page: Page): void {
   post({ kind: 'advisers' });
   loadModels(usual().provider);
   menu.open(
-    { kind: 'consult', label: page.title, groups: page.groups(), top: head, refresh: draw, back: goBack, closed: () => input.focus() },
+    { kind: 'consult', label: page.title, groups: page.groups(), top: head, refresh: () => draw(), back: goBack, closed: () => input.focus() },
     byId('commands'),
   );
-  draw(true);
+  draw(0);
 }
 
 function go(page: Page): void {
   trail.push(page);
-  draw(true);
+  draw(1);
   page.form?.focus();
   focusFilter();
 }
@@ -68,7 +68,7 @@ function focusFilter(): void {
 function goBack(): boolean {
   if (trail.length < 2) return false;
   trail.pop();
-  draw(true);
+  draw(-1);
   return true;
 }
 
@@ -77,7 +77,7 @@ const listOf = (title: string, items: () => Item[]): Page => ({ title, groups: (
 const addRow: Item = {
   label: 'Add your own AI',
   detail: 'A local model, your own server or a command',
-  right: icon('plus', 12),
+  right: h('span', { class: 'menu-plus' }, icon('plus', 12)),
   keepOpen: true,
   run: () => edit(),
 };
@@ -85,7 +85,7 @@ const addRow: Item = {
 const addAction: Item = {
   label: 'Add your own action',
   detail: 'For example UI design or security',
-  right: icon('plus', 12),
+  right: h('span', { class: 'menu-plus' }, icon('plus', 12)),
   keepOpen: true,
   run: () => editAction(),
 };
@@ -98,11 +98,6 @@ function editAction(id?: string): void {
     goBack();
   });
   go({ title: old?.name ?? 'Add your own action', form, groups: () => [{ body: form.el, items: [] }] });
-}
-
-function missing(): Item[] {
-  const names = advisers().filter(({ installed }) => !installed).map(({ name }) => name).join(', ');
-  return names ? [{ label: 'Not found', detail: names, tip: `Not found on this computer: ${names}`, quiet: true }] : [];
 }
 
 function providers(get: () => ConsultChoice, set: Save): Page {
@@ -119,7 +114,7 @@ function providers(get: () => ConsultChoice, set: Save): Page {
     },
   });
   const found = (): Adviser[] => advisers().filter(({ id, installed }) => installed || id === get().provider);
-  return listOf('Which AI', () => [...found().map(row), addRow, ...missing()]);
+  return listOf('Which AI', () => [...found().map(row), addRow]);
 }
 
 function modelRows(get: () => ConsultChoice, set: Save): Item[] {
@@ -252,10 +247,7 @@ function actionPage({ id, label, about }: ConsultAction): Page {
             detail: choiceText(advisers(), usual()),
             right: knob(!own(id)),
             keepOpen: true,
-            run: () => {
-              choose(id, own(id) ? undefined : usual());
-              draw();
-            },
+            run: () => flip(() => choose(id, own(id) ? undefined : usual())),
           },
           ...edits,
         ],
@@ -265,11 +257,35 @@ function actionPage({ id, label, about }: ConsultAction): Page {
   };
 }
 
+const inUse = (id: string): boolean => consults() && usual().provider === id;
+
+function adviserPage({ id, name, about }: Adviser): Page {
+  const use = (): void => {
+    consultWith(usual().provider === id ? usual() : { provider: id });
+    loadModels(id);
+  };
+  const offer = (): Item => ({
+    label: 'Use this AI',
+    detail: consults() ? 'For every action without its own choice' : 'Switches Consult on too',
+    keepOpen: true,
+    run: use,
+  });
+  return {
+    title: name,
+    groups: () => [
+      { body: h('div', { class: 'menu-about' }, about), items: [inUse(id) ? { label: 'Your usual AI', checked: true } : offer()] },
+      ...(inUse(id) ? [{ title: 'Settings', items: choiceRows('usual', usual, (choice) => change({ choice })).slice(1) }] : []),
+    ],
+  };
+}
+
 const foundRow = (adviser: Adviser): Item => ({
   label: adviser.name,
   detail: adviser.about,
   tip: adviser.about,
-  ...(adviser.own && { right: withNext('Edit'), keepOpen: true, run: () => edit(adviser) }),
+  right: withNext((adviser.own && 'Edit') || (inUse(adviser.id) && 'In use') || ''),
+  keepOpen: true,
+  run: () => (adviser.own ? edit(adviser) : go(adviserPage(adviser))),
 });
 
 const settings: Page = {
@@ -320,7 +336,7 @@ const settings: Page = {
           },
         ]
       : []),
-    { title: 'Found on this computer', items: [...advisers().filter(({ installed }) => installed).map(foundRow), addRow, ...missing()] },
+    { title: 'Found on this computer', items: [...advisers().filter(({ installed }) => installed).map(foundRow), addRow] },
   ],
 };
 

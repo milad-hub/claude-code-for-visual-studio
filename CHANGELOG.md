@@ -65,6 +65,7 @@ Taken over from Claude Code up to 2.1.358:
 - “No” to a subagent's question no longer throws away the subagent's work.
 - A session opened again keeps its own Plan or Manual mode instead of the mode picked last in another chat.
 - The MCP card says why a server failed, and names servers that were skipped because of a mistake in the settings.
+- Menus, settings, switches and the consult window move when you use them. All of it stops when Windows animation effects are off.
 
 Fixed:
 
