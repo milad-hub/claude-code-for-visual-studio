@@ -38,7 +38,7 @@ States: **done**, **planned**, **later** (looked at, not chosen now), **to choos
 | 2.1.353 | Part of a proposed edit can be refused | here | done |
 | 2.1.353 | A session keeps Manual mode when it is opened again (also 2.1.352) | here | done: plan and Manual are kept; automatic edits only if that is also your own last choice |
 | 2.1.353 | Sign-in with the Anthropic Console no longer makes an API key | here | free: sign-in runs in a terminal |
-| 2.1.352 | Warning in the last 3 days before the sign-in expires | here | later |
+| 2.1.352 | Warning in the last 3 days before the sign-in expires | here | done |
 | 2.1.352 | A chat stopped by the usage limit does not start by itself after a reload | here | done: nothing is sent without a click |
 | 2.1.349 | Full width for the chat text | here | not for us: the chat already fills the panel |
 | 2.1.349 | Notice that `~/.claude/CLAUDE.md` is not loaded because `CLAUDE_CONFIG_DIR` is set | here | not for us: only for people who set that variable themselves |

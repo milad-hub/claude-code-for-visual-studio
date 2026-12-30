@@ -29,7 +29,7 @@ const label = (chat) => chat.run(`(()=>{const b=document.getElementById('active'
 const shows = (chat, text) => chat.until(`(()=>{const b=document.getElementById('active');return (b.hidden?'hidden':b.innerText.trim()+(b.getAttribute('aria-pressed')==='true'?' on':' off'))===${JSON.stringify(text)}})()`, 10);
 const records = (id) => {
   const folder = root.replace(/[\\/]+$/, '').replace(/[^a-zA-Z0-9]/g, '-');
-  const file = ['.claude', '.claude-b'].map((name) => join(homedir(), name, 'projects', folder, `${id}.jsonl`)).find(existsSync);
+  const file = [process.env.CLAUDE_CONFIG_DIR, join(homedir(), '.claude')].filter(Boolean).map((settings) => join(settings, 'projects', folder, `${id}.jsonl`)).find(existsSync);
   return file ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : [];
 };
 const sent = (id) => JSON.stringify(records(id).filter((r) => (r.type === 'user' && !r.isMeta) || r.attachment?.type === 'queued_command').map((r) => r.message?.content ?? r.attachment.prompt));

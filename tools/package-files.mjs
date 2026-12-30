@@ -15,6 +15,9 @@ System.Text.Encodings.Web.dll
 catalog.json
 extension.vsixmanifest
 icons/claude-128.png
+licenses/WebView2/LICENSE.txt
+licenses/WebView2/NOTICE.txt
+licenses/dotnet/LICENSE.TXT
 manifest.json
 runtimes/win-arm64/native/WebView2Loader.dll
 runtimes/win-x64/native/WebView2Loader.dll

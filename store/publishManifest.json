@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json.schemastore.org/vsix-publish",
+  "categories": ["coding"],
+  "identity": { "internalName": "ClaudeCodeUnofficial" },
+  "overview": "overview.md",
+  "priceCategory": "free",
+  "publisher": "milad445",
+  "private": false,
+  "qna": false,
+  "repo": "https://github.com/milad-hub/claude-code-for-visual-studio"
+}
