@@ -50,9 +50,9 @@
     <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101" PrivateAssets="all" />
     <PackageReference Include="Microsoft.VisualStudio.SDK" Version="17.14.40265" ExcludeAssets="runtime" />
     <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="18.13.1091" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" GeneratePathProperty="true" />
     <PackageReference Include="System.Reflection.Metadata" Version="9.0.0" ExcludeAssets="runtime" />
-    <PackageReference Include="System.Text.Json" Version="9.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="System.Text.Json" Version="9.0.0" ExcludeAssets="runtime" GeneratePathProperty="true" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ClaudeCode.Core\ClaudeCode.Core.csproj" />
@@ -78,6 +78,18 @@
     </Content>
     <Resource Include="icons\*.png" Exclude="icons\claude-128.png" />
     <Content Include="LICENSE.txt">
+      <IncludeInVSIX>true</IncludeInVSIX>
+    </Content>
+    <Content Include="$(PkgMicrosoft_Web_WebView2)\LICENSE.txt">
+      <VSIXSubPath>licenses\WebView2</VSIXSubPath>
+      <IncludeInVSIX>true</IncludeInVSIX>
+    </Content>
+    <Content Include="$(PkgMicrosoft_Web_WebView2)\NOTICE.txt">
+      <VSIXSubPath>licenses\WebView2</VSIXSubPath>
+      <IncludeInVSIX>true</IncludeInVSIX>
+    </Content>
+    <Content Include="$(PkgSystem_Text_Json)\LICENSE.TXT">
+      <VSIXSubPath>licenses\dotnet</VSIXSubPath>
       <IncludeInVSIX>true</IncludeInVSIX>
     </Content>
   </ItemGroup>
