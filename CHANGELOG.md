@@ -8,7 +8,7 @@ First version, not released yet. [docs/features.md](docs/features.md) lists what
 
 Added:
 
-- **Consult**: Claude asks another AI for a second opinion on a question, a plan, your changes or a problem, checks the answer and does the work itself. Off at first, switched on in **Consult settings** in the `/` menu. Own actions, such as "UI design", can be added.
+- **Consult**: Claude asks another AI for a second opinion on a question, a plan, your changes or a problem, checks the answer and does the work itself. Off at first, switched on in **Consult settings** in the `/` menu. Own actions, such as "UI design", can be added. Pictures attached to a `/consult` message are sent too.
 - Consult finds the AI tools on your computer by itself, such as Codex, Gemini, GitHub Copilot and OpenCode, and also works with your own local model, server or command.
 - Claude can read the Error List of Visual Studio, without a question in trusted folders.
 - Reading the Error List and building show how many errors and warnings were found, and mark them in the rows.

@@ -1,3 +1,4 @@
+import type { Attachment } from './attachments.ts';
 import type { ConsultChoice, ConsultOwn, ConsultSettings } from '../host.ts';
 
 export interface ConsultAction { id: string; label: string; about: string }
@@ -11,7 +12,7 @@ export const consultActions: readonly ConsultAction[] = [
   { id: 'research', label: 'Research', about: 'Choose a library, an API or a way to do it' },
 ];
 
-export interface ConsultWish { action: string; text: string }
+export interface ConsultWish { action: string; text: string; files?: Attachment[] }
 
 const plainWish = 'Get a second opinion on this.';
 const command = /^\/consult(?:\s+([\s\S]*))?$/;

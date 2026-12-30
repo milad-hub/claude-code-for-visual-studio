@@ -360,12 +360,13 @@ public sealed class ControllerTests : IDisposable
         Assert.Contains("Unknown tool", Echo("control_response")["response"]!.ToJsonString());
         Do("""{"kind":"setConsult","consult":{"on":true}}""");
         Assert.Equal("notifications/tools/list_changed", (string?)Request("mcp_message")["message"]!["method"]);
-        Do($$"""{"kind":"send","id":"{{id}}","text":"Is it right?","consult":{"action":"review","provider":"stand-in"} }""");
+        Do($$"""{"kind":"send","id":"{{id}}","text":"Is it right?","images":[{"mediaType":"image/png","data":"AAAA"}],"consult":{"action":"review","provider":"stand-in"} }""");
         var text = (string?)Echo("user")["message"]!["content"]!.AsArray().Last()!["text"];
         Assert.StartsWith("Is it right?\n\n<consult_request id=\"", text!.ReplaceLineEndings("\n"));
         var slip = text.Split('"')[1];
         FromCli("t2", $$$"""{"subtype":"mcp_message","server_name":"visual-studio","message":{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"consult","arguments":{"request":"{{{slip}}}","question":"Why?"} } } }""");
-        Assert.Equal("Why?", (string?)Next(m => (string?)m["kind"] == "consultStarted")["question"]);
+        var started = Next(m => (string?)m["kind"] == "consultStarted");
+        Assert.Equal(("Why?", 1), ((string?)started["question"], (int?)started["pictures"]));
         Assert.Equal("done", (string?)Next(m => (string?)m["kind"] == "consultEnded")["state"]);
         Assert.Contains("fine", Echo("control_response")["response"]!.ToJsonString());
         Do("""{"kind":"setConsult","consult":{"on":true,"self":true,"choice":{"provider":"stand-in"}}}""");

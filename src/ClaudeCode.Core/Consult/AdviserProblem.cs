@@ -18,6 +18,14 @@ public sealed class AdviserProblem
     {
         ("signIn", Signs("no usable key"), ""),
         (
+            "picture",
+            Signs(
+                @"(?:image|vision|picture).{0,60}(?:\bnot\b|unsupported|only|missing)"
+                + @"|(?:not support|unsupported|missing|no support).{0,40}(?:image|vision|picture)"
+            ),
+            "This model cannot take pictures."
+        ),
+        (
             "effort",
             Signs(@"effort.{0,60}(?:invalid|not |unsupported)|(?:invalid|unsupported).{0,40}effort"),
             "This model does not take the chosen effort level."

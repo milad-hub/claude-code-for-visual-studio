@@ -498,6 +498,62 @@ public sealed class ConsultTests : IDisposable
         Assert.Contains("You cannot read files.", standIn.Asked!.Text);
     }
 
+    private static readonly ImageAttachment Picture = new("image/png", Convert.ToBase64String("dots"u8.ToArray()));
+
+    private string? WishWithPicture() =>
+        consult.Ask(JsonElement.Parse("""{"action":"ask","provider":"stand-in"}"""), Message, [Picture, new ImageAttachment("application/pdf", "AAAA")]);
+
+    [Fact]
+    public async Task PicturesOfTheMessageGoToTheOtherAi()
+    {
+        On();
+        var wish = WishWithPicture();
+        Assert.Contains("The pictures of this message are sent to it too.", wish);
+        await Call(Id(wish));
+        Assert.Same(Picture, Assert.Single(standIn.Asked!.Pictures));
+        Assert.Equal(1, (int?)Posted("consultStarted")["pictures"]);
+        Assert.DoesNotContain("picture", Wish());
+        await Call(Id(Wish()));
+        Assert.Empty(standIn.Asked!.Pictures);
+    }
+
+    [Fact]
+    public async Task AnAdviserWithoutEyesIsAskedWithoutThePictures()
+    {
+        On();
+        standIn.Sees = false;
+        var wish = WishWithPicture();
+        Assert.Contains("It cannot see the pictures of this message, so describe", wish);
+        await Call(Id(wish));
+        Assert.Empty(standIn.Asked!.Pictures);
+        Assert.Equal(0, (int?)Posted("consultStarted")["pictures"]);
+        Assert.StartsWith("It cannot take pictures", (string?)Posted("consultNews")["step"]);
+    }
+
+    [Fact]
+    public async Task ClaudeGetsPicturesInTheMessage()
+    {
+        var claude = new ClaudeAdviser(() => Cli("claude", "out({ type: 'result', is_error: false, result: process.argv.slice(2).join(' ') + '|' + question });"));
+        var (answer, _, _) = await Ask(claude, new AdviserQuestion("What?", root) { Pictures = [Picture] });
+        Assert.Contains("--input-format stream-json --tools Read,Grep,Glob|{\"type\":\"user\"", answer);
+        Assert.Contains($"\"data\":\"{Picture.Base64}\"", answer);
+        Assert.Contains("\"text\":\"What?\"", answer);
+    }
+
+    [Fact]
+    public async Task CodexGetsPicturesAsFilesThatAreRemovedAfterwards()
+    {
+        var codex = new CodexAdviser(() => Cli("codex", """
+            const file = process.argv.find((word) => word.startsWith('--image=')).slice(8);
+            out({ type: 'item.completed', item: { type: 'agent_message', text: [file, require('fs').readFileSync(file, 'utf8'), process.argv.at(-1), question].join('|') } });
+            """));
+        var (answer, _, _) = await Ask(codex, new AdviserQuestion("What?", root) { Pictures = [Picture] });
+        var parts = answer.Split('|');
+        Assert.EndsWith("1.png", parts[0]);
+        Assert.Equal(["dots", "-", "What?"], parts[1..]);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(parts[0])));
+    }
+
     [Fact]
     public async Task ClaudeIsAskedWithReadingToolsOnly()
     {
@@ -630,6 +686,8 @@ public sealed class ConsultTests : IDisposable
         public int Runs { get; private set; }
         public bool Reads { get; set; } = true;
         public override bool ReadsFiles => Reads;
+        public bool Sees { get; set; } = true;
+        public override bool SeesPictures => Sees;
         public override bool IsInstalled => true;
 
         public override IReadOnlyList<AdviserModel> Models(string folder, string? chosen = null) => Known();

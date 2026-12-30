@@ -18,7 +18,7 @@ export function startConsult(wish: ConsultWish): void {
   if (state.away) return showNotice('Continue the session here first.');
   if (!leftRewind()) return;
   consult.asked(wish);
-  hand({ text: wishText(wish), files: [] });
+  hand({ text: wishText(wish), files: wish.files ?? [] });
 }
 
 export function toggleConsult(): void {

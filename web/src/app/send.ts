@@ -39,8 +39,8 @@ function sendOn(text: string, wish: ConsultWish | null): void {
     return openConsult();
   }
   if (!leftRewind()) return;
-  if (wish) consult.asked(wish);
   const message = { text, files: used(text, attached) };
+  if (wish) consult.asked({ ...wish, files: message.files });
   setDraft({ text: '', files: [] });
   if (state.folder) keepPast(state.folder, message);
   hand(message);

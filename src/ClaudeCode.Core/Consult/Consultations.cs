@@ -98,11 +98,15 @@ public sealed class Consultations
         return request;
     }
 
-    public string? Ask(JsonElement? wish, string? message)
+    public string? Ask(JsonElement? wish, string? message, IEnumerable<ImageAttachment>? attached = null)
     {
         if (!rules.On || message == null || !(wish is { } asked) || asked.ValueKind != JsonValueKind.Object) return null;
         var action = Text(asked, "action");
         if (!(ConsultChoice.Read(asked, action, rules.Action(action)) is { } choice) || !(Find(choice.Provider) is { } adviser)) return null;
+        choice.Pictures = (attached ?? Array.Empty<ImageAttachment>()).Where(file => file.MediaType.StartsWith("image/", StringComparison.Ordinal)).ToList();
+        var shows = choice.Pictures.Count == 0 ? ""
+            : adviser.SeesPictures ? " The pictures of this message are sent to it too. Say in the question what they show."
+            : " It cannot see the pictures of this message, so describe in the question what matters in them.";
         var id = slips.Issue(choice, message);
         var sees = adviser.ReadsFiles
             ? "It can read the files of this folder and change nothing. Name files by their path."
@@ -115,7 +119,7 @@ public sealed class Consultations
             1. Read what you need to ask well. Change nothing yet.
             2. Call the consult tool of the visual-studio server once, with request "{id}" and action "{choice.Action}".
             Write {choice.Does.Write} into the question.
-            The other AI does not see this conversation. {sees} Leave out secrets and your own opinion.
+            The other AI does not see this conversation. {sees}{shows} Leave out secrets and your own opinion.
             3. The answer can be wrong. Check every point in the code, then tell the user for each point: accepted, rejected or unsure, and why.
             Then do what the user asked for, if there is more to do.
             </consult_request>
@@ -263,6 +267,7 @@ public sealed class Consultations
             ["model"] = choice.Model,
             ["effort"] = choice.Effort,
             ["question"] = question,
+            ["pictures"] = adviser.SeesPictures ? choice.Pictures.Count : 0,
         });
         Wait(stop, clock.Elapsed);
         try
@@ -272,7 +277,9 @@ public sealed class Consultations
                 Model = choice.Model,
                 Effort = choice.Effort,
                 Web = action.Web,
+                Pictures = adviser.SeesPictures ? choice.Pictures : Array.Empty<ImageAttachment>(),
             };
+            if (choice.Pictures.Count > asked.Pictures.Count) Tell("step", Adviser.NoPictures);
             string answer;
             try
             {
