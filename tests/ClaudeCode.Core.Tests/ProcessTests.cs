@@ -17,6 +17,19 @@ public sealed class ProcessTests : IDisposable
     }
 
     [Fact]
+    public void ErrorTextMayComeLaterThanTheEndOfACommand()
+    {
+        var folder = Directory.CreateTempSubdirectory("claude-code-").FullName;
+        File.WriteAllText(Path.Combine(folder, "late.js"), """
+            require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 2500)'], { cwd: require('os').tmpdir(), stdio: ['ignore', 'ignore', 2], detached: true }).unref();
+            require('fs').writeSync(1, 'done');
+            process.exit(0);
+            """);
+        Assert.Equal("done", ClaudeCommand.Run(Node, "late.js", folder));
+        Directory.Delete(folder, true);
+    }
+
+    [Fact]
     public async Task LargeTrafficInBothDirectionsDoesNotBlock()
     {
         var count = 0;

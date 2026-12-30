@@ -127,7 +127,7 @@ public static class ClaudeCommand
                 throw new IOException($"The {name} command took too long.");
             }
             process.WaitForExit();
-            if (!output.Wait(5000) || !errors.Wait(1000))
+            if (!Task.WaitAll(new Task[] { output, errors }, 10000))
                 throw new IOException($"The {name} command did not finish its output.");
             if (process.ExitCode != 0 && !(anyExit && output.Result.Trim().Length > 0))
                 throw new IOException(errors.Result.Trim().Length > 0 ? errors.Result.Trim() : $"The {name} command failed with exit code {process.ExitCode}.");
