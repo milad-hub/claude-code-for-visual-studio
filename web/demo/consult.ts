@@ -69,7 +69,7 @@ export function stopConsult(): void {
   stopped();
 }
 
-export function runConsult(emit: Emit, cli: (event: CliEvent) => void, wish: ConsultWish, text: string, done: () => void): void {
+export function runConsult(emit: Emit, cli: (event: CliEvent) => void, wish: ConsultWish, text: string, pictures: number, done: () => void): void {
   number += 1;
   const at = (ms: number, work: () => void): unknown => timers.push(window.setTimeout(work, ms));
   const { action, provider, model, effort } = wish;
@@ -89,7 +89,7 @@ export function runConsult(emit: Emit, cli: (event: CliEvent) => void, wish: Con
   at(500, () => {
     cli({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'mcp__visual-studio__consult', input: { request: 'a1', action, question } }] } });
     const { name } = advisers.find((adviser) => adviser.id === provider)!;
-    emit({ kind: 'consultStarted', number: run, action, provider: { id: provider, name }, model, effort, question });
+    emit({ kind: 'consultStarted', number: run, action, provider: { id: provider, name }, model, effort, question, pictures });
     stopped = () => end('stopped', '');
   });
   if (text.startsWith('limit')) return void at(900, () => end('failed', 'The limit of your plan or account at Codex is reached.', 'limit', 'You have hit your usage limit. Try again at 11:40 PM.'));

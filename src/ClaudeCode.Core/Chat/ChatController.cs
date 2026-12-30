@@ -169,8 +169,9 @@ public sealed class ChatController : IDisposable
             case "send":
                 var now = Flag(command, "now") == true;
                 var context = Flag(command, "share") == true ? Context?.Invoke() : null;
-                var wish = consult.Ask(ConsultOf(command), Text(command, "id"));
-                Say(ClaudeProtocol.User((Text(command, "text") ?? "") + wish, Images(command), Text(command, "id"), now, Pasted(command).Append(context)));
+                var images = Images(command);
+                var wish = consult.Ask(ConsultOf(command), Text(command, "id"), images);
+                Say(ClaudeProtocol.User((Text(command, "text") ?? "") + wish, images, Text(command, "id"), now, Pasted(command).Append(context)));
                 if (now)
                     Ask("sendNow", id => ClaudeProtocol.Interrupt(id, false));
                 return true;

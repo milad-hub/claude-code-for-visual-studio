@@ -217,6 +217,7 @@ export type HostMessage =
       model?: string | null;
       effort?: string | null;
       question: string;
+      pictures?: number;
     }
   | { kind: 'consultNews'; number: number; step?: string; text?: string }
   | { kind: 'consultEnded'; number: number; state: 'done' | 'failed' | 'stopped'; text: string; changed?: boolean; problem?: string; detail?: string }

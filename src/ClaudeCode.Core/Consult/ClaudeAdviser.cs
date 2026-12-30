@@ -21,9 +21,13 @@ public sealed class ClaudeAdviser : LineAdviser
 
     public override IReadOnlyList<AdviserModel> Models(string folder, string? chosen = null) => Array.Empty<AdviserModel>();
 
+    protected override string Input(AdviserQuestion question) =>
+        question.Pictures.Count == 0 ? question.Text : ClaudeProtocol.User(question.Text, question.Pictures);
+
     protected override string Arguments(AdviserQuestion question) => Words(new[]
     {
         "-p --output-format stream-json --include-partial-messages --verbose --no-session-persistence --safe-mode --permission-mode default",
+        question.Pictures.Count == 0 ? null : "--input-format stream-json",
         question.Web ? $"--tools {Searching} --allowedTools {Searching}" : $"--tools {Reading}",
         question.Model == null ? null : $"--model {question.Model}",
         question.Effort == null ? null : $"--effort {question.Effort}",

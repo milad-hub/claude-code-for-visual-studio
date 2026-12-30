@@ -29,7 +29,7 @@ public abstract class LineAdviser : Adviser
 
         using (var process = new AdviserProcess(Executable, Arguments(question), question.Folder, Read, this is ClaudeAdviser))
         {
-            process.Send(question.Text);
+            process.Send(Input(question));
             process.EndInput();
             var problem = await process.EndedAsync(cancel).ConfigureAwait(false);
             if (heard.Problem != null || problem != null) throw new IOException(heard.Problem ?? heard.Warning ?? problem);
@@ -38,6 +38,8 @@ public abstract class LineAdviser : Adviser
     }
 
     private protected abstract void Understand(JsonObject message, Heard heard);
+
+    protected virtual string Input(AdviserQuestion question) => question.Text;
 
     protected abstract string Arguments(AdviserQuestion question);
 

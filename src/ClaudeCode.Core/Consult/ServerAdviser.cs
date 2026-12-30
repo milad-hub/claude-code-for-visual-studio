@@ -52,7 +52,7 @@ public sealed class ServerAdviser : Adviser
         var body = new JsonObject
         {
             ["model"] = question.Model ?? First(await ListAsync(cancel).ConfigureAwait(false)),
-            ["messages"] = new JsonArray { new JsonObject { ["role"] = "user", ["content"] = question.Text } },
+            ["messages"] = new JsonArray { new JsonObject { ["role"] = "user", ["content"] = Content(question) } },
             ["stream"] = true,
         };
         var answer = new StringBuilder();
@@ -69,6 +69,17 @@ public sealed class ServerAdviser : Adviser
             }
         }, cancel).ConfigureAwait(false);
         return answer.ToString().Trim() is { Length: > 0 } text ? text : throw new IOException("It gave no answer.");
+    }
+
+    private static JsonNode Content(AdviserQuestion question)
+    {
+        if (question.Pictures.Count == 0) return JsonValue.Create(question.Text);
+        var parts = question.Pictures.Select(picture => new JsonObject
+        {
+            ["type"] = "image_url",
+            ["image_url"] = new JsonObject { ["url"] = $"data:{picture.MediaType};base64,{picture.Base64}" },
+        });
+        return new JsonArray(parts.Prepend(new JsonObject { ["type"] = "text", ["text"] = question.Text }).ToArray<JsonNode>());
     }
 
     private string First(IReadOnlyList<string> models) => models.Count > 0 ? models[0] : throw new IOException($"{Name} has no model.");

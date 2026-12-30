@@ -141,6 +141,15 @@ ok('a review card names the changes that are sent', /FILES\s+M src\/OrderTotal\.
 await p.shot('card-review'); await pick(2); await sleep(100);
 await ask('own-8', own); await pick(2); await sleep(100);
 ok('a no lets Claude go on', /Go on without it/.test((await p.last('answer')).message));
+const paste = async () => { await js(`(()=>{const clipboardData=new DataTransfer();clipboardData.items.add(new File([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='),(c)=>c.charCodeAt(0))],'shot.png',{type:'image/png'}));const i=document.getElementById('input');i.focus();i.dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}))})()`); await until(`/\\[@/.test(document.getElementById('input').value)`); };
+await paste(); const pasted = await value(); await send(`/consult is this right? ${pasted}`);
+ok('a picture goes with the question', await until(`/Claude asked, with 1 picture/.test(document.querySelector('.consult').textContent)`) && (await p.last('send')).images.length === 1, await js(`document.querySelector('.consult').textContent`));
+await until(`/Answered in/.test(document.querySelector('.consult-time').innerText)`); await js(`document.querySelector('.consult-work').open=true`); await sleep(100); await p.shot('picture');
+await until(`document.getElementById('send').ariaLabel!=='Stop'`); await press('Close');
+await paste(); await send(`/consult fail ${await value()}`); await until(`/cannot be used/.test(document.querySelector('.consult').innerText)`); await until(`document.getElementById('send').ariaLabel!=='Stop'`);
+const sends = (await p.log('send')).length; await press('Try again'); await sleep(200);
+ok('Try again sends the picture too', (await p.log('send')).length === sends + 1 && (await p.last('send')).images?.length === 1, JSON.stringify(await p.last('send')).slice(0, 300));
+await until(`/cannot be used/.test(document.querySelector('.consult').innerText)`); await until(`document.getElementById('send').ariaLabel!=='Stop'`); await press('Close');
 await ask('own-5', { ...own, input: { ...own.input, action: 'ui-design', name: 'UI design' } });
 ok('an own action has its name on the card', /Let Claude ask Codex, gpt-6\.3, high about “UI design”\?/.test(await js(`document.querySelector('.card').innerText`)), await js(`document.querySelector('.card').innerText`));
 await pick(2); await sleep(100);

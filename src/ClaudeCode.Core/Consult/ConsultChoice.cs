@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using static ClaudeCode.Core.JsonFields;
@@ -19,6 +21,7 @@ public sealed class ConsultChoice
 
     public string Action { get; }
     internal ConsultAction Does { get; }
+    internal IReadOnlyList<ImageAttachment> Pictures { get; set; } = Array.Empty<ImageAttachment>();
     public string Provider { get; }
     public string? Model { get; }
     public string? Effort { get; }

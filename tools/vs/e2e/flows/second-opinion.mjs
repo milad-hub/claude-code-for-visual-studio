@@ -15,6 +15,8 @@ process.stdin.on('data', (part) => (question += part)).on('end', () => {
 });
 `;
 
+const dot = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
 export const files = { 'adviser.cjs': adviser, 'Order.cs': 'public static class Order { }\n' };
 
 export async function run({ another, place, step, user }) {
@@ -100,6 +102,17 @@ export async function run({ another, place, step, user }) {
     await user.asks('/consult ui-design the dialog');
     await user.hears('The other AI says: The contrast is fine');
     await user.finds(`document.querySelector('.consult').parentElement.querySelector('.aside-title').innerText==='UI design'`, 'The window does not have the name of the action.');
+    await user.waits();
+    await user.click('Close');
+  });
+  await step('a picture for an AI that takes none', async () => {
+    await user.finds(`(()=>{const clipboardData=new DataTransfer();clipboardData.items.add(new File([Uint8Array.from(atob('${dot}'),(c)=>c.charCodeAt(0))],'shot.png',{type:'image/png'}));document.getElementById('input').dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}));return true})()`, 'It cannot be pasted.');
+    await user.finds(`/\\[@/.test(document.getElementById('input').value)`, 'The picture is not in the box.');
+    await user.presses('Home');
+    await user.writes('/consult ');
+    await user.presses('Enter');
+    await user.finds(`/It cannot take pictures/.test(document.querySelector('.consult-steps')?.textContent)`, 'The window does not say that the picture was left out.');
+    await user.hears(opinion);
     await user.waits();
     await user.click('Close');
   });
