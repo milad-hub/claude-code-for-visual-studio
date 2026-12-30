@@ -13,7 +13,7 @@ const take = async (name) => {
   const { result } = await page.send('Page.captureScreenshot', { format: 'png' });
   writeFileSync(fileURLToPath(new URL(`../../../docs/pictures/${name}.png`, import.meta.url)), Buffer.from(result.data, 'base64'));
 };
-const row = (label) => `[...document.querySelectorAll('.menu-row')].find((one)=>one.innerText.includes(${JSON.stringify(label)}))`;
+const row = (label) => `[...document.querySelectorAll('.menu-row')].find((one)=>one.innerText.includes('${label}'))`;
 const done = () => page.until(`document.getElementById('send').ariaLabel!=='Stop'`);
 
 await page.until(`!document.getElementById('input').disabled`);
