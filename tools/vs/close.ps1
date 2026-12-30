@@ -14,7 +14,9 @@ while (-not $studio.WaitForExit(4000)) {
     }
     catch { "Waiting: $($_.Exception.InnerException.GetType().Name)" }
     $studio.Refresh()
-    $null = $studio.CloseMainWindow()
+    if ($studio.WaitForExit(0)) { break }
+    try { $null = $studio.CloseMainWindow() }
+    catch [InvalidOperationException] { break }
 }
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $PSScriptRoot '..\..\.vs\live-check.slnx')
 'The test Visual Studio is closed.'
