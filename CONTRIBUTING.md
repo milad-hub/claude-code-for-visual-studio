@@ -6,6 +6,12 @@ By taking part you agree to the [code of conduct](CODE_OF_CONDUCT.md).
 
 You need Windows, Visual Studio 2026 with the **Visual Studio extension development** workload, the .NET 11 SDK, the .NET 10 runtime, Node.js 24 or later and Microsoft Edge for the page checks.
 
+```powershell
+git clone https://github.com/milad-hub/claude-code-for-visual-studio.git
+cd claude-code-for-visual-studio/web
+npm ci
+```
+
 The commands to build, test and try the extension are in [docs/development.md](docs/development.md). Build the page before the package, because the package contains it.
 
 ## Rules
@@ -48,4 +54,8 @@ Checked by tests and in review:
 
 Branch from `main` and keep the change small. Start commit messages with `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `ci:` or `chore:`. Update [docs/features.md](docs/features.md) and the Unreleased part of [CHANGELOG.md](CHANGELOG.md).
 
-These checks must pass: `web`, `windows`, `secrets` and `page 1` to `page 4`.
+`main` is protected: every change comes through a pull request, and these checks must pass: `web`, `windows`, `secrets`, `page 1` to `page 4` and `dependency review`. The first checks of someone new start after the maintainer allows them.
+
+## Releases
+
+Only the maintainer makes them, as described in [docs/development.md](docs/development.md#release).

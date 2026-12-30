@@ -30,6 +30,7 @@
 | `tests/ClaudeCode.Core.Tests` | xunit tests, some with a fake CLI. They need Node.js |
 | `web/test` | Tests of the page logic, and page checks in headless Edge |
 | `tools` | The check command, the list of old exceptions from the limits, scripts for the test Visual Studio, the review of Claude Code updates, and the list of files allowed in the package |
+| `store` | The page and settings for the Visual Studio Marketplace |
 | `docs` | The list of features, this page, and what is taken over from new Claude Code versions |
 
 Each chat keeps one `claude -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio` process. The host passes its JSON lines to the page. The page sends back a fixed set of commands, which the host validates. Permission answers always use the request the CLI sent, never input from the page.
@@ -60,6 +61,15 @@ The package is `src\ClaudeCode.VisualStudio\bin\Release\ClaudeCode.VisualStudio.
 `npm run demo` writes a browser version with sample data to `web/tmp/demo`. `gallery.html` in that folder shows every act of the character side by side.
 
 `npm run test:page` builds that version and runs every page check in headless Edge, up to four at a time. GitHub shares them between four machines: `PART=2/4` runs the second quarter. Each file in `web/test/page/checks` is one check, named after what it tests; `check.mjs` beside that folder has the shared parts. After that, `node test/page/run.mjs mascot find` in `web` runs only the checks whose names start that way. Pictures go to `web/tmp/page/shots`. `SLOW=8` in the environment slows the browser down eight times, to find checks that depend on a fast computer.
+
+`npm run pictures` in `web` draws the pictures of the README again, from the sample page. The one of the exception window is made by hand.
+
+## Release
+
+1. In a pull request, raise `Version` in `src/ClaudeCode.VisualStudio/source.extension.vsixmanifest`, if that version is already released, and give the Unreleased part of [CHANGELOG.md](../CHANGELOG.md) the heading `## [x.y.z] - date`. `node tools/release.mjs` says whether both fit and prints the notes.
+2. Play all user flows, also with `--real`, and merge.
+3. Start **Release** under Actions on GitHub, or `gh workflow run release.yml`. It builds the package on GitHub and makes a **draft** release with it. Nobody sees the draft until you publish it, which also makes the tag.
+4. For the Visual Studio Marketplace, start it with **store** ticked. `store/publishManifest.json` and `store/overview.md` are the store page. The Marketplace must have a trusted publishing policy for this repository, `release.yml` and the environment `release`; no token is stored.
 
 ## Measure speed and memory
 
@@ -178,7 +188,7 @@ node tools/vs/e2e/run.mjs --real
 
 `--real` plays `first-start`, `edit`, `code`, `broken-build` and `restart` with your own `claude`, your sign-in and Haiku 5.5. It takes about 4 minutes and uses a little of your plan. Run it before a release. The sample files are in `tmp/real-flow`, the solution is `live-check.slnx` in this folder, because your `claude` must already trust the folder: open it once in `claude` and accept it. The test deletes its own sessions at the end. It makes no pictures, because they could show your account.
 
-On your computer the folder is trusted through the settings of the test, because the button writes to a list that your own Visual Studio uses too. The button itself is clicked on GitHub: `gh workflow run user-flows.yml` installs the package in a fresh Visual Studio and plays all flows. That takes about 12 minutes, half of it for the install, and Windows minutes count double. `-f names="crash edit"` plays only those. It never starts by itself.
+On your computer the folder is trusted through the settings of the test, because the button writes to a list that your own Visual Studio uses too. The button itself is clicked on GitHub: `gh workflow run user-flows.yml` installs the package in a fresh Visual Studio and plays all flows. That takes about 12 minutes, half of it for the install. `-f names="crash edit"` plays only those. It never starts by itself.
 
 ### The stand-in for claude
 
