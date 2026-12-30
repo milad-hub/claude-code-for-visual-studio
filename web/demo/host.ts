@@ -372,7 +372,7 @@ function handle(command: Command): void {
       if (command.consult) {
         busy = 1;
         cli({ type: 'system', subtype: 'init', session_id: session });
-        runConsult(emit, cli, command.consult, command.text, finish);
+        runConsult(emit, cli, command.consult, command.text, command.images?.length ?? 0, finish);
         break;
       }
       flagged = command.text.startsWith('flag');

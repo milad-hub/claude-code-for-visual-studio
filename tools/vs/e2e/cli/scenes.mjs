@@ -148,7 +148,7 @@ const attached = (text) =>
   [...text.matchAll(/^\[@[^\]]+\]: @"(.+?)(?:#L(\d+)(?:-(\d+))?)?"$/gm)].map(([, path, from, to]) => ({ path, from: Number(from), to: to && Number(to) }));
 
 export function play(text, turn) {
-  const { answer, parts } = find(answers, text.split('\n\n<attached_files>')[0]);
+  const { answer, parts } = find(answers, text.replace(/\n\n<attached_files>\n[^]*?\n<\/attached_files>/, ''));
   return answer({ ...turn, files: attached(text) }, ...parts);
 }
 

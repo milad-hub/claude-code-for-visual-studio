@@ -52,11 +52,12 @@ public sealed class AcpAdviser : Adviser
             await OnlyReadAsync(options, cancel).ConfigureAwait(false);
             if (question.Model != null) await options.ChooseAsync("model", question.Model, cancel).ConfigureAwait(false);
             if (question.Effort != null) await options.ChooseAsync("thought_level", question.Effort, cancel).ConfigureAwait(false);
-            var about = new JsonObject
-            {
-                ["sessionId"] = options.Session,
-                ["prompt"] = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = question.Text } },
-            };
+            var prompt = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = question.Text } };
+            if (talk.SeesPictures)
+                foreach (var picture in question.Pictures)
+                    prompt.Add(new JsonObject { ["type"] = "image", ["mimeType"] = picture.MediaType, ["data"] = picture.Base64 });
+            else if (question.Pictures.Count > 0) did(NoPictures);
+            var about = new JsonObject { ["sessionId"] = options.Session, ["prompt"] = prompt };
             var end = await talk.AskAsync("session/prompt", about, cancel).ConfigureAwait(false);
             var full = end["stopReason"]?.ToString() != "max_tokens";
             if (talk.Answer.Trim() is { Length: > 0 } answer) return full ? answer : answer + CutOff;
@@ -89,7 +90,8 @@ public sealed class AcpAdviser : Adviser
             ["clientInfo"] = new JsonObject { ["name"] = "claude-code-unofficial", ["version"] = "1" },
             ["clientCapabilities"] = new JsonObject { ["fs"] = new JsonObject { ["readTextFile"] = false, ["writeTextFile"] = false }, ["terminal"] = false },
         };
-        await talk.AskAsync("initialize", client, cancel).ConfigureAwait(false);
+        var agent = await talk.AskAsync("initialize", client, cancel).ConfigureAwait(false);
+        talk.SeesPictures = agent["agentCapabilities"]?["promptCapabilities"]?["image"]?.ToString() == "true";
         var place = new JsonObject { ["cwd"] = folder, ["mcpServers"] = new JsonArray() };
         return new AcpOptions(talk, await talk.AskAsync("session/new", place, cancel).ConfigureAwait(false));
     }

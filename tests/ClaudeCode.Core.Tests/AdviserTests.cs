@@ -39,7 +39,7 @@ public sealed class AdviserTests : IDisposable
             require('readline').createInterface({ input: process.stdin }).on('line', (line) => {
               const { id, method, params, result, error } = JSON.parse(line);
               if (method) calls.push([method, params.modeId ?? params.modelId ?? params.value].filter(Boolean).join(' '));
-              if (method === 'initialize') out({ id, result: { protocolVersion: 1 } });
+              if (method === 'initialize') out({ id, result: { protocolVersion: 1, agentCapabilities: { promptCapabilities: { image: process.env.OWN_EYES === 'yes' } } } });
               if (method === 'session/new') out({ id, {{opened}} });
               if (method === 'session/set_config_option') out({ id, result: { configOptions: params.configId === 'model' ? options(params.value) : undefined } });
               if (method === 'session/set_mode' || method === 'session/set_model') out({ id, result: {} });
@@ -79,6 +79,33 @@ public sealed class AdviserTests : IDisposable
             """initialize|session/new|session/set_config_option https://x#plan|session/set_config_option big|session/set_config_option max|session/prompt|{"outcome":{"outcome":"selected","optionId":"no"}}|-32601|set""",
             answer);
         Assert.Equal("read a.cs", steps);
+    }
+
+    [Theory]
+    [InlineData("yes", "text,image image/png AAAA", "read a.cs")]
+    [InlineData("no", "text", "It cannot take pictures, so it was asked without them|read a.cs")]
+    public async Task AnAcpAgentGetsPicturesOnlyWhenItTakesThem(string eyes, string sent, string told)
+    {
+        var agent = Agent("result: { sessionId: 's' }", "calls.push(params.prompt.map((part) => [part.type, part.mimeType, part.data].filter(Boolean).join(' ')).join());", guarded: true);
+        agent.Variables["OWN_EYES"] = eyes;
+        var steps = new List<string>();
+        var question = new AdviserQuestion("What?", root) { Pictures = [new ImageAttachment("image/png", "AAAA")] };
+        var answer = await agent.AskAsync(question, steps.Add, _ => { }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Contains($"|{sent}|", answer);
+        Assert.Equal(told, string.Join('|', steps));
+    }
+
+    [Fact]
+    public async Task AServerGetsPicturesInTheFormatOfOpenAi()
+    {
+        var asked = "";
+        await WithServer((_, body) =>
+        {
+            asked = body;
+            return (200, "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\n");
+        }, address => OwnAdvisers.Made(Own("server", address)).AskAsync(
+            new AdviserQuestion("What?", root) { Model = "m", Pictures = [new ImageAttachment("image/png", "AAAA")] }, _ => { }, _ => { }, CancellationToken.None));
+        Assert.Contains("""[{"type":"text","text":"What?"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"}}]""", asked);
     }
 
     [Fact]
@@ -146,6 +173,8 @@ public sealed class AdviserTests : IDisposable
     [InlineData("network", "stream disconnected before completion")]
     [InlineData("busy", "API Error: 529 Overloaded")]
     [InlineData("busy", "The server answered 503 Service Unavailable.")]
+    [InlineData("picture", "This model does not support images.")]
+    [InlineData("picture", "Invalid content type. image_url is only supported by certain models.")]
     [InlineData("other", "Agent offers no read-only mode here, so it was not asked.")]
     [InlineData("other", "It gave no answer.")]
     public void EveryFailureIsUnderstood(string kind, string raw)

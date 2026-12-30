@@ -20,6 +20,8 @@ public sealed class AdviserQuestion
     public string? Model { get; set; }
     public string? Effort { get; set; }
     public bool Web { get; set; }
+    internal IReadOnlyList<string> PictureFiles { get; set; } = Array.Empty<string>();
+    public IReadOnlyCollection<ImageAttachment> Pictures { get; set; } = Array.Empty<ImageAttachment>();
 }
 
 public sealed class AdviserModel
@@ -38,6 +40,7 @@ public sealed class AdviserModel
 
 public abstract class Adviser
 {
+    protected internal const string NoPictures = "It cannot take pictures, so it was asked without them";
     protected const string CutOff = "\n\n(The answer was cut off here, because the model reached its length limit.)";
 
     protected Adviser(string id, string name, string about)
@@ -52,6 +55,8 @@ public abstract class Adviser
     public string About { get; }
 
     public virtual bool ReadsFiles => true;
+
+    public virtual bool SeesPictures => true;
 
     public abstract bool IsInstalled { get; }
 

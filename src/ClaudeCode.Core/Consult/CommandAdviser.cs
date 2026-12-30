@@ -23,6 +23,8 @@ public sealed class CommandAdviser : Adviser
 
     public override bool ReadsFiles => false;
 
+    public override bool SeesPictures => false;
+
     public override bool IsInstalled => Locate(executable) != null;
 
     public override IReadOnlyList<AdviserModel> Models(string folder, string? chosen = null) => Array.Empty<AdviserModel>();

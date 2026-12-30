@@ -23,7 +23,7 @@ interface Hooks {
 const mostSteps = 100;
 const pause = 150;
 const stopped = 'You stopped it. Claude goes on without this opinion.';
-const ofModel = new Set(['model', 'effort', 'long']);
+const ofModel = new Set(['model', 'effort', 'long', 'picture']);
 const missed = 'Claude finished without asking the other AI.';
 
 export class ConsultPanel extends SlidePanel {
@@ -65,7 +65,7 @@ export class ConsultPanel extends SlidePanel {
     this.draw();
   }
 
-  started({ number, action, provider, model, effort, question }: News<'consultStarted'>): void {
+  started({ number, action, provider, model, effort, question, pictures }: News<'consultStarted'>): void {
     const { wish } = this;
     const choice = { provider: provider.id, ...(model && { model }), ...(effort && { effort }) };
     this.begin(action, choiceText([...this.hooks.advisers(), { ...provider, about: '', installed: true }], choice));
@@ -81,7 +81,7 @@ export class ConsultPanel extends SlidePanel {
           'details',
           { class: 'consult-work' },
           h('summary', {}, this.now, icon('right', 12)),
-          h('div', { class: 'consult-label' }, 'Claude asked'),
+          h('div', { class: 'consult-label' }, pictures ? `Claude asked, with ${pictures === 1 ? '1 picture' : `${pictures} pictures`}` : 'Claude asked'),
           h('div', { class: 'consult-asked' }, question),
           this.steps,
         ),

@@ -40,6 +40,8 @@ internal sealed class AcpTalk : IDisposable
         process = new AdviserProcess(executable, arguments, folder, Read, false, variables);
     }
 
+    public bool SeesPictures { get; set; }
+
     public string Answer
     {
         get

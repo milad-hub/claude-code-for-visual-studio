@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace ClaudeCode.Core;
 
@@ -67,6 +68,39 @@ public sealed class CodexAdviser : LineAdviser
         return models;
     }
 
+    public override async Task<string> AskAsync(AdviserQuestion question, Action<string> did, Action<string> said, CancellationToken cancel)
+    {
+        if (question.Pictures.Count == 0) return await base.AskAsync(question, did, said, cancel).ConfigureAwait(false);
+        var place = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"claude-code-{Guid.NewGuid():N}")).FullName;
+        try
+        {
+            question.PictureFiles = question.Pictures.Select((picture, i) => Saved(picture, Path.Combine(place, $"{i + 1}"))).ToList();
+            return await base.AskAsync(question, did, said, cancel).ConfigureAwait(false);
+        }
+        finally
+        {
+            Remove(place);
+        }
+    }
+
+    private static void Remove(string place)
+    {
+        try
+        {
+            Directory.Delete(place, true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static string Saved(ImageAttachment picture, string name)
+    {
+        var file = $"{name}.{picture.MediaType.Substring("image/".Length)}";
+        File.WriteAllBytes(file, Convert.FromBase64String(picture.Base64));
+        return file;
+    }
+
     protected override string Arguments(AdviserQuestion question) => Words(new[]
     {
         "exec --sandbox read-only --ephemeral --ignore-user-config --skip-git-repo-check --json --color never",
@@ -74,6 +108,7 @@ public sealed class CodexAdviser : LineAdviser
         question.Web ? "--web-search live" : null,
         question.Model == null ? null : $"--model {question.Model}",
         question.Effort == null ? null : $"--effort {question.Effort}",
+        question.PictureFiles.Count == 0 ? null : string.Join(" ", question.PictureFiles.Select(file => $"\"--image={file}\"")),
         "-",
     });
 
