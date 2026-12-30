@@ -47,9 +47,11 @@ button.menu-title:hover { color: var(--text); }
 .menu-row { display: flex; align-items: center; min-height: 26px; padding: 0 7px; border-radius: 4px; cursor: pointer; }
 .menu-icon { display: flex; align-items: center; width: 16px; height: 18px; margin: 0 10px 0 2px; color: var(--soft); }
 .menu-row.selected { background: var(--selected); }
+.menu-row.still { cursor: default; }
+.menu-about { padding: 4px 7px 8px; color: var(--soft); line-height: 18px; }
 .menu-row.new, .menu-title.new { animation: unfold .24s var(--ease) backwards; }
 .menu-row { transition: scale .12s var(--ease); }
-.menu-row:active:not(.off, .quiet, :has(.slider)) { scale: .985; }
+.menu-row:active:not(.off, .still, :has(.slider)) { scale: .985; }
 .menu-next > .icon { transition: translate .18s var(--spring); }
 .menu-row.selected .menu-next > .icon { translate: 3px; }
 .menu-plus { display: inline-flex; transition: rotate .3s var(--spring); }

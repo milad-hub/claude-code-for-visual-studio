@@ -1,5 +1,5 @@
 import { type ConsultWish, wishText } from '../chat/consult.ts';
-import { post } from '../host.ts';
+import { type ConsultChoice, post } from '../host.ts';
 import { change, consults, followOthers, letConsult } from './advisers.ts';
 import { hand } from './deliver.ts';
 import { showNotice } from './notice.ts';
@@ -23,6 +23,11 @@ export function startConsult(wish: ConsultWish): void {
 
 export function toggleConsult(): void {
   flip(() => change({ on: !consults() }));
+  switched();
+}
+
+export function consultWith(choice: ConsultChoice): void {
+  change({ on: true, choice });
   switched();
 }
 

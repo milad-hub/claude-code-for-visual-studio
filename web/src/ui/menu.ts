@@ -290,7 +290,8 @@ export class Menu {
 
   private addRow(item: Item): HTMLElement {
     const index = this.rows.length;
-    const look = ['menu-row', item.off && 'off', item.current && 'current', item.marked && 'marked', item.quiet && 'quiet'].filter(Boolean).join(' ');
+    const { off, current, marked, quiet, run } = item;
+    const look = ['menu-row', off && 'off', current && 'current', marked && 'marked', quiet && 'quiet', !run && 'still'].filter(Boolean).join(' ');
     const el = h(
       'div',
       { class: look, role: 'option', title: item.off ?? item.tip, click: (event) => (event.ctrlKey && item.mark ? item.mark() : this.run(index)) },
@@ -309,7 +310,7 @@ export class Menu {
       });
     el.addEventListener('mousemove', (event) => {
       const moved = event.movementX || event.movementY;
-      if (moved && (this.current !== index || this.keys)) this.select(index, false);
+      if (item.run && moved && (this.current !== index || this.keys)) this.select(index, false);
     });
     this.rows.push({ item, el });
     return el;

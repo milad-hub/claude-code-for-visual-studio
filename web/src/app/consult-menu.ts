@@ -8,7 +8,7 @@ import { type Group, type Item } from '../ui/menu.ts';
 import {
   actions, advisers, change, choose, consults, forgetModels, type Listed, loadModels, loadsModels, ownActions, setAdvisers, setModels, settingsOf,
 } from './advisers.ts';
-import { toggleConsult, toggleConsultSelf } from './consult.ts';
+import { consultWith, toggleConsult, toggleConsultSelf } from './consult.ts';
 import { effortRow } from './models.ts';
 import { mostActions, OwnActionForm } from './own-action.ts';
 import { OwnAdviserForm } from './own-adviser.ts';
@@ -257,11 +257,35 @@ function actionPage({ id, label, about }: ConsultAction): Page {
   };
 }
 
+const inUse = (id: string): boolean => consults() && usual().provider === id;
+
+function adviserPage({ id, name, about }: Adviser): Page {
+  const use = (): void => {
+    consultWith(usual().provider === id ? usual() : { provider: id });
+    loadModels(id);
+  };
+  const offer = (): Item => ({
+    label: 'Use this AI',
+    detail: consults() ? 'For every action without its own choice' : 'Switches Consult on too',
+    keepOpen: true,
+    run: use,
+  });
+  return {
+    title: name,
+    groups: () => [
+      { body: h('div', { class: 'menu-about' }, about), items: [inUse(id) ? { label: 'Your usual AI', checked: true } : offer()] },
+      ...(inUse(id) ? [{ title: 'Settings', items: choiceRows('usual', usual, (choice) => change({ choice })).slice(1) }] : []),
+    ],
+  };
+}
+
 const foundRow = (adviser: Adviser): Item => ({
   label: adviser.name,
   detail: adviser.about,
   tip: adviser.about,
-  ...(adviser.own && { right: withNext('Edit'), keepOpen: true, run: () => edit(adviser) }),
+  right: withNext((adviser.own && 'Edit') || (inUse(adviser.id) && 'In use') || ''),
+  keepOpen: true,
+  run: () => (adviser.own ? edit(adviser) : go(adviserPage(adviser))),
 });
 
 const settings: Page = {
