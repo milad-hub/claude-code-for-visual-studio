@@ -1,0 +1,5 @@
+paths-ignore:
+  - tests
+  - tools
+  - web/demo
+  - web/test

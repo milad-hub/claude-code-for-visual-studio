@@ -54,7 +54,7 @@ Checked by tests and in review:
 
 Branch from `main` and keep the change small. Start commit messages with `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `ci:` or `chore:`. Update [docs/features.md](docs/features.md) and the Unreleased part of [CHANGELOG.md](CHANGELOG.md).
 
-`main` is protected: every change comes through a pull request, and these checks must pass: `web`, `windows`, `secrets`, `page 1` to `page 4` and `dependency review`. The first checks of someone new start after the maintainer allows them.
+`main` is protected: every change comes through a pull request, and these checks must pass: `web`, `windows`, `secrets`, `page 1` to `page 4` and `dependency review`. CodeQL also looks at every pull request, but only at the code in the package and the workflows (`.github/codeql.yml`). The first checks of someone new start after the maintainer allows them.
 
 ## Releases
 
