@@ -55,7 +55,7 @@ export class OwnActionForm {
   private turn(button: HTMLElement): void {
     this.changes = !this.changes;
     button.ariaChecked = String(this.changes);
-    button.replaceChildren('Send my uncommitted changes', knob(this.changes));
+    button.replaceChildren('Send my uncommitted changes', knob(this.changes, button.isConnected));
   }
 
   private show(): void {

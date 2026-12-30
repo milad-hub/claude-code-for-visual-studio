@@ -37,7 +37,13 @@ interface Options {
   closed?: () => void;
 }
 
+const nameOf = (group: Group, item: Item): string => `${group.title ?? ''}\n${item.label}`;
 const textOf = (text: string | Node = ''): string => (typeof text === 'string' ? text : text.textContent ?? '');
+
+const ease = 'cubic-bezier(.165, .84, .44, 1)';
+const arrival = 240;
+const flipping = 500;
+const longAgo = -1e6;
 
 const moves: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 let keyboard = false;
@@ -52,6 +58,9 @@ export class Menu {
   private current = -1;
   private keys = false;
   private opener: HTMLElement | null = null;
+  private seen = new Map<string, number>();
+  private flips = new Map<string, { on: boolean; at: number }>();
+  private growth?: Animation;
 
   constructor(private readonly place: HTMLElement) {
     document.addEventListener('mousedown', (event) => {
@@ -90,6 +99,8 @@ export class Menu {
     });
     this.el.addEventListener('keydown', (event) => this.key(event));
     this.place.append(this.el);
+    this.flips.clear();
+    this.meet(options.groups, false);
     this.draw('');
     if (!options.typed) this.takeFocus(this.el, options);
   }
@@ -123,18 +134,65 @@ export class Menu {
     if (!this.options) return;
     this.options.groups = groups;
     const { current: index, keys } = this;
+    const lively = !query && this.kind !== 'sessions';
+    const height = this.list.offsetHeight;
+    this.meet(groups, lively);
     this.draw(query || (this.el?.querySelector('input')?.value ?? ''));
+    if (lively) this.grow(height);
     if (!query) this.select(Math.min(index, this.rows.length - 1), keys);
   }
 
-  turn(groups: Group[]): void {
+  turn(groups: Group[], way: number): void {
     if (!this.options) return;
     this.options.groups = groups;
     const { keys } = this;
+    const height = this.list.offsetHeight;
+    this.flips.clear();
+    this.meet(groups, false);
     this.draw('');
+    if (way) this.grow(height);
+    if (way && !calm()) this.list.animate([{ opacity: 0, translate: `${way * 28}px` }, { opacity: 1, translate: '0' }], { duration: arrival, easing: ease });
     if (!this.el?.contains(document.activeElement)) this.el?.focus();
     this.list.scrollTop = 0;
     this.select(keys ? Math.max(0, this.rows.findIndex(({ item }) => item.checked)) : -1, keys);
+  }
+
+  private meet(groups: Group[], lively: boolean): void {
+    const now = performance.now();
+    let late = 0;
+    const seen = new Map<string, number>();
+    for (const group of groups)
+      for (const item of group.items) {
+        const key = nameOf(group, item);
+        seen.set(key, this.seen.get(key) ?? (lively ? now + Math.min(late++, 8) * 22 : longAgo));
+      }
+    this.seen = seen;
+  }
+
+  private arrive(el: HTMLElement, group: Group, item?: Item): void {
+    const age = performance.now() - ((item && this.seen.get(nameOf(group, item))) ?? longAgo);
+    if (age >= arrival) return;
+    el.classList.add('new');
+    el.style.animationDelay = `${-age}ms`;
+  }
+
+  private flip(knob: Element, name: string): void {
+    const on = knob.classList.contains('on');
+    const old = this.flips.get(name);
+    const at = old && old.on !== on ? performance.now() : (old?.at ?? longAgo);
+    this.flips.set(name, { on, at });
+    const age = performance.now() - at;
+    if (age >= flipping) return;
+    knob.classList.add('flipped');
+    (knob as HTMLElement).style.setProperty('--age', `${-age}ms`);
+  }
+
+  private grow(from: number): void {
+    this.growth?.cancel();
+    const to = this.list.offsetHeight;
+    if (!from || from === to || calm()) return;
+    const still = { overflowY: 'hidden' };
+    this.growth = this.list.animate([{ height: `${from}px`, ...still }, { height: `${to}px`, ...still }], { duration: arrival, easing: ease });
   }
 
   refresh(): void {
@@ -199,9 +257,19 @@ export class Menu {
       const items = group.items.filter((item) => words.every((word) => `${item.label} ${textOf(item.detail)}`.toLowerCase().includes(word)));
       if (!items.length && !group.body) continue;
       const box = h('div', { class: 'menu-group', role: 'group' });
-      if (group.title) box.append(this.title(group, group.title));
+      if (group.title) {
+        const title = this.title(group, group.title);
+        this.arrive(title, group, group.items[0]);
+        box.append(title);
+      }
       if (group.body) box.append(group.body);
-      for (const item of items) box.append(this.addRow(item));
+      for (const item of items) {
+        const row = this.addRow(item);
+        this.arrive(row, group, item);
+        const knob = row.querySelector('.switch');
+        if (knob) this.flip(knob, nameOf(group, item));
+        box.append(row);
+      }
       this.list.append(box);
     }
     if (!this.list.childElementCount) this.list.append(h('div', { class: 'menu-empty' }, this.options?.empty ?? 'Nothing found'));

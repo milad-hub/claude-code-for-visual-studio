@@ -23,8 +23,11 @@
 @keyframes wave { 0%, 60%, 100% { transform: none; opacity: .55; } 30% { transform: translateY(-3px) scale(1.25); opacity: 1; } }
 @keyframes type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
-@keyframes switch-on { from { left: 3.4px; background: var(--muted); } }
-@keyframes switch-off { from { left: 17.4px; background: #fff; } }
+@keyframes switch-on { from { left: 3.4px; background: var(--muted); } 45% { width: 17px; } }
+@keyframes switch-off { from { left: 17.4px; background: #fff; } 45% { left: 6px; width: 17px; } }
+@keyframes track-on { from { background: var(--tint); box-shadow: 0 0 0 0 color-mix(in srgb, var(--focus) 55%, transparent); } to { box-shadow: 0 0 0 7px transparent; } }
+@keyframes track-off { from { background: var(--focus); } }
+@keyframes nudge { 20%, 60% { translate: -4px; } 40%, 80% { translate: 4px; } }
 .enter { animation: rise .22s var(--ease); }
 .enter .bubble { animation: send .28s var(--ease); transform-origin: 100% 100%; }
 section.enter { animation: none; }

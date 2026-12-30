@@ -61,14 +61,14 @@ body:has(#cards:not(:empty)) .aside-thread { max-height: 16vh; }
 .consult-asked { padding: 7px 10px; border-radius: 6px; background: var(--well); color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; }
 .consult-steps { margin: 8px 0 10px; padding: 0 0 0 10px; border-left: 1px solid var(--track); list-style: none; line-height: 20px; }
 .consult-steps:empty { display: none; }
-.consult-steps li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.consult-steps li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: unfold .22s var(--ease); }
 .consult-answer > :first-child > :first-child { margin-top: 0; }
-.consult-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 26px; padding: 8px 12px 10px; color: var(--muted); }
+.consult-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 26px; padding: 8px 12px 10px; color: var(--muted); animation: rise .24s var(--ease); }
 .consult-line .dialog-button { flex: none; color: var(--text); }
 .consult-said { flex: 1 1 160px; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
 .consult-said.strong { color: var(--text); font-size: inherit; }
 .consult-detail { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
-.consult-bad { display: flex; flex: none; color: var(--red); }
+.consult-bad { display: flex; flex: none; color: var(--red); animation: pop .3s var(--spring); }
 #input::placeholder, .menu-filter::placeholder, .card-reply::placeholder, .aside-form textarea::placeholder { color: var(--muted); opacity: 1; }
 #chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 11px 11px 0; }
 #cards:not(:empty) + #composer #input { max-height: 80px; }
@@ -97,8 +97,8 @@ button.file-link { display: inline; padding: 0; font: inherit; text-align: start
 .space { flex: 1; }
 #consult { color: var(--muted); }
 #consult.on { color: var(--text); }
-#consult .switch { width: 24px; height: 14px; }
-#consult .switch::after { left: 2.5px; top: 2.5px; width: 9px; height: 9px; }
+#consult .switch { width: 24px; height: 14px; transition: background-color .2s, box-shadow .2s; }
+#consult .switch::after { left: 2.5px; top: 2.5px; width: 9px; height: 9px; transition: left .24s var(--spring), background-color .2s; }
 #consult .switch.on { background: var(--accent); }
 #consult .switch.on::after { left: 12.5px; }
 #active:not([hidden]) { flex-shrink: 9999; min-width: 26px; max-width: 190px; justify-content: flex-start; overflow: hidden; color: var(--muted); }

@@ -16,17 +16,12 @@ export function toggleFast(): void {
   render();
 }
 
-let flipped = false;
-export const knob = (on: boolean): HTMLElement =>
+export const knob = (on: boolean, flipped = false): HTMLElement =>
   h('span', { class: `switch${on ? ' on' : ''}${flipped ? ' flipped' : ''}`, role: 'img', label: on ? 'On' : 'Off' });
 
 export function flip(change: () => void): void {
   change();
-  flipped = true;
   menu.refresh();
-  flipped = false;
-  const moved = document.querySelector('.switch.flipped');
-  moved?.addEventListener('animationend', () => moved.classList.remove('flipped'), { once: true });
 }
 
 export function toggleSuggestions(): void {
