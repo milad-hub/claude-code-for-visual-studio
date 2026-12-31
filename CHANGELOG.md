@@ -4,11 +4,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-Fixed:
-
-- When you have scrolled up, the chat stays there when Claude asks something or when you answer. It jumped to the end.
-- Rewinding or forking at the first message keeps the mode of the chat, such as Plan. The new session started in the mode you had picked last.
-
 ## [0.2.0]
 
 First version, a preview. [The list of features](https://github.com/milad-hub/claude-code-for-visual-studio/blob/main/docs/features.md) says what works.
@@ -76,6 +71,8 @@ Taken over from Claude Code up to 2.1.358:
 
 Fixed:
 
+- When you have scrolled up, the chat stays there when Claude asks something or when you answer. It jumped to the end.
+- Rewinding or forking at the first message keeps the mode of the chat, such as Plan. The new session started in the mode you had picked last.
 - The package has the licences of all libraries it contains. Those of some diagram parts, WebView2 and .NET were missing.
 - On a busy computer, a Git or `claude` command that had worked no longer fails with “did not finish its output”.
 - A question of Claude no longer takes the focus while you write in the side question or another text box. Your next Enter could have answered it.
