@@ -4,7 +4,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.2.0]
+## [0.2.0] - 2026-12-31
 
 First version, a preview. [The list of features](https://github.com/milad-hub/claude-code-for-visual-studio/blob/main/docs/features.md) says what works.
 
@@ -92,7 +92,9 @@ Fixed:
 - Undoing a file never overwrites an edit made in the same moment, and a folder link that leads out of the project no longer counts as part of it.
 - In the debugger, the value of a variable called `key` stays hidden also when a variable called `value` is beside it.
 - Closing a chat also stops the programs that a `claude` installed by npm has started.
-- The card for a command says when the command runs outside the sandbox, and shows hidden control characters. The other cards and the edits do the same, so such characters cannot change how something looks before you approve it.
+- The card for a command says when the command runs outside the sandbox, and writes out characters that cannot be seen. The other cards and the edits do the same, so such characters cannot change how something looks before you approve it.
+- A double click on **Yes** answers one question only. It could also approve the next one that was waiting.
+- The card of an edit says when it replaces every match in the file.
 - One message from Claude that cannot be read no longer freezes the chat.
 - Long answers are drawn piece by piece, so the panel stays quick while they grow, and text you selected in a finished part stays selected.
 - The first list of many sessions appears about four times faster and needs far less memory.

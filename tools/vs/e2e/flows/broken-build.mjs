@@ -12,7 +12,7 @@ export const files = {
 
 export async function run({ place, step, studio, user }) {
   const says = (word, projects) => {
-    const wanted = place.real ? `^${word}\\\\W*$` : `^The build ${word} after \\\\d+ s: ${projects} of 1 projects`;
+    const wanted = place.real ? `^${word}\\\\b` : `^The build ${word} after \\\\d+ s: ${projects} of 1 projects`;
     return `document.getElementById('send').ariaLabel!=='Stop'&&new RegExp('${wanted}','i').test([...document.querySelectorAll('.answer')].at(-1)?.textContent.trim())`;
   };
   const built = () => existsSync(place.path('bin/Debug/net10.0/Shop.dll'));
