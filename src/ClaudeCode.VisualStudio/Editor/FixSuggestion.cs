@@ -142,7 +142,7 @@ internal sealed class FixWithClaude : ISuggestedAction
     }
 
     public string DisplayText => "Fix with Claude Code";
-    public ImageMoniker IconMoniker => new ImageMoniker { Guid = Icons, Id = 2 };
+    public ImageMoniker IconMoniker => new ImageMoniker { Guid = Icons, Id = 1 };
     public string IconAutomationText => "Claude Code";
     public string? InputGestureText => null;
     public bool HasActionSets => false;

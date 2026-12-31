@@ -1,4 +1,4 @@
-# Claude Code for Visual Studio
+# <img src="src/ClaudeCode.VisualStudio/icons/claude-128.png" width="48" align="absmiddle" alt=""> Claude Code for Visual Studio
 
 [![CI](https://github.com/milad-hub/claude-code-for-visual-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/milad-hub/claude-code-for-visual-studio/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/milad-hub/claude-code-for-visual-studio)](LICENSE)
 
@@ -52,7 +52,7 @@ You need Windows, Visual Studio 2022 17.14 or later and an account that can use 
 1. Install [`claude`](https://code.claude.com/docs/en/setup) and sign in once in a terminal. Without it, the chat offers to run the official installer.
 2. Download the `.vsix` file from the [latest release](https://github.com/milad-hub/claude-code-for-visual-studio/releases), close Visual Studio and open the file. You can also [build it yourself](docs/development.md#build).
 3. Open a solution or folder in Visual Studio.
-4. Press Ctrl+Alt+K, Ctrl+Alt+P, or choose **Claude Code** at the top of the **View** menu.
+4. Press Ctrl+Alt+K, Ctrl+Alt+P, or choose **Claude Code for Visual Studio** at the top of the **View** menu.
 
 | Keys | What they do |
 |---|---|

@@ -7,6 +7,7 @@ const ask = (id) => emit({ type: 'control_request', request_id: id, request: { s
 const pick = () => js(`document.querySelector('.card .choice').click()`);
 const shows = (text) => until(`document.querySelector('.card')?.innerText.includes(${JSON.stringify(text)})`);
 const top = () => js(`document.getElementById('scroller').scrollTop`);
+const scrollUp = () => js(`new Promise((done)=>{document.getElementById('scroller').scrollTop=120;requestAnimationFrame(()=>requestAnimationFrame(done))})`);
 const gap = () => js(`(()=>{const s=document.getElementById('scroller');return s.scrollHeight-s.scrollTop-s.clientHeight})()`);
 await p.say('go'); await until(`!!document.querySelector('.card .choice')`); await pick();
 await until(`document.getElementById('send').ariaLabel!=='Stop'`);
@@ -18,13 +19,13 @@ ok('at the end, the chat stays at the end when a question comes', (await gap()) 
 await pick(); await until(`!document.querySelector('.card')`); await sleep(200);
 ok('and after the answer', (await gap()) < 2, await gap());
 
-await js(`document.getElementById('scroller').scrollTop=120`); await sleep(200);
+await scrollUp();
 await ask('two'); await ask('three'); await shows('echo two'); await sleep(200);
 ok('scrolled up, a question does not move the chat', (await top()) === 120, await top());
 await pick(); await shows('echo three'); await sleep(200);
 ok('nor does an answer that is followed by another question', (await top()) === 120, await top());
 await until(`!document.querySelector('.card')`); await sleep(600);
-await js(`document.getElementById('scroller').scrollTop=120`); await sleep(200);
+await scrollUp();
 await ask('four'); await shows('echo four'); await pick(); await until(`!document.querySelector('.card')`); await sleep(200);
 ok('nor the last answer', (await top()) === 120, await top());
 await until(`document.getElementById('send').ariaLabel!=='Stop'`);

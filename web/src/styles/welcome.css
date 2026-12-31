@@ -1,7 +1,7 @@
 #welcome { padding: clamp(16px, 9vh, 90px) 0 0; text-align: center; animation: rise .35s var(--ease); }
-#wordmark { display: inline-flex; margin: 0; }
-#wordmark svg { fill: var(--text); }
-#wordmark .star { fill: var(--accent); }
+#wordmark { display: inline-flex; max-width: 100%; align-items: center; gap: 13px; margin: 0; color: var(--muted); font-size: 13px; font-weight: 400; line-height: 17px; text-align: left; }
+#wordmark > svg { flex: none; }
+#wordmark .letters { display: block; max-width: 100%; height: auto; margin-bottom: 3px; fill: var(--text); }
 #welcome-tip { margin: 11px 0 0; color: var(--muted); }
 #news { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: min(520px, 100%); margin: 20px auto 0; padding: 8px 6px 10px 11px; border: 1px solid var(--edge); border-radius: 12px; background: var(--raised); text-align: left; animation: rise .35s var(--ease); }
 #news div { display: grid; gap: 5px; padding-top: 3px; }

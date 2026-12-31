@@ -58,7 +58,7 @@ namespace ClaudeCode.VisualStudio
 
         public float Order => float.MinValue;
 
-        public ImageMoniker IconMoniker => new ImageMoniker { Guid = Icons, Id = 2 };
+        public ImageMoniker IconMoniker => new ImageMoniker { Guid = Icons, Id = 1 };
 
         public void OnClick()
         {
@@ -85,14 +85,8 @@ namespace ClaudeCode.VisualStudio
                         && !(button.Style is TintStyle)
                     )
                     {
-                        var back = VSColorTheme.GetThemedColor(EnvironmentColors.ToolWindowBackgroundColorKey);
-                        ImageThemingUtilities.SetImageBackgroundColor(button, Color.FromRgb(back.R, back.G, back.B));
                         button.Style = new TintStyle(button.Style);
-                        foreach (var part in Inside(button).Skip(1))
-                        {
-                            part.ClearValue(TextElement.ForegroundProperty);
-                            part.ClearValue(ImageThemingUtilities.ImageBackgroundColorProperty);
-                        }
+                        foreach (var part in Inside(button).Skip(1)) part.ClearValue(TextElement.ForegroundProperty);
                     }
             }
             catch (ArgumentException)

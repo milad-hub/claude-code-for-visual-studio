@@ -41,12 +41,12 @@ console.log(execFileSync('pwsh', ['-NoProfile', '-File', fileURLToPath(new URL('
 
 for (let i = 0; i < 12 && !problem().shown; i++) {
   try {
-    script('command', '-Command', 'View.ClaudeCode');
+    script('command', '-Command', 'View.ClaudeCodeforVisualStudio');
   } catch {}
   await sleep(2000);
 }
 await shown();
-script('command', '-Command', 'View.ClaudeCode');
+script('command', '-Command', 'View.ClaudeCodeforVisualStudio');
 await sleep(500);
 let message = problem();
 ok('a missing WebView2 is named', /WebView2, and it was not found.*choose Retry/.test(message.text), JSON.stringify(message));
@@ -89,7 +89,7 @@ ok('the second time there is a message', (await shown()).shown);
 
 script('command', '-Command', 'Window.CloseToolWindow');
 await sleep(1000);
-script('command', '-Command', 'View.ClaudeCode');
+script('command', '-Command', 'View.ClaudeCodeforVisualStudio');
 chat = await page(ready);
 ok('the panel can be closed with the message shown, and opens again', chat && !problem().shown);
 
