@@ -86,10 +86,15 @@ jobs:
           name: release
           path: tmp/release
       - shell: pwsh
+        env:
+          TOOLS: 18.12.1606
+          TOOLS_HASH: e0e10656ae1c838d82e1ed68b71c880fb7b9f314698607e581e355a0772eaa6e
         run: |
-          $finder = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $publisher = & $finder -latest -products * -find 'VSSDK\VisualStudioIntegration\Tools\Bin\VsixPublisher.exe' | Select-Object -First 1
-          if (-not $publisher) { throw 'VsixPublisher.exe was not found.' }
+          $package = "$env:RUNNER_TEMP/buildtools.zip"
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.vssdk.buildtools/$env:TOOLS/microsoft.vssdk.buildtools.$env:TOOLS.nupkg" -OutFile $package
+          if ((Get-FileHash $package -Algorithm SHA256).Hash -ne $env:TOOLS_HASH) { throw 'The package with VsixPublisher.exe is not the expected one.' }
+          Expand-Archive $package "$env:RUNNER_TEMP/buildtools"
+          $publisher = "$env:RUNNER_TEMP/buildtools/tools/VSSDK/bin/VsixPublisher.exe"
           & $publisher publish -payload tmp/release/ClaudeCode.VisualStudio.vsix -publishManifest store/publishManifest.json -oidc
           exit $LASTEXITCODE
 
