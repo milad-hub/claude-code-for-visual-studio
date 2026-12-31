@@ -26,8 +26,15 @@ export function byId<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
-const hidden = /\r(?!\n|$)|(?![\r\n\t])[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
-export const visible = (text: string): string => text.replace(hidden, (sign) => `⟨U+${sign.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}⟩`);
+const hidden = /\r(?!\n|$)|(?![\r\n\t])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
+const seen = String.raw`(?!\p{ASCII})(?:\p{L}|\p{M}|\p{Extended_Pictographic}|\p{Emoji_Modifier})`;
+const joiner = new RegExp(String.raw`(?<=${seen})[\u200c\u200d](?=${seen})|(?<=\p{Extended_Pictographic})\ufe0f|(?<=[\d#*])\ufe0f(?=\u20e3)`, 'gu');
+const written = (sign: string): string => `⟨U+${sign.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}⟩`;
+
+export function visible(text: string): string {
+  const joiners = new Set(Array.from(text.matchAll(joiner), ({ index }) => index));
+  return text.replace(hidden, (sign, at: number) => (joiners.has(at) ? sign : written(sign)));
+}
 
 export function reveal(el: HTMLElement): void {
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);

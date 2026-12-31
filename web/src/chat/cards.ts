@@ -9,7 +9,7 @@ import { block, fromUser, isOpinion, summarize } from './tools.ts';
 
 export interface Choice { label: string; run: () => void }
 
-const settle = 400;
+const settle = 500;
 const places: Record<string, string> = {
   session: 'this session',
   localSettings: 'in this project',
@@ -246,10 +246,16 @@ function editCard(id: string, request: CliEvent, input: CliEvent, hunks: Hunk[],
   count(hunks);
   const parts = request.tool_name === 'Edit' ? partsOf(id, input, summary.path, chosen) : null;
   const folder = summary.path?.replace(/[\\/]?[^\\/]*$/, '');
+  const everywhere = [input, ...(input.edits ?? [])].some((edit: CliEvent) => edit.replace_all);
   const open = { class: 'open-diff', title: 'Open the change in the editor', click: () => post({ kind: 'previewEdit', id }) };
   const card = permissionCard(
     [summary.name === 'Write' ? 'Write ' : 'Make this edit to ', summary.text && h('button', open, h('code', {}, summary.text)), '? ', changed],
-    [folder && h('div', { class: 'muted folder' }, folder), parts ?? diff(hunks, summary.path), isEdit(request) && editedNote()],
+    [
+      folder && h('div', { class: 'muted folder' }, folder),
+      everywhere && h('div', { class: 'muted' }, 'Replaces every match in this file.'),
+      parts ?? diff(hunks, summary.path),
+      isEdit(request) && editedNote(),
+    ],
     always,
     request.decision_reason,
     answer,
@@ -338,10 +344,17 @@ const typedIn = (event: Event): boolean => (event.target as HTMLElement).matches
 
 function listen(card: HTMLElement, onKey: (event: KeyboardEvent) => void): void {
   const shown = performance.now();
+  const isNew = (): boolean => performance.now() - shown < settle;
   card.tabIndex = -1;
+  const early = (event: MouseEvent): void => {
+    if (!event.detail || !isNew()) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  card.addEventListener('click', early, true);
   card.addEventListener('keydown', (event) => {
     const typing = typedIn(event) || (event.target as HTMLElement).closest('.form-field, .line-comment');
-    const tooEarly = event.repeat || performance.now() - shown < settle;
+    const tooEarly = event.repeat || isNew();
     if (card.inert || (!typing && tooEarly)) event.preventDefault();
     else if (!card.classList.contains('folded')) onKey(event);
   });
