@@ -89,7 +89,7 @@ try {
   code('-File', file, '-From', 3);
   command(`${menu}AddtoChat`);
   ok('the chat used last gets it', !!second && (await has(second, `[@${name}] `)) && (await text(chat)) === before, [await text(second), await text(chat)]);
-  command('View.ClaudeCode');
+  command('View.ClaudeCodeforVisualStudio');
   await sleep(1000);
   code('-File', file, '-From', 3, '-To', 4);
   command(`${menu}AddtoChat`);

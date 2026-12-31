@@ -7,7 +7,7 @@ export const files = order;
 export async function run({ place, step, studio, user }) {
   const text = '// typed in the code';
   const back = async () => {
-    studio.command('View.ClaudeCode');
+    studio.command('View.ClaudeCodeforVisualStudio');
     await user.finds('document.hasFocus()&&document.activeElement.id==="input"', 'The box does not have the focus.');
   };
   const leaves = () => user.finds('!document.hasFocus()', 'The Error List did not take the focus.');

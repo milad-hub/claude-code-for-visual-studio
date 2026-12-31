@@ -117,7 +117,7 @@ node tools/vs/live/start.mjs
 | Script in `tools/vs` | Use |
 |---|---|
 | `start.ps1` | Installs the package if given, then starts the test Visual Studio with remote debugging for the chat page. `-VisualStudio` sets another install folder, and `-Data` keeps the settings and sessions of Claude Code and the browser data in a folder of its own. `-FirstLayout` forgets which windows were open |
-| `command.ps1` | Runs a Visual Studio command there, such as `View.ClaudeCode`, opens another solution with `-Solution`, or says with `-Building` whether a build runs |
+| `command.ps1` | Runs a Visual Studio command there, such as `View.ClaudeCodeforVisualStudio`, opens another solution with `-Solution`, or says with `-Building` whether a build runs |
 | `problem.ps1` | Reads the message shown when the chat cannot start, and presses its **Retry** button with `-Retry` |
 | `exception.ps1` | Says whether the exception window has **Ask Claude Code** and whether it is the first button, lists the buttons with `-List`, or presses it with `-Click` |
 | `code.ps1` | Opens a file, selects lines, types text without saving, replaces text in a proposed edit with `-Find` and `-Replace`, lists the open documents, lists the Claude Code menu of the editor, or closes the chat |

@@ -41,7 +41,7 @@
         <Icon guid="guidIcons" id="Claude" />
         <CommandFlag>IconIsMoniker</CommandFlag>
         <Strings>
-          <ButtonText>Claude Code</ButtonText>
+          <ButtonText>Claude Code for Visual Studio</ButtonText>
           <CommandName>ClaudeCode.Open</CommandName>
           <LocCanonicalName>ClaudeCode.Open</LocCanonicalName>
         </Strings>
