@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+Fixed:
+
+- When you have scrolled up, the chat stays there when Claude asks something or when you answer. It jumped to the end.
+- Rewinding or forking at the first message keeps the mode of the chat, such as Plan. The new session started in the mode you had picked last.
+
 ## [0.2.0]
 
 First version, a preview. [The list of features](https://github.com/milad-hub/claude-code-for-visual-studio/blob/main/docs/features.md) says what works.

@@ -18,7 +18,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - A file that a finished reply names, such as `src/Order.cs:12` or `Order.cs`, is a link that opens it at that line. This works for files in the folder of the chat. A name that fits several files stays plain text, and so does a path with spaces
 - The Up arrow brings back earlier prompts, with their files: in an empty message box, or with the cursor at the very start. First come the prompts of this session, then the last 30 of this folder. Down goes forward again, to the text you had typed. While a question of Claude is open, Up goes to its card instead. Pasted pictures and prompts over 4,000 characters are only kept in their session. The prompts of a folder are kept on this computer for 30 days after the last one
 - Find text in the chat with **Ctrl+F**, or **Find in chat** in the command menu. Enter and Shift+Enter move between matches. Folded steps are searched too, and going to a match opens the step. Older messages are counted below the box; Shift+Enter from the first match, or a click on the count, shows that part of the session. Everywhere else in Visual Studio, Ctrl+F stays as it is
-- Jump to bottom button when the chat is scrolled up, with a dot when new messages arrived
+- Jump to bottom button when the chat is scrolled up, with a dot when new messages arrived. A question from Claude or your answer to it does not move the chat
 - Your message stays at the top while you scroll through its reply, in at most two lines. A click on it goes to where it was sent. Ctrl+Alt+Up and Ctrl+Alt+Down go to the message before and after. **Keep your message at the top** in the settings of the `/` menu turns the first part off
 - A finished reply shows how long Claude worked and how many tokens it wrote. Point at them to see how many it read. Point at a message or at the time below a reply to see the date. A session opened again only has the times, because `claude` does not save the rest
 - Ctrl with the mouse wheel, Ctrl+Plus and Ctrl+Minus change the text size of all chats, from 80 to 200 percent. Ctrl+0 sets it back. While the cursor is in the chat, these keys do not reach Visual Studio
@@ -56,7 +56,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - Undo writes back the exact old text, and a file Claude created goes to the Recycle Bin after a second click. It works inside the folder of the chat, and is refused when anything else in the file was changed since or the file has unsaved text.
 - The same page lists what commands and subagents changed in that reply, with the lines for commands. These files are only listed, without Undo, because something else can have changed them at the same time. Claude Code reports them for commands in Bash, in a Git repository, that do not run in the background; not for PowerShell and not for the commands of a subagent
 - Comment on lines: the plus at a line on that page. The comments are collected, also when you close the page, and **Send comments to Claude** sends them as one message with links to the lines. Marks and unsent comments are gone when the chat is closed
-- Rewind code, conversation or both to before any message. Shell command and subagent changes are not undone
+- Rewind code, conversation or both to before any message, in the same mode. Shell command and subagent changes are not undone
 
 ## Commands and tasks
 

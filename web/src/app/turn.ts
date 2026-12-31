@@ -6,17 +6,17 @@ import { forgetSameFiles } from './same-file.ts';
 import { modes, preferences, state } from './state.ts';
 import { transcript } from './view.ts';
 
-export function start(resume?: string, reopened = false): void {
+export function start(resume?: string, reopened = false, keepsMode = !!resume && !reopened): void {
   state.alive = true;
   state.run = -1;
   const { browser, fork, mode, rewindTo } = state;
-  const known = modes.some((m) => m.value === mode);
   post({
     kind: 'start',
     ...preferences,
     ...(preferences.consult && { consult: { ...preferences.consult, self: state.consultSelf } }),
     ...(browser && { browser }),
-    ...(resume && { resume, ...(reopened ? { reopened } : known && { mode }), ...(fork && { fork }), ...(rewindTo && { rewindTo }) }),
+    ...(keepsMode && modes.some((m) => m.value === mode) && { mode }),
+    ...(resume && { resume, ...(reopened && { reopened }), ...(fork && { fork }), ...(rewindTo && { rewindTo }) }),
   });
 }
 

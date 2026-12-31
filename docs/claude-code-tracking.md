@@ -26,8 +26,8 @@ States: **done**, **planned**, **later** (looked at, not chosen now), **to choos
 | 2.1.354 | Number and Enter in the message box answer a permission question | here | later |
 | 2.1.354 | Unsent text survives a crash or restart | here | done |
 | 2.1.354 | Rewind also offers messages from before a compaction | here | later |
-| 2.1.354 | The chat stays where you scrolled when you answer a question | here | later: check first |
-| 2.1.354 | Plan mode is kept on a rewind or fork at the first message | here | later: check first |
+| 2.1.354 | The chat stays where you scrolled when you answer a question | here | done |
+| 2.1.354 | Plan mode is kept on a rewind or fork at the first message | here | done |
 | 2.1.354 | A sandbox question shows under the blocked command (also 2.1.349, 2.1.353) | here | not for us: the sandbox does not run on Windows |
 | 2.1.354 | Picking a session while Claude works opens a new tab | here | not for us: the panel asks before it leaves a running reply |
 | 2.1.354 | Chat text uses the theme's text colour | here | done |

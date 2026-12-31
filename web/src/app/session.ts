@@ -39,13 +39,13 @@ export async function bringTextBack(): Promise<void> {
   if (kept.lost) showNotice('Your unsent text is back. Pasted pictures and very long pasted texts were not kept.');
 }
 
-export function newSession(): void {
+export function newSession(keepsMode = false): void {
   putTextAway('');
   resetConversation();
   state.title = '';
   if (state.stale) state.ready = false;
   else void bringTextBack();
-  if (state.ready) start();
+  if (state.ready) start('', false, keepsMode);
   else post({ kind: 'ready' });
   state.stale = false;
   if (state.ready) post({ kind: 'listSessions' });

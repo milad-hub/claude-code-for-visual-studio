@@ -12,7 +12,7 @@ import { showNotice } from './notice.ts';
 import { recall } from './queue.ts';
 import { render, setDraft } from './render.ts';
 import { warningOnCard } from './same-file.ts';
-import { scrollDown } from './scroll.ts';
+import { nearBottom, scrollDown } from './scroll.ts';
 import { model, nameOf, queue, requests, state } from './state.ts';
 import { cards, consult, input, menu, transcript } from './view.ts';
 
@@ -110,6 +110,12 @@ function mayTakeFocus(): boolean {
   return !dialogName() && (at === input || !at?.matches('input, textarea'));
 }
 
+function introduce(card: HTMLElement): void {
+  card.ariaDescription = aboutCard(card);
+  if (!input.value && mayTakeFocus()) card.focus();
+  else say(`Claude asks: ${card.ariaLabel}. ${card.ariaDescription}`);
+}
+
 export function drawCards(): void {
   const first = requests.entries().next().value;
   const [asked, about] = first ?? ['', {}];
@@ -122,6 +128,7 @@ export function drawCards(): void {
   }
   const [id, request] = first;
   if (cards.dataset.id === id && cards.firstChild) return;
+  const follow = nearBottom();
   menu.close();
   cards.dataset.id = id;
   const card = cardOf(id, request);
@@ -129,10 +136,8 @@ export function drawCards(): void {
   if (warning) card.querySelector('.card-body')?.prepend(h('div', { class: 'card-warning' }, warning));
   reveal(card);
   cards.replaceChildren(card, ...(!isFlagged(request) && request.tool_name === 'AskUserQuestion' ? [mascot()] : []));
-  card.ariaDescription = aboutCard(card);
-  if (!input.value && mayTakeFocus()) card.focus();
-  else say(`Claude asks: ${card.ariaLabel}. ${card.ariaDescription}`);
-  scrollDown();
+  introduce(card);
+  if (follow) scrollDown();
 }
 
 export function closeRewind(): void {
