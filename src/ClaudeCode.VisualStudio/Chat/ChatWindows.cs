@@ -133,9 +133,10 @@ internal static class ChatWindows
         if (Solution.Folder() is not { } folder || open == null || string.Equals(folder, restored, StringComparison.OrdinalIgnoreCase)) return;
         var first = restored == null;
         restored = folder;
+        var windows = first ? open.Windows() : Tabs().Keys.Where(id => Find(id)?.Started != true).ToArray();
         foreach (var gone in open.In(folder).Where(chat => !sessions.Has(folder, chat.Session)).ToArray()) Keep(folder, gone.Window, "", false);
         var chats = open.In(folder).ToArray();
-        CloseOthers(chats, first ? open.Windows() : Tabs().Keys.Where(id => Find(id)?.Started != true).ToArray());
+        CloseOthers(chats, windows);
         foreach (var chat in chats)
             if (!IsOpen(chat.Session)) Open(folder, chat);
     }
