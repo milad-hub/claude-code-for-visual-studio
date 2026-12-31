@@ -57,6 +57,7 @@ export async function run({ place, restart, sessions: saved, step, studio, user 
   await step('Claude still knows the start', async () => {
     await again.asks('Which word should you remember? Answer with that word only.');
     await again.hears('walrus');
+    await again.waits();
   });
   await step('it is one session', async () => {
     const sessions = await saved();

@@ -22,6 +22,7 @@ public static class KeySender
     [DllImport("user32.dll", SetLastError = true)] static extern bool SetKeyboardState(byte[] state);
     [DllImport("user32.dll", SetLastError = true)] static extern bool PostMessageW(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] static extern int MapVirtualKeyW(int key, int kind);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr window, int message, IntPtr wParam, IntPtr lParam, int flags, int wait, out IntPtr result);
     [DllImport("kernel32.dll")] static extern int GetCurrentThreadId();
     static string ClassOf(IntPtr window) { var name = new StringBuilder(200); GetClassNameW(window, name, 200); return name.ToString(); }
     static int ThreadOf(IntPtr window) { int process; return GetWindowThreadProcessId(window, out process); }
@@ -38,8 +39,19 @@ public static class KeySender
         GetGUIThreadInfo(ThreadOf(main), ref info);
         return info.focus == IntPtr.Zero ? main : info.focus;
     }
+    static void WaitUntilCalm(IntPtr main, int needed)
+    {
+        var limit = DateTime.UtcNow.AddSeconds(20);
+        for (var calm = 0; calm < needed && DateTime.UtcNow < limit; Thread.Sleep(50))
+        {
+            var began = DateTime.UtcNow; IntPtr result;
+            SendMessageTimeoutW(main, 0, IntPtr.Zero, IntPtr.Zero, 0, 5000, out result);
+            calm = (DateTime.UtcNow - began).TotalMilliseconds < 40 ? calm + 1 : 0;
+        }
+    }
     public static string Press(IntPtr main, int[] keys)
     {
+        WaitUntilCalm(main, 10);
         var target = FocusOf(main);
         var threads = new HashSet<int> { ThreadOf(main), ThreadOf(target) };
         foreach (var thread in threads) if (!AttachThreadInput(GetCurrentThreadId(), thread, true)) throw new Win32Exception();
@@ -55,6 +67,7 @@ public static class KeySender
             var code = 1 | MapVirtualKeyW(last, 0) << 16 | (alt ? 1 << 29 : 0);
             if (!PostMessageW(target, alt ? 0x104 : 0x100, (IntPtr)last, (IntPtr)code)) throw new Win32Exception();
             Thread.Sleep(250);
+            WaitUntilCalm(main, 3);
             PostMessageW(FocusOf(main), alt ? 0x105 : 0x101, (IntPtr)last, (IntPtr)unchecked((int)((uint)code | 0xC0000000)));
             Thread.Sleep(50);
             SetKeyboardState(new byte[256]);

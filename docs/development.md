@@ -153,6 +153,8 @@ node tools/vs/e2e/run.mjs --real
 
 `--vsix` installs the package first. Without names, all flows run. Visual Studio runs on a second, invisible Windows desktop, so you see nothing and can go on working. `--show` runs it on your own desktop: it can then take the focus, and what you type in that moment goes into the test. Windows does not draw an invisible desktop, so only `--show` and GitHub check that the page is really on the screen.
 
+Another Visual Studio is tested with `--studio <its folder>`. Visual Studio 2022 cannot build for .NET 10, so set `TEST_FRAMEWORK` to `net9.0` there.
+
 | Flow in `tools/vs/e2e/flows` | What it does |
 |---|---|
 | `first-start.mjs` | Opens a folder that is not trusted, checks that nothing starts, trusts it, picks a model, asks and asks again |

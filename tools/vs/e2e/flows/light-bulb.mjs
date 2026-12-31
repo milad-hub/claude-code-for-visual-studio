@@ -6,7 +6,7 @@ const broken = 'public static class Order\n{\n    public static int Total(int pr
 
 export const files = {
   'Order.cs': broken,
-  'prices.json': '{\n  "tea": 2,\n  "coffee" 3\n}\n',
+  'prices.xml': '<prices>\n  <tea>2</tea>\n  <coffee>3</cofee>\n</prices>\n',
 };
 
 export async function run({ place, step, studio, user }) {
@@ -34,8 +34,8 @@ export async function run({ place, step, studio, user }) {
   });
   await step('then the entry is gone', () => until(() => !offers('Order.cs', 3).includes(name), 'It is still there.', 30));
   await step('an error in another language', async () => {
-    await until(() => offers('prices.json', 3).includes(name), 'The light bulb does not have it.', 60);
+    await until(() => offers('prices.xml', 3).includes(name), 'The light bulb does not have it.', 60);
     studio.pickFromBulb(name);
-    await user.hears('Line 3 of prices.json needs a colon.');
+    await user.hears('Line 3 of prices.xml ends the wrong element.');
   });
 }
