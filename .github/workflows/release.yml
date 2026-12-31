@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       store:
-        description: Also publish to the Visual Studio Marketplace
+        description: Publish to the Visual Studio Marketplace and on GitHub, not only a draft
         type: boolean
         default: false
 
@@ -92,3 +92,17 @@ jobs:
           if (-not $publisher) { throw 'VsixPublisher.exe was not found.' }
           & $publisher publish -payload tmp/release/ClaudeCode.VisualStudio.vsix -publishManifest store/publishManifest.json -oidc
           exit $LASTEXITCODE
+
+  public:
+    name: publish on GitHub
+    needs: [build, store]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: gh release edit "v$VERSION" --draft=false --latest

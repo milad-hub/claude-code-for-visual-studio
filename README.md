@@ -47,7 +47,7 @@ The Claude Code chat, in a panel of Visual Studio. It runs the `claude` command 
 
 ## Use
 
-You need Windows, Visual Studio 2022 17.14 or later and an account that can use Claude Code. Only Visual Studio 2026 Community has been tested.
+You need Windows, Visual Studio 2022 17.14 or later and an account that can use Claude Code. Tested with Visual Studio 2022 and 2026 Community.
 
 1. Install [`claude`](https://code.claude.com/docs/en/setup) and sign in once in a terminal. Without it, the chat offers to run the official installer.
 2. In Visual Studio, choose **Extensions** > **Manage Extensions**, search for “Claude Code for Visual Studio”, install it and restart Visual Studio. You can also download the `.vsix` file from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=milad445.ClaudeCodeForVisualStudio) or from the [releases](https://github.com/milad-hub/claude-code-for-visual-studio/releases), or [build it yourself](docs/development.md#build).

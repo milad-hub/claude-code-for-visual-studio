@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-31
+
 Changed:
 
 - The data folder is now `%LOCALAPPDATA%\ClaudeCodeForVisualStudio`. On the first start your trusted folders, open chats, actions and unsent texts move there by themselves.

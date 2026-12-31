@@ -20,7 +20,7 @@ A chat panel inside Visual Studio for the `claude` command line tool that you al
 1. Install [`claude`](https://code.claude.com/docs/en/setup) and sign in once in a terminal. Without it, the chat offers to run the official installer.
 2. Open a solution or folder, then press Ctrl+Alt+K, Ctrl+Alt+P.
 
-You need Windows, Visual Studio 2022 17.14 or later and an account that can use Claude Code. Only Visual Studio 2026 Community has been tested.
+You need Windows, Visual Studio 2022 17.14 or later and an account that can use Claude Code. Tested with Visual Studio 2022 and 2026 Community.
 
 ## Your data
 

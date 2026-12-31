@@ -6,6 +6,6 @@
   "priceCategory": "free",
   "publisher": "milad445",
   "private": false,
-  "qna": false,
+  "qna": true,
   "repo": "https://github.com/milad-hub/claude-code-for-visual-studio"
 }
