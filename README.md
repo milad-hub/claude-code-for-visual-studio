@@ -6,7 +6,7 @@ The Claude Code chat, in a panel of Visual Studio. It runs the `claude` command 
 
 > **This is not the official Claude Code extension.** It is an independent project, not made, endorsed or supported by Anthropic. “Claude” and “Claude Code”, their logos and the Claude Code character belong to Anthropic; this extension shows them because the chat you use here is Claude Code itself.
 
-**Status: preview.** [Download the latest version](https://github.com/milad-hub/claude-code-for-visual-studio/releases).
+**Status: preview.** [Get it from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=milad445.ClaudeCodeForVisualStudio).
 
 <p>
   <img src="docs/pictures/approve.png" width="49%" alt="Claude asks before it changes OrderTotal.cs and shows the lines it wants to replace">
@@ -50,7 +50,7 @@ The Claude Code chat, in a panel of Visual Studio. It runs the `claude` command 
 You need Windows, Visual Studio 2022 17.14 or later and an account that can use Claude Code. Only Visual Studio 2026 Community has been tested.
 
 1. Install [`claude`](https://code.claude.com/docs/en/setup) and sign in once in a terminal. Without it, the chat offers to run the official installer.
-2. Download the `.vsix` file from the [latest release](https://github.com/milad-hub/claude-code-for-visual-studio/releases), close Visual Studio and open the file. You can also [build it yourself](docs/development.md#build).
+2. In Visual Studio, choose **Extensions** > **Manage Extensions**, search for “Claude Code for Visual Studio”, install it and restart Visual Studio. You can also download the `.vsix` file from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=milad445.ClaudeCodeForVisualStudio) or from the [releases](https://github.com/milad-hub/claude-code-for-visual-studio/releases), or [build it yourself](docs/development.md#build).
 3. Open a solution or folder in Visual Studio.
 4. Press Ctrl+Alt+K, Ctrl+Alt+P, or choose **Claude Code for Visual Studio** at the top of the **View** menu.
 
