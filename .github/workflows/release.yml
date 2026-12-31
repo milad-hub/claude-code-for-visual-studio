@@ -87,8 +87,8 @@ jobs:
           path: tmp/release
       - shell: pwsh
         env:
-          TOOLS: 18.12.1606
-          TOOLS_HASH: e0e10656ae1c838d82e1ed68b71c880fb7b9f314698607e581e355a0772eaa6e
+          TOOLS: 18.11.1098
+          TOOLS_HASH: d2cbcf50eaf10443279f2092654357d3a3a51f22ff8916bde61a7a18150a5bd1
         run: |
           $package = "$env:RUNNER_TEMP/buildtools.zip"
           Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.vssdk.buildtools/$env:TOOLS/microsoft.vssdk.buildtools.$env:TOOLS.nupkg" -OutFile $package
