@@ -95,7 +95,14 @@ jobs:
           if ((Get-FileHash $package -Algorithm SHA256).Hash -ne $env:TOOLS_HASH) { throw 'The package with VsixPublisher.exe is not the expected one.' }
           Expand-Archive $package "$env:RUNNER_TEMP/buildtools"
           $publisher = "$env:RUNNER_TEMP/buildtools/tools/VSSDK/bin/VsixPublisher.exe"
-          & $publisher publish -payload tmp/release/ClaudeCode.VisualStudio.vsix -publishManifest store/publishManifest.json -oidc
+          $manifest = 'store/publishManifest.json'
+          $github = Invoke-RestMethod "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=marketplace.visualstudio.com" -Headers @{ Authorization = "Bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN" }
+          $body = @{ publisherName = (Get-Content $manifest -Raw | ConvertFrom-Json).publisher } | ConvertTo-Json
+          $headers = @{ Authorization = "FederatedToken $($github.value)"; Accept = 'application/json'; 'X-Market-CI-Provider' = 'github-actions' }
+          $market = Invoke-RestMethod 'https://marketplace.visualstudio.com/_apis/gallery/token?api-version=7.2-preview.1' -Method Post -Headers $headers -ContentType 'application/json' -Body $body
+          if (-not $market.credential) { throw 'The Marketplace gave no credential.' }
+          Write-Output "::add-mask::$($market.credential)"
+          & $publisher publish -payload tmp/release/ClaudeCode.VisualStudio.vsix -publishManifest $manifest -personalAccessToken $market.credential
           exit $LASTEXITCODE
 
   public:
