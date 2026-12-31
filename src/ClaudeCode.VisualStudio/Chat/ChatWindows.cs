@@ -34,8 +34,7 @@ internal static class ChatWindows
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         package = owner;
-        var data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        open = new OpenChats(Path.Combine(data, "ClaudeCodeUnofficial", "open-chats", Path.GetFileName(owner.UserLocalDataPath.TrimEnd('\\'))));
+        open = new OpenChats(DataFolder.Of(Path.Combine("open-chats", Path.GetFileName(owner.UserLocalDataPath.TrimEnd('\\')))));
         SolutionEvents.OnAfterOpenSolution += (_, _) => RestoreWhenIdle();
         SolutionEvents.OnAfterOpenFolder += (_, _) => RestoreWhenIdle();
         RestoreWhenIdle();
@@ -133,9 +132,10 @@ internal static class ChatWindows
         if (Solution.Folder() is not { } folder || open == null || string.Equals(folder, restored, StringComparison.OrdinalIgnoreCase)) return;
         var first = restored == null;
         restored = folder;
+        var windows = first ? open.Windows() : Tabs().Keys.Where(id => Find(id)?.Started != true).ToArray();
         foreach (var gone in open.In(folder).Where(chat => !sessions.Has(folder, chat.Session)).ToArray()) Keep(folder, gone.Window, "", false);
         var chats = open.In(folder).ToArray();
-        CloseOthers(chats, first ? open.Windows() : Tabs().Keys.Where(id => Find(id)?.Started != true).ToArray());
+        CloseOthers(chats, windows);
         foreach (var chat in chats)
             if (!IsOpen(chat.Session)) Open(folder, chat);
     }

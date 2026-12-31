@@ -53,7 +53,7 @@ try {
   ok('the list has five files', await list(0, 5), await chat.run(`document.querySelector('.review')?.innerText`));
   await chat.run(`${row('Order.cs')}.querySelector('.ghost').click()`);
   await sleep(1500);
-  ok('a click compares', /ClaudeCodeUnofficial.*[\\\\]before[\\\\]Order\.cs/.test(script('code', '-Documents')), [script('code', '-Documents').split(/\r?\n/).filter((name) => /Unofficial|undo check/.test(name)), await chat.run(`document.getElementById('notice').innerText+JSON.stringify(__live.filter((m)=>m.kind==='error'))`)]);
+  ok('a click compares', /ClaudeCodeForVisualStudio.*[\\\\]before[\\\\]Order\.cs/.test(script('code', '-Documents')), [script('code', '-Documents').split(/\r?\n/).filter((name) => /ForVisualStudio|undo check/.test(name)), await chat.run(`document.getElementById('notice').innerText+JSON.stringify(__live.filter((m)=>m.kind==='error'))`)]);
 
   await undo('Order.cs');
   ok('two edits are undone at once', await noted('Order.cs', 'undone'), await note('Order.cs'));

@@ -4,9 +4,10 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { forget } from '../chat.mjs';
+import { framework } from './place.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url)).replace(/[\\/]$/, '');
-const project = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n';
+const project = `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>${framework}</TargetFramework></PropertyGroup></Project>\n`;
 const running = 'Get-CimInstance Win32_Process -Filter "Name = \'claude.exe\' and ParentProcessId = $(Get-Content tmp/test-vs.pid)" | ForEach-Object ProcessId';
 
 export function makeRealPlace({ files = {} } = {}) {

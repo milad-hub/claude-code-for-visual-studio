@@ -1,4 +1,5 @@
 import { expect } from '../flow.mjs';
+import { framework } from '../place.mjs';
 
 const program = `using System;
 
@@ -16,7 +17,7 @@ public static class Program
 
 export const files = {
   'Program.cs': program,
-  'Shop.csproj': '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n',
+  'Shop.csproj': `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>${framework}</TargetFramework></PropertyGroup></Project>\n`,
 };
 
 async function debug({ place, step, studio, user }) {

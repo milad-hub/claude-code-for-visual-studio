@@ -33,8 +33,7 @@ public sealed class UpdateCheck
         Func<string, string?>? environment = null
     )
     {
-        this.cacheFile = cacheFile
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudeCodeUnofficial", "update-check.json");
+        this.cacheFile = cacheFile ?? DataFolder.Of("update-check.json");
         settingsFile = Path.Combine(configFolder ?? SessionStore.DefaultConfigFolder(), "settings.json");
         this.fetch = fetch ?? Download;
         this.installed = installed ?? (executable => ClaudeCommand.Run(executable, "--version", Path.GetDirectoryName(executable)!, 15000));

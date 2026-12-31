@@ -66,10 +66,10 @@ The package is `src\ClaudeCode.VisualStudio\bin\Release\ClaudeCode.VisualStudio.
 
 ## Release
 
-1. In a pull request, raise `Version` in `src/ClaudeCode.VisualStudio/source.extension.vsixmanifest`, if that version is already released, and give the Unreleased part of [CHANGELOG.md](../CHANGELOG.md) the heading `## [x.y.z] - date`. `node tools/release.mjs` says whether both fit and prints the notes.
+1. In a pull request, raise `Version` in `src/ClaudeCode.VisualStudio/source.extension.vsixmanifest` and in the first lines of `ClaudeCodePackage.cs`, if that version is already released, and give the Unreleased part of [CHANGELOG.md](../CHANGELOG.md) the heading `## [x.y.z] - date`. `node tools/release.mjs` says whether both fit and prints the notes.
 2. Play all user flows, also with `--real`, and merge.
 3. Start **Release** under Actions on GitHub, or `gh workflow run release.yml`. It builds the package on GitHub and makes a **draft** release with it. Nobody sees the draft until you publish it, which also makes the tag.
-4. For the Visual Studio Marketplace, start it with **store** ticked. `store/publishManifest.json` and `store/overview.md` are the store page. The Marketplace must have a trusted publishing policy for this repository, `release.yml` and the environment `release`; no token is stored.
+4. To publish, start it with **store** ticked, or `gh workflow run release.yml -f store=true`. It then sends the package to the Visual Studio Marketplace and, when that worked, makes the release on GitHub public. `store/publishManifest.json` and `store/overview.md` are the store page. The Marketplace has a trusted publishing policy for this repository, `release.yml` and the environment `release`, so no token is stored.
 
 ## Measure speed and memory
 
@@ -152,6 +152,8 @@ node tools/vs/e2e/run.mjs --real
 ```
 
 `--vsix` installs the package first. Without names, all flows run. Visual Studio runs on a second, invisible Windows desktop, so you see nothing and can go on working. `--show` runs it on your own desktop: it can then take the focus, and what you type in that moment goes into the test. Windows does not draw an invisible desktop, so only `--show` and GitHub check that the page is really on the screen.
+
+Another Visual Studio is tested with `--studio <its folder>`. Visual Studio 2022 cannot build for .NET 10, so set `TEST_FRAMEWORK` to `net9.0` there.
 
 | Flow in `tools/vs/e2e/flows` | What it does |
 |---|---|

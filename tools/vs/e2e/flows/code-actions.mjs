@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { until } from '../studio.mjs';
 
 const menu = 'EditorContextMenus.CodeWindow.ClaudeCode.';
-const own = join(process.env.LOCALAPPDATA, 'ClaudeCodeUnofficial', 'own-actionsAgentSession.json');
+const own = join(process.env.LOCALAPPDATA, 'ClaudeCodeForVisualStudio', 'own-actionsAgentSession.json');
 const builtIn = 'Add to Chat,Explain,Fix,Review,Write Tests,Document';
 
 export const files = { 'Order.cs': 'public static class Order\n{\n    public static int Total(int price) => price * 2;\n}\n' };

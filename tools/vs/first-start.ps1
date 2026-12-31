@@ -4,7 +4,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $automation = [Windows.Automation.AutomationElement]
 $id = [int](Get-Content (Join-Path $PSScriptRoot '..\..\tmp\test-vs.pid'))
 $own = [Windows.Automation.PropertyCondition]::new($automation::ProcessIdProperty, $id)
-$answers = 'Skip and add accounts later.', 'Start Visual Studio'
+$answers = 'Skip and add accounts later.', 'Maybe later', 'Start Visual Studio'
 $last = $answers[-1]
 $started = $false
 $until = (Get-Date).AddSeconds($Seconds)

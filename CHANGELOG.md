@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-31
+
+Changed:
+
+- The data folder is now `%LOCALAPPDATA%\ClaudeCodeForVisualStudio`. On the first start your trusted folders, open chats, actions and unsent texts move there by themselves.
+
+Fixed:
+
+- After a restart, no empty chat is left over from a session that was deleted in the meantime.
+
 ## [0.2.0] - 2026-12-31
 
 First version, a preview. [The list of features](https://github.com/milad-hub/claude-code-for-visual-studio/blob/main/docs/features.md) says what works.

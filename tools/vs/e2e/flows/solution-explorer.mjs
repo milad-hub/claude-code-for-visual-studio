@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { expect } from '../flow.mjs';
+import { framework } from '../place.mjs';
 import { until } from '../studio.mjs';
 
 const notes = Array.from({ length: 22 }, (_, i) => `note${String(i + 1).padStart(2, '0')}.txt`);
@@ -7,7 +8,7 @@ const menus = ['Item', 'Folder', 'Project', 'Solution Folder', ...['Item', 'Proj
 
 export const files = {
   'Shop.csproj': `<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+  <PropertyGroup><TargetFramework>${framework}</TargetFramework></PropertyGroup>
   <ItemGroup><Compile Include="..\\Shared\\Outside.cs" Link="Outside.cs" /></ItemGroup>
 </Project>
 `,

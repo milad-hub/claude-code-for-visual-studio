@@ -1,4 +1,5 @@
 import { expect } from '../flow.mjs';
+import { framework } from '../place.mjs';
 import { until } from '../studio.mjs';
 
 const explain = 'OtherContextMenus.ResultsList.ExplainwithClaude';
@@ -6,7 +7,7 @@ const add = 'OtherContextMenus.ResultsList.AddtoClaudeCodeChat';
 
 export const files = {
   'Order.cs': 'public static class Order\n{\n    public static int Total(int price) => price * taxRate;\n}\n',
-  'Shop.csproj': '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n',
+  'Shop.csproj': `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>${framework}</TargetFramework></PropertyGroup></Project>\n`,
 };
 
 export async function run({ sessions, step, studio, user }) {

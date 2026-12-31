@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { expect } from '../flow.mjs';
+import { framework } from '../place.mjs';
 import { until } from '../studio.mjs';
 
 const broken = 'public static class Order\n{\n    public static int Total(int price) => price * taxRate;\n}\n';
@@ -7,7 +8,7 @@ const slow = '<Target Name="Wait" BeforeTargets="BeforeBuild" Condition="Exists(
 
 export const files = {
   'Order.cs': broken,
-  'Shop.csproj': `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>${slow}</Project>\n`,
+  'Shop.csproj': `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>${framework}</TargetFramework></PropertyGroup>${slow}</Project>\n`,
 };
 
 export async function run({ place, step, studio, user }) {
@@ -15,7 +16,7 @@ export async function run({ place, step, studio, user }) {
     const wanted = place.real ? `^${word}\\\\b` : `^The build ${word} after \\\\d+ s: ${projects} of 1 projects`;
     return `document.getElementById('send').ariaLabel!=='Stop'&&new RegExp('${wanted}','i').test([...document.querySelectorAll('.answer')].at(-1)?.textContent.trim())`;
   };
-  const built = () => existsSync(place.path('bin/Debug/net10.0/Shop.dll'));
+  const built = () => existsSync(place.path(`bin/Debug/${framework}/Shop.dll`));
   const build = async () => {
     await user.asks(place.real ? 'Build the whole solution in Visual Studio, once. Change nothing. Answer with one word: failed or succeeded.' : 'Build the solution.');
     await user.sees(`Build ${place.title} in Visual Studio?`);

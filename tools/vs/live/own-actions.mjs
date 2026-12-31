@@ -7,7 +7,7 @@ import { makePlace, pathWithStandIn } from '../e2e/place.mjs';
 import { studio, until } from '../e2e/studio.mjs';
 
 const vsix = process.argv[2];
-const own = join(process.env.LOCALAPPDATA, 'ClaudeCodeUnofficial', 'own-actionsAgentSession.json');
+const own = join(process.env.LOCALAPPDATA, 'ClaudeCodeForVisualStudio', 'own-actionsAgentSession.json');
 const starter = fileURLToPath(new URL('../start.ps1', import.meta.url));
 process.env.PATH = pathWithStandIn(process.env.PATH);
 const place = makePlace({ files: { 'Order.cs': 'class Order\n{\n}\n' } });
