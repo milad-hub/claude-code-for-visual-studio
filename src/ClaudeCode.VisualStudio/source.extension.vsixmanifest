@@ -2,7 +2,7 @@
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
     <Identity Id="ClaudeCodeUnofficial.7d0f6b1c" Version="0.2.0" Language="en-US" Publisher="Milad Jokar" />
-    <DisplayName>Claude Code (Unofficial)</DisplayName>
+    <DisplayName>Claude Code for Visual Studio</DisplayName>
     <Description xml:space="preserve">The Claude Code chat panel, inside Visual Studio. Uses your own claude CLI. Independent project, not made by Anthropic.</Description>
     <MoreInfo>https://github.com/milad-hub/claude-code-for-visual-studio</MoreInfo>
     <License>LICENSE.txt</License>

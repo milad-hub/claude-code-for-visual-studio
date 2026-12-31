@@ -1,4 +1,4 @@
-# Claude Code (Unofficial)
+# Claude Code for Visual Studio
 
 **This is not the official Claude Code extension.** It is an independent project, not made, endorsed or supported by Anthropic. “Claude” and “Claude Code”, their logos and the Claude Code character belong to Anthropic.
 
