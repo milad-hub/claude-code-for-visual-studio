@@ -27,8 +27,7 @@ public sealed class OwnActions
     private (string Version, IReadOnlyList<OwnAction> Actions)? known;
 
     public OwnActions(string? file = null) =>
-        this.file = file
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudeCodeUnofficial", "own-actions.json");
+        this.file = file ?? DataFolder.Of("own-actions.json");
 
     public event EventHandler? Saved;
 

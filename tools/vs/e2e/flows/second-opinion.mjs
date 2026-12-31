@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '../flow.mjs';
 
-const own = join(process.env.LOCALAPPDATA, 'ClaudeCodeUnofficial', 'own-advisersAgentSession.json');
+const own = join(process.env.LOCALAPPDATA, 'ClaudeCodeForVisualStudio', 'own-advisersAgentSession.json');
 const adviser = `let question = '';
 process.stdin.on('data', (part) => (question += part)).on('end', () => {
   if (question.includes('find the cause') || question.includes('possible causes')) return setInterval(() => {}, 1000);

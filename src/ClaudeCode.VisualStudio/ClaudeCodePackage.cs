@@ -37,6 +37,7 @@ public sealed class ClaudeCodePackage : AsyncPackage
     protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
     {
         await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+        DataFolder.Start();
         CodeActions.Start(this);
         TextSize.Start(this);
         ChatWindows.Start(this);

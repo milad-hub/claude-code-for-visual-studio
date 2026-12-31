@@ -75,7 +75,7 @@ The extension itself goes to the internet only for these:
 On your computer:
 
 - Sessions are in `~/.claude/projects`. The CLI writes them; the extension changes them only when you rename, archive, import or delete one.
-- `%LOCALAPPDATA%\ClaudeCodeUnofficial` has trusted folders, the list of open chats, your own actions and AIs, the last update check, and the data of the chat page, such as unsent text and earlier prompts, which are kept for 30 days. Delete the folder to remove them.
+- `%LOCALAPPDATA%\ClaudeCodeForVisualStudio` has trusted folders, the list of open chats, your own actions and AIs, the last update check, and the data of the chat page, such as unsent text and earlier prompts, which are kept for 30 days. Delete the folder to remove them.
 
 ## Help and development
 

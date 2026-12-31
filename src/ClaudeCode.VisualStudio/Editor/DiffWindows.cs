@@ -16,7 +16,7 @@ namespace ClaudeCode.VisualStudio;
 
 internal sealed class DiffWindows : IDisposable
 {
-    private readonly string folder = Path.Combine(Path.GetTempPath(), "ClaudeCodeUnofficial", Guid.NewGuid().ToString("N"));
+    private readonly string folder = Path.Combine(Path.GetTempPath(), DataFolder.Name, Guid.NewGuid().ToString("N"));
     private readonly Dictionary<string, Window> open = new Dictionary<string, Window>();
 
     public Action<string, string>? Edited { get; set; }

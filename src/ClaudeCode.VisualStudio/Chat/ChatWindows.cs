@@ -34,8 +34,7 @@ internal static class ChatWindows
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         package = owner;
-        var data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        open = new OpenChats(Path.Combine(data, "ClaudeCodeUnofficial", "open-chats", Path.GetFileName(owner.UserLocalDataPath.TrimEnd('\\'))));
+        open = new OpenChats(DataFolder.Of(Path.Combine("open-chats", Path.GetFileName(owner.UserLocalDataPath.TrimEnd('\\')))));
         SolutionEvents.OnAfterOpenSolution += (_, _) => RestoreWhenIdle();
         SolutionEvents.OnAfterOpenFolder += (_, _) => RestoreWhenIdle();
         RestoreWhenIdle();

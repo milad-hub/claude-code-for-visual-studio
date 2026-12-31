@@ -36,8 +36,7 @@ public sealed class OwnAdvisers
     private readonly string file;
 
     public OwnAdvisers(string? file = null) =>
-        this.file = file
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudeCodeUnofficial", "own-advisers.json");
+        this.file = file ?? DataFolder.Of("own-advisers.json");
 
     public IReadOnlyList<OwnAdviser> Read()
     {

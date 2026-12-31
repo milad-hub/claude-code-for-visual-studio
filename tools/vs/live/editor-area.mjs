@@ -23,13 +23,13 @@ await check('editor area check', { 'Order.cs': 'public static class Order\n{\n  
     await session.send('Change Walrus in Order.cs from 4711 to 4712 with the Edit tool. Change nothing else.');
     ok('an edit asks in its card', await until(`!!document.querySelector('.card .open-diff')`, 90));
     await sleep(1500);
-    ok('no diff covers the chat', !/ClaudeCodeUnofficial/.test(script('code', '-Documents')) && (await run(`document.visibilityState==='visible'`)));
+    ok('no diff covers the chat', !/ClaudeCodeForVisualStudio/.test(script('code', '-Documents')) && (await run(`document.visibilityState==='visible'`)));
     await run(`document.querySelector('.card .open-diff').click()`);
     await sleep(2500);
-    ok('a click opens the diff', /ClaudeCodeUnofficial/.test(script('code', '-Documents')), script('code', '-Documents'));
+    ok('a click opens the diff', /ClaudeCodeForVisualStudio/.test(script('code', '-Documents')), script('code', '-Documents'));
     await run(`[...document.querySelectorAll('.card .choice')].at(-1).click()`);
     await until(`document.getElementById('send').ariaLabel!=='Stop'`, 60);
-    ok('after the answer the chat is in front again', !/ClaudeCodeUnofficial/.test(script('code', '-Documents')) && (await until(`document.visibilityState==='visible'`, 10)));
+    ok('after the answer the chat is in front again', !/ClaudeCodeForVisualStudio/.test(script('code', '-Documents')) && (await until(`document.visibilityState==='visible'`, 10)));
 
     const before = chat.count;
     script('command', '-Command', 'View.NewClaudeCodeChat');

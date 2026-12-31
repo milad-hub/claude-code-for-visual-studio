@@ -207,7 +207,7 @@ internal sealed class ChatView : Grid, IDisposable
     private async Task StartAsync()
     {
         web.DefaultBackgroundColor = ThemeColors.Background;
-        var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudeCodeUnofficial", "WebView2");
+        var data = DataFolder.Of("WebView2");
         await web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, data));
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
         if (disposed) return;

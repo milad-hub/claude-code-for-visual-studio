@@ -17,7 +17,7 @@ if ($Menu) {
     return
 }
 if ($Find) {
-    $proposal = $studio.Documents | Where-Object FullName -match 'ClaudeCodeUnofficial\\.*\\after\\' | Select-Object -First 1
+    $proposal = $studio.Documents | Where-Object FullName -match 'ClaudeCodeForVisualStudio\\.*\\after\\' | Select-Object -First 1
     if (-not $proposal) { throw "No proposal is open. Documents: $(($studio.Documents | ForEach-Object FullName) -join ', ')" }
     $text = $proposal.Object('TextDocument')
     $all = $text.StartPoint.CreateEditPoint().GetText($text.EndPoint)

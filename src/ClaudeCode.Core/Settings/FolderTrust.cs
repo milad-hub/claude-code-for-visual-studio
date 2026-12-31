@@ -20,8 +20,7 @@ public sealed class FolderTrust
     public FolderTrust(string? accountFile = null, string? ownFile = null)
     {
         this.accountFile = accountFile ?? DefaultAccountFile();
-        this.ownFile = ownFile
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClaudeCodeUnofficial", "trusted-folders.txt");
+        this.ownFile = ownFile ?? DataFolder.Of("trusted-folders.txt");
     }
 
     public static bool IsNeededFor(string? command) => command == null || !AlwaysAllowed.Contains(command);

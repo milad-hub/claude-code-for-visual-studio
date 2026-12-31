@@ -22,9 +22,8 @@ internal static class CodeActions
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         var suffix = Regex.Match(Path.GetFileName(package.UserLocalDataPath.TrimEnd('\\')), "(?<=_[0-9a-f]{8}).+$").Value;
-        var data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        Own = new OwnActions(Path.Combine(data, "ClaudeCodeUnofficial", $"own-actions{suffix}.json"));
-        Advisers = new OwnAdvisers(Path.Combine(data, "ClaudeCodeUnofficial", $"own-advisers{suffix}.json"));
+        Own = new OwnActions(DataFolder.Of($"own-actions{suffix}.json"));
+        Advisers = new OwnAdvisers(DataFolder.Of($"own-advisers{suffix}.json"));
         var settings = new ShellSettingsManager(package).GetWritableSettingsStore(SettingsScope.UserSettings);
         void Remember()
         {
