@@ -27,7 +27,7 @@ function lookFor(name, beside) {
   const { height, width, x, y } = box(el);
   const place = [x + width / 2, y + height / 2];
   const top = document.elementFromPoint(...place);
-  return el.contains(top) ? { place } : { problem: `it is covered by ${top?.outerHTML.slice(0, 80) ?? 'nothing, so it is outside the window'}` };
+  return el.contains(top) ? { place, asks: !!el.closest('.card') } : { problem: `it is covered by ${top?.outerHTML.slice(0, 80) ?? 'nothing, so it is outside the window'}` };
 }
 
 export function createUser(chat, real) {
@@ -36,9 +36,14 @@ export function createUser(chat, real) {
 
   async function click(name, beside, { button = 'left' } = {}) {
     let before = {};
+    let read = false;
     for (const end = Date.now() + 20_000; Date.now() < end; await sleep(100)) {
       const now = await look(name, beside);
-      if (now.place && `${now.place}` === `${before.place}`) return input.press(...now.place, button);
+      if (now.place && `${now.place}` === `${before.place}`) {
+        if (read || !now.asks) return input.press(...now.place, button);
+        await sleep(500);
+        read = true;
+      }
       if (now.place) await input.move(...now.place);
       before = now;
     }
