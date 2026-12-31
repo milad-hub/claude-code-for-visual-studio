@@ -1,4 +1,4 @@
-# Claude Code (Unofficial)
+# Claude Code for Visual Studio
 
 [![CI](https://github.com/milad-hub/claude-code-for-visual-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/milad-hub/claude-code-for-visual-studio/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/milad-hub/claude-code-for-visual-studio)](LICENSE)
 
