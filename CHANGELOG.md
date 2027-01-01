@@ -1,17 +1,17 @@
 # Changelog
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.2.2] - 2027-01-01
+## [0.2.2]
 
 Fixed:
 
 - After typing in the chat, the search box of the branch list in the status bar gets the keys. Before, the letters went into the chat. The same goes for other lists that Visual Studio opens over its window.
 - Enter takes the first choice of an approval and the marked answer of a question. Before, nothing happened until an arrow key was pressed.
 
-## [0.2.1] - 2026-12-31
+## [0.2.1]
 
 Changed:
 
@@ -21,7 +21,7 @@ Fixed:
 
 - After a restart, no empty chat is left over from a session that was deleted in the meantime.
 
-## [0.2.0] - 2026-12-31
+## [0.2.0]
 
 First version, a preview. [The list of features](https://github.com/milad-hub/claude-code-for-visual-studio/blob/main/docs/features.md) says what works.
 
