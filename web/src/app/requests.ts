@@ -1,6 +1,6 @@
 import { mascot } from '../character/mascot.ts';
 import { join } from '../chat/attachments.ts';
-import { flaggedCard, isCommand, isEdit, isFlagged, isPlan, requestCard } from '../chat/cards.ts';
+import { flaggedCard, focusCard, isCommand, isEdit, isFlagged, isPlan, requestCard } from '../chat/cards.ts';
 import { formCard, isForm } from '../chat/form.ts';
 import { type CliEvent, type ConsultWish, post } from '../host.ts';
 import { dialogName } from '../ui/dialog.ts';
@@ -27,7 +27,7 @@ export function onAnswered(id: string, problem?: string | null): void {
   const card = cards.querySelector<HTMLElement>('.card');
   if (cards.dataset.id !== id || !card) return;
   card.inert = false;
-  card.focus();
+  focusCard(card);
   showNotice(problem);
 }
 
@@ -112,7 +112,7 @@ function mayTakeFocus(): boolean {
 
 function introduce(card: HTMLElement): void {
   card.ariaDescription = aboutCard(card);
-  if (!input.value && mayTakeFocus()) card.focus();
+  if (!input.value && mayTakeFocus()) focusCard(card);
   else say(`Claude asks: ${card.ariaLabel}. ${card.ariaDescription}`);
 }
 

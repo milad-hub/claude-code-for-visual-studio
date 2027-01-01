@@ -126,6 +126,7 @@ node tools/vs/live/start.mjs
 | `output.ps1` | Writes rows into a pane of the Output window, selects lines, or lists its right-click menu with `-Menu` |
 | `bulb.ps1` | Opens the light bulb where the cursor is and lists its entries, or runs one with `-Pick` |
 | `rows.ps1` | Lists the rows of the Error List, or selects the ones that match `-Match` |
+| `branches.ps1` | Opens the list of branches in the status bar with `-Open`, or reads its search box with `-Typed` |
 | `close.ps1` | Closes the test Visual Studio without saving, and removes the window layout of `live-check.slnx` |
 | `seen.ps1` | Says how much of the test Visual Studio's window has the colour given with `-Color` |
 | `first-start.ps1` | Answers the questions of a Visual Studio that starts for the first time, and waits for the solution |
@@ -183,6 +184,7 @@ Another Visual Studio is tested with `--studio <its folder>`. Visual Studio 2022
 | `remote.mjs` | Turns on Remote Control, gets a message from the phone, goes on in the same session, turns it off |
 | `screen-reader.mjs` | Listens to what Windows tells a screen reader: names of all controls, an approval, a question, the reply, the heading of every message |
 | `keys.mjs` | Presses real keys: shortcuts of Visual Studio from the chat, also two-part ones, Ctrl+F, Ctrl+Enter, the Up arrow and Ctrl with the wheel in the chat, Alt+K and Ctrl+F in the code |
+| `branch-search.mjs` | Types in the chat, searches a branch from the status bar with real keys, switches to it, and types in the chat again |
 | `second-opinion.mjs` | Switches Consult on, adds an own AI, asks it, stops it, answers Claude's suggestion with No and Yes, removes it |
 | `server.mjs` | Adds an MCP server, answers and declines its form, removes it |
 

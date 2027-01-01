@@ -1,4 +1,5 @@
 import { add, type Attachment, gitText, isLong, maxEmbedded, pastedText, token } from '../chat/attachments.ts';
+import { focusCard } from '../chat/cards.ts';
 import { pastOf, PastPrompts } from '../chat/past.ts';
 import { type GitItem, post } from '../host.ts';
 import { type Group, type Item } from '../ui/menu.ts';
@@ -128,7 +129,7 @@ function actionOf(event: KeyboardEvent): (() => void) | undefined {
 function arrow(up: boolean): (() => void) | undefined {
   const card = cards.querySelector<HTMLElement>('.card');
   if (!card) return pastPrompt(up);
-  return up && !input.value ? () => card.focus() : undefined;
+  return up && !input.value ? () => focusCard(card) : undefined;
 }
 
 function pastPrompt(back: boolean): (() => void) | undefined {

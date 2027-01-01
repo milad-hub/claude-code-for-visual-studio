@@ -88,7 +88,7 @@ public static class KeySender
 '@
 $main = (Get-Process -Id ([int](Get-Content (Join-Path $PSScriptRoot '..\..\tmp\test-vs.pid')))).MainWindowHandle
 if ($Wheel) { [KeySender]::Turn($main, $Wheel); return }
-$names = @{ Ctrl = 0x11; Alt = 0x12; Enter = 0x0D; Escape = 0x1B; Up = 0x26; '\' = 0xDC }
+$names = @{ Ctrl = 0x11; Alt = 0x12; Enter = 0x0D; Escape = 0x1B; Up = 0x26; Down = 0x28; '\' = 0xDC }
 foreach ($part in $Keys -split ', *') {
     $pressed = $part -split '\+' | ForEach-Object { if ($names.ContainsKey($_)) { $names[$_] } else { [int][char]$_.ToUpperInvariant() } }
     [KeySender]::Press($main, [int[]]@($pressed))

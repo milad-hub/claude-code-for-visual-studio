@@ -30,6 +30,7 @@ async function listen() {
 
 export const studio = {
   addsOutput: (pane, rows) => script('output', '-Pane', pane, '-Rows', String(rows)),
+  branchSearch: () => script('branches', '-Typed'),
   bulb: () => script('bulb').split(/\r?\n/),
   building: () => script('command', '-Building') === 'True',
   askAboutException: () => until(() => ((found) => found.shown && found)(JSON.parse(script('exception', '-Click'))), 'The exception window has no Ask Claude Code.'),
@@ -48,6 +49,7 @@ export const studio = {
   keys: (keys) => script('keys', '-Keys', keys),
   listen,
   menusWithAdd: (menus) => script('explorer', '-Menu', menus.join('|')).split(/\r?\n/),
+  openBranches: () => script('branches', '-Open'),
   openFolder: (folder) => script('command', '-Command', 'File.OpenFolder', '-Arguments', folder),
   open: (solution) => until(() => script('command', '-Solution', solution), 'The solution did not open.'),
   problem: () => until(() => JSON.parse(script('problem')).text, 'No message with Retry is shown.'),

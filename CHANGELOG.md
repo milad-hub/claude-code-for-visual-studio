@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+Fixed:
+
+- After typing in the chat, the search box of the branch list in the status bar gets the keys. Before, the letters went into the chat. The same goes for other lists that Visual Studio opens over its window.
+- Enter takes the first choice of an approval and the marked answer of a question. Before, nothing happened until an arrow key was pressed.
+
 ## [0.2.1] - 2026-12-31
 
 Changed:
