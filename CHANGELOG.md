@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2027-01-01
+
 Fixed:
 
 - After typing in the chat, the search box of the branch list in the status bar gets the keys. Before, the letters went into the chat. The same goes for other lists that Visual Studio opens over its window.
