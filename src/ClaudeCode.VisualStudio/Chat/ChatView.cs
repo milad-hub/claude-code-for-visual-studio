@@ -75,6 +75,7 @@ internal sealed class ChatView : Grid, IDisposable
         SolutionEvents.OnAfterCloseFolder += SolutionChanged;
         VSColorTheme.ThemeChanged += ThemeChanged;
         TextSize.Changed += TextSizeChanged;
+        PageFocus.Moved += FocusMoved;
         active = new ActiveFile(ActiveChanged);
         IsKeyboardFocusWithinChanged += (_, e) =>
         {
@@ -121,7 +122,7 @@ internal sealed class ChatView : Grid, IDisposable
             problem.FocusRetry();
             return;
         }
-        web.Focus();
+        PageFocus.Enter(web);
         if (page != null) Post("{\"kind\":\"focus\"}");
     }
 
@@ -138,10 +139,13 @@ internal sealed class ChatView : Grid, IDisposable
         SolutionEvents.OnAfterCloseFolder -= SolutionChanged;
         VSColorTheme.ThemeChanged -= ThemeChanged;
         TextSize.Changed -= TextSizeChanged;
+        PageFocus.Moved -= FocusMoved;
         active.Dispose();
         chat.Dispose();
         web.Dispose();
     }
+
+    private void FocusMoved(UIElement next) => PageFocus.Leave(web, next);
 
     private void ShownOrHidden(object sender, DependencyPropertyChangedEventArgs e)
     {

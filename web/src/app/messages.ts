@@ -1,4 +1,4 @@
-import { drawEdited } from '../chat/cards.ts';
+import { drawEdited, focusCard } from '../chat/cards.ts';
 import { onPaths } from '../chat/paths.ts';
 import { type HostMessage } from '../host.ts';
 import { onOwnActions } from '../panels/actions.ts';
@@ -36,7 +36,10 @@ const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
   worktreeWork: onWorktreeWork,
   worktreeFailed: ({ text }) => onWorktreeFailed(text),
   focus: () => {
-    if (!dialogName()) (cards.querySelector<HTMLElement>('.card') ?? input).focus();
+    if (dialogName()) return;
+    const card = cards.querySelector<HTMLElement>('.card');
+    if (card) focusCard(card);
+    else input.focus();
   },
   edited: ({ id, state: edited }) => {
     if (cards.dataset.id === id) drawEdited(cards, edited);

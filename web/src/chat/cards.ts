@@ -342,6 +342,16 @@ const consultFirst = 'I want a second opinion on this plan first. Get it, take o
 
 const typedIn = (event: Event): boolean => (event.target as HTMLElement).matches('.card-reply');
 
+function isWriting(event: KeyboardEvent, before: boolean): boolean {
+  if (/^(?:Enter|Shift| )$/.test(event.key)) return before;
+  return event.key.length === 1 && !/[1-9]/.test(event.key) && !event.ctrlKey && !event.altKey;
+}
+
+export function focusCard(card: HTMLElement): void {
+  const options = card.classList.contains('folded') ? [] : [...card.querySelectorAll<HTMLInputElement>('.question:not([hidden]) input')];
+  (options.find((option) => option.checked) ?? options[0] ?? card).focus();
+}
+
 function listen(card: HTMLElement, onKey: (event: KeyboardEvent) => void): void {
   const shown = performance.now();
   const isNew = (): boolean => performance.now() - shown < settle;
@@ -352,10 +362,12 @@ function listen(card: HTMLElement, onKey: (event: KeyboardEvent) => void): void 
     event.stopPropagation();
   };
   card.addEventListener('click', early, true);
+  let writing = false;
   card.addEventListener('keydown', (event) => {
     const typing = typedIn(event) || (event.target as HTMLElement).closest('.form-field, .line-comment');
     const tooEarly = event.repeat || isNew();
-    if (card.inert || (!typing && tooEarly)) event.preventDefault();
+    if (!typing) writing = isWriting(event, writing);
+    if (card.inert || (!typing && (tooEarly || (writing && event.key === 'Enter')))) event.preventDefault();
     else if (!card.classList.contains('folded')) onKey(event);
   });
 }
@@ -416,6 +428,7 @@ export function choiceCard(title: string | Child[], details: Child[], choices: C
     if (typing && event.key === 'ArrowDown') return;
     const step = arrows[event.key];
     if (step) take(event, () => moveFocus(card, step));
+    else if (event.target === card && event.key === 'Enter') onNumber(event, 1);
     else if (!typing && !event.ctrlKey && !event.altKey) onNumber(event, Number(event.key));
   });
   return card;
@@ -442,7 +455,7 @@ function questionCard(questions: CliEvent[], answer: Answer): HTMLElement {
     text.textContent = done || last ? finish : 'Next question';
     submit.disabled = !done && (!answers[questions[current]!.question] || last);
     count.textContent = !done && answered() ? `${answered()} of ${questions.length} answered` : '';
-    hint.textContent = done ? 'Enter to submit · Esc to cancel' : 'Esc to cancel';
+    hint.textContent = `Enter to ${done ? 'submit' : 'select'} · Esc to cancel`;
     tabs.forEach((tab, index) => {
       const question = questions[index]!;
       tab.classList.toggle('current', index === current);
@@ -454,7 +467,7 @@ function questionCard(questions: CliEvent[], answer: Answer): HTMLElement {
     current = position - 1;
     sections.forEach((section, i) => (section.hidden = i !== current));
     refresh();
-    (sections[current]!.querySelector<HTMLInputElement>('input:checked') ?? sections[current]!.querySelector('input'))?.focus();
+    focusCard(card);
   };
   const sections = questions.map((question, index) => {
     const group = h('div', { class: 'question', role: 'group', label: question.question }, h('div', { class: 'card-title' }, question.question));
@@ -500,6 +513,19 @@ function questionCard(questions: CliEvent[], answer: Answer): HTMLElement {
         box.click();
         picked(box);
       },
+      take: (at: EventTarget | null): void => {
+        const box = boxes.find((one) => one === at) ?? boxes[0]!;
+        if (at === typed) return;
+        box.focus();
+        box.click();
+        if (!question.multiSelect && box !== other) next();
+      },
+      step: (by: number): boolean => {
+        const at = boxes.indexOf(document.activeElement as HTMLInputElement);
+        if (!question.multiSelect || at < 0) return false;
+        boxes[(at + by + boxes.length) % boxes.length]!.focus();
+        return true;
+      },
     });
   });
   sections.forEach((section, i) => (section.hidden = i > 0));
@@ -515,13 +541,16 @@ function questionCard(questions: CliEvent[], answer: Answer): HTMLElement {
     hint,
   );
   listen(card, (event) => {
+    const section = sections[current]!;
     if (event.key === 'Escape') skip();
-    else if (event.key === 'Enter' && !event.isComposing && !submit.disabled && event.target instanceof HTMLInputElement) {
+    else if (event.key === 'Enter' && !event.isComposing && !(event.target instanceof HTMLButtonElement)) {
       event.preventDefault();
-      next();
-    } else if (!typedIn(event) && !event.ctrlKey && !event.altKey && /^[1-9]$/.test(event.key)) {
+      if (!answers[questions[current]!.question]) section.take(event.target);
+      else if (!submit.disabled) next();
+    } else if (arrows[event.key] && section.step(arrows[event.key]!)) event.preventDefault();
+    else if (!typedIn(event) && !event.ctrlKey && !event.altKey && /^[1-9]$/.test(event.key)) {
       event.preventDefault();
-      sections[current]!.pick(Number(event.key));
+      section.pick(Number(event.key));
     }
   });
   return card;
