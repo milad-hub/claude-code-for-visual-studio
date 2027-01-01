@@ -1,6 +1,6 @@
 # <img src="src/ClaudeCode.VisualStudio/icons/claude-128.png" width="48" align="absmiddle" alt=""> Claude Code for Visual Studio
 
-[![CI](https://github.com/milad-hub/claude-code-for-visual-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/milad-hub/claude-code-for-visual-studio/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/milad-hub/claude-code-for-visual-studio)](LICENSE)
+[![CI](https://github.com/milad-hub/claude-code-for-visual-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/milad-hub/claude-code-for-visual-studio/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/milad-hub/claude-code-for-visual-studio)](LICENSE) [![Latest version](https://img.shields.io/github/v/release/milad-hub/claude-code-for-visual-studio?label=version)](https://github.com/milad-hub/claude-code-for-visual-studio/releases/latest) [![Changelog](https://img.shields.io/badge/changelog-what's_new-7a5cc9)](CHANGELOG.md)
 
 The Claude Code chat, in a panel of Visual Studio. It runs the `claude` command line tool that you already have installed and signed in to, and adds what Visual Studio knows: your open files, errors, builds and the debugger.
 

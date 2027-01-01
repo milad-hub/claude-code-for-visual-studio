@@ -4,6 +4,16 @@
 
 A chat panel inside Visual Studio for the `claude` command line tool that you already have installed and signed in to.
 
+## What's new in 0.2.3
+
+- Drag files, folders and projects from Windows or Solution Explorer and drop them anywhere on the chat.
+- The step of an agent that works in the background shows its report when it is done.
+- Jumping to an earlier message while Claude writes stays there.
+
+[Full changelog](https://github.com/milad-hub/claude-code-for-visual-studio/blob/main/CHANGELOG.md)
+
+## What it does
+
 ![Claude asks before it changes a file and shows the lines it wants to replace](https://raw.githubusercontent.com/milad-hub/claude-code-for-visual-studio/main/docs/pictures/approve.png)
 
 - **Chat:** streaming replies, plans, questions, `@` files, `/` commands, pictures and several chats side by side
@@ -26,4 +36,4 @@ You need Windows, Visual Studio 2022 17.14 or later and an account that can use 
 
 No telemetry, and your sign-in is never read. [What is stored and what goes to the internet](https://github.com/milad-hub/claude-code-for-visual-studio#your-data).
 
-[All features](https://github.com/milad-hub/claude-code-for-visual-studio/blob/main/docs/features.md) · [Changes](https://github.com/milad-hub/claude-code-for-visual-studio/blob/main/CHANGELOG.md) · [Report a problem](https://github.com/milad-hub/claude-code-for-visual-studio/issues)
+[All features](https://github.com/milad-hub/claude-code-for-visual-studio/blob/main/docs/features.md) · [Report a problem](https://github.com/milad-hub/claude-code-for-visual-studio/issues)
