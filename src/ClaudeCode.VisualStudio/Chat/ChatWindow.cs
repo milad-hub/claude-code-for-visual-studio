@@ -48,9 +48,18 @@ public sealed class ChatWindow : ToolWindowPane
         get
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            return Frame is IVsWindowFrame frame
-                && ErrorHandler.Succeeded(frame.GetProperty((int)__VSFPROPID.VSFPROPID_FrameMode, out var mode))
-                && Convert.ToInt32(mode) == (int)VSFRAMEMODE.VSFM_MdiChild;
+            return Mode == VSFRAMEMODE.VSFM_MdiChild;
+        }
+    }
+
+    private VSFRAMEMODE? Mode
+    {
+        get
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return Frame is IVsWindowFrame frame && ErrorHandler.Succeeded(frame.GetProperty((int)__VSFPROPID.VSFPROPID_FrameMode, out var mode))
+                ? (VSFRAMEMODE)Convert.ToInt32(mode)
+                : null;
         }
     }
 
@@ -79,7 +88,7 @@ public sealed class ChatWindow : ToolWindowPane
     private void ShowPlace()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        view.ShowPlace(InEditorArea);
+        view.ShowPlace(InEditorArea, Mode == VSFRAMEMODE.VSFM_Dock);
     }
 
     public void Move(bool editor)

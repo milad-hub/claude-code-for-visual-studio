@@ -77,6 +77,8 @@ button:disabled { cursor: default; }
 ::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 .icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
 .column { position: relative; width: 100%; max-width: 1312px; margin: 0 auto; padding: 0 16px; }
+.docked { --reading: max(1280px, 80vw - 26px); }
+.docked .column { max-width: calc(var(--reading) + 32px); }
 .muted { color: var(--muted); }
 .added { color: var(--green); }
 .removed { color: var(--red); }

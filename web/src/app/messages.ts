@@ -116,7 +116,7 @@ const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
   errors: onAsked,
   output: onAsked,
   crash: onAsked,
-  place: ({ editor }) => drawPlace(editor),
+  place: drawPlace,
   theme: (message) => {
     const { dataset, style } = document.documentElement;
     for (const name of ['background', 'text', 'link', 'highlight', 'button'] as const) style.setProperty(`--${name}`, message[name]);

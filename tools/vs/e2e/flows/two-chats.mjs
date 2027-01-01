@@ -20,6 +20,16 @@ export async function run({ another, place, step, studio, user }) {
     await moves(second, 'Open in the editor area');
     await user.finds(`document.visibilityState==='visible'`, 'The first chat is hidden.');
   });
+  await step('only at the side the message box fills the pane', async () => {
+    const fills = (chat, yes) => chat.finds(`document.body.classList.contains('docked')===${yes}`, `The chat ${yes ? 'does not fill' : 'fills'} its pane.`);
+    await fills(user, false);
+    await fills(second, true);
+    studio.command('View.ClaudeCodeforVisualStudio');
+    studio.command('Window.Float');
+    await fills(second, false);
+    studio.command('Window.Dock');
+    await fills(second, true);
+  });
   await step('larger text is for both chats', async () => {
     const width = async (chat) => chat.finds(`(window.wideBefore??=innerWidth)>0`, 'There is no width.');
     await Promise.all([width(user), width(second)]);

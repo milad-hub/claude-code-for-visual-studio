@@ -11,6 +11,9 @@ footer { flex: none; padding-bottom: 16px; scrollbar-gutter: stable both-edges; 
 body:has(#jump:not([hidden])) #notice.toast { bottom: 44px; }
 #menu-place { position: absolute; left: 16px; right: 16px; bottom: calc(100% + 7px); z-index: 5; }
 footer .column { display: flex; flex-direction: column; }
+.docked footer .column { max-width: none; }
+.docked :is(#update, #away, #queue, #cards) { align-self: center; width: 100%; max-width: var(--reading); }
+.docked .aside-panel { align-self: center; width: min(100% - 24px, var(--reading) - 24px); }
 #composer { --mode: var(--accent); --fill: var(--accent-strong); --on-fill: #fff; border: 1px solid var(--edge); border-radius: 12px; background: var(--raised); transition: border-color .15s; }
 #composer[data-mode='acceptEdits'] { --mode: var(--text); --fill: var(--text); --on-fill: var(--background); }
 #composer[data-mode='plan'] { --mode: var(--focus); --fill: var(--button); }

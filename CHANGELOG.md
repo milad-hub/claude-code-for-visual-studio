@@ -4,6 +4,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+Fixed:
+
+- The message box of a chat at the side fills its pane, also when the pane is wide. Before, empty space appeared left and right of it. The conversation above leaves at most a tenth of that width free on each side. In the editor area and in a window of its own both stay in the middle.
+
 ## [0.2.3]
 
 Added:

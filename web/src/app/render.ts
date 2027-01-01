@@ -13,7 +13,8 @@ import { cards, composer, consult, input, modeButton, pill, send, title, transcr
 const words = 'Thinking Working Pondering Reading Sketching Connecting Weighing Untangling Assembling Polishing Exploring Piecing'.split(' ');
 const clock = byId('clock');
 
-export function drawPlace(editor: boolean): void {
+export function drawPlace({ editor, docked }: { editor: boolean; docked: boolean }): void {
+  document.body.classList.toggle('docked', docked);
   state.inEditorArea = editor;
   const button = byId('place');
   button.hidden = false;

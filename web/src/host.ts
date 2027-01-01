@@ -169,7 +169,7 @@ export type HostMessage =
   | { kind: 'worktreeWork'; files: number; commits: number; branch: string }
   | { kind: 'worktreeFailed'; text: string }
   | { kind: 'focus' }
-  | { kind: 'place'; editor: boolean }
+  | { kind: 'place'; editor: boolean; docked: boolean }
   | { kind: 'folderChanged'; folder: string | null; solution?: string | null }
   | { kind: 'cli'; run: number; event: CliEvent }
   | { kind: 'exit'; run: number; code: number; error: string }
