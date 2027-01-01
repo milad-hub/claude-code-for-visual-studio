@@ -25,7 +25,8 @@ export async function run({ step, studio, user }) {
   await step('the reply is said', () => reader.hears(/^live .*Claude is done\. Price is now 4\./m));
   await step('a question is said', async () => {
     await user.asks('Ask me what to drink.');
-    await reader.hears(/^focus alert dialog: Question: Tea or coffee\?/m);
+    await reader.hears(/^live alert dialog: Question: Tea or coffee\? .*1 Tea/m);
+    await reader.hears(/^focus radio button: 1 Tea/m);
   });
   await step('every message has a heading', () => {
     const found = studio.readPage();
