@@ -15,7 +15,7 @@ using Task = System.Threading.Tasks.Task;
 namespace ClaudeCode.VisualStudio;
 
 [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
-[InstalledProductRegistration("#110", "#112", "0.2.2")]
+[InstalledProductRegistration("#110", "#112", "0.2.3")]
 [ProvideBindingPath]
 [ProvideMenuResource("Menus.ctmenu", 1)]
 [ProvideUIContextRule(

@@ -1,5 +1,5 @@
 import { ok, sleep, start } from '../check.mjs';
-const c = await start(786, 796); const { js, log } = c;
+const c = await start(786, 796); const { js, log, until } = c;
 const rows = () => js(`(()=>{const l=document.querySelector('.menu:not(.leaving) .menu-list');return l&&{keys:l.classList.contains('keys'),at:[...l.querySelectorAll('.menu-row')].findIndex(r=>r.classList.contains('selected')),outline:getComputedStyle(l.querySelector('.selected')??l).outlineStyle}})()`);
 const focus = () => js(`document.activeElement.id||document.activeElement.className||document.activeElement.tagName`);
 const down = () => c.key('ArrowDown', 'ArrowDown', 40), up = () => c.key('ArrowUp', 'ArrowUp', 38), esc = () => c.key('Escape', 'Escape', 27), enter = () => c.key('Enter', 'Enter', 13, 0, '\r');
@@ -26,8 +26,8 @@ await digit(3); await sleep(50); await digit(3); ok('early digit is ignored or a
 await js(`document.querySelector('#input').value=''`);
 await c.click('#context'); await sleep(200); ok('context panel', await js(`document.querySelectorAll('.context-table tbody tr').length===8`)); await js(`document.querySelector('.context-top .dialog-button').click()`); await sleep(100); ok('compact sent', (await log('send')).at(-1)?.text === '/compact');
 await sleep(300); await say('/clear'); await sleep(400); ok('clear asks while busy', await js(`/Leaving stops it/.test(document.querySelector('#notice').textContent)&&!document.querySelector('#notice').hidden`));
-await c.click('#notice .primary'); await sleep(200); ok('cleared, no Chrome in the new chat', !(await log('start')).at(-1).browser);
-await say('ask me'); await sleep(600); ok('question card', await js(`document.querySelectorAll('.card .tab').length===2`)); await esc(); await sleep(200);
+await c.click('#notice .primary'); ok('cleared, no Chrome in the new chat', await until(async () => !(await log('start')).at(-1).browser));
+await say('ask me'); ok('question card', await until(`document.querySelectorAll('.card .tab').length===2`)); await sleep(200); await esc(); await sleep(200);
 await js(`void demoHost.log.length`); await c.hover('#history'); await sleep(750); ok('tooltip', await js(`document.querySelector('.tip')?.textContent==='Session history'`)); await c.move(300, 300); await sleep(50); ok('tooltip hides', !(await js(`!!document.querySelector('.tip')`)));
 ok('no native tooltips', await js(`!document.querySelector('[title]')`));
 

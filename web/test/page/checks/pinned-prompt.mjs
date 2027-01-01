@@ -1,6 +1,6 @@
 import { ok, sleep, start } from '../check.mjs';
 const p = await start(620, 500, true, '#long'); const { js, until } = p; await until(`!document.getElementById('input').disabled`); await sleep(200);
-await js(`document.getElementById('history').click()`); await sleep(400); await js(`document.querySelector('#panel-place .menu-row').click()`); await until(`document.querySelectorAll('.bubble').length===2`); await sleep(300);
+await js(`document.getElementById('history').click()`); await until(`!!document.querySelector('#panel-place .menu-row')`); await sleep(200); await js(`document.querySelector('#panel-place .menu-row').click()`); await until(`document.querySelectorAll('.bubble').length===2`); await sleep(300);
 const say = (text) => js(`demoHost.emit({kind:'cli',run:demoHost.log.filter(x=>x.kind==='start').length,event:{type:'assistant',uuid:'z'+Math.random(),message:{content:[{type:'text',text:${JSON.stringify(text)}}]}}})`);
 await say(Array.from({ length: 40 }, (_, i) => `Line ${i} of the answer`).join('\n\n')); await sleep(300);
 const pinned = () => js(`(()=>{const s=document.getElementById('scroller').getBoundingClientRect();return [...document.querySelectorAll('.bubble')].filter(e=>{const b=e.getBoundingClientRect();return b.top>=s.top&&b.top<s.top+20}).map(e=>e.innerText.trim()).join()})()`);

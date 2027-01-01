@@ -14,6 +14,13 @@ await until(`document.getElementById('send').ariaLabel!=='Stop'`);
 for (const i of [1, 2, 3]) await emit({ type: 'assistant', uuid: `z${i}`, message: { content: [{ type: 'text', text: Array.from({ length: 12 }, (_, k) => `Line ${k} of answer ${i}`).join('\n\n') }] } });
 await until(async () => (await gap()) < 2);
 
+await js(`(()=>{document.getElementById('scroller').scrollTop=120;document.dispatchEvent(new Event('grow'))})()`); await sleep(100);
+ok('text that grows in the moment of scrolling up does not move the chat', (await top()) === 120, await top());
+await js(`document.getElementById('scroller').scrollTop=1e6`); await sleep(100);
+await js(`(()=>{const more=document.createElement('p');more.style.height='300px';document.querySelector('.turn:last-child').append(more);document.dispatchEvent(new Event('grow'));more.id='more'})()`); await sleep(100);
+ok('at the end it follows also a big piece', (await gap()) < 2, await gap());
+await js(`document.getElementById('more').remove()`); await sleep(100);
+
 await ask('one'); await shows('echo one'); await sleep(200);
 ok('at the end, the chat stays at the end when a question comes', (await gap()) < 2, await gap());
 await pick(); await until(`!document.querySelector('.card')`); await sleep(200);

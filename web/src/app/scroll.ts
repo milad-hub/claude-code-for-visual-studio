@@ -3,7 +3,11 @@ import { icon } from '../ui/icons.ts';
 import { input, scroller, transcript } from './view.ts';
 
 export const nearBottom = (): boolean => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
-export const scrollDown = (): void => void (scroller.scrollTop = scroller.scrollHeight);
+let seen = 0;
+export function scrollDown(): void {
+  scroller.scrollTop = scroller.scrollHeight;
+  seen = scroller.scrollTop;
+}
 const jump = byId('jump');
 let unseen = false;
 let jumping = false;
@@ -17,6 +21,11 @@ export function drawJump(added = false): void {
 }
 
 let pinned = true;
+
+function onGrow(): void {
+  const movedUp = scroller.scrollTop < seen - 1;
+  if (pinned && !movedUp) scrollDown();
+}
 
 const topOf = (el: Element): number => el.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
 
@@ -48,6 +57,7 @@ function onPrompt({ target }: MouseEvent): void {
 export function startScroll(): void {
   scroller.addEventListener('scroll', () => {
     pinned = nearBottom();
+    seen = scroller.scrollTop;
     drawJump();
   });
   transcript.el.addEventListener('click', onPrompt);
@@ -66,6 +76,6 @@ export function startScroll(): void {
   jumpSize.observe(byId('content'));
   jumpSize.observe(scroller);
   document.addEventListener('older', (event) => void (scroller.scrollTop += (event as CustomEvent<number>).detail));
-  document.addEventListener('grow', () => pinned && scrollDown());
+  document.addEventListener('grow', onGrow);
   new ResizeObserver(() => document.body.style.setProperty('--gutter', `${(scroller.offsetWidth - scroller.clientWidth) / 2}px`)).observe(scroller);
 }
