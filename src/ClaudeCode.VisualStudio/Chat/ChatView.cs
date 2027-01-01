@@ -273,7 +273,9 @@ internal sealed class ChatView : Grid, IDisposable
         if (!e.Source.StartsWith(Origin, StringComparison.Ordinal)) return;
         try
         {
-            using (var document = JsonDocument.Parse(e.WebMessageAsJson)) Run(document.RootElement);
+            using (var document = JsonDocument.Parse(e.WebMessageAsJson))
+                if (Text(document.RootElement, "kind") == "drop") AttachDropped(e.AdditionalObjects);
+                else Run(document.RootElement);
         }
         catch (Exception error)
         {
@@ -621,6 +623,15 @@ internal sealed class ChatView : Grid, IDisposable
         var dialog = new OpenFileDialog { Multiselect = true, InitialDirectory = chat.Folder ?? "" };
         if (dialog.ShowDialog() != true) return;
         Send(new JsonObject { ["kind"] = "attached", ["files"] = Attachments.Read(dialog.FileNames, Fail) });
+    }
+
+    private void AttachDropped(IReadOnlyList<object>? dropped)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var files = dropped?.OfType<CoreWebView2File>().Select(file => file.Path).Where(path => !string.IsNullOrEmpty(path)).ToArray();
+        var paths = files?.Length > 0 ? files : SolutionItems.Dragged();
+        if (Attachments.Added(paths, Fail) is { } added) Send(added);
+        else Fail("This cannot be attached. Drop files, folders or projects.");
     }
 
     private void ReadAgain(JsonElement command) =>

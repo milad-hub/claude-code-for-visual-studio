@@ -122,6 +122,7 @@ node tools/vs/live/start.mjs
 | `exception.ps1` | Says whether the exception window has **Ask Claude Code** and whether it is the first button, lists the buttons with `-List`, or presses it with `-Click` |
 | `code.ps1` | Opens a file, selects lines, types text without saving, replaces text in a proposed edit with `-Find` and `-Replace`, lists the open documents, lists the Claude Code menu of the editor, or closes the chat |
 | `explorer.ps1` | Selects items in Solution Explorer with `-Select`, or says with `-Menu` which right-click menus have the command |
+| `drag.ps1` | Moves the window so that the chat is under the mouse pointer and drops the files given with `-Files` there, or without it something that only Visual Studio can read |
 | `error-list.ps1` | Hides or shows the rows of the Error List, with `-Rows hide` or `-Rows show` |
 | `output.ps1` | Writes rows into a pane of the Output window, selects lines, or lists its right-click menu with `-Menu` |
 | `bulb.ps1` | Opens the light bulb where the cursor is and lists its entries, or runs one with `-Pick` |
@@ -168,6 +169,7 @@ Another Visual Studio is tested with `--studio <its folder>`. Visual Studio 2022
 | `output-window.mjs` | Adds selected output, opens the real right-click menu, explains the last 200 lines and a failed build |
 | `pasted-text.mjs` | Pastes a long text, restarts, sends it, and opens it from the saved session |
 | `solution-explorer.mjs` | Adds files, a linked file, a folder, a project and a solution folder from Solution Explorer and sends them. The same in Folder View |
+| `drop.mjs` | Drops a file and a folder from Windows, then items selected in Solution Explorer, and sends them. Something unknown gives a message |
 | `broken-build.mjs` | Refuses a build, allows it, fixes the error from the Error List, builds again, stops a long build |
 | `busy-chat.mjs` | Queues messages during a reply, edits one, asks on the side with `/btw`, stops, sends again, quotes a reply. No message is sent twice |
 | `restart.mjs` | Restarts Visual Studio with a message that was not sent, continues the session, sends it, and brings earlier prompts back with the Up arrow |

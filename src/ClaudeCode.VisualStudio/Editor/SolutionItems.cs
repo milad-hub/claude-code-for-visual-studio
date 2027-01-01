@@ -26,6 +26,19 @@ internal static class SolutionItems
         return paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
+    public static IReadOnlyList<string> Dragged()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        return
+            Package.GetGlobalService(typeof(SVsShellMonitorSelection)) is IVsMonitorSelection monitor
+            && ErrorHandler.Succeeded(monitor.GetCurrentElementValue((uint)VSConstants.VSSELELEMID.SEID_WindowFrame, out var value))
+            && value is IVsWindowFrame frame
+            && ErrorHandler.Succeeded(frame.GetGuidProperty((int)__VSFPROPID.VSFPROPID_GuidPersistenceSlot, out var slot))
+            && slot == VSConstants.StandardToolWindows.SolutionExplorer
+            ? Selected()
+            : Array.Empty<string>();
+    }
+
     private static void AddFromFolderView(List<string> paths)
     {
         ThreadHelper.ThrowIfNotOnUIThread();

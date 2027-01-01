@@ -2,7 +2,7 @@ import { build } from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { licenses } from './licenses.mjs';
 
-const sheets = ['base', 'header', 'transcript', 'motion', 'markdown', 'welcome', 'composer', 'tasks', 'queue', 'menu', 'cards', 'character', 'questions', 'responsive', 'dialog', 'review', 'worktree', 'context'];
+const sheets = ['base', 'header', 'transcript', 'motion', 'markdown', 'welcome', 'composer', 'drop', 'tasks', 'queue', 'menu', 'cards', 'character', 'questions', 'responsive', 'dialog', 'review', 'worktree', 'context'];
 const demo = process.argv.includes('--demo');
 const out = demo ? 'tmp/demo' : '../src/ClaudeCode.VisualStudio/web';
 if (!demo) await rm(out, { recursive: true, force: true });

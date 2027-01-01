@@ -676,14 +676,22 @@ function handle(command: Command): void {
       later(20, () => emit({ kind: 'paths', request: command.request, files: Object.fromEntries(command.paths.filter((path) => path in known).map((path) => [path, known[path]!])) }));
       break;
     }
+    case 'drop':
+      drop('OrderTotal.cs');
+      break;
     case 'files':
       emit({ kind: 'files', query: command.query, items: ['src/OrderTotal.cs', 'src/Checkout.cs', 'tests/OrderTotalTests.cs'].filter((f) => f.toLowerCase().includes(command.query.toLowerCase())) });
   }
 }
 
 const log: Command[] = [];
+const drop = (...names: string[]): void => emit({ kind: 'code', action: 'add', files: names.map((name) => ({ name, path: `C:\\Work\\Shop\\src\\${name}` })) });
+const postFiles = (command: Command, files: ArrayLike<File>): void => {
+  log.push(command);
+  later(0, () => drop(...Array.from(files, (file) => file.name)));
+};
 if (location.hash.includes('own')) ((panels.mcp_status as CliEvent).mcpServers as CliEvent[]).push({ ...server('visual-studio', 'dynamic', 'connected', 'sdk'), source: 'sdk' });
 window.demoHost = Object.assign(
-  { postMessage: (command: Command) => (log.push(command), later(0, () => handle(command)), undefined), addEventListener: (_: 'message', listener: Listener) => void listeners.push(listener) } satisfies Bridge,
+  { postMessage: (command: Command) => (log.push(command), later(0, () => handle(command)), undefined), postMessageWithAdditionalObjects: postFiles, addEventListener: (_: 'message', listener: Listener) => void listeners.push(listener) } satisfies Bridge,
   { cli, emit, log },
 );
