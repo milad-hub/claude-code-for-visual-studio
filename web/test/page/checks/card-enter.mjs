@@ -2,7 +2,7 @@ import { ok, sleep, start } from '../check.mjs';
 
 const page = await start(786, 796);
 const { js, log, until } = page;
-const keys = { Enter: 13, ArrowDown: 40, ArrowUp: 38, ' ': 32 };
+const keys = { Enter: 13, Backspace: 8, ArrowDown: 40, ArrowUp: 38, ' ': 32 };
 const press = (key) => {
   const text = key === 'Enter' ? '\r' : key.length === 1 ? key : undefined;
   return page.send('Input.dispatchKeyEvent', { type: 'keyDown', key, windowsVirtualKeyCode: keys[key] ?? key.toUpperCase().charCodeAt(0), text });
@@ -23,8 +23,7 @@ await press('Enter');
 ok('Enter takes the highlighted first choice', (await answers()).at(-1)?.allow === true, JSON.stringify(await answers()));
 
 await ask('k2', 'Edit', edit);
-for (const key of 'use it') await press(key);
-await press('Enter');
+for (const key of [...'add 1 or 2 itt', 'Backspace', ...'ems 2', 'Enter']) await press(key);
 ok('a sentence typed by mistake approves nothing', (await answers()).length === 1, JSON.stringify(await answers()));
 await press('ArrowDown');
 await press('ArrowUp');

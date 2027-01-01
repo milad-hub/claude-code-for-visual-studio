@@ -343,8 +343,9 @@ const consultFirst = 'I want a second opinion on this plan first. Get it, take o
 const typedIn = (event: Event): boolean => (event.target as HTMLElement).matches('.card-reply');
 
 function isWriting(event: KeyboardEvent, before: boolean): boolean {
-  if (/^(?:Enter|Shift| )$/.test(event.key)) return before;
-  return event.key.length === 1 && !/[1-9]/.test(event.key) && !event.ctrlKey && !event.altKey;
+  if (/^(?:Arrow\w+|Tab|Escape)$/.test(event.key)) return false;
+  const shortcut = (event.ctrlKey || event.altKey) && !event.getModifierState('AltGraph');
+  return before || (/^[^1-9 ]$/u.test(event.key) && !shortcut);
 }
 
 export function focusCard(card: HTMLElement): void {
@@ -363,11 +364,12 @@ function listen(card: HTMLElement, onKey: (event: KeyboardEvent) => void): void 
   };
   card.addEventListener('click', early, true);
   let writing = false;
+  card.addEventListener('pointerdown', () => (writing = false));
   card.addEventListener('keydown', (event) => {
     const typing = typedIn(event) || (event.target as HTMLElement).closest('.form-field, .line-comment');
     const tooEarly = event.repeat || isNew();
     if (!typing) writing = isWriting(event, writing);
-    if (card.inert || (!typing && (tooEarly || (writing && event.key === 'Enter')))) event.preventDefault();
+    if (card.inert || (!typing && (tooEarly || (writing && /^(?:Enter|[1-9])$/.test(event.key))))) event.preventDefault();
     else if (!card.classList.contains('folded')) onKey(event);
   });
 }

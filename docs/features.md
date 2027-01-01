@@ -44,7 +44,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 ## Approve and review
 
 - Approve or refuse edits and commands, once or for the session. The card says when a command runs outside the sandbox. Characters that cannot be seen are written out in every card and edit, and an edit that replaces every match says so. A click in the first half second of a new card does nothing, so a double click answers one question only
-- Enter takes the first choice of a card, or the marked answer of a question, without an arrow key first. When you were still typing a message as the card came, Enter approves nothing until you press another key that belongs to the card
+- Enter takes the first choice of a card, or the marked answer of a question, without an arrow key first. When you were still typing a message as the card came, Enter and the numbers answer nothing until you press an arrow key or Tab, or click the card
 - Change a command before it runs: **Edit** on its card. Claude is told to run your text instead and asks for it again, so every permission rule and hook checks the new command. When Claude asks for exactly your text in the same reply, it runs without a second question
 - Answer questions
 - Review a plan: the plus at a paragraph or list item takes a comment, and **No, send 2 comments** sends them with the lines they are about, also one you have not saved yet. **Open in editor** opens the plan as a Markdown document. What you type there is the plan that **Yes** approves, and Claude is told that you changed it. The document closes by itself and is never saved in your project
