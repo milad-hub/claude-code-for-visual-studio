@@ -176,7 +176,7 @@ Another Visual Studio is tested with `--studio <its folder>`. Visual Studio 2022
 | `chats-reopen.mjs` | Three chats, one in the editor area, are back after a restart, also with another solution in between. Reopens a closed chat |
 | `same-file.mjs` | Two chats change the same file. The card of the second one names the first, an edit without a question leaves a note, and nothing is said when the first chat is done |
 | `tab-state.mjs` | Reads the names of the tabs while Claude works, needs an answer, is done or ends behind another window, with one and two chats and after a restart. Shows only the working chat in the session list |
-| `two-chats.mjs` | One chat in the editor area, one at the side. One answers while the other is busy, another solution is opened during the reply, and selected code goes to the chat that is still open |
+| `two-chats.mjs` | Floats the chat and docks it again. One chat in the editor area, one at the side. One answers while the other is busy, another solution is opened during the reply, and selected code goes to the chat that is still open |
 | `crash.mjs` | `claude` ends in the middle of a reply, then the browser part of the chat. **Retry** brings the conversation back |
 | `light-bulb.mjs` | Finds the entry on an error in C# and JSON, after the usual fixes and not on other lines, and lets Claude fix the error |
 | `git-changes.mjs` | Reviews staged, unsaved and new files, asks for a commit message, mentions a commit with `@` |

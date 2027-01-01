@@ -41,6 +41,7 @@ internal sealed class ChatView : Grid, IDisposable
     private static int uses;
     private bool listening;
     private bool inEditorArea;
+    private bool docked;
     private readonly ShortcutRouter shortcuts = new ShortcutRouter();
     private WebView2 web = new WebView2();
     private CoreWebView2? page;
@@ -105,11 +106,12 @@ internal sealed class ChatView : Grid, IDisposable
         if (listening) Send(message);
     }
 
-    public void ShowPlace(bool editor)
+    public void ShowPlace(bool editor, bool atSide)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (inEditorArea == editor) return;
+        if (inEditorArea == editor && docked == atSide) return;
         inEditorArea = editor;
+        docked = atSide;
         Remember();
         if (listening) SendPlace();
     }
@@ -553,7 +555,7 @@ internal sealed class ChatView : Grid, IDisposable
             if (!disposed) window.ComeForward();
         }).FileAndForget("claudeCode/notification");
 
-    private void SendPlace() => Send(new JsonObject { ["kind"] = "place", ["editor"] = inEditorArea });
+    private void SendPlace() => Send(new JsonObject { ["kind"] = "place", ["editor"] = inEditorArea, ["docked"] = docked });
 
     private void SendTheme()
     {

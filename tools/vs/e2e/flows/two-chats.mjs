@@ -10,6 +10,15 @@ export async function run({ another, place, step, studio, user }) {
     await chat.click('#place');
     await chat.finds(`document.getElementById('place').dataset.tip==='${tip}'`, 'The chat did not move.');
   };
+  const fills = (chat, yes) => chat.finds(`document.body.classList.contains('docked')===${yes}`, `The message box ${yes ? 'does not fill' : 'fills'} the pane.`);
+  await step('the message box fills the pane, but not a floating window', async () => {
+    await fills(user, true);
+    studio.command('View.ClaudeCodeforVisualStudio');
+    studio.command('Window.Float');
+    await fills(user, false);
+    studio.command('Window.Dock');
+    await fills(user, true);
+  });
   await step('one chat in the editor area, one at the side', async () => {
     await user.asks('Remember the word walrus. Answer with the two letters ok only.');
     await user.hears('ok');
@@ -19,6 +28,8 @@ export async function run({ another, place, step, studio, user }) {
     await second.finds(`document.getElementById('place').dataset.tip==='Move back to the side'`, 'The second chat is not next to the first one.');
     await moves(second, 'Open in the editor area');
     await user.finds(`document.visibilityState==='visible'`, 'The first chat is hidden.');
+    await fills(user, false);
+    await fills(second, true);
   });
   await step('larger text is for both chats', async () => {
     const width = async (chat) => chat.finds(`(window.wideBefore??=innerWidth)>0`, 'There is no width.');

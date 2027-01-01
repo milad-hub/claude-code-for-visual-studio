@@ -79,7 +79,8 @@ public sealed class ChatWindow : ToolWindowPane
     private void ShowPlace()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        view.ShowPlace(InEditorArea);
+        var editor = InEditorArea;
+        view.ShowPlace(editor, !editor && System.Windows.Window.GetWindow(view) == Application.Current.MainWindow);
     }
 
     public void Move(bool editor)
