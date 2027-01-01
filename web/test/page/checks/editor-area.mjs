@@ -26,8 +26,8 @@ const spaces = () => js(`JSON.stringify(['#composer','.card','#content','header 
 await resize(1900); await sleep(200);
 const side = JSON.parse(await spaces());
 ok('at the side the message box fills a wide pane', side[0].every((space) => space <= 30), JSON.stringify(side));
-const tenth = 16 + (1900 - 32) / 10;
-ok('the rest leaves a tenth of it free on each side', [side[1], side[2].map((space) => space + 16), side[3].map((space) => space + 16)].flat().every((space) => Math.abs(space - tenth) < 12), JSON.stringify(side));
+const expected = 16 + (1900 - 32) / 20;
+ok('the rest leaves a twentieth of it free on each side', [side[1], side[2].map((space) => space + 16), side[3].map((space) => space + 16)].flat().every((space) => Math.abs(space - expected) < 12), JSON.stringify(side));
 await resize(1400); await sleep(200);
 ok('and less in a smaller pane', JSON.parse(await spaces())[1].every((space) => Math.abs(space - 60) < 3), await spaces());
 await resize(1900); await sleep(200);

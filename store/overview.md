@@ -4,11 +4,10 @@
 
 A chat panel inside Visual Studio for the `claude` command line tool that you already have installed and signed in to.
 
-## What's new in 0.2.3
+## What's new in 0.2.4
 
-- Drag files, folders and projects from Windows or Solution Explorer and drop them anywhere on the chat.
-- The step of an agent that works in the background shows its report when it is done.
-- Jumping to an earlier message while Claude writes stays there.
+- The message box of a chat at the side fills its pane, also when the pane is wide.
+- Since 0.2.3: drag files, folders and projects from Windows or Solution Explorer and drop them anywhere on the chat.
 
 [Full changelog](https://github.com/milad-hub/claude-code-for-visual-studio/blob/main/CHANGELOG.md)
 

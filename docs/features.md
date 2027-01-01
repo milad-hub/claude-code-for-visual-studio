@@ -29,7 +29,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - **Check the setup** in the command menu shows which `claude` is used and its version, other installed copies, whether you are signed in, an API key that is used instead of your plan, and Git. Each problem has a button or a sentence that solves it. It is also offered when Claude was not found or stopped with an error. In the last 3 days before your sign-in ends, the chat says so once a day. It asks `claude auth status`; login files are not read, and your email is not shown
 - Date lines, a “Compacted” line that opens the summary, and **Show older messages** in long sessions
 - Several chats side by side, in the Visual Studio theme colours
-- Open the chat in the editor area as a wide tab, or move it back to the side, with the arrows button in the header. A new chat opens where the last used one is. As a tab, the chat keeps sharing the file you had open last, and a proposed edit is shown in its card; click the change in the card for the diff window
+- Open the chat in the editor area as a wide tab, or move it back to the side, with the arrows button in the header. At the side the message box fills the whole pane. A new chat opens where the last used one is. As a tab, the chat keeps sharing the file you had open last, and a proposed edit is shown in its card; click the change in the card for the diff window
 
 ## Files and mentions
 
