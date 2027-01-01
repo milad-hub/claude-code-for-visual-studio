@@ -47,6 +47,8 @@ async function firstPage() {
   throw new Error('Edge did not start.');
 }
 
+export const started = `!!window.demoHost?.log.some((entry)=>entry.kind==='ready')`;
+
 export async function open(width = 786, height = 796, dracula = true, hash = '') {
   const edge = spawn(edgePath, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${out}edge-${port}`, '--no-first-run', '--disable-extensions', '--disable-popup-blocking', 'about:blank'], { stdio: 'ignore' });
   const page = await attach(await firstPage());
@@ -60,7 +62,7 @@ export async function open(width = 786, height = 796, dracula = true, hash = '')
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__errors=[];addEventListener('error',e=>__errors.push(e.message));addEventListener('unhandledrejection',e=>__errors.push(String(e.reason)));` });
   await page.send('Page.navigate', { url: `${site}/index.html${hash}` });
   await sleep(700);
-  for (let i = 0; i < 200 && !(await page.run('!!window.demoHost')); i++) await sleep(50);
+  for (let i = 0; i < 200 && !(await page.run(started)); i++) await sleep(50);
   if (dracula) await page.run(`demoHost.emit({kind:'theme',background:'#282a36',text:'#f8f8f2',link:'#65adff',highlight:'#6272a4',button:'#44475a',dark:true})`);
   return {
     ...page,

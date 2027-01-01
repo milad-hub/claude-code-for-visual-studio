@@ -1,4 +1,4 @@
-import { open, sleep } from './browser.mjs';
+import { open, sleep, started } from './browser.mjs';
 
 export { sleep };
 
@@ -36,7 +36,7 @@ export async function start(...options) {
     reload: async () => {
       await page.send('Page.reload');
       await sleep(200);
-      await until(`document.readyState==='complete'&&window.demoHost`);
+      await until(`document.readyState==='complete'&&${started}`);
     },
     visit: async (address) => {
       await page.send('Page.navigate', { url: `${await js('location.origin')}/index.html${address}` });
