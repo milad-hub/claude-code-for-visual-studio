@@ -13,7 +13,7 @@ const panels = ['mcp_status', 'get_hooks_listing', 'get_memory_dialog', 'get_san
 
 const wanted = process.argv.slice(2).filter((name) => name !== '--stand-in');
 const standIn = process.argv.includes('--stand-in') && fileURLToPath(new URL('../vs/e2e/cli/main.mjs', import.meta.url));
-const needsClaude = ['shared selection', 'attachments', 'Remote Control'];
+const needsClaude = ['shared selection', 'attachments', 'Remote Control', 'a background agent'];
 const claude = standIn ? process.execPath : [join(homedir(), '.local', 'bin'), ...(process.env.PATH ?? '').split(delimiter)].map((folder) => join(folder, 'claude.exe')).find(existsSync);
 if (!claude) throw new Error('claude.exe was not found.');
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('CLAUDE') || name === 'CLAUDE_CONFIG_DIR'));
@@ -325,13 +325,23 @@ const cases = {
   'a refused subagent': async (folder) => {
     const chat = open(folder, { ask: () => ({ behavior: 'deny', message: 'The user said no.', interrupt: false }) });
     await chat.start();
-    const { result, turn } = await chat.say('Use the Agent tool once, in the foreground, with the type general-purpose and this prompt: "Use the Write tool once to create note.txt with the word apple. If it is refused, stop and say refused." Then say done.');
+    const { result, turn } = await chat.say('Use the Agent tool once, with run_in_background false, the type general-purpose and this prompt: "Use the Write tool once to create note.txt with the word apple. If it is refused, stop and say refused." Then say done.');
     await chat.close();
     const asked = expect(chat.asked.find((request) => request.tool_name === 'Write'), 'the subagent did not ask');
     const started = expect(turn.find((event) => event.subtype === 'task_started'), 'the start of the subagent is not reported');
     expect(asked.agent_id === started.task_id && turn.some((event) => event.type === 'assistant' && event.parent_tool_use_id === started.tool_use_id), 'its steps do not say where they belong');
     expect(turn.some((event) => event.subtype === 'task_notification' && event.task_id === started.task_id && event.status === 'completed'), 'its end is not reported');
     expect(result.subtype === 'success' && !existsSync(join(folder, 'note.txt')), 'the reply did not go on');
+  },
+  'a background agent': async (folder) => {
+    const chat = open(folder);
+    await chat.start();
+    const { turn } = await chat.say('Use the Agent tool once, with run_in_background true, the type general-purpose and this prompt: "Without tools, answer with the word walrus." Then say started.');
+    const end = await chat.next((event) => event.subtype === 'task_notification', 'the end of the agent');
+    await chat.close();
+    const launched = expect(turn.find((event) => event.tool_use_result?.isAsync), 'the start in the background is not reported');
+    expect(launched.message.content.some((part) => part.tool_use_id === end.tool_use_id), 'the end names another step');
+    expect(end.status === 'completed' && end.summary_is_report && /walrus/i.test(end.summary), 'the report does not come with the end');
   },
   'a renamed copy': async (folder) => {
     const made = [];

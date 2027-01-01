@@ -62,6 +62,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 ## Commands and tasks
 
 - Command steps show the folder, live output, the exit code of a failed command and **Run in background**. Long commands and output fold in the middle
+- The step of an agent shows its task and its report. An agent in the background says **Running** until then
 - Agent map: click the running tasks to see the main agent, subagents and background commands. A task page shows its command, live output and Stop
 
 ## Second opinion

@@ -320,6 +320,10 @@ export class Transcript {
     this.steps.get(task.tool)?.follow(task);
   }
 
+  agentReport(tool: string, text: string): void {
+    this.steps.get(tool)?.report(text);
+  }
+
   offerBackground(): void {
     for (const step of this.steps.values()) step.offerBackground();
   }
@@ -339,6 +343,7 @@ export class Transcript {
     const step = this.steps.get(note.tool);
     const title = String(step?.input.description || /"(.+)"/s.exec(summary)?.[1] || summary);
     step?.backgroundEnded(status);
+    step?.report(note.report);
     if (title) this.taskEnded(title, status, step?.isAgent, summary);
     return true;
   }
