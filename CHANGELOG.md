@@ -4,6 +4,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.3]
+
 Added:
 
 - Drag files, folders and projects from Windows or Solution Explorer and drop them anywhere on the chat to attach them. Before, only pictures could be dropped.
@@ -11,6 +13,7 @@ Added:
 Fixed:
 
 - The step of an agent that works in the background shows **Running**, and its report when it is done, also in saved sessions. Before, it showed an internal note of Claude Code.
+- Jumping to an earlier message while Claude writes stays there. Before, the chat sometimes went back to the end.
 
 ## [0.2.2]
 
