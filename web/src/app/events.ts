@@ -151,6 +151,7 @@ function onTask(event: CliEvent): void {
   const task = trackTask(event);
   if (event.subtype === 'task_progress' && event.description) transcript.busyWith(event.tool_use_id, event.description);
   if (event.subtype === 'task_notification') {
+    if (event.summary_is_report) transcript.agentReport(event.tool_use_id, String(event.summary ?? ''));
     if (task?.background && !task.ambient) transcript.taskEnded(task.title, task.status, task.type === 'local_agent', event.summary ?? '');
     transcript.busyWith(event.tool_use_id, '');
   }

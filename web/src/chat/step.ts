@@ -95,7 +95,7 @@ export class Step {
   }
 
   get inBackground(): boolean {
-    return !!this.result?.backgroundTaskId;
+    return !!(this.result?.backgroundTaskId || this.result?.isAsync);
   }
 
   private get hunks(): ReturnType<typeof hunksOf> {
@@ -172,13 +172,19 @@ export class Step {
     if (this.inBackground) this.el.classList.add(looks[status] ?? 'stopped');
   }
 
+  report(text: string): void {
+    if (!this.result?.isAsync || !text) return;
+    this.output = text;
+    this.describe();
+  }
+
   resized(): void {
     if (this.is('open') && this.detail.querySelector('.diff')) this.fill();
   }
 
   complete(part: CliEvent, result?: CliEvent): void {
     const output = refusalText(resultText(part.content).replace(/^<tool_use_error>([\s\S]*)<\/tool_use_error>$/, '$1'));
-    this.output = output;
+    this.output = result?.isAsync ? '' : output;
     this.writing = undefined;
     this.live.replaceChildren();
     this.result = result;

@@ -38,7 +38,8 @@ test('the words of a record are those that the chat shows', () => {
 
 test('notes about background tasks are read', () => {
   assert.equal(taskNote('Hello'), null);
-  assert.deepEqual(taskNote('<task-notification><tool-use-id>t1</tool-use-id><status>failed</status><summary>Command "npm test" failed</summary></task-notification>'), { tool: 't1', status: 'failed', summary: 'Command "npm test" failed' });
+  assert.deepEqual(taskNote('<task-notification><tool-use-id>t1</tool-use-id><status>failed</status><summary>Command "npm test" failed</summary></task-notification>'), { tool: 't1', status: 'failed', summary: 'Command "npm test" failed', report: '' });
+  assert.equal(taskNote('<task-notification><tool-use-id>t2</tool-use-id><result>Use `<result>x</result>`.\nDone</result><usage></usage></task-notification>')?.report, 'Use `<result>x</result>`.\nDone');
 });
 
 test('summaries, interruptions and the line about compacting', () => {

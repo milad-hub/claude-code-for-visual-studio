@@ -57,10 +57,10 @@ export function recordWords(record: CliEvent): string {
   return content.map((part: CliEvent) => partWords(part, record.toolUseResult)).join(wall);
 }
 
-export function taskNote(raw: string): { tool: string; summary: string; status: string } | null {
+export function taskNote(raw: string): { tool: string; summary: string; status: string; report: string } | null {
   if (!/^\s*<task-notification>/.test(raw)) return null;
   const part = (name: string): string => new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(raw)?.[1]?.trim() ?? '';
-  return { tool: part('tool-use-id'), summary: part('summary'), status: part('status') };
+  return { tool: part('tool-use-id'), summary: part('summary'), status: part('status'), report: /<result>([\s\S]*)<\/result>/.exec(raw)?.[1]?.trim() ?? '' };
 }
 
 export function compactLabel(event: CliEvent): { label: string; manual: boolean } {

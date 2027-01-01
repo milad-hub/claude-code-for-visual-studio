@@ -1,0 +1,41 @@
+import { ok, sleep, start } from '../check.mjs';
+
+const page = await start(560, 860, true, '#slow');
+const { js, say, until } = page;
+const cli = (event) => js(`demoHost.emit({kind:'cli',run:demoHost.log.filter((entry)=>entry.kind==='start').length,event:${JSON.stringify(event)}})`);
+const system = (subtype, more) => cli({ type: 'system', subtype, task_id: 'a7', tool_use_id: 'g7', ...more });
+const step = (what) => js(`(()=>{const el=[...document.querySelectorAll('.step')].findLast((one)=>one.textContent.includes('List the colours'));${what}})()`);
+const text = () => step('return el.innerText');
+const launched = 'Async agent launched successfully. (This tool result is internal metadata)';
+const input = { description: 'List the colours', prompt: 'Name three colours.', subagent_type: 'general-purpose' };
+const call = { type: 'assistant', message: { id: 'm7', role: 'assistant', content: [{ type: 'tool_use', id: 'g7', name: 'Agent', input }] } };
+const answer = { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'g7', content: [{ type: 'text', text: launched }] }] } };
+const about = { isAsync: true, status: 'async_launched', agentId: 'a7' };
+
+await say('hello');
+await until(`document.getElementById('working').hidden`);
+await sleep(600);
+await cli(call);
+await system('task_started', { task_type: 'local_agent', subagent_type: 'general-purpose', description: 'List the colours', is_backgrounded: true });
+await cli({ ...answer, tool_use_result: about });
+await cli({ type: 'result', subtype: 'success', result: 'Started.' });
+await sleep(200);
+ok('a background agent runs on', /Running/.test(await text()) && await step(`return el.classList.contains('background')&&!el.classList.contains('done')`), await text());
+await step(`el.querySelector('.step-head').click()`);
+ok('its step has the prompt and no internal note', /Name three colours/.test(await text()) && !/Async agent|Report/.test(await text()), await text());
+await page.shot('running');
+await system('task_notification', { status: 'completed', summary: 'Red, **green** and blue.', summary_is_report: true });
+await sleep(200);
+ok('the report appears in the open step', /Report\s+Red, green and blue\./.test(await text()) && !/Running/.test(await text()) && await step(`return el.classList.contains('done')`), await text());
+await page.shot('done');
+
+const note = '<task-notification>\n<task-id>a7</task-id>\n<tool-use-id>g7</tool-use-id>\n<status>completed</status>\n<summary>Agent "List the colours" finished</summary>\n<result>Red, **green** and blue.</result>\n</task-notification>';
+await js(`document.getElementById('history').click()`);
+await until(`document.querySelectorAll('.menu-sessions .menu-row').length>1`);
+await js(`document.querySelectorAll('.menu-sessions .menu-row')[1].click()`);
+await until(`demoHost.log.some((entry)=>entry.kind==='history')`);
+await js(`demoHost.emit({kind:'history',id:demoHost.log.findLast((entry)=>entry.kind==='history').id,records:${JSON.stringify([{ type: 'user', message: { content: 'List colours' } }, call, { ...answer, toolUseResult: about }, { type: 'user', message: { content: note } }])}})`);
+await sleep(300);
+await step(`el.querySelector('.step-head').click()`);
+ok('a saved session has the report too', /Report\s+Red, green and blue\./.test(await text()) && !/Async agent/.test(await text()), await text());
+await page.finish();
