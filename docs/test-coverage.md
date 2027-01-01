@@ -42,7 +42,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 
 | Feature | Core | Page | Contract | Flow or live | Gap |
 |---|---|---|---|---|---|
-| Attached files and pictures | `ProtocolTests` | `file-links`, `attachments` | attachments | | Pasting and dropping in Visual Studio, the file window |
+| Attached files and pictures | `ProtocolTests` | `file-links`, `attachments` | attachments | | Pasting in Visual Studio, the file window |
 | `@browser` | `ProtocolTests` | `menus-and-keys` | | | Never tried with Chrome in a test |
 | Yes and No to an edit, the diff | `ChangesTests` | `edit-diff`, `diff-view`, `card-keys` | permission allowed, permission refused | `edit` | |
 | Change an edit before Yes | `ChangesTests`, `ControllerTests` | `edited-proposal` | permission changed | `change-the-proposal` | |
@@ -78,6 +78,7 @@ Core, page and the contract checks against the stand-in run for every pull reque
 | Open file and selection | `SharedContextTests` | `open-file-label` | shared selection | `active` (live) | |
 | Code from the editor | `ControllerTests` | `code-from-editor` | | `code`, `two-chats` | |
 | Review, tests, documentation and own actions | `OwnActionsTests` | `own-actions` | | `code-actions`, `own-actions` (live) | |
+| Dropped files | | `drop-files` | | `drop` | The start of a drag in Solution Explorer itself |
 | Files from Solution Explorer | | `code-from-editor` | | `solution-explorer` | The click on a folder link, because it opens a window |
 | Saving before Claude reads | `SaveHookTests` | `save-before-command` | save before reading | `code`, `save` (live) | |
 | Errors and builds | `ErrorReportTests`, `BuildReportTests` | `own-tools`, `errors-from-list` | tools inside Visual Studio, stop during a tool | `broken-build` | C++ and other project kinds |

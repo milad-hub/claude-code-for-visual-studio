@@ -34,7 +34,8 @@ Everything the panel does today. The [README](../README.md) has the short versio
 ## Files and mentions
 
 - `/` commands, `@` file mentions, bookmarks
-- Every attached file, of any type and from any folder, is a link with its name in your message, such as `Look [@screenshot.jpg], it should match [@rules.pdf]`. Claude gets the files in that order. Pasted and dropped pictures work the same way. Backspace removes a whole link
+- Every attached file, of any type and from any folder, is a link with its name in your message, such as `Look [@screenshot.jpg], it should match [@rules.pdf]`. Claude gets the files in that order. Pasted pictures work the same way. Backspace removes a whole link
+- Drag files and folders from Windows, or files, folders, projects and solution folders from Solution Explorer, and drop them anywhere on the chat. While you drag, the Claude Code character waits at the message box to catch them. At most 20 at once
 - Pasted text over 2,000 characters or 40 lines becomes a small attachment, such as `[@Pasted text, 120 lines]`. Click it above the message box to read it, or turn it back into normal text with the button beside it. Claude gets the whole text. Commands and `@` files inside it are not run. In a message that starts with `/`, text stays as you pasted it
 - `@` also offers your uncommitted changes, the changes of this branch and the last commits. A pick becomes a small attachment, such as `[@Commit 1a2b3c4]`, with the file names. Claude reads the changes itself with `git`
 - **Review my changes** in the `/` menu lets Claude review what is not committed yet. Staged, unstaged and new files are named separately, and unsaved files are saved first

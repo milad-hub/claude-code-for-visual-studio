@@ -40,6 +40,7 @@ export const studio = {
     script('debug', '-Start');
     await until(() => script('debug', '-Mode') === 'stopped', 'The program did not stop.', 60);
   },
+  drops: (...files) => script('drag', ...(files.length ? ['-Files', files.join('|')] : [])),
   endBrowser() {
     const find = `Get-Process -Id (Get-NetTCPConnection -LocalPort ${port} -State Listen).OwningProcess | Where-Object ProcessName -eq msedgewebview2`;
     const ended = execFileSync('powershell.exe', ['-NoProfile', '-Command', `${find} | ForEach-Object { Stop-Process $_ -Force; $_.Id }`], { encoding: 'utf8' }).trim();

@@ -135,7 +135,8 @@ export type Command =
   | { kind: 'findPaths'; request: number; paths: string[] }
   | { kind: 'insertCode'; text: string }
   | { kind: 'textSize'; step: 1 | 0 | -1 }
-  | { kind: 'rewindPreview' | 'rewindFiles'; id: string };
+  | { kind: 'rewindPreview' | 'rewindFiles'; id: string }
+  | { kind: 'drop' };
 
 export type CliEvent = Record<string, any>;
 
@@ -226,6 +227,7 @@ export type HostMessage =
 
 export interface Bridge {
   postMessage(message: Command): void;
+  postMessageWithAdditionalObjects?(message: Command, objects: ArrayLike<unknown>): void;
   addEventListener(type: 'message', listener: (event: { data: HostMessage }) => void): void;
 }
 
@@ -245,4 +247,5 @@ function connect(): Bridge {
 const bridge = connect();
 
 export const post = (command: Command): void => bridge.postMessage(command);
+export const postFiles = (files: ArrayLike<File>): void => bridge.postMessageWithAdditionalObjects?.({ kind: 'drop' }, files);
 export const listen = (listener: (message: HostMessage) => void): void => bridge.addEventListener('message', (event) => listener(event.data));

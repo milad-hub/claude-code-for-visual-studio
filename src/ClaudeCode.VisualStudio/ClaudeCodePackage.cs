@@ -31,7 +31,6 @@ namespace ClaudeCode.VisualStudio;
 public sealed class ClaudeCodePackage : AsyncPackage
 {
     public const string PackageGuid = "8E2F3F7A-5C43-4D0B-9C57-0E9A4D5B1C21";
-    private const int MostItems = 20;
     private static readonly Guid Commands = new Guid("D1B6A7C2-2F0E-4E55-8E0E-6B5B0B7C3A42");
 
     protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
@@ -68,11 +67,9 @@ public sealed class ClaudeCodePackage : AsyncPackage
     private void SendItems()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        var paths = SolutionItems.Selected();
         var problem = "Claude Code: nothing on disk is selected.";
-        var files = Attachments.Read(paths.Take(MostItems), text => problem = $"Claude Code: {text}");
-        if (files.Count == 0) Say(problem);
-        else Ask(new JsonObject { ["kind"] = "code", ["action"] = "add", ["files"] = files, ["more"] = Math.Max(0, paths.Count - MostItems) });
+        if (Attachments.Added(SolutionItems.Selected(), text => problem = $"Claude Code: {text}") is { } added) Ask(added);
+        else Say(problem);
     }
 
     private void SendOutput(string action)

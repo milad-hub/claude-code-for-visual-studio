@@ -181,9 +181,4 @@ export function startComposer(): void {
   input.addEventListener('keydown', onKey);
   input.addEventListener('focus', () => menu.kind && !menu.typed && menu.close());
   input.addEventListener('paste', onPaste);
-  document.addEventListener('dragover', (event) => event.preventDefault());
-  document.addEventListener('drop', (event) => {
-    event.preventDefault();
-    if (state.ready) void addImages(event.dataTransfer?.files ?? []);
-  });
 }

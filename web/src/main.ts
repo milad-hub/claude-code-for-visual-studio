@@ -3,6 +3,7 @@ import { byId } from './ui/dom.ts';
 import { openTarget } from './ui/markdown.ts';
 import { startTips } from './ui/tips.ts';
 import { startComposer } from './app/composer.ts';
+import { startDrop } from './app/drop.ts';
 import { startIdle } from './app/idle.ts';
 import { onHost } from './app/messages.ts';
 import { startUsage } from './app/meters.ts';
@@ -21,6 +22,7 @@ startButtons();
 startQuotes();
 startTextSize();
 startComposer();
+startDrop();
 document.addEventListener('keydown', (event) => {
   if (!event.ctrlKey || !byId('dialog-place').hidden) return;
   if (event.altKey) {
