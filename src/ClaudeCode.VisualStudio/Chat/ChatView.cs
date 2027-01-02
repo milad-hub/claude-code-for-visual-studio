@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Events;
@@ -76,6 +77,8 @@ internal sealed class ChatView : Grid, IDisposable
         SolutionEvents.OnAfterCloseFolder += SolutionChanged;
         VSColorTheme.ThemeChanged += ThemeChanged;
         TextSize.Changed += TextSizeChanged;
+        Fonts.Changed += FontsChanged;
+        SetResourceReference(TextElement.FontFamilyProperty, VsFonts.EnvironmentFontFamilyKey);
         PageFocus.Moved += FocusMoved;
         active = new ActiveFile(ActiveChanged);
         IsKeyboardFocusWithinChanged += (_, e) =>
@@ -141,10 +144,18 @@ internal sealed class ChatView : Grid, IDisposable
         SolutionEvents.OnAfterCloseFolder -= SolutionChanged;
         VSColorTheme.ThemeChanged -= ThemeChanged;
         TextSize.Changed -= TextSizeChanged;
+        Fonts.Changed -= FontsChanged;
         PageFocus.Moved -= FocusMoved;
         active.Dispose();
         chat.Dispose();
         web.Dispose();
+    }
+
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        base.OnPropertyChanged(e);
+        if (e.Property == TextElement.FontFamilyProperty && listening) SendTheme();
     }
 
     private void FocusMoved(UIElement next) => PageFocus.Leave(web, next);
@@ -559,6 +570,7 @@ internal sealed class ChatView : Grid, IDisposable
 
     private void SendTheme()
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
         web.DefaultBackgroundColor = ThemeColors.Background;
         Send(ThemeColors.Message());
     }
@@ -598,7 +610,17 @@ internal sealed class ChatView : Grid, IDisposable
         return file.From > 0 ? SharedContext.Selected(file.Path, file.From, file.To, text) : SharedContext.Opened(file.Path);
     }
 
-    private void ThemeChanged(ThemeChangedEventArgs e) => SendTheme();
+    private void ThemeChanged(ThemeChangedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        SendTheme();
+    }
+
+    private void FontsChanged(object sender, EventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (listening) SendTheme();
+    }
 
     private void TextSizeChanged(object sender, EventArgs e) => web.ZoomFactor = TextSize.Factor;
 

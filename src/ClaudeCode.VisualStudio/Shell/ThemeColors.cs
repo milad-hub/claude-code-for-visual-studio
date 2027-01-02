@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.PlatformUI;
+using Microsoft.VisualStudio.Shell;
 
 namespace ClaudeCode.VisualStudio;
 
@@ -10,6 +11,7 @@ internal static class ThemeColors
 
     public static JsonObject Message()
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
         var background = Background;
         return new JsonObject
         {
@@ -20,6 +22,8 @@ internal static class ThemeColors
             ["highlight"] = Hex(VSColorTheme.GetThemedColor(CommonDocumentColors.ListItemBorderFocusedColorKey)),
             ["button"] = Hex(VSColorTheme.GetThemedColor(CommonControlsColors.ButtonDefaultColorKey)),
             ["dark"] = background.GetBrightness() < 0.5,
+            ["codeFont"] = Fonts.Code,
+            ["textFont"] = Fonts.Text,
         };
     }
 
