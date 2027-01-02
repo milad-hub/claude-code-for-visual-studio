@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify';
 import { marked } from './blocks.ts';
 import { drawDiagram } from './diagram.ts';
+import { directParts } from './direction.ts';
 import { h } from './dom.ts';
 import { languageName, paint, whenSeen } from './highlight.ts';
 import { icon } from './icons.ts';
@@ -15,7 +16,7 @@ function sanitized(text: string): DocumentFragment {
     USE_PROFILES: { html: true },
     FORBID_TAGS: ['img', 'picture', 'video', 'audio', 'source', 'style', 'form', 'input', 'button', 'textarea', 'select'],
     ALLOW_DATA_ATTR: false,
-    FORBID_ATTR: ['style', 'id', 'name', 'target'],
+    FORBID_ATTR: ['style', 'dir', 'id', 'name', 'target'],
     ALLOWED_URI_REGEXP: allowedLinks,
   });
   return fragment ?? new DocumentFragment();
@@ -28,7 +29,7 @@ export function renderOutside(text: string): DocumentFragment {
     const address = link.getAttribute('href') ?? '';
     link.replaceWith(address && !link.textContent.includes(address) ? `${link.textContent} (${address})` : link.textContent);
   }
-  return fragment;
+  return directParts(fragment);
 }
 
 export function renderMarkdown(text: string, later = false): DocumentFragment {
@@ -42,7 +43,7 @@ export function renderMarkdown(text: string, later = false): DocumentFragment {
     table.replaceWith(frame);
     frame.append(table);
   }
-  return fragment;
+  return directParts(fragment);
 }
 
 function frameCode(pre: HTMLElement, language: string, later: boolean): void {

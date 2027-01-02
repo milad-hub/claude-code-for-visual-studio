@@ -117,10 +117,15 @@ const handlers: { [K in HostMessage['kind']]: (message: Of<K>) => void } = {
   output: onAsked,
   crash: onAsked,
   place: drawPlace,
+  about: ({ host }) => void (state.host = host),
   theme: (message) => {
     const { dataset, style } = document.documentElement;
     for (const name of ['background', 'text', 'link', 'highlight', 'button'] as const) style.setProperty(`--${name}`, message[name]);
     dataset.theme = message.dark ? 'dark' : 'light';
+    for (const [name, font] of [['--own-mono', message.codeFont], ['--own-sans', message.textFont]] as const) {
+      if (font) style.setProperty(name, JSON.stringify(font));
+      else style.removeProperty(name);
+    }
   },
   update: ({ current, newer }) => onUpdate(current, newer),
   setup: onSetupFound,

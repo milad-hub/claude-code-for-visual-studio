@@ -9,9 +9,10 @@ $last = $answers[-1]
 $started = $false
 $until = (Get-Date).AddSeconds($Seconds)
 while ((Get-Date) -lt $until) {
-    if ((Get-Process -Id $id).MainWindowTitle -like "*$Title*") { "$Title is open"; return }
+    $windows = @($automation::RootElement.FindAll('Children', $own))
+    if ($windows | Where-Object { $_.Current.Name -like "*$Title*Microsoft Visual Studio*" }) { "$Title is open"; return }
     if ($started) { Start-Sleep 1; continue }
-    foreach ($window in $automation::RootElement.FindAll('Children', $own)) {
+    foreach ($window in $windows) {
         foreach ($answer in $answers) {
             $button = $window.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new($automation::NameProperty, $answer))
             $press = $null
@@ -24,5 +25,5 @@ while ((Get-Date) -lt $until) {
     }
     Start-Sleep 2
 }
-foreach ($window in $automation::RootElement.FindAll('Children', $own)) { "window: $($window.Current.Name)" }
+foreach ($window in $automation::RootElement.FindAll('Children', $own)) { "window: $($window.Current.Name) [$($window.Current.ClassName)] $($window.Current.BoundingRectangle) enabled $($window.Current.IsEnabled)" }
 throw "$Title did not open."

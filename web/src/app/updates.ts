@@ -34,12 +34,16 @@ function drawUpdate(text: string, action: string, run: () => void, skip = ''): v
     if (skip) prefer({ skippedUpdate: skip });
     updateBar.hidden = true;
   };
-  updateBar.replaceChildren(
+  fillBar(updateBar, text, action, run, dismiss);
+}
+
+export function fillBar(bar: HTMLElement, text: string, action: string, run: () => void, dismiss: () => void): void {
+  bar.replaceChildren(
     h('span', { class: 'update-text' }, text),
     h('button', { class: 'secondary', click: run }, action),
     h('button', { class: 'ghost', label: 'Dismiss', click: dismiss }, icon('close', 14)),
   );
-  updateBar.hidden = false;
+  bar.hidden = false;
   say(text);
 }
 

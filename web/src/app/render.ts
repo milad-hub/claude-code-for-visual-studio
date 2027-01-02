@@ -5,7 +5,7 @@ import { type ChatState, post } from '../host.ts';
 import { byId, h, spanText, tokensText } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { say } from '../ui/say.ts';
-import { draft, drafts, drawChips, drawTint, openSessionId, suggestion } from './draft.ts';
+import { draft, drafts, drawChips, drawDirection, drawTint, openSessionId, suggestion } from './draft.ts';
 import { drawPerch, stir } from './idle.ts';
 import { attached, effortNames, model, modelName, modes, preferences, requests, state } from './state.ts';
 import { cards, composer, consult, input, modeButton, pill, send, title, transcript, working } from './view.ts';
@@ -144,6 +144,7 @@ function sayBusy(): void {
 }
 
 export function render(): void {
+  drawDirection();
   drawTint();
   if (state.ready && state.folder) {
     drafts.save(state.folder, openSessionId(), { ...draft(), cursor: input.selectionStart });

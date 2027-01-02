@@ -42,8 +42,8 @@
   --del: color-mix(in srgb, var(--red) 17%, var(--background));
   --add-word: color-mix(in srgb, var(--green) 38%, var(--background));
   --del-word: color-mix(in srgb, var(--red) 38%, var(--background));
-  --sans: 'Segoe UI', system-ui, sans-serif;
-  --mono: 'Cascadia Mono', Consolas, monospace;
+  --sans: var(--own-sans, 'Segoe UI'), 'Segoe UI', system-ui, sans-serif;
+  --mono: var(--own-mono, 'Cascadia Mono'), 'Cascadia Mono', Consolas, monospace;
 }
 :root[data-theme='light'] {
   color-scheme: light;

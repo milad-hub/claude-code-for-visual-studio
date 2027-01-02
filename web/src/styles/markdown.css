@@ -12,7 +12,7 @@
 .md .code-frame { margin: 11px 0 12px; }
 .md > .code-frame:last-child { margin-bottom: 4px; }
 .md p:has(+ ul), .md p:has(+ ol) { margin-bottom: 4px; }
-.md ul, .md ol { padding-left: 23.4px; }
+.md ul, .md ol { padding-inline-start: 23.4px; }
 .md li { margin-bottom: 4px; }
 .md li > ul, .md li > ol { margin: 3px 0 0; }
 .md li::marker { color: var(--text); }
@@ -44,7 +44,7 @@
 .insert-code[aria-disabled] { opacity: .45; cursor: default; }
 .code-language { padding: 6px 11px 0; color: var(--muted); font-size: 11.05px; line-height: 16px; }
 .code-language + pre { padding-top: 4px; }
-.md blockquote { padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+.md blockquote { padding-inline-start: 12px; border-inline-start: 3px solid var(--line); color: var(--muted); }
 .md hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
 a { color: inherit; text-decoration: none; cursor: pointer; }
 .md a { color: var(--link); }
@@ -52,7 +52,7 @@ a { color: inherit; text-decoration: none; cursor: pointer; }
 .md a .icon { margin: 0 2px 0 3px; vertical-align: -1px; }
 .table-frame { width: fit-content; max-width: 100%; overflow-x: auto; border-radius: 6px; background: var(--table); }
 .md table { border-collapse: collapse; }
-.md th { background: var(--table-head); font-weight: 600; text-align: left; }
+.md th { background: var(--table-head); font-weight: 600; text-align: start; }
 .md th, .md td { padding: 4px 11px; }
 .md td { border-top: 1px solid var(--line); }
 

@@ -1,6 +1,12 @@
-param([string]$File, [int]$From, [int]$To, [string]$Insert, [switch]$Menu, [switch]$CloseChats, [switch]$Documents, [string]$Find, [string]$Replace, [switch]$Whole)
+param([string]$File, [int]$From, [int]$To, [string]$Insert, [switch]$Menu, [switch]$CloseChats, [switch]$Documents, [string]$Find, [string]$Replace, [switch]$Whole, [string]$Font)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'studio.ps1')
+if ($Font) {
+    $family = $studio.Properties('FontsAndColors', 'TextEditor').Item('FontFamily')
+    $family.Value
+    $family.Value = $Font
+    return
+}
 if ($CloseChats) {
     $read = { param($Of, $Name) [System.__ComObject].InvokeMember($Name, 'GetProperty', $null, $Of, $null) }
     $chats = @(& $read $studio 'Windows' | Where-Object { (& $read $_ 'ObjectKind') -eq '{4C1D7C7E-0D56-4E0B-8B57-3E7B5B2F6A11}' })

@@ -205,7 +205,8 @@ export type HostMessage =
   | { kind: 'code'; action: 'add' | 'explain' | 'fix' | 'review' | 'test' | 'document' | 'own'; prompt?: string | null; files: Attachment[]; more?: number }
   | { kind: 'output'; action: 'add' | 'explain'; pane: string; text: string; cut: boolean }
   | { kind: 'crash'; exception: string; file: Attachment | null; stack: string[]; more: boolean }
-  | { kind: 'theme'; background: string; text: string; link: string; highlight: string; button: string; dark: boolean }
+  | { kind: 'about'; host: string }
+  | { kind: 'theme'; background: string; text: string; link: string; highlight: string; button: string; dark: boolean; codeFont?: string; textFont?: string }
   | { kind: 'update'; current: string; newer: string | null }
   | ({ kind: 'setup' } & Setup)
   | { kind: 'advisers'; items: Adviser[]; problem?: string }

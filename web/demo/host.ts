@@ -273,6 +273,7 @@ const threeParts = { file_path: 'src/OrderTotal.cs', old_string: 'var price = 1;
 function handle(command: Command): void {
   switch (command.kind) {
     case 'ready':
+      emit({ kind: 'about', host: 'Community 17.14.5' });
       emit({ kind: 'place', editor: false, docked: true });
       emit({ kind: 'state', folder: 'C:\\Work\\Shop', trusted: !location.hash.includes('trust'), installed: !location.hash.includes('missing'), ...(location.hash.includes('restore') ? { resume: chats[1]?.id } : {}), solution: 'Shop' });
       break;

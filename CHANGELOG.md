@@ -4,6 +4,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.5]
+
+Added:
+
+- Hebrew, Arabic, Persian and other right-to-left text reads from the right in replies, your messages, the message box, questions and plans. Code, paths and links stay left to right.
+- After an update of the extension, a bar offers **What's new** once. The list is also in the command menu, under Support.
+- **Report a problem** in the command menu, under Support, opens the form on GitHub with the versions of the extension, Visual Studio and Claude Code filled in.
+
+Changed:
+
+- Code and diffs in the chat have the font of your code editor, and other text has the font of Visual Studio. Both follow Tools > Options > Fonts and Colors.
+
 ## [0.2.4]
 
 Fixed:

@@ -47,6 +47,7 @@ export const studio = {
     if (!/^\d+$/.test(ended)) throw new Error(`Not one browser was ended: ${ended}`);
   },
   codeMenu: () => script('code', '-Menu').split(/\r?\n/).join(),
+  font: (name) => code('-Font', name),
   keys: (keys) => script('keys', '-Keys', keys),
   listen,
   menusWithAdd: (menus) => script('explorer', '-Menu', menus.join('|')).split(/\r?\n/),

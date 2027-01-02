@@ -1,13 +1,15 @@
 import { build } from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { licenses } from './licenses.mjs';
+import { news } from './news.mjs';
 
-const sheets = ['base', 'header', 'transcript', 'motion', 'markdown', 'welcome', 'composer', 'drop', 'tasks', 'queue', 'menu', 'cards', 'character', 'questions', 'responsive', 'dialog', 'review', 'worktree', 'context'];
+const sheets = ['base', 'header', 'transcript', 'motion', 'markdown', 'welcome', 'composer', 'drop', 'tasks', 'queue', 'menu', 'cards', 'direction', 'character', 'questions', 'responsive', 'dialog', 'review', 'worktree', 'context'];
 const demo = process.argv.includes('--demo');
 const out = demo ? 'tmp/demo' : '../src/ClaudeCode.VisualStudio/web';
 if (!demo) await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
-const page = await build({ entryPoints: ['src/main.ts'], outfile: `${out}/main.js`, bundle: true, minify: !demo, target: 'chrome120', format: 'iife', charset: 'utf8', legalComments: 'none', metafile: true, sourcemap: demo });
+const define = { extensionNews: JSON.stringify(news()) };
+const page = await build({ entryPoints: ['src/main.ts'], define, outfile: `${out}/main.js`, bundle: true, minify: !demo, target: 'chrome120', format: 'iife', charset: 'utf8', legalComments: 'none', metafile: true, sourcemap: demo });
 const diagrams = await build({ entryPoints: ['src/diagram/draw.ts'], outfile: `${out}/diagrams.js`, bundle: true, minify: true, target: 'chrome120', format: 'iife', charset: 'utf8', legalComments: 'none', metafile: true });
 await writeFile(`${out}/licenses.txt`, await licenses([page.metafile, diagrams.metafile]));
 const style = (await Promise.all(sheets.map((name) => readFile(`src/styles/${name}.css`, 'utf8')))).join('');

@@ -1,4 +1,5 @@
 import { showDialog } from '../ui/dialog.ts';
+import { direct } from '../ui/direction.ts';
 import { h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { type Attachment, type Embedded, isPicture, pieces, token } from './attachments.ts';
@@ -8,6 +9,7 @@ export interface Turn { prompt: string; next?: string; others: boolean }
 
 export function userBubble(text: string, files: Attachment[]): HTMLElement {
   const content = h('div', { class: 'bubble-text' }, ...pieces(text, files).map((part) => (typeof part === 'string' ? part : fileLink(part))));
+  direct(content);
   const pictures = files.filter(isPicture);
   const open = (): void => void (toggle.ariaExpanded = String(bubble.classList.toggle('open')));
   const toggle = h('button', { class: 'ghost bubble-toggle', label: 'Show the whole message', click: open }, icon('down'));
