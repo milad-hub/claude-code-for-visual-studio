@@ -39,6 +39,21 @@ export async function run({ another, place, step, studio, user }) {
     await second.presses('Ctrl+0');
     for (const chat of [user, second]) await chat.finds(`innerWidth===window.wideBefore`, 'The text is not back to normal.');
   });
+  await step('code has the font of the editor, in both chats', async () => {
+    const has = (chat, name) => chat.finds(`document.documentElement.style.getPropertyValue('--own-mono')===${JSON.stringify(JSON.stringify(name))}`, `The code font is not ${name}.`);
+    const before = studio.font('Courier New');
+    for (const chat of [user, second]) await has(chat, 'Courier New');
+    studio.font(before);
+    for (const chat of [user, second]) await has(chat, before);
+    await user.finds(`/^"[^"]+"$/.test(document.documentElement.style.getPropertyValue('--own-sans'))`, 'There is no text font.');
+    return before;
+  });
+  await step('a problem report has the versions', async () => {
+    await user.finds(`(window.sent=[],chrome.webview.postMessage=(message)=>void sent.push(message),true)`, 'The messages cannot be read.');
+    await user.commands('Report a problem');
+    await user.finds(`sent.some((message)=>message.kind==='openLink'&&/[?&]version=\\d+\\.\\d+\\.\\d+&visual-studio=\\w+\\+1\\d\\.\\d+\\S*&claude=\\d/.test(message.url))`, 'The link has no versions.');
+    return user.finds(`delete chrome.webview.postMessage`, 'The messages are not sent again.');
+  });
   await step('it answers while the first one is busy', async () => {
     place.hold();
     await user.asks('Count until I stop you.');

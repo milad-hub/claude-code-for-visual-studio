@@ -28,6 +28,8 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - Without `claude`, the chat shows **Install Claude Code**. It opens a terminal and runs the official installer; the command is on the page. Then **Try again** starts the chat, and `/login` signs you in
 - **Check the setup** in the command menu shows which `claude` is used and its version, other installed copies, whether you are signed in, an API key that is used instead of your plan, and Git. Each problem has a button or a sentence that solves it. It is also offered when Claude was not found or stopped with an error. In the last 3 days before your sign-in ends, the chat says so once a day. It asks `claude auth status`; login files are not read, and your email is not shown
 - Date lines, a “Compacted” line that opens the summary, and **Show older messages** in long sessions
+- Hebrew, Arabic, Persian and other right-to-left text reads from the right: replies, your messages, the message box, questions and plans. Every paragraph, list and table follows most of its own words, so a file name at the start changes nothing. Code, paths and links stay left to right
+- Code and diffs have the font of your code editor, other text has the font of Visual Studio. Change them in Tools > Options > Fonts and Colors; an open chat follows at once
 - Several chats side by side, in the Visual Studio theme colours
 - Open the chat in the editor area as a wide tab, or move it back to the side, with the arrows button in the header. At the side the message box fills the whole pane. A new chat opens where the last used one is. As a tab, the chat keeps sharing the file you had open last, and a proposed edit is shown in its card; click the change in the card for the diff window
 
@@ -151,7 +153,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
   - New MCP servers go to `claude mcp add-json` through standard input, so keys do not appear in the command line. A removed server stays in sessions that are already open
   - Settings: `~/.claude/settings.json`, Focus view (hides tool steps), Claude in Chrome with an Enabled by default switch for sessions of this extension only (`claude` has no supported way to change its own `claudeInChromeDefaultEnabled` from outside a terminal)
   - Account: account, usage limits and what is using them (day or week, with a Fix button that drafts the suggested message), Switch account and Sign out (both run `claude auth` in a terminal; Sign out asks first)
-  - Support: status, help docs and the CLI version
+  - Support: status, what is new in this version, a problem report, help docs and the CLI version. **Report a problem** opens the form on GitHub in your browser with three things filled in: the versions of the extension, Visual Studio and Claude Code. Nothing is sent until you submit it
   - Typing `/usage`, `/mcp`, `/plugins`, `/skills`, `/hooks`, `/memory`, `/permissions`, `/sandbox`, `/chrome`, `/status`, `/output-style`, `/context`, `/login` or `/logout` opens the same card instead of sending the command
   - Not included: Report a problem, the new-look switch and VS Code extension settings
 - When an MCP server asks for something, its form is shown as a card: text, numbers, yes or no, and choices, checked before they are sent. A link shows its full address and opens only after a click, `https` only. A form with an unknown kind of field can only be declined
@@ -162,6 +164,7 @@ Everything the panel does today. The [README](../README.md) has the short versio
 - The tab shows the state of its chat: `◔` Claude is working, `●` it needs you, `✓` it is done, `⚠` it stopped with an error. The last two appear only when the chat was hidden, and go away when you look at it. With several chats open, each tab has the name of its session
 - The taskbar button flashes three times and stays lit when a reply is done or a question waits while another program is in front. Turn it off with **Flash when Claude needs you** in the command menu
 - **Notify me when Claude needs you** in the command menu shows a Windows notification in the same moments. It is off at first. It has only the reason and the name of the chat, and Windows can show it on the lock screen. A click opens that chat. It goes away when you answer or come back to Visual Studio. Windows decides whether Visual Studio may show notifications: Settings > System > Notifications
+- After an update of the extension, a bar says so once. **What's new** shows the changes
 - Update notice when a newer `claude` is out. **Update** runs `claude update` in a terminal; nothing updates without a click. Switch it off with Command menu > Settings > Check for Claude updates
 - When the chat cannot start or its browser part stops, the panel says why and offers **Retry**, which also brings the open session back. A reply that was still running is stopped
 
