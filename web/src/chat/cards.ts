@@ -1,3 +1,4 @@
+import { direct } from '../ui/direction.ts';
 import { h, type Child } from '../ui/dom.ts';
 import { post, type CliEvent, type ConsultWish } from '../host.ts';
 import { icon } from '../ui/icons.ts';
@@ -473,6 +474,7 @@ function questionCard(questions: CliEvent[], answer: Answer): HTMLElement {
   };
   const sections = questions.map((question, index) => {
     const group = h('div', { class: 'question', role: 'group', label: question.question }, h('div', { class: 'card-title' }, question.question));
+    direct(group, [question.question, ...(question.options as CliEvent[]).flatMap(({ label, description }) => [label, description])].join('\n'));
     const typed = h('input', { class: 'card-reply', label: 'Other answer' });
     typed.placeholder = 'Type your answer';
     typed.hidden = true;

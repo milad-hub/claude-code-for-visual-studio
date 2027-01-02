@@ -1,6 +1,7 @@
 import { type Attachment, isPicture, type Message, token, used } from '../chat/attachments.ts';
 import { DraftKeeper } from '../chat/kept.ts';
 import { picture, showPasted } from '../chat/prompt.ts';
+import { direct } from '../ui/direction.ts';
 import { byId, h } from '../ui/dom.ts';
 import { icon } from '../ui/icons.ts';
 import { attached, preferences, state } from './state.ts';
@@ -63,12 +64,19 @@ export function drawChips(change: (message: Message) => void): void {
   shownChips = files;
 }
 
+export function drawDirection(): void {
+  const suggested = suggestion();
+  const typed = input.value || suggested;
+  for (const el of [input, tint, byId('suggestion')]) direct(el, typed);
+}
+
 export function drawTint(): void {
   const command = (preferences.consult?.on ? /^\/(?:btw|consult)(?=\s|$)/ : /^\/btw(?=\s|$)/).exec(input.value)?.[0];
   tint.hidden = !command || input.scrollTop > 4;
   tint.textContent = command ?? '';
   if (tint.hidden) return;
-  const { paddingLeft, paddingTop } = getComputedStyle(input);
-  tint.style.left = `${input.offsetLeft + parseFloat(paddingLeft)}px`;
+  const { paddingLeft, paddingRight, paddingTop } = getComputedStyle(input);
+  const end = input.offsetLeft + input.clientWidth - parseFloat(paddingRight) - tint.offsetWidth;
+  tint.style.left = `${input.dir ? end : input.offsetLeft + parseFloat(paddingLeft)}px`;
   tint.style.top = `${input.offsetTop + parseFloat(paddingTop) - input.scrollTop}px`;
 }

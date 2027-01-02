@@ -1,0 +1,7 @@
+pre, code, .file-link { direction: ltr; }
+:is(code, .file-link), .md a { unicode-bidi: isolate; }
+#title, #continue, .recent > :first-child, .queued-text, .rewind-prompt, .menu-label, .dialog-label, .aside-question, .consult-asked, .comment-text, .found-text { unicode-bidi: plaintext; text-align: left; }
+:is(.card-reply, .dialog-input, .aside-form textarea, .line-comment textarea) { unicode-bidi: plaintext; text-align: start; }
+:is(.aside-question, .consult-asked, .comment-text) { text-align: start; }
+.md .table-frame[dir='rtl'] { margin-left: auto; }
+.plan-text [dir='rtl'] li > .comment-line { left: -25px; }
