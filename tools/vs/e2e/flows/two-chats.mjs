@@ -49,10 +49,10 @@ export async function run({ another, place, step, studio, user }) {
     return before;
   });
   await step('a problem report has the versions', async () => {
-    await user.finds(`(window.sent=[],chrome.webview.postMessage=(message)=>void sent.push(message),true)`, 'The messages cannot be read.');
+    await user.finds(`(window.sent=[],window.before=chrome.webview.postMessage,chrome.webview.postMessage=(message)=>void sent.push(message),true)`, 'The messages cannot be read.');
     await user.commands('Report a problem');
     await user.finds(`sent.some((message)=>message.kind==='openLink'&&/[?&]version=\\d+\\.\\d+\\.\\d+&visual-studio=\\w+\\+1\\d\\.\\d+\\S*&claude=\\d/.test(message.url))`, 'The link has no versions.');
-    return user.finds(`delete chrome.webview.postMessage`, 'The messages are not sent again.');
+    await user.finds(`(chrome.webview.postMessage=window.before,true)`, 'The messages are not sent again.');
   });
   await step('it answers while the first one is busy', async () => {
     place.hold();
