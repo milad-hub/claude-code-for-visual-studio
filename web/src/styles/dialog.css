@@ -51,6 +51,7 @@ button.dialog-row:hover { background: var(--selected); }
 .dialog-link:hover { text-decoration: underline; }
 .dialog-facts { display: grid; grid-template-columns: minmax(80px, 38%) 1fr; gap: 6px 12px; margin: 0; padding: 4px 8px; font-size: 13px; line-height: 18.2px; }
 .dialog-facts dt { color: var(--muted); }
+.news { padding: 0 12px 12px; }
 .dialog-facts dd { margin: 0; overflow-wrap: anywhere; }
 .dialog-facts dd.good::before, .dialog-facts dd.quiet::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--green); }
 .dialog-facts dd.warn::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--amber); }

@@ -336,6 +336,7 @@ internal sealed class ChatView : Grid, IDisposable
                 review.Close();
                 ShowState("", Title);
                 SendTheme();
+                Send(new JsonObject { ["kind"] = "about", ["host"] = StudioVersion.Text() });
                 SendPlace();
                 SendState();
                 listening = true;

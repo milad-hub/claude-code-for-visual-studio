@@ -4,6 +4,7 @@ import { openTarget } from './ui/markdown.ts';
 import { startTips } from './ui/tips.ts';
 import { startComposer } from './app/composer.ts';
 import { startDrop } from './app/drop.ts';
+import { startNews } from './app/extension.ts';
 import { startIdle } from './app/idle.ts';
 import { onHost } from './app/messages.ts';
 import { startUsage } from './app/meters.ts';
@@ -16,6 +17,7 @@ import { find, menu, panel } from './app/view.ts';
 import { connectPanels, connectView, startButtons, startQuotes } from './app/wiring.ts';
 
 connectView();
+startNews();
 startUsage();
 startIdle();
 startButtons();

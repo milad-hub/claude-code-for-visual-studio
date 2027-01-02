@@ -33,6 +33,7 @@ interface Preferences {
   updateCheck?: boolean;
   browserDefault?: boolean;
   skippedUpdate?: string;
+  seenVersion?: string;
 }
 
 export const modes: { value: string; label: string; detail: string; icon: IconName }[] = [
@@ -47,6 +48,7 @@ export const effortNames: Record<string, string> = { low: 'Low', medium: 'Medium
 export const state = {
   folder: null as string | null,
   ready: false,
+  host: '',
   alive: false,
   busy: false,
   run: -1,

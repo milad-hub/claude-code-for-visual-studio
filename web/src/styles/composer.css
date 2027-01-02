@@ -1,8 +1,8 @@
 footer { flex: none; padding-bottom: 16px; scrollbar-gutter: stable both-edges; overflow: visible; }
-#update, #away { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; padding: 6px 6px 6px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--raised); animation: rise .22s var(--ease); }
-#update[hidden], #away[hidden], #update:has(~ #cards:not(:empty)) { display: none; }
+#update, #fresh, #away { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; padding: 6px 6px 6px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--raised); animation: rise .22s var(--ease); }
+#update[hidden], #fresh[hidden], #away[hidden], :is(#update, #fresh):has(~ #cards:not(:empty)), #update:not([hidden]) ~ #fresh { display: none; }
 .update-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-#update button, #away button { flex: none; }
+:is(#update, #fresh, #away) button { flex: none; }
 #jump { position: absolute; left: calc(50% - 14px); bottom: calc(100% + 8px); z-index: 2; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid color-mix(in srgb, var(--text) 55%, var(--background)); border-radius: 50%; background: var(--raised); color: var(--text); animation: pop .2s var(--ease); }
 #jump[hidden] { display: none; }
 #jump:hover { background: color-mix(in srgb, var(--text) 16%, var(--raised)); }
@@ -12,7 +12,7 @@ body:has(#jump:not([hidden])) #notice.toast { bottom: 44px; }
 #menu-place { position: absolute; left: 16px; right: 16px; bottom: calc(100% + 7px); z-index: 5; }
 footer .column { display: flex; flex-direction: column; }
 .docked footer .column { max-width: none; }
-.docked :is(#update, #away, #queue, #cards) { align-self: center; width: 100%; max-width: var(--reading); }
+.docked :is(#update, #fresh, #away, #queue, #cards) { align-self: center; width: 100%; max-width: var(--reading); }
 .docked .aside-panel { align-self: center; width: min(100% - 24px, var(--reading) - 24px); }
 #composer { --mode: var(--accent); --fill: var(--accent-strong); --on-fill: #fff; border: 1px solid var(--edge); border-radius: 12px; background: var(--raised); transition: border-color .15s; }
 #composer[data-mode='acceptEdits'] { --mode: var(--text); --fill: var(--text); --on-fill: var(--background); }

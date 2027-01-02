@@ -7,6 +7,7 @@ import { type Group, type Item } from '../ui/menu.ts';
 import { actions, consults } from './advisers.ts';
 import { openConsult, openConsultSettings } from './consult-menu.ts';
 import { insert } from './draft.ts';
+import { reportProblem, showNews } from './extension.ts';
 import { forkBlock, forkSession } from './handover.ts';
 import { effortItem, openModels, ultracodeItem } from './models.ts';
 import { render } from './render.ts';
@@ -222,6 +223,8 @@ export function commandGroups(): Group[] {
       items: [
         { label: 'Status', detail: 'Version, model, servers', run: () => openPanel('status') },
         { label: 'Check the setup', detail: 'Claude, sign-in, Git', run: openSetup },
+        { label: "What's new", detail: 'In this version of the extension', run: showNews },
+        { label: 'Report a problem', detail: 'Opens GitHub with your version numbers', run: reportProblem },
         { label: 'View help docs', run: () => post({ kind: 'openLink', url: 'https://code.claude.com/docs' }) },
       ],
     },
